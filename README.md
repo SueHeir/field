@@ -74,6 +74,10 @@ Please keep the override there rather than editing `Cargo.toml`: a committed
 path dependency builds for whoever has the sibling checkout and for nobody
 else, which is how the standalone build broke before.
 
+While the patch is active `cargo` drops the pinned GRASS entries from
+`Cargo.lock`. That edit must not be committed — it would unpin GRASS for
+everyone. `git checkout -- Cargo.lock` after removing the override.
+
 ## What a FIELD App looks like
 
 FIELD defines the mesh and field resource types; GRASS holds their instances in
