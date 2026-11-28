@@ -20,6 +20,60 @@ FIELD owns meshes, per-cell field storage, and halo communication. It knows
 nothing about fluxes, equations of state, or boundary conditions — those live in
 the physics crate on top, exactly as DIRT layers granular physics onto SOIL.
 
+## Building
+
+FIELD builds from a clone of this repository alone — no sibling checkouts. The
+GRASS framework is a git dependency on
+[SueHeir/grass](https://github.com/SueHeir/grass) (branch `main`, exact commit
+pinned in `Cargo.lock`), exactly as DIRT and SOIL depend on it.
+
+```sh
+git clone https://github.com/SueHeir/field.git
+cd field
+cargo build
+cargo test
+```
+
+One system dependency: `grass_mpi`'s default `mpi_backend` feature links
+libmpi, so an MPI development install is required (`libopenmpi-dev openmpi-bin`
+on Debian/Ubuntu).
+
+### The p4est forest mesh
+
+[`field_p4est`](crates/field_p4est) wraps the p4est C library through a build
+script, so it needs a p4est install that the build cannot provision itself. It
+and `examples/p4est_crossrank_halo` are therefore outside the workspace's
+`default-members` — the commands above skip them. Opt in by pointing
+`P4EST_PREFIX` at an install directory containing `include/` and `lib/`:
+
+```sh
+sudo apt-get install -y libp4est-dev
+P4EST_PREFIX=/usr cargo build --workspace
+P4EST_PREFIX=/usr cargo test --workspace
+```
+
+They are still full workspace members sharing the one `Cargo.lock`, and CI
+builds and tests them this way.
+
+### Developing against a local GRASS checkout
+
+To build against a sibling `../grass` instead of the pinned commit, add a
+`[patch]` to `.cargo/config.toml`, which is git-ignored:
+
+```toml
+# .cargo/config.toml
+[patch."https://github.com/SueHeir/grass.git"]
+grass_app       = { path = "../grass/crates/grass_app" }
+grass_scheduler = { path = "../grass/crates/grass_scheduler" }
+grass_derive    = { path = "../grass/crates/grass_derive" }
+grass_mpi       = { path = "../grass/crates/grass_mpi" }
+grass_io        = { path = "../grass/crates/grass_io" }
+```
+
+Please keep the override there rather than editing `Cargo.toml`: a committed
+path dependency builds for whoever has the sibling checkout and for nobody
+else, which is how the standalone build broke before.
+
 ## What a FIELD App looks like
 
 FIELD defines the mesh and field resource types; GRASS holds their instances in
