@@ -14,17 +14,15 @@ jobs:
     name: build + test + validation
     runs-on: ubuntu-latest
     steps:
+      # No sibling checkout of SueHeir/grass: FIELD takes GRASS as a git
+      # dependency (see Cargo.toml), so this job is also the regression gate
+      # for the standalone build. Reintroducing `path = "../grass/..."` fails
+      # here at dependency resolution.
       - name: Checkout field
         uses: actions/checkout@v4
-        with:
-          path: field
 
-      - name: Checkout grass sibling
-        uses: actions/checkout@v4
-        with:
-          repository: SueHeir/grass
-          path: grass
-
+      # The default build links libmpi through grass_mpi's default
+      # `mpi_backend` feature; field_p4est links the p4est C library.
       - name: Install OpenMPI and p4est
         run: |
           sudo apt-get update
@@ -33,21 +31,25 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: field -> target
+
+      # Standalone gate: default members only, no P4EST_PREFIX, nothing checked
+      # out next to this repo. This is exactly what a user who clones from
+      # GitHub gets. Fails if a sibling path dep reappears, or if a crate
+      # needing a hand-provisioned C library is added to default-members.
+      - name: Build + test from a bare clone (default members)
+        run: |
+          cargo build
+          cargo test
 
       - name: Build workspace
-        working-directory: field
         env:
           P4EST_PREFIX: /usr
         run: cargo build --workspace --all-targets
 
       - name: Test workspace
-        working-directory: field
         env:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
       - name: Run validation example
-        working-directory: field
         run: python3 examples/fem_poisson/sweep.py

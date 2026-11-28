@@ -13,14 +13,55 @@ members = [
     "examples/p4est_crossrank_halo",
 ]
 
+# What a bare `cargo build` / `cargo test` in a fresh clone compiles.
+#
+# `field_p4est` links the p4est C library through a build script that needs an
+# existing p4est install, located via `P4EST_PREFIX`; with that unset the build
+# script panics. `examples/p4est_crossrank_halo` depends on it. Neither can
+# build on a machine without p4est, so they are out of the *default* set and
+# opted into by name:
+#
+#     cargo build                                 # no C deps beyond OpenMPI
+#     P4EST_PREFIX=/usr cargo build --workspace   # adds the p4est forest mesh
+#
+# They remain full workspace members, so `--workspace` (what CI runs) still
+# builds and tests them, and they share this workspace's single Cargo.lock.
+default-members = [
+    "crates/field_core",
+    "crates/field_derive",
+    "crates/field_amr",
+    "crates/field_transfer",
+    "examples/fem_poisson",
+    "examples/lbm_poiseuille",
+    "examples/matrixfree_laplacian",
+    "examples/mpm_elastic_bar",
+]
+
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/SueHeir/field"
 
-# Local path dependencies on the GRASS framework (sibling checkout). Mirrors how
-# DIRT path-patches SOIL during local development.
+# FIELD depends on the GRASS framework by git URL — the same way DIRT and SOIL
+# do — so `git clone https://github.com/SueHeir/field.git && cargo build` works
+# with no sibling checkouts. Do not replace these with `path = "../grass/..."`:
+# that is what previously made a fresh clone unbuildable. The exact GRASS commit
+# is pinned in Cargo.lock; `cargo update -p grass_app` moves it forward.
+#
+# Local GRASS development: override the git source *without editing this file*,
+# with a [patch] in `.cargo/config.toml` (git-ignored, see .gitignore):
+#
+#     # .cargo/config.toml
+#     [patch."https://github.com/SueHeir/grass.git"]
+#     grass_app       = { path = "../grass/crates/grass_app" }
+#     grass_scheduler = { path = "../grass/crates/grass_scheduler" }
+#     grass_derive    = { path = "../grass/crates/grass_derive" }
+#     grass_mpi       = { path = "../grass/crates/grass_mpi" }
+#     grass_io        = { path = "../grass/crates/grass_io" }
+#
+# Keeping the override out of version control is the point: a committed path
+# dep builds for whoever has the sibling checkout and for nobody else.
 [workspace.dependencies]
 field_derive = { path = "crates/field_derive" }
 grass_app = { git = "https://github.com/SueHeir/grass.git", branch = "main" }
