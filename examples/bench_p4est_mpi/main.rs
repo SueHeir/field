@@ -313,36 +313,49 @@ fn main() {
 
     // ── the ownership directory, cross-checked against p4est's own search ───
     //
-    // Probes strictly interior to a *leaf*, not merely to the domain, and not
-    // for want of ambition: a point that lies exactly on a leaf face, edge or
-    // corner is not rank-consistent today.
+    // The one invariant the whole directory convention exists for, checked
+    // independently on every rank:
     //
-    //   * On the **closed upper boundary** of the domain,
-    //     `owner_rank_at([1.0, 1.0, 0.25])` answers `Some(rank)` on whichever
-    //     rank asks — measured `Some(0)` on rank 0 and `Some(1)` on rank 1
-    //     under `mpirun -np 2` on mini-2, 2026-12-05 — while `find_leaf_at`
-    //     answers `None` everywhere, because leaves are half-open.
-    //   * On an **interior leaf corner** the two disagree about *which* rank
-    //     owns the point. Measured on elizabeth-hpc, 2026-12-05, build-queue
-    //     job 7440, at the domain centre `[0.5, 0.5, 0.125]` — a corner shared
-    //     by eight level-3 leaves: at `np = 4` the directory said rank 2 while
-    //     p4est's own rank-local `find_leaf_at` found the leaf on rank 3, and
-    //     the same split appeared at `np = 6` and `np = 8`. At `np = 1, 2, 3`
-    //     the Morton cut happens to fall elsewhere and it agrees.
+    //     owner_rank_at(p) == Some(r)  <=>  rank r's find_leaf_at(p) is Some(_)
     //
-    // Both are pre-existing disagreements inside `field_p4est`'s own directory,
-    // not something this gate introduced, and fixing them is not this gate's
-    // job; `crates/field_p4est/tests/partition_directory.rs` avoids the first
-    // one the same way. Gating them here would make this benchmark fail on a
-    // defect it does not own. They are recorded as follow-ups
-    // (`field-p4est-owner-rank-closed-boundary`, and the interior-corner case
-    // found by this goal).
+    // Checked on every rank, that biconditional also forces rank *agreement*: a
+    // rank naming an owner its peers did not name is the rank whose own leaf
+    // search contradicts it. `boundary_owners=` on the report line below is
+    // additionally compared *between* processes by `sweep.py`, which is the only
+    // place a cross-rank comparison can happen in a binary that holds no MPI
+    // binding of its own.
     //
-    // Every coordinate below is an **odd** multiple of 1/64. The finest leaf on
-    // this forest is 1/32 on a side (tree extent 1/4, level 3) and every
-    // coarser leaf is a multiple of that, so an odd multiple of 1/64 is a
-    // half-cell offset from every leaf boundary at every level — it cannot
-    // land on a face, an edge or a corner however p4est refines or cuts.
+    // Three probe groups, all gated, and the reason there are three.
+    //
+    //   * **Leaf-interior probes.** Every coordinate is an *odd* multiple of
+    //     1/64. The finest leaf on this forest is 1/32 on a side (tree extent
+    //     1/4, level 3) and every coarser leaf is a multiple of that, so an odd
+    //     multiple of 1/64 is a half-cell offset from every leaf boundary at
+    //     every level — it cannot land on a face, an edge or a corner however
+    //     p4est refines or cuts. These probe the common case.
+    //   * **Leaf corners, faces and edges**, which is where a containment rule
+    //     that is half-open on one side and closed on the other shows up. These
+    //     are the 14 domain corners and face centres carried over from
+    //     `crates/field_p4est/tests/mpi_two_rank.rs` (which this example
+    //     replaces), plus `[0.5, 0.5, 0.125]` — the domain centre, a corner
+    //     shared by eight level-3 leaves.
+    //   * **Outside the domain**, which must be `None` on every rank.
+    //
+    // History, because the predecessor of this file recorded the opposite and
+    // was right at the time. On the base this benchmark was first written
+    // against, `owner_rank_at` used a *closed* containment rule while
+    // `find_leaf_at` used a half-open one, so the two disagreed on the closed
+    // upper boundary (`owner_rank_at([1.0, 1.0, 0.25])` answered `Some(rank)`
+    // on whichever rank asked, while `find_leaf_at` answered `None`
+    // everywhere), and at `np = 4, 6, 8` they disagreed about *which* rank owns
+    // the interior leaf corner `[0.5, 0.5, 0.125]`. Both were then left
+    // un-gated here as defects this benchmark does not own. `main` has since
+    // fixed exactly that, in `crates/field_p4est/csrc/shim.c`
+    // (`partition_point_owner_cb` now uses `[qlo, qhi)` on every axis, "which
+    // is what makes `amr_forest_owner_rank` and `amr_forest_search_point`
+    // answer about the same cell"), so the probes are gated again — and now
+    // over the whole ladder rather than at `np = 1, 2` only, which is where the
+    // interior-corner split lived and why two rank counts never saw it.
     const INTERIOR_PROBES: [[f64; 3]; 5] = [
         [7.0 / 64.0, 7.0 / 64.0, 3.0 / 64.0],
         [23.0 / 64.0, 41.0 / 64.0, 13.0 / 64.0],
@@ -374,6 +387,96 @@ fn main() {
             bad.push(format!("out-of-domain point {point:?} claims owner {o}"));
         }
     }
+
+    // Eight corners of [0,1]x[0,1]x[0,0.25], the six face centres, and the
+    // domain centre -- an interior corner shared by eight level-3 leaves, which
+    // is the probe that the np = 1, 2 predecessor of this gate could not reach.
+    const BOUNDARY_PROBES: [[f64; 3]; 15] = [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.25],
+        [0.0, 1.0, 0.0],
+        [0.0, 1.0, 0.25],
+        [1.0, 0.0, 0.0],
+        [1.0, 0.0, 0.25],
+        [1.0, 1.0, 0.0],
+        [1.0, 1.0, 0.25],
+        [0.0, 0.5, 0.125],
+        [1.0, 0.5, 0.125],
+        [0.5, 0.0, 0.125],
+        [0.5, 1.0, 0.125],
+        [0.5, 0.5, 0.0],
+        [0.5, 0.5, 0.25],
+        [0.5, 0.5, 0.125],
+    ];
+    /// `true` when any coordinate is on the domain's upper boundary. Leaves are
+    /// half-open on every axis, so such a point lies in no leaf and must answer
+    /// `None` on every rank; the lower boundary is included and must not.
+    fn on_upper_boundary(point: [f64; 3]) -> bool {
+        const HI: [f64; 3] = [1.0, 1.0, 0.25];
+        (0..3).any(|axis| point[axis] == HI[axis])
+    }
+
+    // A quarter of the finest cell: clears float wobble at the boundary without
+    // leaving the cell that abuts it.
+    let eps = 0.25 * grid.cell_size_at_level(3);
+    if !eps.is_finite() || eps <= 0.0 {
+        bad.push(format!("finest cell size {eps} is not positive"));
+    }
+    let mut boundary_owners: Vec<String> = Vec::with_capacity(BOUNDARY_PROBES.len());
+    for point in BOUNDARY_PROBES {
+        let owner = grid.owner_rank_at(point);
+        boundary_owners.push(match owner {
+            Some(o) => o.to_string(),
+            None => "x".to_string(),
+        });
+        let found_locally = grid.find_leaf_at(point[0], point[1], point[2]).is_some();
+        if found_locally != (owner == Some(rank as i32)) {
+            bad.push(format!(
+                "boundary point {point:?}: owner {owner:?} disagrees with local leaf search ({found_locally}) on rank {rank}"
+            ));
+        }
+        if on_upper_boundary(point) {
+            if owner.is_some() {
+                bad.push(format!(
+                    "upper-boundary point {point:?} claims owner {owner:?}; half-open leaves contain no such point"
+                ));
+            }
+        } else {
+            match owner {
+                Some(o) if (0..size as i32).contains(&o) => {}
+                Some(o) => bad.push(format!("owner {o} of {point:?} outside 0..{size}")),
+                None => bad.push(format!(
+                    "{point:?} is inside the half-open domain but has no owner"
+                )),
+            }
+        }
+        // The cell abutting the boundary is owned, and by the rank whose leaf
+        // search finds it -- so the `None` above is a convention, not a hole.
+        let mut inside = point;
+        for axis in 0..3 {
+            if inside[axis] == [1.0, 1.0, 0.25][axis] {
+                inside[axis] -= eps;
+            }
+        }
+        match grid.owner_rank_at(inside) {
+            Some(o) => {
+                if !(0..size as i32).contains(&o) {
+                    bad.push(format!("owner {o} of nudged point {inside:?} outside 0..{size}"));
+                }
+                let found = grid.find_leaf_at(inside[0], inside[1], inside[2]).is_some();
+                if found != (o == rank as i32) {
+                    bad.push(format!(
+                        "nudged point {inside:?} (from {point:?}): owner {o} disagrees with local leaf search ({found}) on rank {rank}"
+                    ));
+                }
+            }
+            None => bad.push(format!(
+                "nudged-inward point {inside:?} (from {point:?}) has no owner"
+            )),
+        }
+    }
+    let boundary_owners = boundary_owners.join(",");
+
 
     let directory = ForestPartitionDirectory::new(&grid);
     if directory.role_size() != size as i32 {
@@ -710,7 +813,7 @@ fn main() {
          fwd_checked={fwd_checked} fwd_bitexact={fwd_bitexact} fwd_unwritten={fwd_unwritten} \
          fwd_err={fwd_err:.3e} fwd_local_clobbered={fwd_local_clobbered} \
          rev_accumulated={rev_accumulated} rev_mismatch={rev_mismatch} rev_err={rev_err:.3e} \
-         ghost_spread={spread:.6e} status={status}",
+         ghost_spread={spread:.6e} boundary_owners={boundary_owners} status={status}",
         ghosts.len(),
         send_locals.len(),
         plan.links.len(),
