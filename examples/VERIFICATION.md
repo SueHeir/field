@@ -2784,3 +2784,68 @@ contribution is still partly checkable from committed data, though: `out_prefix/
 was written on mini-1 and `out/` on mini-2, and 9 of those 12 case pairs are
 bit-identical, so the cross-mini claim is independently confirmed for every leg
 except `ref_boundary`, which is the one the fix changes.
+
+### Re-run on the merged tree, 2026-12-05, branch tip `8e65089`
+
+`origin/main` advanced past this branch's earlier merge (adding
+`bench_mesh_operators` and `field_p4est`'s `tests/mpi_two_rank.rs`), so the
+branch was merged again and **every** gate, test and downstream check above was
+re-measured on the merged tree rather than carried across the merge. Three
+conflicts, all in shared registry files (`examples/INDEX.md`,
+`examples/VERIFICATION.md`, `Cargo.lock`), resolved append-only — this section's
+parent section stays last in this file and nothing upstream wrote was reordered.
+
+```
+# elizabeth-hpc, build queue, job 7422, P4EST_PREFIX=$HOME/.local/p4est-validation
+python3 tools/registry.py check                         REGISTRY_EXIT=0
+                                                                OK: 11 example directories,
+                                                                11 fragments, 10 gates, INDEX.md
+                                                                fresh (python 3.14.4, tomllib)
+cargo test --release --workspace                        TEST_WS_EXIT=0
+                                                                WS_PASSED=142 WS_FAILED=0, plus
+                                                                field_p4est's new harness=false
+                                                                tests/mpi_two_rank (status=PASS at
+                                                                size=1), which emits no "test result"
+                                                                line and so is not in the 142
+cargo test --release            (default members)       TEST_DEFAULT_EXIT=0
+                                                                DM_PASSED=138 DM_FAILED=0
+cargo test --release -p field_amr                       TEST_AMR_EXIT=0
+                                                                8 passed, 0 failed, including
+                                                                every_boundary_ghost_serves_exactly_one_owner
+                                                                and face_centroid_is_the_subface_centroid
+python3 examples/.../sweep.py --no-run                  GATE_EXIT=0  ALL GATES PASSED (14/14);
+                                                                plots/amr_conservation.svg regenerated
+                                                                byte-identically (git status clean)
+
+# mini-2 (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
+python3 tools/registry.py check                         REGISTRY_EXIT=0  (minitoml reader on 3.9.6)
+cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
+python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
+                                                                re-run from scratch. Pulled back over
+                                                                the committed out/, `git diff` is
+                                                                **one line per file, all twelve of them
+                                                                `wall_seconds`** -- so every numeric
+                                                                result field of every sample reproduced
+                                                                bit-for-bit on the merged tree, and the
+                                                                churn was reverted. 126 s wall.
+
+# elizabeth-hpc, build queue, job 7423: the downstream scratch tree again, now
+# against the merged tip (dev_field_efvm da60f9e, grass main 7b38507, field 8e65089)
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke);
+                                                                fitted orders 0.889 and 2.064, unchanged
+```
+
+**One timing datum worth keeping.** This mini-2 run was made while the fleet had
+~10 other agents working, and the `noref_n64` long pole took **124.5 s** against
+**80.7 s** on an idle mini-2. That is the same case, same binary, same host, a
+1.5x spread from load alone — a reminder that none of the wall times quoted in
+[`bench_amr_conservation/README.md`](bench_amr_conservation/README.md) is a
+clean hardware measurement, and that the `timeout_minutes = 30` CI estimate is
+still an estimate.
+
+`mini-1` remained unreachable for this pass too (`mac-run --status`:
+`mini-1 BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry is
+again **mini-2 only**.

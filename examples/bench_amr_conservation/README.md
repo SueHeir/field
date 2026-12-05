@@ -359,7 +359,8 @@ honesty:
   distinct face topologies than this does.
 - **Three hosts, but still only two architectures and one compiler.** The
   ladder is bit-identical on `aarch64-apple-darwin` (both minis, `rustc 1.100.1`,
-  Darwin 27.2.0) and `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`),
+  Darwin 27.2.0, and again on mini-2 after it updated to Darwin 27.2.1 — same
+  bits) and `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`),
   over all 924
   numeric fields — so the result is not an artefact of one machine, one
   architecture or one rustc. What is *not* covered: no other compiler backend
@@ -394,12 +395,18 @@ byte-identically.
 `bench.toml` declares it as a gate, so `tools/registry.py gates` discovers it
 and CI runs it with no edit to the workflow. That has **not** yet been observed
 on a GitHub runner: the `noref` leg at n = 64 is 574,600 cells x 700 steps
-single-threaded (81 s on mini-2, 121 s on mini-1, **645 s on a loaded
+single-threaded (81 s on an idle mini-2, 121 s on mini-1, **645 s on a loaded
 elizabeth-hpc with six cases running at once**). The whole ladder took 11 min
 there under that load, which is the only x86-64 wall-clock datum there is; a
 4-core GitHub runner is a different machine again, so `timeout_minutes = 30`
 remains an estimate with roughly 3x headroom over the one loaded-x86
 measurement, not a measurement on the runner itself.
+
+**Load matters more than the hardware spread suggests.** The same `noref_n64`
+case, same binary, same mini-2, took **124.5 s** when the fleet had ~10 other
+agents working, against the 81 s above — 1.5x from load alone. None of the wall
+times in this README is a clean hardware measurement, and none of them should be
+read as a comparison between hosts.
 
 Do **not** run two `mac-run` jobs from the same worktree against the same Mac
 concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)
