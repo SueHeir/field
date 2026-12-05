@@ -14,6 +14,13 @@
 //! stretching. Indices are ghost-offset: interior cell `(0,0,0)` is at flat index
 //! `idx(0,0,0) = (ng, ng, ng)` raw.
 //!
+//! The geometry is **partition-invariant**, stretched or not: a rank's ghost-band
+//! cell edges are sliced out of the same global edge array its owner slices, so a
+//! ghost's [`FvMesh::cell_volume`] and [`FvMesh::cell_centroid`] are bitwise equal
+//! to the owner's and nothing a solver derives from ghost geometry depends on the
+//! decomposition. Only the band outside the physical domain, which has no owner,
+//! is extrapolated — and then from the *global* end spacing.
+//!
 //! The halo plan is face-only by default and corner-complete on request
 //! ([`UniformMesh::try_from_config_decomposed_with`], or
 //! [`crate::UniformMeshPlugin::with_halo_topology`] through the plugin stack); it
@@ -74,7 +81,9 @@ pub struct UniformMesh {
     ng: usize,
     /// Uniform x spacing.
     dx: f64,
-    /// Per-raw-index spacings (length `*_total`), ghosts extrapolated.
+    /// Per-raw-index spacings (length `*_total`). Ghost entries are sliced from
+    /// the global edge array wherever the ghost has an owner, and extrapolated
+    /// from the global end spacing only outside the physical domain.
     dy_arr: Vec<f64>,
     dz_arr: Vec<f64>,
     /// Per-raw-index cell-center coords for y, z (length `*_total`).
@@ -203,25 +212,53 @@ impl UniformMesh {
         let y_edges_global = build_global_edges(cfg.ny, lo[1], hi[1], &cfg.y_edges);
         let z_edges_global = build_global_edges(cfg.nz, lo[2], hi[2], &cfg.z_edges);
 
+        // Per-raw-index spacings and cell centres for one stretchable axis, ghost
+        // band included.
+        //
+        // **Every edge comes out of the global edge array.** The local block
+        // `[offset, offset + local_n]` is a slice of it, and so is the ghost band
+        // either side as long as the ghost's global edge index is still inside
+        // `[0, n_global]` — which is exactly the case where the ghost cell has an
+        // owner on another rank. Doing it that way is what makes the mesh
+        // partition-invariant: a ghost's `cell_volume` / `cell_centroid` are then
+        // computed from the same two f64s, by the same expression, as its owner's,
+        // so they agree *bitwise*, and any quantity a solver derives from ghost
+        // geometry is independent of how the domain was cut.
+        //
+        // The previous version instead extrapolated the whole band off the local
+        // end spacing (`interior_edges[0] - k·d_left`). On a uniform axis that is
+        // the same number; on a stretched one it is not, and a ghost centroid came
+        // out wrong by up to 4.04e-02 on a 1.12-stretched 20-cell axis — ~0.8 of a
+        // nominal 0.05 cell, growing with `ng`.
+        //
+        // Only the band *outside* the physical domain has no global edge to slice.
+        // There, and only there, the edge is extrapolated linearly from the global
+        // end spacing. That is still a global quantity, so two ranks that can both
+        // see such a cell agree on it; and since only the rank holding the
+        // boundary has such ghosts, this reproduces the old numbers bit for bit.
         let build_local_arrays =
             |global_edges: &[f64], local_n: usize, offset: usize, ng: usize| -> (Vec<f64>, Vec<f64>) {
-                let interior_edges = &global_edges[offset..offset + local_n + 1];
-                let mut full_edges: Vec<f64> = Vec::with_capacity(local_n + 2 * ng + 1);
-                let d_left = interior_edges[1] - interior_edges[0];
-                for k in 0..ng {
-                    full_edges.push(interior_edges[0] - ((ng - k) as f64) * d_left);
-                }
-                full_edges.extend_from_slice(interior_edges);
-                let d_right = interior_edges[local_n] - interior_edges[local_n - 1];
-                for k in 1..=ng {
-                    full_edges.push(interior_edges[local_n] + (k as f64) * d_right);
-                }
+                let n_global = global_edges.len() - 1;
+                let d_first = global_edges[1] - global_edges[0];
+                let d_last = global_edges[n_global] - global_edges[n_global - 1];
+                let edge_at = |g: i64| -> f64 {
+                    if g < 0 {
+                        global_edges[0] + (g as f64) * d_first
+                    } else if g > n_global as i64 {
+                        global_edges[n_global] + ((g - n_global as i64) as f64) * d_last
+                    } else {
+                        global_edges[g as usize]
+                    }
+                };
                 let n_total = local_n + 2 * ng;
+                let g_lo = offset as i64 - ng as i64;
                 let mut d_arr = Vec::with_capacity(n_total);
                 let mut c_arr = Vec::with_capacity(n_total);
                 for j in 0..n_total {
-                    d_arr.push(full_edges[j + 1] - full_edges[j]);
-                    c_arr.push(0.5 * (full_edges[j] + full_edges[j + 1]));
+                    let e_lo = edge_at(g_lo + j as i64);
+                    let e_hi = edge_at(g_lo + j as i64 + 1);
+                    d_arr.push(e_hi - e_lo);
+                    c_arr.push(0.5 * (e_lo + e_hi));
                 }
                 (d_arr, c_arr)
             };
@@ -1204,5 +1241,393 @@ mod tests {
     fn the_infallible_entry_point_panics_rather_than_corrupting() {
         let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
         let _ = UniformMesh::from_config_decomposed(&c, [1, 1, 4], [0, 0, 1]);
+    }
+
+    // ── stretched-mesh ghost geometry ──
+
+    /// Geometrically stretched cell edges over `[lo, hi]` with ratio `q`, the far
+    /// edge pinned exactly so the domain length carries no drift. The same
+    /// construction `examples/bench_halo_partition` uses for its stretched cases.
+    fn stretched_edges(n: usize, lo: f64, hi: f64, q: f64) -> Vec<f64> {
+        let mut w = Vec::with_capacity(n);
+        let (mut s, mut tot) = (1.0f64, 0.0f64);
+        for _ in 0..n {
+            w.push(s);
+            tot += s;
+            s *= q;
+        }
+        let mut e = Vec::with_capacity(n + 1);
+        let mut x = lo;
+        e.push(x);
+        for wi in &w {
+            x += (hi - lo) * wi / tot;
+            e.push(x);
+        }
+        let last = e.len() - 1;
+        e[last] = hi;
+        e
+    }
+
+    /// Which process-grid position along one axis owns global cell `g` — the
+    /// inverse of the pencil split in `try_from_config_decomposed_with`.
+    fn owner_pos_on_axis(global_n: usize, nproc: usize, g: usize) -> i32 {
+        let base = global_n / nproc;
+        let remainder = global_n % nproc;
+        let split = remainder * (base + 1);
+        if g < split {
+            (g / (base + 1)) as i32
+        } else {
+            (remainder + (g - split) / base) as i32
+        }
+    }
+
+    #[test]
+    fn a_stretched_ghost_centroid_is_bitwise_what_its_owner_computes() {
+        // The partition-invariance contract on a *stretched* grid. y is 20 cells
+        // over [0,1] stretched by 1.12 (nominal cell 0.05) and z is 8 cells
+        // stretched by 0.88, so both stretchable axes are exercised, in both
+        // directions. Every ghost cell that lies inside the global domain has an
+        // owner on some rank; its own `cell_centroid` and `cell_volume` must be
+        // bitwise what that owner computes, because the two must be slices of the
+        // same global edge array and not an extrapolation off a local spacing.
+        //
+        // Before the edges were sliced, this failed by up to 4.04e-02 in y — about
+        // 0.8 of a nominal cell, and growing with `ng`.
+        const NX: usize = 8;
+        const NY: usize = 20;
+        const NZ: usize = 8;
+        let c = UniformMeshConfig {
+            nx: NX,
+            ny: NY,
+            nz: NZ,
+            ng: 2,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.0; 3],
+            y_edges: Some(stretched_edges(NY, 0.0, 1.0, 1.12)),
+            z_edges: Some(stretched_edges(NZ, 0.0, 1.0, 0.88)),
+        };
+        let global_n = [NX, NY, NZ];
+
+        // Decompositions that put a cut inside the stretched axes, including ones
+        // with a remainder so ranks get different extents.
+        for &decomp in &[[1i32, 4, 1], [1, 5, 2], [2, 2, 4], [1, 3, 3]] {
+            let nranks = (decomp[0] * decomp[1] * decomp[2]) as usize;
+            let meshes: Vec<UniformMesh> = (0..nranks)
+                .map(|r| {
+                    UniformMesh::try_from_config_decomposed_with(
+                        &c,
+                        decomp,
+                        rank_position(r as i32, decomp),
+                        HaloTopology::Full26,
+                    )
+                    .expect("every rank in these grids can carry the plan")
+                })
+                .collect();
+            let rank_of = |p: [i32; 3]| -> usize {
+                (p[0] * (decomp[1] * decomp[2]) + p[1] * decomp[2] + p[2]) as usize
+            };
+
+            let mut checked = 0usize;
+            let mut ghosts = 0usize;
+            let mut max_dev = 0.0f64;
+            for m in &meshes {
+                for ir in 0..m.ni_total {
+                    for jr in 0..m.nj_total {
+                        for kr in 0..m.nk_total {
+                            let raw = [ir, jr, kr];
+                            let mut g = [0isize; 3];
+                            let mut inside = true;
+                            for a in 0..3 {
+                                g[a] = m.offset[a] as isize + raw[a] as isize - m.ng as isize;
+                                if g[a] < 0 || g[a] >= global_n[a] as isize {
+                                    inside = false;
+                                }
+                            }
+                            // A cell outside the global domain has no owner to
+                            // agree with: that band is extrapolated by design.
+                            if !inside {
+                                continue;
+                            }
+                            let gi = [g[0] as usize, g[1] as usize, g[2] as usize];
+                            let opos = [
+                                owner_pos_on_axis(NX, decomp[0] as usize, gi[0]),
+                                owner_pos_on_axis(NY, decomp[1] as usize, gi[1]),
+                                owner_pos_on_axis(NZ, decomp[2] as usize, gi[2]),
+                            ];
+                            let owner = &meshes[rank_of(opos)];
+                            let oc = owner.raw_idx(
+                                gi[0] - owner.offset[0] + owner.ng,
+                                gi[1] - owner.offset[1] + owner.ng,
+                                gi[2] - owner.offset[2] + owner.ng,
+                            );
+                            assert!(
+                                owner.is_local_cell(oc),
+                                "owner lookup for global {gi:?} did not land on an interior cell"
+                            );
+                            let c_here = m.cell_centroid(m.raw_idx(ir, jr, kr));
+                            let c_owner = owner.cell_centroid(oc);
+                            for a in 0..3 {
+                                max_dev = max_dev.max((c_here[a] - c_owner[a]).abs());
+                            }
+                            checked += 1;
+                            if !m.is_local_cell(m.raw_idx(ir, jr, kr)) {
+                                ghosts += 1;
+                                assert_eq!(
+                                    c_here, c_owner,
+                                    "decomp {decomp:?}: ghost centroid for global cell {gi:?} \
+                                     is not bitwise its owner's (max deviation so far {max_dev:e})"
+                                );
+                                assert_eq!(
+                                    m.cell_volume(m.raw_idx(ir, jr, kr)),
+                                    owner.cell_volume(oc),
+                                    "decomp {decomp:?}: ghost volume for global cell {gi:?} \
+                                     is not bitwise its owner's"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+            assert_eq!(
+                max_dev, 0.0,
+                "decomp {decomp:?}: stretched geometry is not partition-invariant \
+                 (max centroid deviation {max_dev:e} over {checked} cells)"
+            );
+            assert!(
+                ghosts > 0,
+                "decomp {decomp:?} produced no owned ghosts, so it checks nothing"
+            );
+        }
+    }
+
+    #[test]
+    fn the_out_of_domain_ghost_band_extrapolates_from_the_global_end_spacing() {
+        // The one band that cannot be sliced. It must still be (a) monotone and
+        // (b) built from the *global* first/last spacing, so the rank holding the
+        // physical boundary is the only one that ever extrapolates and the numbers
+        // it gets do not depend on how wide its own slab happens to be.
+        const NY: usize = 20;
+        let edges = stretched_edges(NY, 0.0, 1.0, 1.12);
+        let c = UniformMeshConfig {
+            nx: 8,
+            ny: NY,
+            nz: 4,
+            ng: 3,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.0; 3],
+            y_edges: Some(edges.clone()),
+            z_edges: None,
+        };
+        let d_first = edges[1] - edges[0];
+        let d_last = edges[NY] - edges[NY - 1];
+        for &decomp in &[[1i32, 1, 1], [1, 4, 1], [1, 5, 1]] {
+            let lo_rank =
+                UniformMesh::try_from_config_decomposed(&c, decomp, [0, 0, 0]).unwrap();
+            let hi_rank =
+                UniformMesh::try_from_config_decomposed(&c, decomp, [0, decomp[1] - 1, 0])
+                    .unwrap();
+            for k in 0..c.ng {
+                // Low side: global edge index -(ng-k) .. -(ng-k)+1.
+                let g = -((c.ng - k) as f64);
+                let want = 0.5 * ((edges[0] + g * d_first) + (edges[0] + (g + 1.0) * d_first));
+                let got = lo_rank.cell_centroid(lo_rank.raw_idx(lo_rank.ng, k, lo_rank.ng))[1];
+                assert_eq!(got, want, "low ghost {k} under decomp {decomp:?}");
+                // High side.
+                let g = (k + 1) as f64;
+                let want =
+                    0.5 * ((edges[NY] + (g - 1.0) * d_last) + (edges[NY] + g * d_last));
+                let jr = hi_rank.nj_total - c.ng + k;
+                let got = hi_rank.cell_centroid(hi_rank.raw_idx(hi_rank.ng, jr, hi_rank.ng))[1];
+                assert_eq!(got, want, "high ghost {k} under decomp {decomp:?}");
+            }
+            // Monotone through the whole band, ghosts included.
+            for m in [&lo_rank, &hi_rank] {
+                for jr in 1..m.nj_total {
+                    assert!(
+                        m.y_arr[jr] > m.y_arr[jr - 1],
+                        "y centres must increase monotonically through the ghost band"
+                    );
+                    assert!(m.dy_arr[jr] > 0.0, "every spacing must be positive");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_uniform_ghost_band_is_exact_and_a_serial_mesh_is_bit_for_bit_unchanged() {
+        // What slicing costs on the *uniform* grids every existing result uses.
+        //
+        // Two claims, both bitwise:
+        //  1. A serial mesh is untouched. With one rank the local block is the
+        //     whole global array, so the old local end spacing *is* the global one
+        //     and the extrapolation outside the domain is the same arithmetic.
+        //  2. On a decomposed uniform grid the sliced band is exactly the global
+        //     edge array, where the old rule was off by ~1 ulp of the domain
+        //     (`examples/bench_halo_partition` recorded 2.220e-16) because
+        //     `e[o] - k·(e[o+1] - e[o])` is not bitwise `e[o-k]` when the spacing
+        //     is not a binary fraction. So the uniform band gets *more* exact, not
+        //     different-but-equally-good.
+        let c = UniformMeshConfig { nx: 12, ny: 12, nz: 12, ng: 2, ..cfg() };
+        let n = 12usize;
+        // Exactly how `build_global_edges` generates a uniform axis.
+        let global: Vec<f64> = (0..=n)
+            .map(|i| c.bounds_lo[1] + (i as f64) * (c.bounds_hi[1] - c.bounds_lo[1]) / n as f64)
+            .collect();
+        let d_first = global[1] - global[0];
+        let d_last = global[n] - global[n - 1];
+
+        let serial = UniformMesh::from_config(&c);
+        for jr in 0..serial.nj_total {
+            let g = jr as i64 - serial.ng as i64;
+            let edge = |g: i64| -> f64 {
+                if g < 0 {
+                    global[0] + (g as f64) * d_first
+                } else if g > n as i64 {
+                    global[n] + ((g - n as i64) as f64) * d_last
+                } else {
+                    global[g as usize]
+                }
+            };
+            // The old rule, with one rank, reduces to exactly this.
+            assert_eq!(
+                serial.cell_centroid(serial.raw_idx(serial.ng, jr, serial.ng))[1],
+                0.5 * (edge(g) + edge(g + 1)),
+                "a serial mesh must be bit-for-bit unchanged at raw j = {jr}"
+            );
+        }
+
+        let mut old_dev = 0.0f64;
+        let mut new_dev = 0.0f64;
+        for &decomp in &[[1i32, 3, 1], [1, 4, 1], [1, 5, 1]] {
+            for p in 0..decomp[1] {
+                let m = UniformMesh::try_from_config_decomposed(&c, decomp, [0, p, 0]).unwrap();
+                let (o, local_n, ng) = (m.offset[1], m.nj, m.ng);
+                let d_left = global[o + 1] - global[o];
+                let d_right = global[o + local_n] - global[o + local_n - 1];
+                let old_edge = |j: usize| -> f64 {
+                    if j < ng {
+                        global[o] - ((ng - j) as f64) * d_left
+                    } else if j <= ng + local_n {
+                        global[o + (j - ng)]
+                    } else {
+                        global[o + local_n] + ((j - ng - local_n) as f64) * d_right
+                    }
+                };
+                for jr in 0..m.nj_total {
+                    let g = o as isize + jr as isize - ng as isize;
+                    if g < 0 || g >= n as isize {
+                        continue; // no owner, extrapolated by design
+                    }
+                    let want = 0.5 * (global[g as usize] + global[g as usize + 1]);
+                    new_dev = new_dev
+                        .max((m.cell_centroid(m.raw_idx(ng, jr, ng))[1] - want).abs());
+                    old_dev =
+                        old_dev.max((0.5 * (old_edge(jr) + old_edge(jr + 1)) - want).abs());
+                }
+            }
+        }
+        assert_eq!(
+            new_dev, 0.0,
+            "a sliced uniform band must reproduce the global edges exactly"
+        );
+        assert!(
+            old_dev > 0.0 && old_dev < 1.0e-15,
+            "the old uniform band was expected to be last-bit wrong, not exact and \
+             not materially wrong; got {old_dev:e}"
+        );
+    }
+
+    #[test]
+    fn the_extrapolated_ghost_band_is_what_slicing_replaced() {
+        // The recorded defect, measured in place so the before/after numbers stay
+        // reproducible without an MPI run. Grid, bounds and stretch are
+        // `examples/bench_halo_partition`'s stretched case — 26x15x9 over
+        // [1.3, 0.75, 0.45] with y on geometric edges of ratio 1.12, so the
+        // nominal y cell is 0.75/15 = 0.05 — at ng = 3, the widest band that
+        // bench's rank ladder can carry.
+        //
+        // OLD rule (extrapolate off the *local* end spacing, what this file did):
+        //     e_ghost[j] = e_int[0] - (ng - j)·(e_int[1] - e_int[0])     j < ng
+        //     e_ghost[j] = e_int[m] + (j - ng - m)·(e_int[m] - e_int[m-1])  j > ng+m
+        // NEW rule (slice the global edge array, what it does now).
+        //
+        // The old rule's deviation is reported in the assert message; the new
+        // rule's must be exactly zero.
+        const NY: usize = 15;
+        let edges = stretched_edges(NY, 0.0, 0.75, 1.12);
+        let c = UniformMeshConfig {
+            nx: 26,
+            ny: NY,
+            nz: 9,
+            ng: 3,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.3, 0.75, 0.45],
+            y_edges: Some(edges.clone()),
+            z_edges: None,
+        };
+        let ng = c.ng;
+
+        let mut old_dev = 0.0f64;
+        let mut new_dev = 0.0f64;
+        // The y-splitting shapes of the bench ladder: auto 2/3/4/6/8 all split y,
+        // plus its forced y-pencil, yz and cube entries.
+        for &decomp in &[
+            [1i32, 2, 1],
+            [1, 3, 1],
+            [1, 4, 1],
+            [1, 3, 2],
+            [2, 2, 2],
+            [1, 5, 1],
+        ] {
+            for p in 0..decomp[1] {
+                let m = UniformMesh::try_from_config_decomposed(&c, decomp, [0, p, 0]).unwrap();
+                let (o, local_n) = (m.offset[1], m.nj);
+                // Reconstruct the old rule's full edge array for this rank.
+                let n_edge = local_n + 2 * ng + 1;
+                let d_left = edges[o + 1] - edges[o];
+                let d_right = edges[o + local_n] - edges[o + local_n - 1];
+                let old_edge = |j: usize| -> f64 {
+                    if j < ng {
+                        edges[o] - ((ng - j) as f64) * d_left
+                    } else if j <= ng + local_n {
+                        edges[o + (j - ng)]
+                    } else {
+                        edges[o + local_n] + ((j - ng - local_n) as f64) * d_right
+                    }
+                };
+                for j in 0..n_edge - 1 {
+                    // Only cells that lie inside the global domain have an owner
+                    // to be wrong about, and only ghosts are at issue.
+                    if (ng..ng + local_n).contains(&j) {
+                        continue;
+                    }
+                    let g = o as isize + j as isize - ng as isize;
+                    if g < 0 || g >= NY as isize {
+                        continue;
+                    }
+                    let g = g as usize;
+                    let want = 0.5 * (edges[g] + edges[g + 1]);
+                    old_dev = old_dev.max((0.5 * (old_edge(j) + old_edge(j + 1)) - want).abs());
+                    let got = m.cell_centroid(m.raw_idx(m.ng, j, m.ng))[1];
+                    new_dev = new_dev.max((got - want).abs());
+                }
+            }
+        }
+        println!(
+            "GHOST_GEOM extrapolated_max_dev={old_dev:e} sliced_max_dev={new_dev:e} \
+             (nominal y cell 0.05, so {:.2} of a cell)",
+            old_dev / 0.05
+        );
+        assert!(
+            old_dev > 1.0e-2,
+            "the old extrapolation rule should be visibly wrong here; got {old_dev:e}"
+        );
+        assert_eq!(
+            new_dev, 0.0,
+            "sliced ghost edges must reproduce the global array exactly \
+             (old rule's max deviation on this grid: {old_dev:e}, \
+              i.e. {:.2} of the nominal 0.05 y cell)",
+            old_dev / 0.05
+        );
     }
 }

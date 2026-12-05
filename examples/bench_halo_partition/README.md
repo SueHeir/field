@@ -588,7 +588,19 @@ A refusal is a local property of a rank's own extent, which is exactly why
 panicking in place — and why the bench takes the decision to abandon a case from
 a reduction over the whole communicator.
 
-### Recorded limitation (unchanged) — ghost-band geometry is rank-dependent
+### Recorded limitation — ghost-band geometry is rank-dependent (FIXED 2026-12-05)
+
+> **Superseded.** `UniformMesh` now slices the ghost band's cell edges out of the
+> global edge array, so a ghost cell's geometry is *bitwise* its owner's and the
+> deviations tabulated below are both `0.0`. Branch
+> `auto/cfd-field-stretched-ghost-and-restriction-retry`; gated by
+> `a_stretched_ghost_centroid_is_bitwise_what_its_owner_computes` in
+> `crates/field_core/src/uniform.rs` and re-confirmed by this bench's own binary
+> (`ghost_geom_max_dev = 0.000000e0` in all 30 stretched `halo` cases at 2/4/8
+> ranks). **The numbers in this section, and in `plots/halo_partition.svg`, are
+> pre-fix:** `sweep.py` was not re-run, because re-running it belongs to whoever
+> owns this benchmark. See `examples/VERIFICATION.md`.
+
 
 A ghost cell's own `FvMesh::cell_centroid` differs from what its owner computes
 for the same global cell by:
@@ -615,7 +627,18 @@ diagonal ghosts it now fills carry correct *values* and the same wrong
 `dev_field_efvm`'s current cases are uniform, so this is latent rather than
 active.
 
-### Recorded defect (unchanged) — `MeshHierarchy::restrict` is not volume-weighted
+### Recorded defect — `MeshHierarchy::restrict` is not volume-weighted (FIXED 2026-12-05)
+
+> **Superseded.** `MeshHierarchy::restrict` now divides by the summed child
+> volume rather than the child count, so on the `hierarchy_stretch_1.12` row
+> below `restrict_integral_rel` is `6.025517e-16` (was `2.09e-04`) and
+> `adjoint_rel` is `7.556895e-16` (was `4.36e-04`). Branch
+> `auto/cfd-field-stretched-ghost-and-restriction-retry`; gated by
+> `restriction_conserves_the_cell_integral_and_is_the_adjoint_of_prolongation` in
+> `crates/field_core/src/hierarchy.rs` and re-confirmed by this bench's `amr`
+> mode. **The table below, and the plot, are pre-fix** for the same reason as
+> above.
+
 
 | case | `restrict_integral_rel` | `prolong_integral_rel` | `rpx_max_abs` | `adjoint_rel` |
 |---|---:|---:|---:|---:|
