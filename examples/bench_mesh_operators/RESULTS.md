@@ -576,20 +576,23 @@ re-baselined; no band, no pin and no committed number was touched.**
 ### The reproduction, old against new
 
 The record this branch has to reproduce is the one committed on `main` at
-**`caf0e40`** (`fleet: cfd-plugin-field-verify-volume-integrals`), which is the
-base this branch is rebased onto: `results/operators.json` and
+**`80dbaaf`** (`fleet: cfd-field-x-axis-grading-retry`), which is the base this
+branch is rebased onto: `results/operators.json` and
 `plots/mesh_operators.svg` exactly as they sit there, 18 of 18 cases, nothing
 withheld. Those artefacts were recorded on **`elizabeth-hpc`**
 (x86_64-unknown-linux-gnu, rustc 1.96.1), so the comparison runs there too — one
 host for the cases *and* the fit, which is the tightest form this bench's
 reproducibility claim can take.
 
-Two full 18-case ladders through `sweep.py --local`, the second from a pristine
-`git archive` directory copy so that it cannot inherit a stale artefact:
+Two full 18-case ladders through `sweep.py --local`, the first from a pristine
+`git archive` directory copy so that it cannot inherit a stale artefact. (The
+same pair was run against `caf0e40`, the previous base, with the same three
+hashes; `main` moved twice under this branch and the comparison was redone each
+time rather than carried over.)
 
 | run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
 |---|---|---|---|
-| **old** — the committed record | `origin/main` at `caf0e40`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old** — the committed record | `origin/main` at `80dbaaf`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **old, re-measured** | pristine `git archive` copy of that commit | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **new** — the promotion | this worktree, in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 
@@ -630,88 +633,79 @@ path, and the committed record's own `dispatch` block says which one that is:
 line"}`. Had the arms differed there, the JSON would not have matched, because
 that block is *in* the hashed file.
 
-### The rest of the gates, on this base
+### The rest of the gates, at the commit under review
 
-```
-cargo test --workspace                       (mini-1, aarch64-apple-darwin, rustc 1.100.1, via mac-run)
-  -> MAC1_WS_DEBUG_EXIT=0; 29 suites, 180 passed, 0 failed, 10 ignored
-     tests/operators_closed_form.rs: 19 tests, 19 passed
-cargo test --release --workspace             (mini-1, aarch64-apple-darwin, via mac-run)
-  -> MAC1_WS_RELEASE_EXIT=0; 29 suites, 180 passed, 0 failed, 10 ignored
-P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
-                                             (elizabeth-hpc, x86_64, rustc 1.96.1)
-  -> LOCAL_WS_TEST_EXIT=0; 29 suites, 180 passed, 0 failed, 10 ignored
-cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
-                                             (elizabeth-hpc, x86_64, rustc 1.96.1)
-  -> CLIPPY_EXIT=0
-python3 tools/registry.py check              (elizabeth-hpc)
-  -> REGISTRY_EXIT=0; 13 example directories, 13 fragments, 12 gates, INDEX.md fresh
-```
-
-`--workspace` includes `field_p4est` and `examples/p4est_crossrank_halo`, which
-are outside the default members because they link p4est; both Macs have p4est and
-so does this box, at `~/.local/p4est-validation`. All three arms agree on the
-same 29/180/0/10, which is the useful part: the suite count is identical on
-`aarch64-apple-darwin` and on `x86_64-unknown-linux-gnu`, debug and release.
-Without `P4EST_PREFIX` the local run exits **101** at `field_p4est`'s build
-script, by that crate's design, and that is an environment statement rather than
-a test result.
-
-**Two reds that are not this branch's, both verified against `origin/main`.**
-
-1. `cargo clippy --all-targets -- -D warnings` on a Mac exits **101** on a single
-   lint, `clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191`
-   (`CellVector::fill`) — a line this branch does not touch, last modified by
-   `3dac777` on `main`. The lint is new in clippy 1.100, which is what the Macs
-   run; the 1.96.1 on `elizabeth-hpc` that the gates are specified against does
-   not have it. Carried as a FOLLOWUP rather than fixed here, so that this
-   branch's diff stays the promotion and nothing else.
-2. `cargo fmt -p field_core -p bench_mesh_operators -- --check` exits **1** on
-   both trees: **116** complaint sites on `origin/main`, 64 of them in
-   `crates/field_core/src/uniform.rs`. The fix is not this branch's to make. What
-   *was* this branch's: 12 further sites in the new
-   `crates/field_core/tests/operators_closed_form.rs`, and those are formatted,
-   so the two complaint sets are now identical file-for-file and site-for-site.
-   `crates/field_core/src/operators.rs` was already rustfmt-clean, and the lines
-   added to `verify.rs` and `lib.rs` add no site to either file's pre-existing
-   count.
-
-### Re-verified at the branch tip
-
-The block above was measured before the last two commits on this branch, which
-format the new test file, replace one inherited figure with a measured one, and
-write this section. Re-run afterwards, so that every number here belongs to the
-commit actually under review:
+Everything below was measured at the branch tip, on the base named above, after
+every edit in this branch — there is no earlier pass being carried forward, and
+`main` moved twice under this branch, so each move was re-measured rather than
+assumed.
 
 ```
 cargo test --workspace && cargo test --release --workspace
-                                      (mini-1, aarch64-apple-darwin, via mac-run)
-  -> TIP_MAC_EXIT=0; 58 suites, 360 passed, 0 failed, 20 ignored
-     (the two runs concatenated: 29 suites / 180 passed each, debug and release)
+                                 (mini-2, aarch64-apple-darwin, via mac-run)
+  -> V4_MAC_EXIT=0; 60 suites, 386 passed, 0 failed, 20 ignored
+     (the two runs concatenated: 30 suites / 193 passed each, debug and release,
+      the same counts the x86_64 arm below reports)
+     tests/operators_closed_form.rs: 19 tests, 19 passed, in both
+P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
+                                 (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
+  -> V4_LOCAL_WS_EXIT=0; 30 suites, 193 passed, 0 failed, 10 ignored
+     tests/operators_closed_form.rs: 19 tests, 19 passed
 python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64)
-  -> TIP_SWEEP_EXIT=0; CHECKS PASSED WITH 8 PINNED BAND MISSES
+  -> V4_SWEEP_EXIT=0; CHECKS PASSED WITH 8 PINNED BAND MISSES
      (22/30 pre-registered bands met)
      results/operators.json    -> dcc3d6a8…329ac   (the committed value)
      plots/mesh_operators.svg  -> 130c2e56…cdb6   (the committed value)
      git status --porcelain (whole worktree, after the in-place overwrite) -> empty
-P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace  (elizabeth-hpc)
-  -> TIP_LOCAL_WS_EXIT=0; 29 suites, 180 passed, 0 failed, 10 ignored
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
-  -> CLIPPY_TIP_EXIT=0
+  -> V4_CLIPPY_EXIT=0
 cargo fmt -p field_core -p bench_mesh_operators -- --check
-  -> exit 1, 116 sites — identical file-for-file *and* count-for-count to
-     `origin/main`'s 116; only line numbers shift. This branch adds none.
+  -> exit 1, 139 sites — identical file-for-file *and* count-for-count to
+     `origin/main`'s 139; only line numbers shift. This branch adds none.
 cargo doc -p field_core --no-deps
   -> exit 0, 4 rustdoc warnings, all four pre-existing on `origin/main`
      (hierarchy.rs:60, invariance.rs:82, verify.rs:722, field_data.rs:317).
      The new `operators.rs` and the added `verify.rs` docs raise none.
 python3 tools/registry.py check
-  -> REGISTRY_TIP_EXIT=0; 13 example directories, 13 fragments, 12 gates
+  -> V4_REGISTRY_EXIT=0; 14 example directories, 14 fragments, 13 gates, INDEX.md fresh
 ```
 
 All `mac-run` exit codes were read directly from `$?` with no pipe in between.
-**No digit moved at the tip either**, so the old-against-new comparison above
-stands as written at the commit being reviewed.
+
+`--workspace` includes `field_p4est` and `examples/p4est_crossrank_halo`, which
+are outside the default members because they link p4est; both Macs have p4est and
+so does this box, at `~/.local/p4est-validation`. Without `P4EST_PREFIX` the
+local run exits **101** in `field_p4est`'s build script, by that crate's design,
+which is an environment statement rather than a test result.
+
+**One red of this branch's, two that are not.**
+
+- **This branch's, and fixed:** the new `tests/operators_closed_form.rs` added 12
+  `cargo fmt --check` sites to a file set that is already repo-red. Formatted, so
+  the complaint sets above are identical. `crates/field_core/src/operators.rs`
+  was rustfmt-clean from the start, and the lines added to `verify.rs` and
+  `lib.rs` add no site to either file's pre-existing count.
+- **Not this branch's, and fixed anyway because it blocked the proof
+  obligation:** `origin/main` at `80dbaaf` does not compile `cargo test
+  --workspace` at all. `cfd-field-x-axis-grading-retry` added a required
+  `x_edges` field to `UniformMeshConfig` and missed four call sites — two in
+  `#[cfg(test)]` modules in `field_core` (`hierarchy.rs:844`, `verify.rs:1117`)
+  that a plain `cargo build` never compiles, and two in example binaries outside
+  the default members (`bench_amr_conservation/main.rs:797`,
+  `bench_ghost_band_bc_order/src/main.rs:175`), the second of them the bench the
+  immediately preceding goal had just added. Measured in a pristine `git archive`
+  of `origin/main`: `cargo check --tests -p field_core` → **`CHECK_EXIT=101`**, so
+  it is not an artefact of this branch. `x_edges: None` restores exactly the prior
+  behaviour at all four, in **one separable commit**. It is also why the local
+  suite count is 30/193 here against 29/180 earlier in this branch's history: the
+  new bench's own tests could not be compiled before.
+- **Not this branch's, and left alone:** `cargo clippy --all-targets -- -D
+  warnings` on a Mac exits **101** on `clippy::manual_slice_fill` at
+  `crates/field_core/src/operator.rs:191` (`CellVector::fill`), a line this
+  branch does not touch, last modified by `3dac777`. The lint is new in clippy
+  1.100, which is what the Macs run; the 1.96.1 on `elizabeth-hpc` that the gates
+  are specified against does not have it. Carried as a FOLLOWUP.
+
 
 ### What the closed-form unit tests add that the ladder cannot
 

@@ -5296,14 +5296,14 @@ in `bench_mesh_operators`. An `assert_eq!` against a closed form does.
 
 `examples/bench_mesh_operators` is switched to the crate and its local copies are
 deleted, so its 18-case ladder is the consumer under test. The record it has to
-reproduce is the one committed on `main` at `caf0e40`. Both arms ran
+reproduce is the one committed on `main` at `80dbaaf`. Both arms ran
 `sweep.py --local` on **`elizabeth-hpc`** (x86_64-unknown-linux-gnu, rustc
 1.96.1), the host those artefacts were recorded on — one host for the cases *and*
 the fit, which is the tightest form that bench's reproducibility claim can take.
 
 | run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
 |---|---|---|---|
-| **old** — the committed record | `origin/main` at `caf0e40` | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old** — the committed record | `origin/main` at `80dbaaf` | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **old, re-measured** | pristine `git archive` copy of that commit | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **new** — the promotion | this branch, regenerated in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 
@@ -5340,20 +5340,37 @@ about the refactor rather than about the environment.
 #### What was run, with exit codes read directly (no pipes)
 
 ```
-cargo test --workspace                 (mini-1, aarch64-apple-darwin, rustc 1.100.1, mac-run)
-  -> 0; 29 suites, 180 passed, 0 failed, 10 ignored
-cargo test --release --workspace       (mini-1, aarch64-apple-darwin, mac-run)
-  -> 0; 29 suites, 180 passed, 0 failed, 10 ignored
+cargo test --workspace && cargo test --release --workspace
+                                       (mini-2, aarch64-apple-darwin, mac-run)
+  -> 0; 60 suites, 386 passed, 0 failed, 20 ignored — the two runs concatenated,
+       30 suites / 193 passed each, debug and release
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                        (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
-  -> 0; 29 suites, 180 passed, 0 failed, 10 ignored
-  tests/operators_closed_form.rs: 19 tests, 19 passed, in every one of the three
+  -> 0; 30 suites, 193 passed, 0 failed, 10 ignored
+  tests/operators_closed_form.rs: 19 tests, 19 passed, in every arm
 python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64)
-  -> 0; 22/30 bands met, both artefacts byte-identical to the committed record
+  -> 0; 22/30 bands met, both artefacts byte-identical to the committed record,
+       and `git status --porcelain` empty over the whole worktree afterwards
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
                                        (elizabeth-hpc, x86_64)  -> 0
-python3 tools/registry.py check        -> 0; 13 directories, 13 fragments, 12 gates
+cargo fmt -p field_core -p bench_mesh_operators -- --check
+  -> 1; 139 sites, identical file-for-file and count-for-count to origin/main's
+python3 tools/registry.py check        -> 0; 14 directories, 14 fragments, 13 gates
 ```
+
+**One thing had to be fixed to produce that first line at all, and it is not this
+change's.** `origin/main` at `80dbaaf` does not compile `cargo test --workspace`:
+`cfd-field-x-axis-grading-retry` added a required `x_edges` field to
+`UniformMeshConfig` and missed four call sites — `hierarchy.rs:844` and
+`verify.rs:1117` inside `#[cfg(test)]` modules that a plain `cargo build` never
+compiles, and `bench_amr_conservation/main.rs:797` and
+`bench_ghost_band_bc_order/src/main.rs:175` in example binaries outside the
+default members. Measured in a pristine `git archive` of `origin/main`
+(`cargo check --tests -p field_core` → `CHECK_EXIT=101`), so it is not an
+artefact of this branch. `x_edges: None` restores the prior behaviour at all
+four and is a separable commit. It is also why the local suite count reads
+30/193 rather than the 29/180 recorded in the entry above this one: the newest
+bench's tests could not be compiled until then.
 
 #### Honest weaknesses
 
@@ -5361,7 +5378,7 @@ python3 tools/registry.py check        -> 0; 13 directories, 13 fragments, 12 ga
   `elizabeth-hpc`/x86_64, deliberately, because a byte-identical claim about
   summation order is only meaningful on one host and toolchain. The `--workspace`
   test arms cover `aarch64-apple-darwin` as well, and agree on the same
-  29/180/0/10, but the *ladder* has no aarch64 arm in this pass.
+  30/193/0/10, but the *ladder* has no aarch64 arm in this pass.
 - **No MPI arm.** The operators return one entry per cell in the ghost-inclusive
   layout and the ghost entries are documented as meaningless; nothing here runs
   them under a halo exchange. `bench_mesh_operators` is single-process by
