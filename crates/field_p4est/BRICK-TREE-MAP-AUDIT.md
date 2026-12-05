@@ -30,6 +30,11 @@ Verdicts:
 | **CORRECT** | the site takes `which_tree` from p4est itself (callback argument, `tree_offsets`, local-tree iteration) and never infers one — unchanged |
 | **N/A** | the site has no tree-index or point-containment decision in it at all |
 
+Tally over the 50 rows below: **22 FIXED, 20 CORRECT, 8 N/A.** Three rows (27,
+28, 45) group several lifecycle or accessor functions that share one trivially
+N/A verdict, so the raw function count is higher than 50; nothing that makes a
+spatial decision is grouped with anything else.
+
 ## `csrc/shim.c` — the C shim
 
 | # | site | line | what it does with "which tree" | verdict |
