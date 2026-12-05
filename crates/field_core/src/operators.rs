@@ -49,21 +49,33 @@
 //! `RESULTS.md` before trusting either operator on an adaptive mesh.** Measured
 //! there, on a `field_amr::ForestMesh` with 2:1 refinement:
 //!
-//! | arm | observed order |
+//! | arm | observed order, `L∞` |
 //! |---|---|
-//! | both operators, away from a refinement jump | `+1.97` … `+2.03` |
-//! | [`face_divergence`] at a 2:1 jump, `L∞` | **`−0.01`** — does not converge |
-//! | [`two_point_laplacian`] at a 2:1 jump, `L∞` | **`−0.94`** — *diverges* |
+//! | both operators, away from a refinement jump | `+1.97` … `+1.98` |
+//! | [`face_divergence`] at a 2:1 jump | **`+0.88`** — consistent, one order down |
+//! | [`two_point_laplacian`] at a 2:1 jump | **`−0.94`** — *diverges* |
 //!
-//! Neither is a defect in this module: the divergence arm inherits a face
-//! centroid that is not the area-weighted centre of a coarse/fine face, and the
-//! Laplacian arm inherits a centroid-to-centroid vector that is not parallel to
-//! the face normal ([`crate::verify::non_orthogonality`] measures exactly that,
-//! `√2/3` at a 2:1 face). Both are properties of the mesh these operators are
-//! handed. A solver that needs second order across a refinement jump must add a
-//! non-orthogonal correction; this module deliberately does not, because the
-//! correction is a scheme choice and would silently change every existing
-//! consumer's answer.
+//! Neither number is a defect in this module, and both are properties of the
+//! mesh these operators are handed:
+//!
+//! - The divergence arm is first order because a `2×2` composite midpoint rule
+//!   on a coarse cell's refined side, against a single midpoint on its opposite
+//!   side, breaks the opposite-face error cancellation the box midpoint rule
+//!   relies on. The split confirms it: `+0.88` on the coarse side of the jump,
+//!   `+2.02` on the fine side. (Before `field_amr`'s coarse/fine face-centroid
+//!   fix the same arm read `−0.01` — an `O(1)` error that refinement never
+//!   removed. That is history now, but it is the reason the bench exists.)
+//! - The Laplacian arm diverges because the two cell centroids across a 2:1 face
+//!   are not collinear with the face normal, so an `h`-independent transverse
+//!   gradient leaks into the face gradient and the `1/h` out front turns it into
+//!   `O(h⁻¹)`. [`crate::verify::non_orthogonality`] measures exactly that ratio:
+//!   `√2/3` at every 2:1 face, `0` elsewhere.
+//!
+//! A solver that needs second order across a refinement jump must add a
+//! correction — a composite quadrature for the divergence, a non-orthogonal
+//! gradient for the Laplacian. This module deliberately adds neither, because
+//! each is a scheme choice and would silently change every existing consumer's
+//! answer.
 
 // Explicit `0..n_cells` index loops read as the cell sweep they are, and index
 // the accumulator alongside a mesh accessor, which `enumerate` cannot express
@@ -134,14 +146,17 @@ pub(crate) fn sub3(a: Vec3, b: Vec3) -> Vec3 {
 /// uniform and on a smoothly stretched mesh — measured `+1.98` and `+1.98`
 /// (`L∞`) in `examples/bench_mesh_operators`.
 ///
-/// The only way this operator loses order is a face whose quadrature point is not
-/// the face's area-weighted centre. That is exactly what a 2:1 refinement
-/// interface does on `field_amr::ForestMesh`, where the measured `L∞` order is
-/// `−0.01`: an `O(1)` error that refinement never removes. Re-sampling at the
-/// geometrically correct sub-face centroid recovers consistency but not second
-/// order (measured `+0.88`), because a `2×2` composite midpoint rule on one side
-/// of a coarse cell against a single midpoint on the opposite side breaks the
-/// opposite-face error cancellation the box midpoint rule relies on.
+/// Two things can take order off it, and only two. The first is a face whose
+/// quadrature point is not the face's area-weighted centre — the operator trusts
+/// [`Face::centroid`] completely, so a mesh that places it wrongly makes this
+/// operator inconsistent, which is what a `field_amr::ForestMesh` 2:1 interface
+/// did (measured `L∞` order `−0.01`) until that centroid was fixed. The second
+/// survives the fix: a *single* midpoint on one side of a coarse cell against a
+/// `2×2` composite midpoint on its refined side breaks the opposite-face error
+/// cancellation, leaving first order on the coarse side of a jump (measured
+/// `+0.88` there against `+2.02` on the fine side, `+1.97` on flat cells).
+/// Closing that needs a composite quadrature in the caller's flux, not a change
+/// here.
 ///
 /// # Example
 ///
@@ -319,7 +334,9 @@ where
 ///   *grows* under refinement: order **−1**, measured `−0.94`. On the **coarse**
 ///   side the four sub-faces carry the four sign combinations of
 ///   `±∂_{t1} ± ∂_{t2}` and the `O(1)` term cancels exactly in the sum, measured
-///   `+0.01`. [`crate::verify::non_orthogonality`] reports the `√2/3` ratio
+///   `+0.01`. Unlike the divergence arm this one was **not** affected by
+///   `field_amr`'s face-centroid fix, and could not have been: it never reads a
+///   face centroid. [`crate::verify::non_orthogonality`] reports the `√2/3` ratio
 ///   responsible, per face.
 ///
 /// # Example
