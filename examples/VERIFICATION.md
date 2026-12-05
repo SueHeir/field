@@ -649,10 +649,15 @@ that is the cross-rank antisymmetry the 4-rank arm measures bitwise.
   (**Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`): both minis have
   carried p4est 2.8.7 since 2026-12-04 and `~/compute/env.sh` names it, so the
   reason this arm is missing is now only that nobody has added it — see the
-  `field_p4est` multi-rank entry.) The predecessor branch did run
-  the closed-cell and enumeration checks on a real p4est forest on
-  elizabeth-hpc and found the *same* coarse/fine centroid defect, so the finding
-  is not `field_amr`-specific — but this bench does not re-measure it.
+  `field_p4est` multi-rank entry.) This entry previously said the predecessor
+  branch found the *same* coarse/fine centroid defect on a real p4est forest, so
+  the finding was not `field_amr`-specific. By inspection of today's
+  `crates/field_p4est/src/mesh.rs` that looks wrong: `make_face` is handed the
+  **finer** cell's `size` and `center` on both sides of a 2:1 interface and sets
+  `centroid[axis] += sign * 0.5 * size[axis]` — exactly the corrected
+  `field_amr` rule — and it emits one record per face. That is code inspection,
+  **not** a measurement, so the old claim should be read as unsupported and this
+  one as a lead. A real p4est arm is a `FOLLOWUP`.
 - **One resolution per family, two refinement levels, no dynamic regridding, and
   no independent reference.** Exact identities make a resolution sweep
   uninformative in principle, but a defect that only appears at `ng = 1` or on a
