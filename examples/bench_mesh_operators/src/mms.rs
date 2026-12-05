@@ -104,17 +104,22 @@ pub enum Sample {
     /// `Face::centroid` exactly as the mesh stores it. This is what every
     /// solver on FIELD reads today.
     Stored,
-    /// The **geometrically correct** centroid of the face, rebuilt from the
-    /// analytic [`CellBox`]es of the two cells: the side centroid of whichever
-    /// of the two cells is finer, because the finer cell's side is entirely
-    /// contained in the coarser cell's side and is therefore the face.
+    /// `Face::centroid` on a same-level face, and at a **2:1 interface** the
+    /// geometrically correct centroid instead: the side centroid of whichever of
+    /// the two cells is finer, rebuilt from the analytic [`CellBox`]es, because
+    /// the finer cell's side is entirely contained in the coarser cell's side
+    /// and is therefore the face.
     ///
-    /// On a same-level face this is bit-identical to `Stored` (both are the
-    /// midpoint of the two cell centres, which *is* the face centre), so this
-    /// variant differs from `Stored` **only** at a 2:1 interface. That is what
-    /// makes the pair a controlled experiment rather than two unrelated runs:
-    /// the only thing that changes between them is the sampling point at a
-    /// refinement jump, which is exactly `bench_mesh_identities`' defect 1.
+    /// Same-level faces are passed through **by construction**, not by
+    /// arithmetic coincidence. On a same-level face the stored midpoint of the
+    /// two cell centres already *is* the face centre — `bench_mesh_identities`
+    /// measures that as exactly right (`i3_cent_flat = 0`) — but recomputing it
+    /// through the `CellBox` lattice would reach the same point by a different
+    /// floating-point expression and differ in the last ulp. Passing it through
+    /// is what makes this variant differ from `Stored` at a refinement jump and
+    /// **bit-nowhere else**, which is what turns the pair into a controlled
+    /// experiment on exactly one quantity: the sampling point at a 2:1 face,
+    /// which is `bench_mesh_identities`' defect 1.
     Corrected,
 }
 
@@ -126,10 +131,10 @@ pub fn face_point(f: &FaceRec, s: Sample, boxes: &[Option<CellBox>]) -> Vec3 {
         Sample::Corrected => {
             let bo = boxes[f.owner].expect("owner cell has an analytic box");
             let bt = boxes[f.other].expect("other cell has an analytic box");
-            if bo.level >= bt.level {
-                bo.side_centroid(f.axis, f.hi)
-            } else {
-                bt.side_centroid(f.axis, !f.hi)
+            match bo.level.cmp(&bt.level) {
+                std::cmp::Ordering::Equal => f.centroid,
+                std::cmp::Ordering::Greater => bo.side_centroid(f.axis, f.hi),
+                std::cmp::Ordering::Less => bt.side_centroid(f.axis, !f.hi),
             }
         }
     }

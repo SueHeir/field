@@ -1,0 +1,599 @@
+#!/usr/bin/env python3
+"""The gate for `bench_mesh_operators`: run the MMS ladder, fit the observed
+orders, gate them against the bands pre-registered in README.md, regenerate
+`plots/mesh_operators.svg`.
+
+Eighteen independent cases — three mesh families, six resolutions each — one
+**process per case**, launched several at a time through `mac-run --host auto`
+so both Macs work concurrently. Nothing in a case depends on any other case,
+which is the whole reason the ladder can be run this way.
+
+    python3 examples/bench_mesh_operators/sweep.py
+    python3 examples/bench_mesh_operators/sweep.py --local     # run here, no mac-run
+    python3 examples/bench_mesh_operators/sweep.py --jobs 8
+    python3 examples/bench_mesh_operators/sweep.py --only forest
+
+Every band in `BANDS` and every row in `PRE_GATES` is a transcription of the
+table in README.md, which was committed **before the first production run**.
+Widening one of them to make a run pass is the one thing that would make this
+directory worthless; the commit the bands were registered at is recorded in
+RESULTS.md and a reviewer can diff this file against it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+import sweeplib  # noqa: E402
+from sweeplib import AMBER, BLUE, GREEN, GRID, INK, MUTED, PURPLE, RED, kv, txt  # noqa: E402
+
+PKG = "bench_mesh_operators"
+MAC_RUN = os.path.expanduser("~/projects/fleet/bin/mac-run")
+
+# ─────────────────────────── the ladder ───────────────────────────
+#
+# Four or more resolutions per family is the requirement; six is what is run,
+# spanning a factor 8 in `h` on the structured families and 5 on the forest.
+# The forest ladder stops at 40 rather than 64 because its face list grows with
+# the duplicate same-level records `ForestMesh` emits (bench_mesh_identities'
+# defect 2), and a rung that does not fit in memory is not evidence.
+LADDERS = {
+    "uniform": [8, 16, 24, 32, 48, 64],
+    "graded": [8, 16, 24, 32, 48, 64],
+    "forest": [8, 12, 16, 24, 32, 40],
+}
+
+# The gate is the least-squares slope over the finest FIT_RUNGS rungs. Fixing
+# *which* fit is gated before the run is as much a part of pre-registration as
+# the band: a sweep free to choose the window after seeing the data has no band
+# at all.
+FIT_RUNGS = 4
+
+# Per-case wall-clock cap, passed to the binary. Sized so the whole 18-case
+# ladder fits comfortably inside the gate's own timeout even if every case ran
+# serially on one host.
+MAX_SECS = 240.0
+
+# How long one case may wait for a free Mac slot. Other agents share the two
+# Macs, so a case can sit in the slot queue far longer than it runs.
+SLOT_WAIT_SECS = 2400
+
+# ─────────────────── pre-registered order bands (README.md) ───────────────────
+#
+# (family, op, variant, cell set, norm, predicted order, lo, hi)
+BANDS = [
+    ("uniform", "div", "stored", "all", "linf", 2.0, 1.85, 2.15),
+    ("uniform", "div", "stored", "all", "l2", 2.0, 1.85, 2.15),
+    ("uniform", "div", "stored", "all", "l1", 2.0, 1.85, 2.15),
+    ("uniform", "lap", "stored", "all", "linf", 2.0, 1.85, 2.15),
+    ("uniform", "lap", "stored", "all", "l2", 2.0, 1.85, 2.15),
+    ("uniform", "lap", "stored", "all", "l1", 2.0, 1.85, 2.15),
+    ("graded", "div", "stored", "all", "linf", 2.0, 1.80, 2.20),
+    ("graded", "div", "stored", "all", "l2", 2.0, 1.80, 2.20),
+    ("graded", "div", "stored", "all", "l1", 2.0, 1.80, 2.20),
+    ("graded", "lap", "stored", "all", "linf", 2.0, 1.80, 2.20),
+    ("graded", "lap", "stored", "all", "l2", 2.0, 1.80, 2.20),
+    ("graded", "lap", "stored", "all", "l1", 2.0, 1.80, 2.20),
+    ("forest", "div", "stored", "all", "linf", 0.0, -0.25, 0.25),
+    ("forest", "div", "stored", "all", "l2", 0.5, 0.25, 0.75),
+    ("forest", "div", "stored", "all", "l1", 1.0, 0.75, 1.25),
+    ("forest", "div", "stored", "jump", "linf", 0.0, -0.25, 0.25),
+    ("forest", "div", "stored", "flat", "linf", 2.0, 1.70, 2.30),
+    ("forest", "div", "stored", "flat", "l2", 2.0, 1.70, 2.30),
+    ("forest", "div", "stored", "flat", "l1", 2.0, 1.70, 2.30),
+    ("forest", "div", "corrected", "all", "linf", 2.0, 1.70, 2.30),
+    ("forest", "div", "corrected", "all", "l2", 2.0, 1.70, 2.30),
+    ("forest", "div", "corrected", "all", "l1", 2.0, 1.70, 2.30),
+    ("forest", "div", "corrected", "jump", "linf", 2.0, 1.70, 2.30),
+    ("forest", "lap", "stored", "all", "linf", -1.0, -1.25, -0.75),
+    ("forest", "lap", "stored", "all", "l2", -0.5, -0.75, -0.25),
+    ("forest", "lap", "stored", "all", "l1", 0.0, -0.25, 0.25),
+    ("forest", "lap", "stored", "jump", "linf", -1.0, -1.25, -0.75),
+    ("forest", "lap", "stored", "flat", "linf", 2.0, 1.70, 2.30),
+    ("forest", "lap", "stored", "flat", "l2", 2.0, 1.70, 2.30),
+    ("forest", "lap", "stored", "flat", "l1", 2.0, 1.70, 2.30),
+]
+
+SQRT2_3 = math.sqrt(2.0) / 3.0
+
+# ───────────── pre-registered preconditions, not fitted (README.md) ─────────────
+#
+# (family or None for every family, PRE/MESH key, kind, target, tol, note)
+#   "zero"  -> |x| <= tol
+#   "eq"    -> |x - target| <= tol
+#   "exact" -> x == target, bit-exactly
+PRE_GATES = [
+    (None, "cells_nofaces", "exact", 0.0, 0.0, "every owned cell has faces"),
+    (None, "nonorth_flat", "zero", 0.0, 1e-15,
+     "same-level stencils are exactly orthogonal"),
+    ("forest", "nonorth_jump", "eq", SQRT2_3, 1e-12,
+     "the measured cause of the AMR Laplacian arm"),
+    ("uniform", "grade_dq", "exact", 0.0, 0.0, "the uniform family is uniform"),
+    ("forest", "lattice_res", "zero", 0.0, 1e-9,
+     "analytic CellBox lattice matched the forest's leaves"),
+    ("forest", "parity_bad", "exact", 0.0, 0.0, "ditto"),
+    ("forest", "level_bad", "exact", 0.0, 0.0, "ditto"),
+    ("forest", "ghostflag_bad", "exact", 0.0, 0.0, "ditto"),
+    ("forest", "vol_rel", "zero", 0.0, 1e-14, "ditto"),
+    ("forest", "cellcent_rel", "zero", 0.0, 1e-14, "ditto"),
+    ("forest", "div_flat_delta", "exact", 0.0, 0.0,
+     "the corrected variant changes nothing away from a jump"),
+]
+
+# `grade_dq` must *decay like h* on the graded family: that is what makes the
+# sequence one smooth stretching map refined, rather than a fixed per-cell
+# ratio, and arm 4's order-2 band depends on it.
+GRADE_SLOPE_BAND = (0.90, 1.10)
+
+
+# ────────────────────────── running the cases ──────────────────────────
+
+def have_mac_run() -> bool:
+    return os.access(MAC_RUN, os.X_OK)
+
+
+def prebuild(local: bool) -> None:
+    """Build the binary once per host, before any case runs.
+
+    Each case command still begins with `cargo build`, so a case that lands on a
+    host whose `target/` is cold still works — but it then waits on cargo's
+    package lock instead of building under it, which is what keeps six
+    concurrent cases from six concurrent cold builds.
+    """
+    if local:
+        sweeplib.build_release(PKG)
+        return
+    for host in ("mini-1", "mini-2"):
+        print(f"+ prebuild on {host}", flush=True)
+        p = subprocess.run(
+            [MAC_RUN, "--host", host, "--wait", str(SLOT_WAIT_SECS),
+             "--", "cargo", "build", "--release", "-q", "-p", PKG],
+            cwd=REPO_ROOT, capture_output=True, text=True,
+        )
+        print(f"  prebuild {host} rc={p.returncode}", flush=True)
+        if p.returncode != 0:
+            sys.stdout.write(p.stdout[-2000:])
+            sys.stderr.write(p.stderr[-2000:])
+
+
+def run_case(family: str, n: int, local: bool) -> tuple[int, str, str]:
+    """One process for one `(family, n)`. Returns `(rc, stdout, stderr)`."""
+    exe = os.path.join("target", "release", PKG)
+    argv = [family, str(n), "--max-secs", f"{MAX_SECS:.0f}"]
+    if local:
+        cmd = [os.path.join(REPO_ROOT, exe), *argv]
+    else:
+        inner = (
+            f"cargo build --release -q -p {PKG} && "
+            f"exec ./{exe} " + " ".join(argv)
+        )
+        # `--wait` is bounded well below mac-run's 2 h default so a saturated
+        # Mac fleet shows up as a withheld case inside this sweep's own budget
+        # instead of as a python timeout with no diagnosis.
+        cmd = [MAC_RUN, "--host", "auto", "--wait", str(SLOT_WAIT_SECS),
+               "--", inner]
+    print("+", " ".join(cmd), flush=True)
+    p = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True,
+                       timeout=SLOT_WAIT_SECS + MAX_SECS * 2 + 600)
+    return p.returncode, p.stdout, p.stderr
+
+
+# ────────────────────────── parsing and fitting ──────────────────────────
+
+def parse(out: str) -> dict:
+    """Pull the `HOST` / `MESH` / `PRE` / `OP` / `WITHHELD` lines out of one case."""
+    rec = {"host": None, "mesh": None, "pre": None, "ops": {}, "withheld": None}
+    for line in out.splitlines():
+        if line.startswith("HOST "):
+            rec["host"] = kv(line)
+        elif line.startswith("MESH "):
+            rec["mesh"] = kv(line)
+        elif line.startswith("PRE "):
+            rec["pre"] = kv(line)
+        elif line.startswith("OP "):
+            d = kv(line)
+            rec["ops"][(d["op"], d["variant"], d["set"])] = d
+        elif line.startswith("WITHHELD "):
+            rec["withheld"] = kv(line)
+    return rec
+
+
+def fit_slope(hs, es):
+    """Least-squares slope of `log(e)` against `log(h)`; `None` if undefined."""
+    pts = [(math.log(h), math.log(e)) for h, e in zip(hs, es) if h > 0 and e > 0]
+    if len(pts) < 2:
+        return None
+    m = len(pts)
+    sx = sum(p[0] for p in pts)
+    sy = sum(p[1] for p in pts)
+    sxx = sum(p[0] * p[0] for p in pts)
+    sxy = sum(p[0] * p[1] for p in pts)
+    den = m * sxx - sx * sx
+    if abs(den) < 1e-300:
+        return None
+    return (m * sxy - sx * sy) / den
+
+
+def pairwise(hs, es):
+    """Successive-pair observed orders, coarse→fine."""
+    out = []
+    for i in range(len(hs) - 1):
+        if hs[i] > 0 and hs[i + 1] > 0 and es[i] > 0 and es[i + 1] > 0:
+            out.append(math.log(es[i] / es[i + 1]) / math.log(hs[i] / hs[i + 1]))
+        else:
+            out.append(float("nan"))
+    return out
+
+
+# ────────────────────────────── the figure ──────────────────────────────
+
+def loglog(parts, x0, y0, x1, y1, title, series, guides, xlab, ylab):
+    """One log-log panel: `series` is `[(label, colour, [(h, e), ...])]`,
+    `guides` is `[(slope, label, colour)]` drawn through the finest point of the
+    first series so a reader can read the order off the figure directly."""
+    parts += sweeplib.panel(x0, y0, x1, y1, title)
+    pts = [(h, e) for _, _, s in series for h, e in s if h > 0 and e > 0]
+    if not pts:
+        parts.append(txt((x0 + x1) / 2, (y0 + y1) / 2, "no data", color=MUTED,
+                         anchor="middle"))
+        return
+    lxs = [math.log10(h) for h, _ in pts]
+    lys = [math.log10(e) for _, e in pts]
+    xmin, xmax = min(lxs) - 0.06, max(lxs) + 0.06
+    ymin, ymax = min(lys) - 0.35, max(lys) + 0.35
+    W, H = x1 - x0, y1 - y0
+
+    def px(lx):
+        return x0 + (lx - xmin) / (xmax - xmin) * W
+
+    def py(ly):
+        return y0 + (ymax - ly) / (ymax - ymin) * H
+
+    # decade gridlines + labels on y, one tick per rung on x
+    d0, d1 = math.floor(ymin), math.ceil(ymax)
+    for d in range(int(d0), int(d1) + 1):
+        if not (ymin <= d <= ymax):
+            continue
+        yy = py(d)
+        parts.append(f'<line x1="{x0}" y1="{yy:.1f}" x2="{x1}" y2="{yy:.1f}" '
+                     f'stroke="{GRID}"/>')
+        parts.append(txt(x0 - 6, yy + 3.5, f"1e{d}", size=9, color=MUTED,
+                         anchor="end"))
+    seen = set()
+    for h, _ in pts:
+        if h in seen:
+            continue
+        seen.add(h)
+        xx = px(math.log10(h))
+        parts.append(f'<line x1="{xx:.1f}" y1="{y1}" x2="{xx:.1f}" y2="{y1 + 4}" '
+                     f'stroke="{INK}"/>')
+        parts.append(txt(xx, y1 + 15, f"1/{round(1 / h)}", size=9, color=MUTED,
+                         anchor="middle"))
+    parts.append(txt((x0 + x1) / 2, y1 + 30, xlab, size=10, color=MUTED,
+                     anchor="middle"))
+    parts.append(txt(x0 - 44, y0 - 6, ylab, size=10, color=MUTED))
+
+    # reference slopes, anchored on the first series' finest point
+    anchor = sorted([(h, e) for h, e in series[0][2] if h > 0 and e > 0])[0]
+    for slope, lab, col in guides:
+        ax, ay = math.log10(anchor[0]), math.log10(anchor[1])
+        p = [(xmin, ay + slope * (xmin - ax)), (xmax, ay + slope * (xmax - ax))]
+        parts.append(
+            f'<polyline fill="none" stroke="{col}" stroke-width="1" '
+            f'stroke-dasharray="3,3" points="'
+            + " ".join(f"{px(a):.1f},{py(b):.1f}" for a, b in p) + '"/>')
+        parts.append(txt(x1 - 4, py(ay + slope * (xmax - ax)) - 4, lab, size=9,
+                         color=col, anchor="end"))
+
+    for i, (label, col, s) in enumerate(series):
+        good = sorted([(h, e) for h, e in s if h > 0 and e > 0], reverse=True)
+        if not good:
+            continue
+        parts.append(
+            f'<polyline fill="none" stroke="{col}" stroke-width="2" points="'
+            + " ".join(f"{px(math.log10(h)):.1f},{py(math.log10(e)):.1f}"
+                       for h, e in good) + '"/>')
+        for h, e in good:
+            parts.append(f'<circle cx="{px(math.log10(h)):.1f}" '
+                         f'cy="{py(math.log10(e)):.1f}" r="3" fill="{col}"/>')
+        ly = y0 + 16 + 16 * i
+        parts.append(f'<line x1="{x1 + 14}" y1="{ly - 4}" x2="{x1 + 34}" '
+                     f'y2="{ly - 4}" stroke="{col}" stroke-width="2"/>')
+        parts.append(txt(x1 + 40, ly, label, size=10, color=INK))
+
+
+def bandpanel(parts, x0, y0, x1, y1, rows):
+    """The money panel: one row per gated band, the band as a bracket and the
+    measured order as a dot, green inside / red outside."""
+    parts += sweeplib.panel(x0, y0, x1, y1, "Observed order vs pre-registered band")
+    if not rows:
+        return
+    lo = min(min(r["lo"], r["order"] if r["order"] is not None else r["lo"])
+             for r in rows) - 0.4
+    hi = max(max(r["hi"], r["order"] if r["order"] is not None else r["hi"])
+             for r in rows) + 0.4
+    W = x1 - x0
+
+    def px(v):
+        return x0 + (v - lo) / (hi - lo) * W
+
+    for t in range(math.floor(lo), math.ceil(hi) + 1):
+        if not (lo <= t <= hi):
+            continue
+        xx = px(t)
+        parts.append(f'<line x1="{xx:.1f}" y1="{y0}" x2="{xx:.1f}" y2="{y1}" '
+                     f'stroke="{GRID}"/>')
+        parts.append(txt(xx, y1 + 14, str(t), size=9, color=MUTED, anchor="middle"))
+    step = (y1 - y0) / (len(rows) + 1)
+    for i, r in enumerate(rows):
+        yy = y0 + step * (i + 1)
+        col = GREEN if r["pass"] else RED
+        parts.append(f'<line x1="{px(r["lo"]):.1f}" y1="{yy:.1f}" '
+                     f'x2="{px(r["hi"]):.1f}" y2="{yy:.1f}" stroke="{MUTED}" '
+                     f'stroke-width="5" stroke-linecap="round" opacity="0.35"/>')
+        if r["order"] is not None:
+            parts.append(f'<circle cx="{px(r["order"]):.1f}" cy="{yy:.1f}" r="4" '
+                         f'fill="{col}"/>')
+        parts.append(txt(x0 - 8, yy + 3.5, r["label"], size=9, color=INK,
+                         anchor="end"))
+        parts.append(txt(x1 + 14, yy + 3.5,
+                         ("--" if r["order"] is None else f'{r["order"]:+.2f}')
+                         + f'  [{r["lo"]:+.2f},{r["hi"]:+.2f}]',
+                         size=9, color=col))
+    parts.append(txt((x0 + x1) / 2, y1 + 29, "observed order (least squares, finest "
+                     f"{FIT_RUNGS} rungs)", size=10, color=MUTED, anchor="middle"))
+
+
+# ────────────────────────────── main ──────────────────────────────
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--local", action="store_true",
+                    help="run the cases here instead of through mac-run")
+    ap.add_argument("--jobs", type=int, default=6,
+                    help="concurrent cases (mac-run allows 4 per Mac)")
+    ap.add_argument("--only", default=None, help="one family only")
+    args = ap.parse_args()
+
+    local = args.local or not have_mac_run()
+    if args.local and have_mac_run():
+        print("note: --local requested; mac-run is available but not used")
+    elif local:
+        print("note: mac-run not found; running the ladder locally")
+
+    families = [args.only] if args.only else list(LADDERS)
+    cases = [(f, n) for f in families for n in LADDERS[f]]
+
+    prebuild(local)
+
+    results: dict[tuple[str, int], dict] = {}
+    failures: list[str] = []
+    withheld: list[str] = []
+    jobs = 1 if local else max(1, args.jobs)
+    print(f"\nrunning {len(cases)} cases, {jobs} at a time, "
+          f"{'locally' if local else 'through mac-run'}\n", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
+        futs = {ex.submit(run_case, f, n, local): (f, n) for f, n in cases}
+        for fut in concurrent.futures.as_completed(futs):
+            f, n = futs[fut]
+            try:
+                rc, out, err = fut.result()
+            except Exception as exc:  # noqa: BLE001 - a case crash is a result
+                failures.append(f"{f} n={n}: case raised {exc!r}")
+                continue
+            rec = parse(out)
+            rec["rc"] = rc
+            results[(f, n)] = rec
+            tag = f"{f:8s} n={n:<3d} rc={rc}"
+            if rc != 0:
+                failures.append(f"{f} n={n}: exit {rc}\n{err[-1500:]}")
+                print(tag + "  FAILED", flush=True)
+                continue
+            if rec["withheld"]:
+                withheld.append(f"{f} n={n}: {rec['withheld']}")
+                print(tag + "  WITHHELD", flush=True)
+                continue
+            m = rec["mesh"] or {}
+            print(tag + f"  host={(rec['host'] or {}).get('host')} "
+                        f"cells={m.get('cells_owned')} "
+                        f"faces={m.get('faces')} "
+                        f"secs={m.get('build_secs')}", flush=True)
+
+    # ── preconditions ───────────────────────────────────────────────
+    print("\n--- preconditions (fixed, not fitted) ---")
+    for fam, key, kind, target, tol, note in PRE_GATES:
+        worst = None
+        for (f, n), rec in sorted(results.items()):
+            if fam is not None and f != fam:
+                continue
+            src = {**(rec["mesh"] or {}), **(rec["pre"] or {})}
+            if key not in src:
+                continue
+            v = float(src[key])
+            dev = abs(v) if kind in ("zero", "exact") else abs(v - target)
+            if worst is None or dev > worst[0]:
+                worst = (dev, v, f, n)
+        if worst is None:
+            if any(fam is None or f == fam for f, _ in results):
+                failures.append(f"precondition {key}: not reported by any case")
+                print(f"  {key:16s} MISSING")
+            continue
+        dev, v, f, n = worst
+        ok = dev <= tol if kind != "exact" else v == target
+        if not ok:
+            failures.append(f"precondition {key} = {v:.6e} (worst, {f} n={n}); "
+                            f"required {kind} {target} +/- {tol:g} -- {note}")
+        print(f"  {key:16s} worst={v:.6e} ({f} n={n})  "
+              f"{'OK' if ok else 'FAIL'}   {note}")
+
+    # grade_dq must decay like h on the graded family
+    gh, ge = [], []
+    for n in LADDERS["graded"]:
+        rec = results.get(("graded", n))
+        if rec and rec["mesh"]:
+            gh.append(float(rec["mesh"]["h_nom"]))
+            ge.append(float(rec["mesh"]["grade_dq"]))
+    gslope = fit_slope(gh[-FIT_RUNGS:], ge[-FIT_RUNGS:])
+    if gslope is None:
+        if "graded" in families:
+            failures.append("grade_dq slope: not enough rungs to fit")
+    else:
+        ok = GRADE_SLOPE_BAND[0] <= gslope <= GRADE_SLOPE_BAND[1]
+        if not ok:
+            failures.append(
+                f"grade_dq slope vs h = {gslope:.3f}, band {GRADE_SLOPE_BAND}: the "
+                "graded ladder is not a fixed smooth map refined, so the order-2 "
+                "band derived for it does not apply")
+        print(f"  {'grade_dq slope':16s} {gslope:+.3f} band {GRADE_SLOPE_BAND}  "
+              f"{'OK' if ok else 'FAIL'}   graded ladder is a smooth map refined")
+
+    # ── orders ──────────────────────────────────────────────────────
+    print(f"\n--- observed order, least squares over the finest {FIT_RUNGS} rungs ---")
+    rows = []
+    for fam, op, var, cset, norm, pred, lo, hi in BANDS:
+        if fam not in families:
+            continue
+        hs, es = [], []
+        for n in LADDERS[fam]:
+            rec = results.get((fam, n))
+            if not rec or not rec["mesh"]:
+                continue
+            d = rec["ops"].get((op, var, cset))
+            if not d:
+                continue
+            hs.append(float(rec["mesh"]["h_nom"]))
+            es.append(float(d[norm]))
+        pairs = sorted(zip(hs, es), reverse=True)
+        hs = [p[0] for p in pairs]
+        es = [p[1] for p in pairs]
+        fine_h, fine_e = hs[-FIT_RUNGS:], es[-FIT_RUNGS:]
+        order = fit_slope(fine_h, fine_e)
+        full = fit_slope(hs, es)
+        ok = order is not None and lo <= order <= hi
+        label = f"{fam}/{op}/{var}/{cset}/{norm}"
+        if not ok:
+            failures.append(
+                f"{label}: observed order "
+                + ("undefined" if order is None else f"{order:+.3f}")
+                + f", pre-registered band [{lo:+.2f}, {hi:+.2f}] (predicted {pred:+g})")
+        rows.append({
+            "label": label, "family": fam, "op": op, "variant": var,
+            "set": cset, "norm": norm, "predicted": pred, "lo": lo, "hi": hi,
+            "order": order, "order_full_ladder": full,
+            "pairwise": pairwise(hs, es), "h": hs, "err": es, "pass": ok,
+        })
+        print(f"  {label:42s} "
+              + ("   n/a" if order is None else f"{order:+6.3f}")
+              + f"  band [{lo:+.2f},{hi:+.2f}]  pred {pred:+g}  "
+              + ("OK" if ok else "FAIL"))
+
+    # ── artefacts ───────────────────────────────────────────────────
+    hosts = sorted({(r["host"] or {}).get("host", "?") for r in results.values()})
+    arch = sorted({(r["host"] or {}).get("arch", "?") for r in results.values()})
+    os.makedirs(os.path.join(SCRIPT_DIR, "results"), exist_ok=True)
+    summary = {
+        "hosts": hosts, "arch": arch, "fit_rungs": FIT_RUNGS,
+        "ladders": LADDERS, "max_secs": MAX_SECS,
+        "withheld": withheld, "failures": failures, "orders": rows,
+        "cases": {f"{f}/{n}": {"rc": rec["rc"],
+                               "host": (rec["host"] or {}).get("host"),
+                               "mesh": rec["mesh"], "pre": rec["pre"],
+                               "ops": {"/".join(k): v for k, v in rec["ops"].items()},
+                               "withheld": rec["withheld"]}
+                  for (f, n), rec in sorted(results.items())},
+    }
+    with open(os.path.join(SCRIPT_DIR, "results", "operators.json"), "w") as fh:
+        json.dump(summary, fh, indent=1, sort_keys=True)
+    print(f"\nwrote {os.path.relpath(os.path.join(SCRIPT_DIR, 'results', 'operators.json'), REPO_ROOT)}")
+
+    figure(rows, results, bool(failures), hosts, arch, withheld)
+
+    print()
+    for w in withheld:
+        print("WITHHELD:", w)
+    if failures:
+        print("\nCHECKS FAILED:")
+        for f in failures:
+            print(" -", f)
+        return 1
+    print("ALL CHECKS PASSED")
+    return 0
+
+
+def figure(rows, results, failed, hosts, arch, withheld):
+    """Four panels: the two structured ladders, the forest divergence pair, the
+    forest Laplacian, and the order-vs-band summary."""
+    W = 1180
+    H = 420 + 300 * 2 + 40 * len(rows) + 120
+    parts = sweeplib.document(
+        W, H,
+        "FIELD mesh operators — observed order of accuracy by MMS",
+        f"face divergence and two-point Laplacian; three mesh families, "
+        f"{len(LADDERS['uniform'])} rungs each, one process per rung; "
+        f"host(s) {', '.join(hosts)} ({', '.join(arch)})"
+        + ("; some rungs WITHHELD" if withheld else ""),
+        failed)
+
+    def curve(fam, op, var, cset, norm):
+        out = []
+        for n in LADDERS[fam]:
+            rec = results.get((fam, n))
+            if not rec or not rec["mesh"]:
+                continue
+            d = rec["ops"].get((op, var, cset))
+            if d:
+                out.append((float(rec["mesh"]["h_nom"]), float(d[norm])))
+        return out
+
+    y = 110
+    x0, _, x1, _ = sweeplib.panel_box(W, y, y + 240)
+    loglog(parts, x0, y, x1, y + 240,
+           "1. Structured families, L-inf error (expect slope 2 on all four)",
+           [("uniform div", BLUE, curve("uniform", "div", "stored", "all", "linf")),
+            ("uniform lap", GREEN, curve("uniform", "lap", "stored", "all", "linf")),
+            ("graded div", PURPLE, curve("graded", "div", "stored", "all", "linf")),
+            ("graded lap", AMBER, curve("graded", "lap", "stored", "all", "linf"))],
+           [(2.0, "slope 2", MUTED)], "nominal h = 1/n", "max |error|")
+
+    y += 310
+    loglog(parts, x0, y, x1, y + 240,
+           "2. Forest/AMR face divergence — stored vs corrected face centroid, L-inf",
+           [("stored, all cells", RED, curve("forest", "div", "stored", "all", "linf")),
+            ("stored, jump cells", AMBER, curve("forest", "div", "stored", "jump", "linf")),
+            ("stored, flat cells", BLUE, curve("forest", "div", "stored", "flat", "linf")),
+            ("corrected, all cells", GREEN, curve("forest", "div", "corrected", "all", "linf"))],
+           [(0.0, "slope 0", MUTED), (2.0, "slope 2", MUTED)],
+           "nominal h = 1/nc", "max |error|")
+
+    y += 310
+    loglog(parts, x0, y, x1, y + 240,
+           "3. Forest/AMR two-point Laplacian — L-inf (no face centroid is read)",
+           [("stored, all cells", RED, curve("forest", "lap", "stored", "all", "linf")),
+            ("stored, jump cells", AMBER, curve("forest", "lap", "stored", "jump", "linf")),
+            ("stored, flat cells", BLUE, curve("forest", "lap", "stored", "flat", "linf"))],
+           [(-1.0, "slope -1", MUTED), (2.0, "slope 2", MUTED)],
+           "nominal h = 1/nc", "max |error|")
+
+    y += 330
+    bandpanel(parts, 260, y, W - 150, y + 36 * len(rows), rows)
+
+    parts.append(sweeplib.footer(
+        H,
+        "Bands pre-registered from a stencil analysis before the first production "
+        "run (see README.md and RESULTS.md); dashed lines are reference slopes, "
+        "not fits. Regenerate with examples/bench_mesh_operators/sweep.py."))
+    sweeplib.write_svg(os.path.join(SCRIPT_DIR, "plots", "mesh_operators.svg"), parts)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

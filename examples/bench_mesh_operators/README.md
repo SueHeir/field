@@ -113,16 +113,18 @@ different:
 | variant | face quadrature point |
 |---|---|
 | `stored` | `Face::centroid`, exactly as `ForestMesh` stores it. **This is what every solver on FIELD reads today.** |
-| `corrected` | the geometrically correct face centroid, rebuilt from the analytic `CellBox`es: the side centroid of whichever of the two cells is finer, because the finer cell's side is entirely contained in the coarser cell's side and *is* the face |
+| `corrected` | `Face::centroid` on a same-level face; at a 2:1 interface, the geometrically correct face centroid instead, rebuilt from the analytic `CellBox`es as the side centroid of whichever of the two cells is finer, because the finer cell's side is entirely contained in the coarser cell's side and *is* the face |
 
-On a same-level face the two are the same point, so the variants differ **only
-at a 2:1 interface** — which is exactly `bench_mesh_identities`' defect 1 (a
-coarse/fine face centroid is stored as the midpoint of the two cell centres,
-`dc/8` wrong along the normal and `dc/8` wrong on both transverse axes). That
-makes the pair a controlled experiment instead of two unrelated runs, and the
-`PRE … div_flat_delta` row is the null test: the two divergence fields must agree
-**bit-exactly** on every cell with no jump face, or the corrected arm is changing
-something besides the jump sampling.
+The variants therefore differ **only at a 2:1 interface** — which is exactly
+`bench_mesh_identities`' defect 1 (a coarse/fine face centroid is stored as the
+midpoint of the two cell centres, `dc/8` wrong along the normal and `dc/8` wrong
+on both transverse axes). Same-level faces are passed through **by
+construction** rather than recomputed: the stored midpoint already *is* the face
+centre there and that bench measures it as exactly right (`i3_cent_flat = 0`),
+but recomputing it through the `CellBox` lattice would reach the same point by a
+different floating-point expression and differ in the last ulp. Passing it
+through is what makes `PRE … div_flat_delta` a **bit-exact** zero and the pair a
+controlled experiment on exactly one quantity.
 
 The Laplacian is **not** run in two variants, because it cannot be: the
 two-point flux never reads `Face::centroid` at all. It is therefore
@@ -266,7 +268,7 @@ merely out of band.
 | `cells_nofaces` | `= 0`, every rung | a cell with no faces would silently contribute a zero-divergence error |
 | `nonorth_flat` | `≤ 1e-15`, every rung, every family | the structured and same-level stencils must be exactly orthogonal, or the "order 2" prediction does not apply to them |
 | `nonorth_jump` | `|x − √2/3| ≤ 1e-12` on `forest` | the stated *cause* of arms 12–15, measured |
-| `grade_dq` | `= 0` on `uniform`; fitted slope vs `h` in `[0.90, 1.10]` on `graded` | the graded ladder is a smooth map refined, not a fixed ratio refined — the thing arm 4's band depends on |
+| `grade_dq` | `= 0` on `uniform`; fitted slope vs `h` over the finest 4 rungs in `[0.90, 1.10]` on `graded` (the derivation gives `1 + h/(1−h)`, so `≈ 1.03` over that window) | the graded ladder is a smooth map refined, not a fixed ratio refined — the thing arm 4's band depends on |
 | `lattice_res` | `≤ 1e-9` on `forest` | the analytic `CellBox` lattice matched the mesh's leaves, so `corrected` is built on the right geometry |
 | `parity_bad`, `level_bad`, `ghostflag_bad` | `= 0` on `forest` | ditto |
 | `vol_rel`, `cellcent_rel` | `≤ 1e-14` on `forest` | ditto. (`bench_mesh_identities` proves these against closed form on its own meshes; this is the same check on *this* bench's meshes, which are different meshes) |
