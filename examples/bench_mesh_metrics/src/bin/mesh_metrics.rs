@@ -875,9 +875,11 @@ fn stage1(out: Option<&str>) -> i32 {
 
     if let Some(path) = out {
         let body = format!(
-            "{{\n  \"stage\": 1,\n  \"status\": {},\n  \"seconds\": {},\n  \"reports\": [\n{}\n  ]\n}}\n",
+            "{{\n  \"stage\": 1,\n  \"status\": {},\n  \"seconds\": {},\n  \"host\": {},\n  \"profile\": {},\n  \"reports\": [\n{}\n  ]\n}}\n",
             jstr(if ok { "PASS" } else { "FAIL" }),
             jf64(secs),
+            jstr(&bmm::provenance().0),
+            jstr(bmm::provenance().1),
             json_parts
                 .iter()
                 .map(|p| p
@@ -1000,6 +1002,10 @@ lap_seconds={lap_secs:.3} div_seconds={div_secs:.3} seconds={secs:.3}",
                 ("lap_seconds", jf64(lap_secs)),
                 ("div_seconds", jf64(div_secs)),
                 ("seconds", jf64(secs)),
+            ("host", jstr(&bmm::provenance().0)),
+            ("profile", jstr(bmm::provenance().1)),
+                ("host", jstr(&bmm::provenance().0)),
+                ("profile", jstr(bmm::provenance().1)),
             ]),
         );
     }

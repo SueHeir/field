@@ -30,6 +30,8 @@
 //! Errors are reported with [`summarize`], always volume-weighted, because on an
 //! AMR mesh an unweighted cell average silently over-counts the fine region.
 
+#![warn(missing_docs)]
+
 use field_core::{FvMesh, Vec3};
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -511,6 +513,15 @@ pub fn n_local(mesh: &dyn FvMesh) -> usize {
 pub fn json_object(fields: &[(&str, String)]) -> String {
     let body: Vec<String> = fields.iter().map(|(k, v)| format!("  \"{k}\": {v}")).collect();
     format!("{{\n{}\n}}\n", body.join(",\n"))
+}
+
+/// Host label and build profile, so a committed JSON says where it came from.
+/// The host arrives in `MESH_METRICS_HOST` (the sweep driver sets it) because
+/// there is no portable std call for it; the profile is read from the build.
+pub fn provenance() -> (String, &'static str) {
+    let host = std::env::var("MESH_METRICS_HOST").unwrap_or_else(|_| "unknown".to_string());
+    let profile = if cfg!(debug_assertions) { "debug" } else { "release" };
+    (host, profile)
 }
 
 /// Quote a string for [`json_object`].

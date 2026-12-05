@@ -17,7 +17,11 @@
   "away_l2": 1.69400712114405938e-1,
   "away_l1": 1.25559289170349531e-1,
   "closure_worst_rel": 0.00000000000000000e0,
-  "build_seconds": 1.62653948999999992e-1,
-  "div_seconds": 1.39425599999999997e-3,
-  "seconds": 1.65441299000000014e-1
+  "build_seconds": 1.40587606000000004e-1,
+  "div_seconds": 1.20384399999999992e-3,
+  "seconds": 1.42987388999999993e-1,
+  "host": "elizabeth-hpc",
+  "profile": "release",
+  "host": "elizabeth-hpc",
+  "profile": "release"
 }

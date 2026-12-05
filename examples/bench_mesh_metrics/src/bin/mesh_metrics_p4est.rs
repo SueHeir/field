@@ -303,6 +303,10 @@ probe_transverse={:.6e} dup={} rev={} orient={} centroid={} pair_mult={} jump_ce
                 ("probe_same_level_axial_rel", jf64(probe.same_level_worst_axial_rel)),
                 ("probe_same_level_transverse_rel", jf64(probe.same_level_worst_transverse_rel)),
                 ("seconds", jf64(secs)),
+            ("host", jstr(&bmm::provenance().0)),
+            ("profile", jstr(bmm::provenance().1)),
+                ("host", jstr(&bmm::provenance().0)),
+                ("profile", jstr(bmm::provenance().1)),
             ]),
         );
     }
@@ -398,6 +402,10 @@ closure_rel={:.6e} build_seconds={build_secs:.3} div_seconds={div_secs:.3} secon
                 ("build_seconds", jf64(build_secs)),
                 ("div_seconds", jf64(div_secs)),
                 ("seconds", jf64(secs)),
+            ("host", jstr(&bmm::provenance().0)),
+            ("profile", jstr(bmm::provenance().1)),
+                ("host", jstr(&bmm::provenance().0)),
+                ("profile", jstr(bmm::provenance().1)),
             ]),
         );
     }

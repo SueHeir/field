@@ -905,7 +905,7 @@ whether a solver on it reproduces an experiment.
 ### Stage 1 — exact geometric identities
 
 **What was run.** `python3 examples/bench_mesh_metrics/sweep.py --stage 1` on
-**elizabeth-hpc**, release build, `build` queue job `6364`, from branch
+**elizabeth-hpc**, release build, `build` queue job `6393`, from branch
 `auto/cfd-field-mesh-metrics-retry`, with
 `P4EST_PREFIX=$HOME/.local/p4est-validation`. Exit code **0**, `ALL CHECKS
 PASSED`, both arms `STAGE1 status=PASS`; wall clock 0.0024 s (uniform +
@@ -1006,3 +1006,169 @@ face areas per cell, which both deviations leave intact.
   `y` and `z` the equivalent point is accepted as the `t = 1` end of the last
   bracket. 144 of the 1728 raw cells of the 8³/`ng = 2` mesh are rejected this
   way. Interior sampling is unaffected, but the axes disagree.
+
+### Stage 2 — observed order of accuracy (`bench_mesh_metrics`)
+
+**What was run.** `python3 examples/bench_mesh_metrics/sweep.py --stage 2 --arm
+uniform` on **mini-1** (Apple-silicon Mac mini) via `mac-run`, and
+`--arm p4est` on **elizabeth-hpc**, `build` queue job `6393` — the Macs have no
+p4est, so the two arms necessarily ran on different hosts. Both release builds.
+Each rung is a separate process that writes its own JSON before returning under
+a hard 1800 s per-rung wall clock; all eight rungs completed, so the ladder is
+**not** INCOMPLETE. Every rung JSON in
+`examples/bench_mesh_metrics/results/ladder_*.json` records its own host and
+build profile. Final gate exit code **1, `CHECKS FAILED`** — see "the two AMR
+bands failed" below; this is recorded as a FAIL and not dressed up.
+
+**Manufactured field** (analytic values written into the ghost layers, so what
+is measured is truncation error and nothing else):
+`φ = sin k₀x sin k₁y cos k₂z` with `∇²φ = −(k₀²+k₁²+k₂²)φ`, and
+`F = (sin k₀x cos k₁y cos k₂z, cos k₀x sin k₁y cos k₂z, cos k₀x cos k₁y sin k₂z)`
+with `∇·F = (k₀+k₁+k₂) cos k₀x cos k₁y cos k₂z`, `k = (2π, 3π, 4π)` —
+deliberately unequal so a dropped or mis-signed directional term cannot cancel.
+Errors are volume-weighted; on an AMR mesh an unweighted cell average
+over-counts the fine region.
+
+**Four rungs, by design.** The previous attempt at this goal ran five rungs on
+both arms plus all four stage-1 families in one process and was killed by the
+wall clock with nothing committed. Four rungs is the cap here. For the record
+the rungs are nowhere near it: finest uniform rung **0.23 s**, finest AMR rung
+**1.25 s**, against 1800 s.
+
+#### Uniform arm — `n = 16 → 128` (4096 → 2.10 M cells), **PASS**
+
+Pass band `[1.8, 2.2]` on every norm with mean `≥ 1.9`, set before running from
+the standard result that both operators are second order on a uniform Cartesian
+grid with exact ghost values — the band `fem_poisson` already uses for P1's
+theoretical 2.0.
+
+| series | coarse → fine error | observed orders | verdict |
+|---|---|---|---|
+| matrix-free `−∇²`, `L∞` | 9.916e0 → 1.746e-1 | 1.868 / 1.968 / 1.992, mean 1.943 | **PASS** |
+| matrix-free `−∇²`, `L2` | 3.888e0 → 6.182e-2 | 1.981 / 1.995 / 1.999, mean 1.992 | **PASS** |
+| matrix-free `−∇²`, `L1` | 2.935e0 → 4.514e-2 | 2.017 / 2.004 / 2.001, mean 2.008 | **PASS** |
+| face-based `div`, `L∞` | 4.477e-1 → 7.793e-3 | 1.881 / 1.971 / 1.993, mean 1.948 | **PASS** |
+| face-based `div`, `L2` | 1.755e-1 → 2.760e-3 | 1.993 / 1.998 / 2.000, mean 1.997 | **PASS** |
+| face-based `div`, `L1` | 1.325e-1 → 2.015e-3 | 2.030 / 2.007 / 2.002, mean 2.013 | **PASS** |
+
+The closed-cell metric identity is re-checked at every rung and is exactly
+`0.0` at all four, so a geometry regression at 2.1 M cells cannot hide behind a
+convergence number. This is also FIELD's **second** resolution ladder: before
+it, `fem_poisson` was the only one, and `examples/matrixfree_laplacian` gated
+the same stencil against a cubic polynomial, which it reproduces exactly and so
+cannot see a truncation error at all.
+
+#### AMR arm — base `2³ → 2⁶` plus one level, **FAIL (two of four bands)**
+
+p4est forest, `[0,1]³`, a sphere of radius 0.25 about the centre refined one
+extra level. 736 → 382,936 cells; jump-adjacent cells 216 → 16,904, i.e.
+**13.48 % → 1.74 % of the volume** (a share that halves with `h`, as it must).
+
+| series | coarse → fine error | observed orders | pass band | verdict |
+|---|---|---|---|---|
+| `div` `L∞`, all cells | 1.882e0 → 1.073e-1 | 1.322 / **1.509** / 1.302 | `[0.60, 1.50]` (pred. 1.0) | **FAIL**, one rung by 0.009 |
+| `div` `L2`, all cells | 6.830e-1 → 1.161e-2 | **1.974 / 1.969 / 1.936** | `[1.15, 1.90]` (pred. 1.5) | **FAIL**, all three |
+| `div` `L1`, all cells | 5.457e-1 → 7.899e-3 | 2.107 / 2.010 / 1.994 | `[1.60, 2.30]` (pred. 2.0) | **PASS** |
+| `div` `L2`, off-jump cells | 6.750e-1 → 1.061e-2 | 1.994 / 1.997 / 2.000 | `[1.70, 2.30]` (pred. 2.0) | **PASS** |
+| `div` `L2`, on-jump cells | 7.325e-1 → 3.728e-2 | 1.726 / 1.451 / 1.119 | reported only | → 1.0 |
+| `div` `L1`, on-jump cells | 4.695e-1 → 2.407e-2 | 1.735 / 1.416 / 1.135 | reported only | → 1.0 |
+
+Closed-cell residual exactly `0.0` at all four rungs here too.
+
+**The two failing bands were left exactly as pre-registered.** They were written
+into `sweep.py` from the following analysis before the ladder ran, and
+widening a band after seeing the answer makes it worthless. The analysis: at a
+coarse cell abutting four fine faces the flux is the 4-point average of `F` at
+the fine sub-face centroids, which reproduces the exact face integral with
+transverse coefficient `h²/32`, while the midpoint rule on the cell's opposite
+regular face has `h²/24`; the two no longer cancel, leaving an `O(h)` divergence
+error in the coarse cells at the seam, over a volume fraction `∝ h`, hence
+predicted global `L∞ → 1`, `L2 → 1.5`, `L1 → 2`.
+
+- **The interface half of that is confirmed.** Restricted to jump-adjacent
+  cells the order runs 1.726 → 1.451 → **1.119**, heading to the predicted 1.0;
+  away from the jump it is 1.994 → 1.997 → **2.000**. The coarse/fine flux
+  stencil is first order exactly where the analysis says and nowhere else.
+- **The global-norm half is refuted, by its own measurement.** The
+  jump-adjacent cells carry only **17.9 %** of the global `L2²` at `h = 1/64`,
+  and that share grows like `1/h`, so the interface term does not dominate the
+  global norm until `h ≈ 1/300` — of order 2.5 × 10⁷ base cells before
+  refinement. The predicted global asymptote is unreachable inside the four-rung
+  cap, and the cap is the only reason this attempt finished at all. The global
+  norms read ≈ 1.95 (`L2`) and ≈ 1.3–1.5 (`L∞`) because they are still
+  bulk-dominated.
+
+So `sweep.py` exits 1 and will keep exiting 1. Repairing it means re-deriving
+the band against the jump-restricted norms and pre-registering *that*, which is
+proposed as a follow-up rather than done here: deriving a band from this run's
+numbers and then gating this run on it would be circular.
+
+**What this is not.** It is not a FIELD geometry defect — stage 1 shows the same
+p4est mesh satisfies every geometric identity to round-off at every rung. It is
+a property of the first-order-accurate coarse/fine *flux stencil*; recovering
+second order there needs a transverse gradient correction at the coarse/fine
+face, which belongs to `dev_field_efvm`, not to the substrate. It is consistent
+with what `dev_field_efvm` already reports (see the AMR flux-scatter entry
+above: "the generic p4est flux path is design order 1").
+
+#### Where stage 2 is weak
+
+- **Serial, two operators, one refinement pattern.** No MPI; no advective or
+  viscous operator; one sphere refined one level, so p4est's 2:1 balance means a
+  two-level jump never appears; no moving refinement and no dynamic regrid.
+- **The two arms ran on different hosts** (Macs have no p4est), so the uniform
+  and AMR numbers are not from identical floating-point hardware. Both are
+  order-of-accuracy ratios, which is the quantity least sensitive to that, but
+  it is not a bit-for-bit comparison.
+- **The AMR ladder is indexed by the coarse-level `h`.** That is the right
+  abscissa for a uniformly-refining mesh family, but it means a reader cannot
+  read a fine-level order off the same plot.
+- **No reflux gate** still, anywhere in FIELD.
+
+### Summary table for this section
+
+| Entry | What it establishes | Tier | Pass band | Result | How measured | Main weakness |
+|---|---|---|---|---|---|---|
+| Stage 1, closed-cell metric identity | area-weighted face normals of a closed cell sum to zero; AMR sub-faces telescope | Analytical (exact identity) | `≤ 1e-13` relative | **PASS**, exactly `0.0` on all four meshes, incl. jump-adjacent cells | ran it, job `6393`, exit 0 | rank-local; one refinement pattern per AMR mesh |
+| Stage 1, volume + face enumeration | `Σ V` and wetted area vs analytic; face counts; no duplicate/reversed face; orientation; centroid on the owner | Analytical (exact) | exact / `≤ 1e-12` | **PASS** on `UniformMesh`, stretched, p4est; **`field_amr` fails "exactly once"** (684 duplicate emissions, multiplicity 4) — pinned as xfail | ran it | the `field_amr` deviation is recorded, not fixed (`examples/`-only) |
+| Stage 1, geometric conservation law | `div(a + Bx) = tr(B)` in every cell incl. both sides of a jump, with a constant-field freestream control | Analytical (exact) | `≤ 1e-12` relative | **PASS**: 1.5e-15 / 4.9e-15 / **7.6e-16** (p4est). **`field_amr` fails at 30.4 %** from a misplaced coarse/fine face centroid — pinned as xfail | ran it | linear field only; serial |
+| Stage 1, `locate`/`idx`/`idx_raw` | ghost-layer round-trip, bracket addressability, off-centre fractions, outside rejection | Analytical (exact) | exact | **PASS**: 1584 raw cells, 1072 of them ghosts, 0 failures | ran it | `UniformMesh` only; one documented `+x` axis asymmetry |
+| Stage 2, uniform ladder | observed order of the matrix-free `−∇²` and the face-based `div` | Analytical (manufactured solution) | every order in `[1.8, 2.2]`, mean `≥ 1.9` | **PASS**: means 1.943 / 1.992 / 2.008 and 1.948 / 1.997 / 2.013 | ran it on mini-1, release | serial; 4 rungs; two operators |
+| Stage 2, p4est AMR ladder | observed order of the face-based `div` across a refinement jump | Analytical (manufactured solution) | `L∞ [0.60,1.50]`, `L2 [1.15,1.90]`, `L1 [1.60,2.30]`, off-jump `L2 [1.70,2.30]` | **FAIL** on `L∞` and `L2`: measured 1.30–1.51 and 1.94–1.97. `L1` and off-jump `L2` **PASS**. Jump-restricted order → 1.12, confirming the interface claim | ran it on elizabeth-hpc, job `6393`, gate exit 1 | the failing bands are asymptotic and unreachable in four rungs; band left as written, repair proposed as a follow-up |
+
+### Regression evidence for this section
+
+Run on **elizabeth-hpc**, `build` queue, 2026-12-05, from this branch, with
+`P4EST_PREFIX=$HOME/.local/p4est-validation`. Exit codes captured directly:
+
+```
+cargo build --workspace --all-targets   WS_BUILD_RC=0     # job 6393
+cargo test  --workspace                 WS_TEST_RC=0      # 68 tests, 0 failed
+cargo build                             BARE_BUILD_RC=0   # default members, no p4est
+cargo test                              BARE_TEST_RC=0    # 64 tests, 0 failed
+```
+
+`dev_field_efvm` was built and tested **against this branch's FIELD**, not
+against the local `~/projects/field` checkout, because the two have diverged
+(that checkout still uses sibling `path` deps for GRASS while the public repo
+takes GRASS by git URL). The check used a throwaway sibling layout — a symlink
+`field →` this worktree, a symlink `grass → ~/projects/grass`, a copy of
+`dev_field_efvm`, and the `[patch]` on the GRASS git URL that FIELD's own
+`Cargo.toml` documents for local GRASS development — so one `grass_scheduler`
+and one `grass_mpi` exist in the graph. Nothing was written into any other
+repository. Exit codes (job 6417, re-run after the rebase onto `origin/main`, which
+itself changed `field_core/src/uniform.rs` and `field_p4est/src/mesh.rs`):
+
+```
+cargo build -p cfd_state -p cfd_eos -p cfd_riemann -p cfd_solver \
+            -p cfd_boundary -p cfd_ibm -p cfd_output --all-targets   SIB_BUILD_RC=0
+cargo test  (same -p set)                                           SIB_TEST_RC=0
+cargo build --release --features mpi_backend                        SIB_MPI_RELEASE_RC=0
+```
+
+The release `mpi_backend` build is the one that matters most here: it is the
+configuration that pulls in `field_amr` and `field_p4est`, the two crates this
+section's findings are about. This change adds only an `examples/` workspace
+member and two workspace member-list entries — no file under `crates/` is
+touched — so it cannot alter what a consumer's `path = "../field/crates/..."`
+resolves to; the builds above confirm that rather than assume it.

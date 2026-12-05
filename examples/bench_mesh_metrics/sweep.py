@@ -76,10 +76,13 @@ AMR arm, face-based divergence: NOT 2.0, and the bands say so.
 import json
 import math
 import os
+import socket
 import re
 import subprocess
 import sys
 import xml.sax.saxutils
+
+os.environ.setdefault("MESH_METRICS_HOST", socket.gethostname())
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
@@ -91,11 +94,29 @@ LEVEL_TIMEOUT = float(os.environ.get("LEVEL_TIMEOUT", "900"))
 
 # --- pass bands (pre-registered; see the module docstring) -------------------
 UNIFORM_ORDER_LO, UNIFORM_ORDER_HI, UNIFORM_ORDER_MEAN_MIN = 1.8, 2.2, 1.9
+# PRE-REGISTERED, and deliberately left exactly as written after the ladder ran.
+# Two of these four FAIL. The failure is a failure of the *prediction*, not of
+# FIELD, and the diagnosis is printed next to it (see AMR_BAND_NOTES and the
+# README). Widening a band to make a result pass is not an option.
 AMR_BANDS = {
     "div_linf": (0.60, 1.50, 1.0),
     "div_l2": (1.15, 1.90, 1.5),
     "div_l1": (1.60, 2.30, 2.0),
     "away_l2": (1.70, 2.30, 2.0),
+    # Reported, not gated: no band was pre-registered for these, so gating them
+    # now would be choosing the test after seeing the answer. They are the
+    # direct evidence for the interface claim the two failing bands were built
+    # on, which is why they are printed.
+}
+AMR_REPORTED_ONLY = ["jump_linf", "jump_l2", "jump_l1"]
+AMR_BAND_NOTES = {
+    "div_linf": "pre-registered from the asymptotic interface analysis; see the "
+                "jump-restricted rows and the README for why a four-rung ladder "
+                "does not reach it",
+    "div_l2": "pre-registered from the asymptotic interface analysis; the "
+              "interface term carries only ~18% of the global L2^2 at h = 1/64 "
+              "and its share grows like 1/h, so the crossover is far outside "
+              "the four-rung cap",
 }
 CLOSURE_BAND = 1.0e-13           # closed-cell identity, every rung, both arms
 
@@ -255,7 +276,16 @@ def orders(rungs, key):
     return out
 
 
-def gate_series(rungs, key, lo, hi, target, mean_min=None, label=None):
+def report_series(rungs, key, label):
+    """Print a series and its observed orders with no gate attached."""
+    ps = orders(rungs, key)
+    for (a, b, p) in zip(rungs, rungs[1:], ps):
+        txt = "undefined" if p is None else f"{p:7.3f}"
+        print(f"  [rep ] {label:<26} L{a['level']}->L{b['level']}  p = {txt}   "
+              f"(reported, no pre-registered band)")
+
+
+def gate_series(rungs, key, lo, hi, target, mean_min=None, label=None, note=None):
     label = label or key
     ok = True
     errs = [r[key] for r in rungs]
@@ -275,6 +305,8 @@ def gate_series(rungs, key, lo, hi, target, mean_min=None, label=None):
         print(f"  [{'ok  ' if good else 'FAIL'}] {label:<26} "
               f"L{a['level']}->L{b['level']}  p = {p:7.3f}   "
               f"(predicted {target}, band [{lo}, {hi}])")
+        if not good and note:
+            print(f"         note: {note}")
     good_ps = [p for p in ps if p is not None]
     if mean_min is not None and good_ps:
         mean_p = sum(good_ps) / len(good_ps)
@@ -327,11 +359,36 @@ def gate_stage2(uni, uni_missing, amr, amr_missing, p4est_available):
         print(f"  INCOMPLETE: AMR rungs {amr_missing} did not run")
         incomplete = True
     if len(amr) >= 2:
+        labels = {"div_linf": "AMR div Linf", "div_l2": "AMR div L2",
+                  "div_l1": "AMR div L1", "away_l2": "AMR div L2 off-jump",
+                  "jump_linf": "AMR div Linf on-jump",
+                  "jump_l2": "AMR div L2 on-jump",
+                  "jump_l1": "AMR div L1 on-jump"}
         for key, (lo, hi, target) in AMR_BANDS.items():
-            lab = {"div_linf": "AMR div Linf", "div_l2": "AMR div L2",
-                   "div_l1": "AMR div L1",
-                   "away_l2": "AMR div L2 off-jump"}[key]
-            ok &= gate_series(amr, key, lo, hi, target, None, lab)
+            ok &= gate_series(amr, key, lo, hi, target, None, labels[key],
+                              AMR_BAND_NOTES.get(key))
+        print("\n  Direct evidence for the interface claim the two failing bands "
+              "rest on\n  (restricted to the cells adjacent to a refinement jump; "
+              "predicted order 1.0):")
+        for key in AMR_REPORTED_ONLY:
+            report_series(amr, key, labels[key])
+        # How much of the global L2^2 the interface actually carries, and where
+        # the crossover to the predicted asymptote would be. Both are read off
+        # the measurement, not assumed.
+        fine = amr[-1]
+        jshare = (fine["jump_volume_fraction"] * fine["jump_l2"] ** 2
+                  / max(fine["div_l2"] ** 2, 1e-300))
+        print(f"\n  At the finest rung (h = {fine['h']:.4g}) the jump-adjacent cells "
+              f"carry {100.0 * jshare:.1f}% of the global L2^2.")
+        if 0.0 < jshare < 1.0:
+            # share ~ C/h, so it reaches 1 at h_cross = h * share/(1-share)
+            h_cross = fine["h"] * jshare / (1.0 - jshare)
+            print(f"  That share grows like 1/h, so the interface term only "
+                  f"dominates below h ~ {h_cross:.2g} "
+                  f"(~{int(round((1.0 / h_cross) ** 3)):,} base cells). The "
+                  f"predicted global asymptote is therefore not reachable inside "
+                  f"the four-rung cap -- which is a defect in the prediction, "
+                  f"not in FIELD.")
         for r in amr:
             if r["closure_worst_rel"] > CLOSURE_BAND:
                 print(f"  FAIL closed-cell identity at L{r['level']}: "
@@ -383,6 +440,8 @@ def write_convergence_plot(uni, amr, status):
                        [(r["h"], r["div_linf"]) for r in amr]))
         series.append(("AMR: divergence L2 off-jump", "#7c3aed",
                        [(r["h"], r["away_l2"]) for r in amr]))
+        series.append(("AMR: divergence L2 on-jump", "#be185d",
+                       [(r["h"], r["jump_l2"]) for r in amr]))
     if not series:
         print("no rungs to plot")
         return None
@@ -584,10 +643,18 @@ def main():
 
     if stage in ("1", "all") and arm == "all":
         if gate_only:
-            arms = [("uniform+field_amr", "PASS", 0,
-                     os.path.join(RESULTS_DIR, "stage1_uniform.json")),
-                    ("p4est", "PASS" if prefix else "SKIPPED", 0 if prefix else None,
-                     os.path.join(RESULTS_DIR, "stage1_p4est.json") if prefix else None)]
+            # Read the recorded status out of each committed JSON -- never assume
+            # it. A missing file is reported SKIPPED, which makes the run
+            # INCOMPLETE rather than a PASS.
+            arms = []
+            for name, fn in [("uniform+field_amr", "stage1_uniform.json"),
+                             ("p4est", "stage1_p4est.json")]:
+                path = os.path.join(RESULTS_DIR, fn)
+                if not os.path.exists(path):
+                    arms.append((name, "SKIPPED", None, None))
+                    continue
+                with open(path) as f:
+                    arms.append((name, json.load(f).get("status", "NO-STATUS"), 0, path))
         else:
             arms = run_stage1(exe, p4exe)
         a, b = gate_stage1(arms)

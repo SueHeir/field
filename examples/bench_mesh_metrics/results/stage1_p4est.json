@@ -32,5 +32,9 @@
   "probe_same_level_faces": 348,
   "probe_same_level_axial_rel": 0.00000000000000000e0,
   "probe_same_level_transverse_rel": 0.00000000000000000e0,
-  "seconds": 1.35046882000000007e-1
+  "seconds": 1.34169834999999987e-1,
+  "host": "elizabeth-hpc",
+  "profile": "release",
+  "host": "elizabeth-hpc",
+  "profile": "release"
 }

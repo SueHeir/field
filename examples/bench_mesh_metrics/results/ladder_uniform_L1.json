@@ -12,7 +12,11 @@
   "div_l2": 4.40902033323866752e-2,
   "div_l1": 3.24484472788061432e-2,
   "closure_worst_rel": 0.00000000000000000e0,
-  "lap_seconds": 1.29500000000000004e-4,
-  "div_seconds": 1.31783300000000003e-3,
-  "seconds": 3.41158300000000015e-3
+  "lap_seconds": 1.85959000000000000e-4,
+  "div_seconds": 1.92462499999999990e-3,
+  "seconds": 4.49829200000000009e-3,
+  "host": "mini-1",
+  "profile": "release",
+  "host": "mini-1",
+  "profile": "release"
 }

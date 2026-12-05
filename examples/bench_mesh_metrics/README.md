@@ -180,6 +180,68 @@ The closed-cell identity is re-checked at every rung of both arms (`≤ 1e-13`),
 so a geometry regression at high resolution cannot hide behind a convergence
 number.
 
+### What stage 2 measured
+
+Uniform arm on **mini-1** (Apple-silicon Mac mini), release; AMR arm on
+**elizabeth-hpc**, release, `build` queue — the Macs have no p4est. Both arms'
+rung JSONs are committed in `results/` and carry their own host and build
+profile.
+
+Uniform arm, `n = 16 → 128` (4096 → 2.10 M cells; finest rung 0.23 s):
+
+| series | errors (coarse → fine) | observed orders | band | verdict |
+|---|---|---|---|---|
+| `-∇²` `L∞` | 9.916e0 → 1.746e-1 | 1.868 / 1.968 / 1.992, mean 1.943 | `[1.8, 2.2]`, mean ≥ 1.9 | **PASS** |
+| `-∇²` `L2` | 3.888e0 → 6.182e-2 | 1.981 / 1.995 / 1.999, mean 1.992 | same | **PASS** |
+| `-∇²` `L1` | 2.935e0 → 4.514e-2 | 2.017 / 2.004 / 2.001, mean 2.008 | same | **PASS** |
+| `div` `L∞` | 4.477e-1 → 7.793e-3 | 1.881 / 1.971 / 1.993, mean 1.948 | same | **PASS** |
+| `div` `L2` | 1.755e-1 → 2.760e-3 | 1.993 / 1.998 / 2.000, mean 1.997 | same | **PASS** |
+| `div` `L1` | 1.325e-1 → 2.015e-3 | 2.030 / 2.007 / 2.002, mean 2.013 | same | **PASS** |
+
+Closed-cell residual exactly `0.0` at all four rungs.
+
+AMR arm, base `2³ → 2⁶` plus one refinement level (736 → 382,936 cells; jump
+cells 216 → 16,904, i.e. 13.48 % → 1.74 % of the volume; finest rung 1.25 s):
+
+| series | errors (coarse → fine) | observed orders | band | verdict |
+|---|---|---|---|---|
+| `div` `L∞`, all cells | 1.882e0 → 1.073e-1 | 1.322 / **1.509** / 1.302 | `[0.60, 1.50]` | **FAIL** (one rung, by 0.009) |
+| `div` `L2`, all cells | 6.830e-1 → 1.161e-2 | **1.974 / 1.969 / 1.936** | `[1.15, 1.90]` | **FAIL** (all three) |
+| `div` `L1`, all cells | 5.457e-1 → 7.899e-3 | 2.107 / 2.010 / 1.994 | `[1.60, 2.30]` | **PASS** |
+| `div` `L2`, off-jump cells | 6.750e-1 → 1.061e-2 | 1.994 / 1.997 / 2.000 | `[1.70, 2.30]` | **PASS** |
+| `div` `L2`, on-jump cells | 7.325e-1 → 3.728e-2 | 1.726 / 1.451 / 1.119 | reported only | → 1.0 |
+| `div` `L1`, on-jump cells | 4.695e-1 → 2.407e-2 | 1.735 / 1.416 / 1.135 | reported only | → 1.0 |
+
+Closed-cell residual exactly `0.0` at all four rungs.
+
+#### The two AMR bands failed, and the bands were left as written
+
+Both failures are failures of **the prediction**, not of FIELD, and both are
+left in place — a band widened after seeing the answer is worthless.
+
+The interface part of the analysis is **confirmed**: restricted to the cells
+adjacent to a refinement jump, the divergence error converges at 1.726 → 1.451
+→ **1.119**, heading to the predicted 1.0, while away from the jump it is 1.994
+→ 1.997 → **2.000**. The coarse/fine flux stencil is first order exactly where
+the analysis says, and nowhere else.
+
+What the prediction got wrong is **which regime a four-rung ladder sees**. The
+jump-adjacent cells' share of the global `L2²` is only **17.9 %** at
+`h = 1/64`, and that share grows like `1/h`, so the interface term does not
+dominate the global norm until `h ≈ 1/300` — of order 2.5 × 10⁷ base cells,
+with the refinement on top. The asymptotic global orders of 1.5 and 1.0 are
+therefore not reachable inside the four-rung cap (and the cap is the whole
+reason this attempt finished at all). The global `L2` reads ≈ 1.95 and the
+global `L∞` ≈ 1.3–1.5 because they are still bulk-dominated.
+
+So `sweep.py` exits **1, CHECKS FAILED**, and will keep doing so. That is the
+truthful state of this gate: six uniform order bands pass, two AMR order bands
+pass, two AMR order bands are refuted by their own measurement, the diagnosis is
+printed next to the failure, and the correct repair is a *re-derived* band
+pre-registered against the jump-restricted norms — proposed as a follow-up goal,
+not done here, because deriving it from this run's numbers and then gating this
+run on it would be circular.
+
 ## Where this is weak
 
 - **Serial only.** Every number here is single-rank. The closed-cell identity
@@ -206,7 +268,14 @@ number.
   this way. It does not affect interior sampling, but it is inconsistent between
   axes; recorded as a `FOLLOWUP`, not patched (`examples/`-only PR).
 - **No performance claim.** Timings are recorded per rung only so the wall-clock
-  cap can be set honestly.
+  cap can be set honestly. For the record they are nowhere near it: the finest
+  uniform rung is 0.23 s on mini-1 and the finest AMR rung 1.25 s on
+  elizabeth-hpc, against a 1800 s cap. The previous attempt's wall-clock death
+  was the *fifth* rung on both arms plus four check families in one process, not
+  any single rung being slow.
+- **The two failing AMR order bands.** See above: they are left failing on
+  purpose. Anyone wiring this into CI must deal with that honestly (fix the band
+  by re-derivation, or run a longer ladder), not by relaxing it.
 
 ## Evidence tier
 

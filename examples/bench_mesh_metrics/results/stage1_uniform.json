@@ -1,7 +1,9 @@
 {
   "stage": 1,
   "status": "PASS",
-  "seconds": 2.35153900000000015e-3,
+  "seconds": 2.65068600000000019e-3,
+  "host": "elizabeth-hpc",
+  "profile": "release",
   "reports": [
     {
       "mesh": "uniform_8cubed_ng2",
