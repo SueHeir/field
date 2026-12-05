@@ -69,8 +69,8 @@ pub use field_data::{FieldData, FieldRegistry, FieldRegistryError};
 /// [`FieldData`] trait, different namespace — like `serde::Serialize`.)
 pub use field_derive::FieldData;
 pub use halo::{
-    halo_exchange_forward, halo_exchange_forward_all, halo_exchange_reverse_all, HaloLink, HaloPlan,
-    HaloPlanError, HaloTopology,
+    halo_exchange_forward, halo_exchange_forward_all, halo_exchange_reverse_all, HaloLink,
+    HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology,
 };
 pub use hierarchy::MeshHierarchy;
 pub use invariance::{
@@ -100,7 +100,8 @@ pub mod prelude {
     pub use crate::{
         register_field_data, try_register_field_data, BoundarySide, Bounds3, CommPlugin, Component,
         DecompositionError, Face, FaceSnap, FieldData, FieldDefaultPlugins, FieldRegistry,
-        FieldRegistryError, FieldRegistryPlugin, FvMesh, HaloPlanError, HaloTopology,
+        FieldRegistryError, FieldRegistryPlugin, FvMesh, HaloPeriodicity, HaloPlanError,
+        HaloTopology,
         MeshScheduleSet, PartitionDirectory, PartitionExtent, StructuredMesh, UniformMesh,
         UniformMeshConfig, UniformMeshPlugin, Vec3,
     };
