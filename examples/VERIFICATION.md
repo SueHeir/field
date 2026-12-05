@@ -5062,42 +5062,70 @@ conduction solve**, both of which need a decomposed ladder with per-level halo
 plans, and both of which need a convergence-rate claim before choosing a
 smoother. The Laplacian, the cycle and both smoothers stay in `examples/`.
 
-**What was run.** On the `build` queue on `elizabeth-hpc` and on `mini-2` via
-`mac-run`, from this branch rebased onto `origin/main` `2d9e56c`:
+**What was run.** On the `build` queue on `elizabeth-hpc`, from this branch
+**merged with `origin/main` `80dbaaf`** (job ids are this box's queue):
 
 ```
-                                                           elizabeth-hpc    mini-2
-                                                           x86_64/Linux     aarch64/macOS
-cargo build --release -p bench_multigrid_vcycle
-                      -p matrixfree_laplacian              exit 0           exit 0
-cargo test  --release -p bench_multigrid_vcycle
-                      -p matrixfree_laplacian              exit 0           exit 0   (10 + 4 tests)
-python3 examples/bench_multigrid_vcycle/sweep.py           exit 0           exit 0   (48 pinned misses,
-                                                                                      8 rank arms PASS)
+                                                                   elizabeth-hpc
+                                                                   x86_64 / Linux
+                                                                   rustc 1.96.1
+bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0   (job 8097)
+  cargo build --release -p bench_multigrid_vcycle
+                        -p matrixfree_laplacian                    exit 0
+  cargo test  --release -p bench_multigrid_vcycle
+                        -p matrixfree_laplacian                    11 + 4 tests, 0 failed
+  python3 examples/bench_multigrid_vcycle/sweep.py --no-build      exit 0
+    "CHECKS PASSED WITH 66 PINNED BAND MISSES: 48 factor cases,
+     24 omega-arm cases, 8 rank arms, 96 cross-host comparisons"
+    "at omega = 4/5: 6 of 24 Jacobi cases met the band
+     (at omega = 2/3: 0 of 24)"
 ```
 
 `sweep.py` also gates the two architectures against each other
-(`gate_cross_host`, `CROSS_HOST_RTOL = 0.0`, 72 comparisons).
+(`gate_cross_host`, `CROSS_HOST_RTOL = 0.0`, **96 comparisons**) against the
+committed `results_aarch64/` set measured on `Elizabeths-Mac-Mini` (`mini-1`,
+aarch64 / macOS). That gate passing at `rtol = 0` on the merged tree is also the
+evidence that **the merge changed no number in this benchmark**: the x86-64
+re-run reproduces the aarch64 set exactly, field by field, and re-running on
+`elizabeth-hpc` leaves the four committed SVGs **byte-identical** and changes
+exactly one key — `wall_secs` — in all 96 committed `results/*.json`
+(checked mechanically: `git diff --unified=0 results/` touches only that key).
 
-Lint and downstream, on `elizabeth-hpc`:
+Lint, registry and downstream, all on `elizabeth-hpc` and all on the merged tree:
 
 ```
 RUSTFLAGS=-D warnings cargo clippy --release --all-targets
-  -p bench_multigrid_vcycle -p matrixfree_laplacian -p field_core    CLIPPY_EXIT=0
-rustfmt --check, each file this branch touches                        clean
-  (crates/field_core/src/hierarchy.rs still shows 3 pre-existing fmt
-   diffs at lines 537/561/612 — byte-identical on origin/main, in test
-   code this branch did not touch; the repo is knowingly fmt-red there)
-cargo test --release  (field default members)                         157 passed, 0 failed, 9 ignored
-python3 tools/registry.py index && ... check                          REG_EXIT=0
-  "12 example directories, 12 fragments, 11 gates, INDEX.md fresh"
-dev_field_efvm, built against THIS field worktree                     BUILD_EXIT=0
-  (scratch tree with a [patch] unifying GRASS to one instance —       TEST_EXIT=0
-   the pre-existing environment caveat recorded further up this file) SMOKE_EXIT=0
-  validation/run.sh smoke  ->  "ALL VALIDATIONS PASSED (mode=smoke)"
+  -p bench_multigrid_vcycle -p matrixfree_laplacian -p field_core   CLIPPY_EXIT=0  (job 8120)
+cargo test --release  (field default members)                       181 passed, 0 failed,
+                                                                    9 ignored, exit 0 (job 8125)
+rustfmt --check, every file this branch touches                     clean
+  (crates/field_core/{hierarchy,verify}.rs still show 2 and 5
+   pre-existing fmt diffs in test code, at the same sites and the
+   same count as origin/main 80dbaaf; this branch adds none)
+python3 tools/registry.py index && ... check                        REG_EXIT=0
+  "15 example directories, 15 fragments, 14 gates, INDEX.md fresh"
+dev_field_efvm HEAD da60f9e, built against THIS field worktree      BUILD_EXIT=0  (job 8106)
+  (scratch tree, `cargo build --release --workspace --all-targets`,
+   plus the [patch] unifying GRASS to one instance and the
+   DOWNSTREAM-x_edges.patch main ships for that tier)
+  validation/run.sh smoke -> "ALL VALIDATIONS PASSED (mode=smoke)"  SMOKE_EXIT=0
 ```
 
-The four `matrixfree_laplacian` tests and ten `bench_multigrid_vcycle` tests gate
+**`cargo test --release` was red on `origin/main` before this branch, and this
+branch fixes it.** The x-grading goal added the public `UniformMeshConfig::x_edges`
+field and missed four exhaustive struct literals, so four targets failed with
+`E0063`: `field_core`'s `hierarchy.rs` and `verify.rs` lib tests,
+`bench_amr_conservation`'s bin test and `bench_ghost_band_bc_order`'s binary.
+Proved pre-existing rather than merge damage by building a clean `git archive
+origin/main` tree in scratch — identical four sites, `cargo test --release
+--no-run` exits 101 there (job 8107). The fix applied here is the one
+`crates/field_core/MIGRATING-x_edges.md` prescribes, `x_edges: None,` and nothing
+else, which main's own
+`a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed` asserts is
+bitwise the previous behaviour. Two of the four sites are other agents'
+examples; the edit is one line each and the workspace does not build without it.
+
+The four `matrixfree_laplacian` tests and eleven `bench_multigrid_vcycle` tests gate
 the parts a sweep cannot: the Table 4.2 transcription against drift, the
 asymptotic ceiling against the text's own 0.07/0.04, the window picker against
 Briggs' own Table 4.1 n = 64 residual column (it must return 0.07, not 0.04 and
@@ -5108,16 +5136,24 @@ silently degrade into the thing it controls for).
 
 #### Honest weaknesses
 
-- **Two hosts and two architectures, but one *machine class*.** Every number
-  above was produced on both `elizabeth-hpc` (x86-64, Linux, rustc 1.96.1) and
-  `Elizabeths-Mac-Mini-2` (aarch64, macOS, current stable), and the two agree to
-  **all 17 printed digits on every field** — every residual history, every
-  `partition_digest`, every factor, every window, every verdict, every
+- **Two hosts and two architectures, but one *machine class*, and the aarch64
+  set was not re-measured on the merged tree.** Every number above was produced
+  on `elizabeth-hpc` (x86-64, Linux, rustc 1.96.1) and reproduced on
+  `Elizabeths-Mac-Mini` (`mini-1`, aarch64, macOS, current stable), and the two
+  agree to **all 17 printed digits on every field** — every residual history,
+  every `partition_digest`, every factor, every window, every verdict, every
   model-problem error. The two JSON sets differ only in `host`, `arch` and
-  `wall_secs`, and `sweep.py --cross-host` gates that at `rtol = 0` (see
-  `results/` vs `results_aarch64/`). `mini-1` was unusable for the whole session
-  (wedged launcher: `cargo -V` hangs, `mac-run --status` reports `BAD`), so there
-  is no third host.
+  `wall_secs`, and `sweep.py` gates that at `rtol = 0` over 96 comparisons (see
+  `results/` vs `results_aarch64/`). The matrix also ran complete on
+  `Elizabeths-Mac-Mini-2` earlier in the work with the same verdicts; the
+  committed aarch64 record is `mini-1`'s. **The committed `results_aarch64/` was
+  measured before this branch was merged with `origin/main` `80dbaaf`** — both
+  Macs were at or over their slot limit with other fleet jobs for the whole
+  merge-verification window, and `mac-run --wait` never got a slot. That the
+  x86-64 re-run on the merged tree reproduces that pre-merge aarch64 set exactly,
+  at `rtol = 0` on every field, is strong evidence the merge changed nothing, but
+  it is not the same statement as a post-merge aarch64 run and is not claimed as
+  one.
 - **One operator, no variable coefficients.** A constant-coefficient negative
   Laplacian and nothing else. A convergence factor is a property of the operator
   as much as the cycle; nothing here says what an advection–diffusion operator, a

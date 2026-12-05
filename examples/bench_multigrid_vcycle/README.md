@@ -364,6 +364,17 @@ Stated before the numbers, and not softened by them.
    from a local Fourier analysis — which would turn the pins back into
    predictions — is a FOLLOWUP.
 
+   **On what "stated before running" is worth here.** The four bands are
+   transcriptions of Briggs' Table 4.2 and the `1.75` is his own `0.07/0.04`, so
+   any reader can check them against the text without trusting this directory's
+   history — that is stronger than a pre-registration commit, because it is
+   checkable after the fact. But unlike `bench_ghost_band_bc_order`, whose bands
+   were committed in a named earlier commit (`99d4b6a`) before its first run,
+   this benchmark's code and its first results landed in **one** commit
+   (`6c0190d`), so the claim that the bands were fixed before the run is prose
+   rather than git history. The `KNOWN_MISSES`/`OMEGA_MISSES` pins are
+   unambiguously post-hoc and are labelled as such everywhere they appear.
+
    Read the 6 passes narrowly. They say the *cycle* is right and that the Jacobi
    band is reachable on this ladder. They do **not** say FIELD has a working
    multigrid solver: the prolongation that passes is implemented in this example,

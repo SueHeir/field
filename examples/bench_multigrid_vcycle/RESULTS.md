@@ -37,7 +37,7 @@ regression *and* on a fix rather than being permanently red.
 | hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and `Elizabeths-Mac-Mini` = `mini-1` (aarch64, macOS, via `mac-run`). An earlier full matrix also ran on `Elizabeths-Mac-Mini-2` and agreed; the committed aarch64 set is mini-1's because mini-2 was saturated by other fleet jobs when the final matrix was run. |
 | toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on elizabeth-hpc; current stable on the Macs |
 | date | 2026-12-05 |
-| branch | `auto/cfd-field-multigrid-vcycle-gate`, merged with `origin/main` `caf0e40` |
+| branch | `auto/cfd-field-multigrid-vcycle-gate`, merged with `origin/main` `80dbaaf` (re-verified on that merge: see *Re-verification on the merged tree* below) |
 | command | `bash examples/bench_multigrid_vcycle/run_all.sh` on each host |
 | resolution | 64 × 64 × 1, `ng = 1`, `HaloTopology::Full26`, `HaloPeriodicity::NONE` |
 | stretched ladder | y axis geometric, fixed total `h_max/h_min = 4` |
@@ -48,6 +48,43 @@ regression *and* on a fix rather than being permanently red.
 
 Unit tests, same run: `bench_multigrid_vcycle` **11 passed, 0 failed**;
 `matrixfree_laplacian` **4 passed, 0 failed**.
+
+### Re-verification on the merged tree
+
+`origin/main` moved to `80dbaaf` after the matrix above was measured, adding a
+public `UniformMeshConfig::x_edges` field. Every `UniformMeshConfig` literal in
+this benchmark and in `matrixfree_laplacian` gained `x_edges: None` — which
+`field_core`'s own
+`a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed` asserts is
+bitwise the previous behaviour — and the whole x86-64 matrix was then re-run on
+`elizabeth-hpc` (queue job 8097):
+
+* `run_all.sh` exit 0; 11 + 4 unit tests, 0 failed;
+* `CHECKS PASSED WITH 66 PINNED BAND MISSES: 48 factor cases, 24 omega-arm cases,
+  8 rank arms, 96 cross-host comparisons`;
+* `at omega = 4/5: 6 of 24 Jacobi cases met the band (at omega = 2/3: 0 of 24)`;
+* the four committed SVGs **byte-identical**; exactly one key — `wall_secs` —
+  changed in all 96 committed `results/*.json`;
+* and the cross-host gate against the committed `results_aarch64/` still passes
+  at `CROSS_HOST_RTOL = 0.0`, which is itself the proof that the merge moved no
+  number: the post-merge x86-64 run reproduces the pre-merge aarch64 set exactly.
+
+**The aarch64 set was not re-measured post-merge.** Both Macs sat at or over
+their 4-slot limit with other fleet jobs for the whole merge-verification window
+and `mac-run --wait` never got a slot, so `results_aarch64/` is still the
+pre-merge mini-1 measurement. The rtol-0 agreement above makes that a strong
+inference and not a measurement, and it is not claimed as one.
+
+Also on the merged tree, `elizabeth-hpc`: `cargo test --release` over field's
+default members **181 passed, 0 failed, 9 ignored** (job 8125); clippy with
+`-D warnings` over `bench_multigrid_vcycle`, `matrixfree_laplacian` and
+`field_core` exit 0 (job 8120); `dev_field_efvm` built against this worktree
+`BUILD_EXIT=0` with `validation/run.sh smoke` → `ALL VALIDATIONS PASSED`
+`SMOKE_EXIT=0` (job 8106). `cargo test --release` did **not** compile on
+`origin/main` `80dbaaf` itself — four exhaustive `UniformMeshConfig` literals
+were left unmigrated there, proved with a clean `git archive origin/main` tree in
+scratch (job 8107, exit 101) — and this branch adds the one prescribed
+`x_edges: None` line to each.
 
 ### Second host
 
@@ -366,7 +403,7 @@ window (latest end, longest at that end).
 
 ## Reproducibility of the committed artifacts
 
-Re-running `run_all.sh` on `elizabeth-hpc` leaves the three committed SVGs
+Re-running `run_all.sh` on `elizabeth-hpc` leaves the four committed SVGs
 **byte-identical** (`git status` shows no change under `plots/`), so a figure in
 this directory can be reviewed as a function of the committed data.
 
