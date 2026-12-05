@@ -1,0 +1,34 @@
+# bench_periodic_halo — the periodic rank-wrap halo gate.
+#
+# The grid is deliberately coprime-ish: 26 x 15 x 9 is not a multiple of 2, 3 or
+# 4 on any axis, so every rung of the rank ladder gives ranks *unequal* interior
+# extents and the wrapped channels connect blocks whose neighbours differ in
+# size. A grid that divided evenly would hide a whole class of offset errors.
+#
+# y is graded geometrically (`stretch_ratio`) when `--stretch-y` is passed: a
+# stretched axis is where a ghost's own geometry and its owner's part company,
+# which is the case a periodic wrap has to survive.
+[grid]
+nx = 26
+ny = 15
+nz = 9
+ng = 2
+bounds_lo = [0.0, 0.0, 0.0]
+bounds_hi = [2.0, 1.0, 0.75]
+
+[halo]
+# Ghost widths to gate. 1 is the minimum a plan can carry; 2 is the usual MUSCL
+# width; 3 reaches a 7-point-per-side stencil. The widest band each
+# decomposition can carry is probed on top of these (see README).
+ng_ladder = [1, 2, 3]
+stretch_ratio = 1.12
+probe_widest = true
+
+[relax]
+# Steps of the deterministic fully periodic 27-point relaxation whose gathered
+# global field is digested. 40 is enough for the wrap to have influenced every
+# cell in the domain several times over on the smallest rung (the stencil's
+# influence cone grows one cell per step and the shortest axis is 9 cells), and
+# small enough that the whole ladder fits a few seconds per rung.
+steps = 40
+coef = 0.05

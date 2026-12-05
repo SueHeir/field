@@ -28,7 +28,7 @@
 //! rank's local interior extent on an axis it has a neighbour across. See
 //! [`crate::halo`] for both.
 
-use crate::halo::{HaloLink, HaloPlan, HaloPlanError, HaloTopology};
+use crate::halo::{HaloLink, HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology};
 use crate::mesh::{BoundarySide, CartesianMesh, Face, FvMesh, StructuredMesh, Vec3};
 use std::fmt;
 
@@ -335,6 +335,8 @@ pub struct UniformMesh {
     pos: [i32; 3],
     /// Which neighbour directions `halo` covers.
     topology: HaloTopology,
+    /// Which axes `halo` wraps periodically.
+    periodicity: HaloPeriodicity,
     /// Precomputed static halo pattern.
     halo: HaloPlan,
     /// Precomputed per-cell axis neighbours (flat, `6·n_cells_total`), indexed
@@ -358,6 +360,28 @@ impl UniformMesh {
     pub fn from_config_with(cfg: &UniformMeshConfig, topology: HaloTopology) -> Self {
         Self::try_from_config_decomposed_with(cfg, [1, 1, 1], [0, 0, 0], topology)
             .unwrap_or_else(|e| panic!("UniformMesh::from_config_with: {e}"))
+    }
+
+    /// Build a single-process mesh with both halo opt-ins.
+    ///
+    /// Unlike [`from_config_with`](Self::from_config_with), the periodicity is
+    /// **not** latent on a single-process mesh: a periodic axis on a `[1,1,1]`
+    /// process grid wraps onto this rank itself, so the plan carries
+    /// [`HaloPlan::local_copies`] and a serial periodic run fills its ghosts
+    /// correctly with no communicator at all.
+    ///
+    /// # Panics
+    ///
+    /// Panics with the [`DecompositionError`] message when `ng` exceeds a global
+    /// extent on a periodic axis (the self-wrap would pack from the opposite
+    /// ghost band), or on a zero-cell axis.
+    pub fn from_config_periodic(
+        cfg: &UniformMeshConfig,
+        topology: HaloTopology,
+        periodicity: HaloPeriodicity,
+    ) -> Self {
+        Self::try_from_config_decomposed_periodic(cfg, [1, 1, 1], [0, 0, 0], topology, periodicity)
+            .unwrap_or_else(|e| panic!("UniformMesh::from_config_periodic: {e}"))
     }
 
     /// Build this rank's local partition for the given process-grid layout.
@@ -406,6 +430,45 @@ impl UniformMesh {
         decomp: [i32; 3],
         pos: [i32; 3],
         topology: HaloTopology,
+    ) -> Result<Self, DecompositionError> {
+        Self::try_from_config_decomposed_periodic(
+            cfg,
+            decomp,
+            pos,
+            topology,
+            HaloPeriodicity::NONE,
+        )
+    }
+
+    /// Build this rank's local partition with both halo opt-ins: an explicit
+    /// [`HaloTopology`] and an explicit [`HaloPeriodicity`].
+    ///
+    /// On an axis marked periodic the process-grid neighbour lookup **wraps**, so
+    /// the ranks at the two ends of that axis become neighbours, every ghost cell
+    /// on the axis has an owner, and the faces on it stop being physical
+    /// boundaries ([`FvMesh::for_each_face`] emits no `patch` there, so no boundary
+    /// condition is applied on top of the halo). When the axis is not split
+    /// (`decomp[axis] == 1`) the wrapped owner is *this* rank and the block lands
+    /// in [`HaloPlan::local_copies`] instead of in a message — which is what makes
+    /// a single-rank or pencil-decomposed periodic run work.
+    ///
+    /// The ghost **geometry** on a wrapped axis is still the extrapolated image
+    /// band, not the owner's coordinate, which is what a periodic ghost must be:
+    /// the cell at `x = -dx/2` is the image of the cell at `x = L - dx/2`, one
+    /// period to the left. The *values* exchanged are the owner's, bitwise.
+    ///
+    /// Fallible for the same reasons as
+    /// [`try_from_config_decomposed`](Self::try_from_config_decomposed), plus
+    /// one the wrap adds: a periodic axis has a neighbour across it even when the
+    /// process grid does not split it, so `ng` wider than that axis's local
+    /// interior is refused there too (it would self-wrap out of the interior
+    /// block into the opposite ghost band).
+    pub fn try_from_config_decomposed_periodic(
+        cfg: &UniformMeshConfig,
+        decomp: [i32; 3],
+        pos: [i32; 3],
+        topology: HaloTopology,
+        periodicity: HaloPeriodicity,
     ) -> Result<Self, DecompositionError> {
         let global_n = [cfg.nx, cfg.ny, cfg.nz];
         let lo = cfg.bounds_lo;
@@ -505,24 +568,26 @@ impl UniformMesh {
 
         let rank_of =
             |px: i32, py: i32, pz: i32| -> i32 { px * (np[1] * np[2]) + py * np[2] + pz };
+        // Face neighbours. `-1` means "physical boundary on that side", which is
+        // what `for_each_face` tags a BC face from — so a periodic axis must
+        // *not* be -1 there even when the process grid does not split it: the
+        // wrapped owner is this rank, the face is interior to the period, and a
+        // boundary condition applied on top of the halo would be wrong.
         let mut neighbor = [[-1i32; 2]; 3];
-        if pos[0] > 0 {
-            neighbor[0][0] = rank_of(pos[0] - 1, pos[1], pos[2]);
-        }
-        if pos[0] < np[0] - 1 {
-            neighbor[0][1] = rank_of(pos[0] + 1, pos[1], pos[2]);
-        }
-        if pos[1] > 0 {
-            neighbor[1][0] = rank_of(pos[0], pos[1] - 1, pos[2]);
-        }
-        if pos[1] < np[1] - 1 {
-            neighbor[1][1] = rank_of(pos[0], pos[1] + 1, pos[2]);
-        }
-        if pos[2] > 0 {
-            neighbor[2][0] = rank_of(pos[0], pos[1], pos[2] - 1);
-        }
-        if pos[2] < np[2] - 1 {
-            neighbor[2][1] = rank_of(pos[0], pos[1], pos[2] + 1);
+        for axis in 0..3usize {
+            for (side, step) in [(0usize, -1i32), (1usize, 1i32)] {
+                let q = pos[axis] + step;
+                let q = if q >= 0 && q < np[axis] {
+                    q
+                } else if periodicity.axis(axis) {
+                    q.rem_euclid(np[axis])
+                } else {
+                    continue;
+                };
+                let mut p = pos;
+                p[axis] = q;
+                neighbor[axis][side] = rank_of(p[0], p[1], p[2]);
+            }
         }
 
         let mut mesh = UniformMesh {
@@ -544,6 +609,7 @@ impl UniformMesh {
             decomp,
             pos,
             topology,
+            periodicity,
             halo: HaloPlan::empty(),
             axis_nbr: Vec::new(),
         };
@@ -555,6 +621,11 @@ impl UniformMesh {
     /// Which neighbour directions this mesh's halo plan covers.
     pub fn halo_topology(&self) -> HaloTopology {
         self.topology
+    }
+
+    /// Which axes this mesh's halo plan wraps periodically.
+    pub fn halo_periodicity(&self) -> HaloPeriodicity {
+        self.periodicity
     }
 
     /// This rank's process-grid shape and position (`[1,1,1]`, `[0,0,0]` serial).
@@ -594,14 +665,37 @@ impl UniformMesh {
     /// on every axis, so `send_cells[k]` on this rank is `recv_cells[k]` on the
     /// neighbour's mirrored link. On an `off = 0` axis the two ranks share a
     /// process-grid position and therefore an extent, so the block shapes match.
-    /// The six face links come out in exactly the order and index order they had
-    /// when the plan was face-only by construction.
+    /// With no periodic axis the six face links come out in exactly the order and
+    /// index order they had when the plan was face-only by construction; a
+    /// periodic plan re-sorts the links (see below) and does not promise that
+    /// order.
+    ///
+    /// # The periodic wrap
+    ///
+    /// With a [`HaloPeriodicity`] axis the neighbour lookup wraps, which adds two
+    /// cases the non-periodic plan never had:
+    ///
+    /// - **The wrapped owner is this rank** (every non-zero axis of `off` is
+    ///   unsplit). Then there is no message: the ghost band on the `off` side is
+    ///   filled from this rank's own interior layers on the `-off` side, as a
+    ///   [`HaloLocalCopy`].
+    /// - **Two or more links to the same peer.** `decomp[axis] == 2` makes a
+    ///   rank's low and high neighbours on that axis the *same* rank; a 2x2 grid
+    ///   with [`HaloTopology::Full26`] can put four of a rank's links on one peer.
+    ///   The exchange matches untagged buffers by post order, so the links are
+    ///   sorted by [`link_order_key`] — the unordered direction pair, then the
+    ///   bitmask of axes the link wrapped on. Both are equal at the two ends of a
+    ///   link and the pair together is injective over the links to one peer, so
+    ///   "the `k`-th link from `a` to `b` pairs with the `k`-th from `b` to `a`"
+    ///   holds. See [`link_order_key`] for the proof sketch.
     ///
     /// Returns [`HaloPlanError::GhostBandWiderThanInterior`] when `ng` exceeds
     /// this rank's interior extent on an axis it has a neighbour across: the send
     /// indices for that axis would run past the interior block into the opposite
     /// ghost band, so the rank would send ghost cells as owned data with matching
-    /// buffer sizes and no error anywhere.
+    /// buffer sizes and no error anywhere. A periodic axis has a neighbour across
+    /// it even when the process grid does not split it, so the refusal covers the
+    /// self-wrap too.
     fn try_build_halo_plan(&self) -> Result<HaloPlan, HaloPlanError> {
         let ng = self.ng;
         let n = [self.ni, self.nj, self.nk];
@@ -612,6 +706,8 @@ impl UniformMesh {
             }
             // Only a direction we actually exchange on can mis-pack; an axis with
             // no neighbour contributes no link, so a thin serial axis is fine.
+            // `self.neighbor` already carries the periodic wrap, including a
+            // self-wrap, so a thin *periodic* axis is caught here too.
             let nb = self.neighbor[axis].iter().copied().find(|&r| r >= 0);
             if let Some(neighbor) = nb {
                 return Err(HaloPlanError::GhostBandWiderThanInterior {
@@ -623,12 +719,13 @@ impl UniformMesh {
             }
         }
 
-        let mut links = Vec::new();
-        for off in link_offsets(self.topology) {
-            let Some(rank) = self.neighbor_rank(off) else {
-                continue;
-            };
-            // Per-axis block: (send start, recv start, length) in raw indices.
+        let me = self.pos[0] * (self.decomp[1] * self.decomp[2])
+            + self.pos[1] * self.decomp[2]
+            + self.pos[2];
+
+        // Per-axis block of one direction: (send start, recv start, length) in
+        // raw indices. `off = 0` on an axis spans the whole interior.
+        let block = |off: [i32; 3]| -> [(usize, usize, usize); 3] {
             let mut blk = [(0usize, 0usize, 0usize); 3];
             for a in 0..3 {
                 blk[a] = match off[a] {
@@ -637,8 +734,14 @@ impl UniformMesh {
                     _ => (ng, ng, n[a]),
                 };
             }
-            // Nest the first non-zero axis outermost, then cyclically — which for
-            // a face direction is the traversal the face-only plan always used.
+            blk
+        };
+        // Enumerate one direction's send and recv index lists. Nests the first
+        // non-zero axis outermost, then cyclically — which for a face direction
+        // is the traversal the face-only plan always used, and which is the same
+        // nesting the peer's `-off` link uses (same first non-zero position).
+        let enumerate = |off: [i32; 3]| -> (Vec<usize>, Vec<usize>) {
+            let blk = block(off);
             let p0 = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
             let (p1, p2) = ((p0 + 1) % 3, (p0 + 2) % 3);
             let count = blk[0].2 * blk[1].2 * blk[2].2;
@@ -651,39 +754,82 @@ impl UniformMesh {
                         t[p0] = t0;
                         t[p1] = t1;
                         t[p2] = t2;
-                        send.push(self.raw_idx(
-                            blk[0].0 + t[0],
-                            blk[1].0 + t[1],
-                            blk[2].0 + t[2],
-                        ));
-                        recv.push(self.raw_idx(
-                            blk[0].1 + t[0],
-                            blk[1].1 + t[1],
-                            blk[2].1 + t[2],
-                        ));
+                        send.push(self.raw_idx(blk[0].0 + t[0], blk[1].0 + t[1], blk[2].0 + t[2]));
+                        recv.push(self.raw_idx(blk[0].1 + t[0], blk[1].1 + t[1], blk[2].1 + t[2]));
                     }
                 }
             }
-            links.push(HaloLink { rank, send_cells: send, recv_cells: recv });
-        }
+            (send, recv)
+        };
 
-        Ok(HaloPlan::new(links, self.topology))
+        let mut keyed: Vec<(u32, HaloLink)> = Vec::new();
+        let mut local_copies = Vec::new();
+        for off in link_offsets(self.topology) {
+            let Some((rank, wrapped)) = self.neighbor_rank_wrapped(off) else {
+                continue;
+            };
+            if rank == me {
+                // Self-wrap: this rank owns the block. The ghost band on the
+                // `off` side is filled from the interior layers on the `-off`
+                // side — the send block of the mirrored direction, which is what
+                // the peer would have sent if it had been another rank.
+                let neg = [-off[0], -off[1], -off[2]];
+                let (src, _) = enumerate(neg);
+                let (_, dst) = enumerate(off);
+                debug_assert_eq!(src.len(), dst.len());
+                local_copies.push(HaloLocalCopy { src_cells: src, dst_cells: dst });
+                continue;
+            }
+            let (send, recv) = enumerate(off);
+            keyed.push((
+                link_order_key(off, wrapped),
+                HaloLink { rank, send_cells: send, recv_cells: recv },
+            ));
+        }
+        // Stable sort by the both-ends-equal key, so every channel is enumerated
+        // in the same relative order on both of its ends.
+        //
+        // Only needed when an axis wraps: without the wrap, distinct directions
+        // land on distinct process-grid positions and therefore distinct ranks,
+        // so every channel holds exactly one link and any order is already
+        // consistent. Skipping the sort there keeps the non-periodic plan's link
+        // order *exactly* what it has always been — the six face links first, in
+        // `link_offsets` order — which two unit tests and the bench's recorded
+        // link listing pin.
+        if self.periodicity.any() {
+            keyed.sort_by_key(|&(k, _)| k);
+        }
+        let links = keyed.into_iter().map(|(_, l)| l).collect();
+
+        Ok(HaloPlan::new_periodic(links, local_copies, self.topology, self.periodicity))
     }
 
-    /// Rank at process-grid position `pos + off`, or `None` when that position is
-    /// outside the process grid (a physical domain boundary in that direction).
-    /// Uses the same `rank = px·npy·npz + py·npz + pz` ordering as
-    /// [`rank_position`], so for a face direction it agrees with `self.neighbor`.
-    fn neighbor_rank(&self, off: [i32; 3]) -> Option<i32> {
+    /// Rank at process-grid position `pos + off`, wrapping on the axes this mesh
+    /// marks periodic, together with the bitmask of axes the lookup actually
+    /// wrapped on. `None` when the position leaves the grid on a non-periodic
+    /// axis (a physical domain boundary in that direction).
+    ///
+    /// The returned rank may be this rank's own — a periodic axis the process
+    /// grid does not split wraps onto itself. The caller turns that into a
+    /// [`HaloLocalCopy`] rather than a message.
+    fn neighbor_rank_wrapped(&self, off: [i32; 3]) -> Option<(i32, u32)> {
         let mut p = [0i32; 3];
+        let mut wrapped = 0u32;
         for a in 0..3 {
             let q = self.pos[a] + off[a];
-            if q < 0 || q >= self.decomp[a] {
+            if q >= 0 && q < self.decomp[a] {
+                p[a] = q;
+            } else if self.periodicity.axis(a) {
+                p[a] = q.rem_euclid(self.decomp[a]);
+                wrapped |= 1 << a;
+            } else {
                 return None;
             }
-            p[a] = q;
         }
-        Some(p[0] * (self.decomp[1] * self.decomp[2]) + p[1] * self.decomp[2] + p[2])
+        Some((
+            p[0] * (self.decomp[1] * self.decomp[2]) + p[1] * self.decomp[2] + p[2],
+            wrapped,
+        ))
     }
 
     /// Precompute the six axis neighbours of every cell as raw flat indices, in
@@ -968,6 +1114,43 @@ impl CartesianMesh for UniformMesh {
         let dir = axis * 2 + hi as usize;
         &self.axis_nbr[c * 6 + dir..c * 6 + dir + 1]
     }
+}
+
+/// Sort key that puts a rank's halo links to one peer in an order **both ends of
+/// each link agree on**, which is what the exchange needs: it posts untagged
+/// `Isend`/`Irecv` pairs, and MPI matches those by post order, so two links to
+/// the same peer would otherwise deliver each other's data.
+///
+/// The key is `(canonical direction pair, bitmask of axes this link wrapped on)`.
+/// Two facts make it work, and both are needed:
+///
+/// 1. **It is equal at the two ends of a link.** A link this rank makes in
+///    direction `off` is the same link the peer makes in direction `-off`. The
+///    direction code canonicalises `off` and `-off` to the same value by flipping
+///    the sign so the first non-zero component is `+1`. The wrap mask is equal
+///    too: if `pos[a] + off[a]` left the grid on axis `a`, the peer's coordinate
+///    there is the wrapped one, and stepping back by `-off[a]` leaves the grid
+///    again — and if it did *not* leave the grid, the peer's step back lands on
+///    `pos[a]`, inside it. So this rank wrapped on `a` iff the peer did.
+/// 2. **It is injective over the links to one peer.** Two links to one peer with
+///    the same direction code are `off` and `-off`. For every axis with
+///    `off[a] != 0`, at least one of the two must wrap (otherwise
+///    `pos[a] + off[a]` and `pos[a] - off[a]` are both in the grid and differ, so
+///    the two targets are different ranks). Both wrap on `a` only when
+///    `decomp[a] == 1` — and if *every* non-zero axis of `off` has
+///    `decomp[a] == 1`, the target is this rank itself and the block is a
+///    [`HaloLocalCopy`], not a link. So any genuine pair of links to one peer has
+///    an axis where exactly one of them wrapped, and their masks differ.
+///
+/// With no periodic axis the mask is always 0, so the key degenerates to the
+/// direction code, every peer has exactly one link, and the sort is a harmless
+/// permutation of [`link_offsets`] order.
+fn link_order_key(off: [i32; 3], wrapped: u32) -> u32 {
+    let first = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
+    let sign = if off[first] < 0 { -1 } else { 1 };
+    #[allow(clippy::cast_sign_loss)]
+    let code = (0..3).fold(0u32, |acc, a| acc * 3 + (sign * off[a] + 1) as u32);
+    code * 8 + wrapped
 }
 
 /// Neighbour directions a plan of this topology links, in a fixed order: the six

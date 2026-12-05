@@ -32,9 +32,13 @@ Six gates, each with its own pass band (see README.md):
           own, which the rank-local checker reports as PASS and the comm-aware
           one rejects.
 
-One outcome is *recorded, not gated*: `MeshHierarchy::restrict` is not
-conservative on a stretched grid. It is printed loudly, and the script says so if
-it ever changes — it does not fail on an improvement.
+Nothing here is recorded-but-ungated any more. Two outcomes used to be: the
+ghost band's geometry disagreed with its owner's on a stretched axis, and
+`MeshHierarchy::restrict` was not conservative on one. Both are fixed in the
+substrate, so both became gates (`ghost_geom_max_dev == 0.0` exactly on every
+row; the stretched hierarchy's conservation and adjointness below 1e-14) and an
+opposite regression now fails the sweep instead of printing a paragraph asking
+for a doc update on every run.
 
 No third-party Python is used (no numpy, no matplotlib): the plot is written as
 hand-built SVG so it regenerates byte-identically.
@@ -88,6 +92,9 @@ PARITY_RE = re.compile(r"^PARITY (.*)$", re.M)
 # 1e-13 is a fixed round-off allowance on a relative floating-point identity.
 EXACT = 0.0
 ROUNDOFF = 1.0e-13
+# The tighter band for the two AMR identities the volume-weighted restriction
+# fixed (see gate 4). One decade inside ROUNDOFF, not fitted to the measurement.
+STRETCH_BAND = 1.0e-14
 
 
 def kv(line):
@@ -390,26 +397,46 @@ def main():
     )
 
     data_rows = face_only_data + full26_data
-    geom_uniform = max(
-        [float(r["ghost_geom_max_dev"]) for r in data_rows if r["stretch_y"] == "false"]
-        or [0.0]
-    )
-    geom_stretch = max(
-        [float(r["ghost_geom_max_dev"]) for r in data_rows if r["stretch_y"] == "true"]
-        or [0.0]
-    )
+    # ── gate 2b: ghost geometry is partition-invariant, bitwise ──
+    #
+    # This used to be a RECORDED GEOMETRY DEVIATION note, printed loudly and
+    # gated on nothing: `UniformMesh` extrapolated the ghost band's edges from
+    # the *local* end spacing instead of slicing the global edge array, so a
+    # ghost's `cell_centroid` disagreed with its owner's by up to 1.6e-01 of a
+    # length unit on a 1.12-stretched axis. The constructor now slices the global
+    # edge array wherever the ghost has an owner, which makes the agreement
+    # exact, so the measurement became a gate: an opposite regression now fails
+    # the sweep instead of printing a paragraph asking for a doc update.
+    #
+    # The band is exactly 0.0 and not a tolerance on purpose. A ghost's edges and
+    # its owner's are now the same two f64s combined by the same expression, so
+    # anything other than bitwise equality means they stopped being that — which
+    # is the defect, not round-off.
+    geom_offenders = [
+        (r, float(r["ghost_geom_max_dev"]))
+        for r in data_rows
+        if float(r["ghost_geom_max_dev"]) != EXACT
+    ]
+    for r, v in geom_offenders:
+        failures.append(
+            f"halo ranks={r['ranks']} decomp={r['decomp']} ng={r['ng']} "
+            f"topology={r['topology']} stretch_y={r['stretch_y']}: "
+            f"ghost_geom_max_dev = {v:.3e} != 0. A ghost cell's own "
+            "FvMesh::cell_centroid must be bitwise what its owner computes for the "
+            "same global cell — UniformMesh slices both out of the same global edge "
+            "array. A non-zero value means the ghost band is being extrapolated "
+            "from local spacing again, which makes every quantity a solver derives "
+            "from ghost geometry depend on the decomposition."
+        )
     notes.append(
-        "RECORDED GEOMETRY DEVIATION (not a gate): a ghost cell's own "
-        "FvMesh::cell_centroid differs from the value its owner computes for the "
-        f"same global cell by up to {geom_uniform:.3e} with uniform cell edges and "
-        f"{geom_stretch:.3e} with y stretched by {1.12}. UniformMesh extrapolates "
-        "the ghost band's edges from the local spacing instead of slicing the "
-        "global edge array, so ghost geometry is rank-dependent in the last bits "
-        "(uniform) or materially (stretched). Every value this bench exchanges is "
-        "bitwise exact because the oracle is a function of the global cell index; "
-        "a solver that derives a quantity from a *ghost* centroid or spacing "
-        "would not inherit that guarantee. Interior spacing is exact "
-        "(spacing_max_dev == 0 everywhere), which is gated above."
+        f"GHOST GEOMETRY (gated at exactly 0.0): over {len(data_rows)} halo rows, "
+        "uniform and stretched, a ghost cell's own FvMesh::cell_centroid is "
+        "bitwise equal to the value its owner computes for the same global cell, "
+        f"and {len(geom_offenders)} row(s) deviate. Interior spacing is exact on "
+        "the same rows (spacing_max_dev == 0, gated above). This was a recorded "
+        "defect of up to 1.6e-01 on a 1.12-stretched axis before the ghost band "
+        "was sliced from the global edge array; it is a gate now, so the opposite "
+        "regression fails rather than prints."
     )
 
     # ── gate 3: partition invariance, for both stencils ──
@@ -516,8 +543,20 @@ def main():
 
     # ── gate 4: AMR transfer ──
     amr_rows = run_amr(exe)
+    # Every case is gated, including the stretched hierarchy.
+    #
+    # The stretched row used to be *excluded* from the loop below and reported as
+    # a RECORDED DEFECT instead: `MeshHierarchy::restrict` documented itself as "a
+    # volume-weighted mean; with equal child volumes it is the plain mean" but
+    # implemented the plain mean unconditionally, so unequal children broke both
+    # conservation and adjointness. It is genuinely volume-weighted now, and the
+    # measured values on the stretched ladder are ~6e-16 and ~8e-16 — a factor of
+    # ten inside the band below. The branch that printed "RECORDED DEFECT
+    # CHANGED: ... update examples/VERIFICATION.md and this README" therefore
+    # fired on *every* run, asking for a doc update that had already happened.
+    # Both numbers are gates now, so the regression that would reintroduce the
+    # defect fails the sweep instead of printing a request.
     for r in amr_rows:
-        gated = not r["case"].startswith("hierarchy_stretch")
         for key in (
             "restrict_integral_rel",
             "prolong_integral_rel",
@@ -525,31 +564,38 @@ def main():
             "adjoint_rel",
         ):
             val = float(r[key])
-            if gated and val > ROUNDOFF:
+            if val > ROUNDOFF:
                 failures.append(f"amr {r['case']}: {key} = {val:.3e} > {ROUNDOFF:.1e}")
     stretch = [r for r in amr_rows if r["case"].startswith("hierarchy_stretch")]
     if not stretch:
         failures.append("the stretched-grid hierarchy case did not run")
     else:
         st = stretch[0]
-        if float(st["restrict_integral_rel"]) > ROUNDOFF:
-            notes.append(
-                "RECORDED DEFECT (not a gate): on a stretched grid "
-                f"MeshHierarchy::restrict loses {float(st['restrict_integral_rel']):.3e} "
-                "of the cell integral and is adjoint to prolongation only to "
-                f"{float(st['adjoint_rel']):.3e}. crates/field_core/src/hierarchy.rs "
-                "documents the operator as 'a volume-weighted mean; with equal child "
-                "volumes it is the plain mean' but implements the plain mean "
-                "unconditionally, so unequal children break both identities. "
-                "field_amr::ForestMesh::restrict_to_base, which is genuinely "
-                "volume-weighted, is exact on the same test."
-            )
-        else:
-            notes.append(
-                "RECORDED DEFECT CHANGED: the stretched-grid hierarchy now conserves "
-                "the cell integral. MeshHierarchy::restrict appears to have been made "
-                "volume-weighted — update examples/VERIFICATION.md and this README."
-            )
+        # A tighter band than ROUNDOFF for the two identities the volume weighting
+        # fixed, so this row cannot drift back a decade and still pass. Not fitted
+        # to the output: 1e-14 is two orders above the ~6e-16 measured and two
+        # below the 1e-13 generic allowance, i.e. it is the generic band less one
+        # decade, chosen because a volume-weighted restriction on a 1.12-graded
+        # ladder has no reason to be worse than that.
+        for key in ("restrict_integral_rel", "adjoint_rel"):
+            val = float(st[key])
+            if val > STRETCH_BAND:
+                failures.append(
+                    f"amr {st['case']}: {key} = {val:.3e} > {STRETCH_BAND:.0e}. "
+                    "MeshHierarchy::restrict must be volume-weighted; the plain "
+                    "mean breaks cell-integral conservation and adjointness to "
+                    "prolongation whenever the children have unequal volumes, "
+                    "which is every stretched grid."
+                )
+        notes.append(
+            "STRETCHED HIERARCHY (gated, was a recorded defect): on a 1.12-graded "
+            f"ladder MeshHierarchy::restrict conserves the cell integral to "
+            f"{float(st['restrict_integral_rel']):.3e} and is adjoint to "
+            f"prolongation to {float(st['adjoint_rel']):.3e}, both gated below "
+            f"{STRETCH_BAND:.0e}. Before the operator was made volume-weighted "
+            "these were the two numbers this script printed as a defect it would "
+            "not fail on; they are now gates, so the opposite regression fails."
+        )
 
     # ── gate 5: the refusal matrix (serial, no launcher) ──
     proc = subprocess.run(
@@ -994,7 +1040,8 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
         for k, col in keys:
             v = float(r[k])
             cx = lx(v)
-            bad = v > ROUNDOFF and not r["case"].startswith("hierarchy_stretch")
+            # Every row is gated now, the stretched hierarchy included.
+            bad = v > ROUNDOFF
             p.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="{col}" '
                      f'fill-opacity="{0.9 if not bad else 1.0}"/>')
             if v > ROUNDOFF:
@@ -1003,8 +1050,8 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
         p.append(f'<circle cx="{x1+20}" cy="{y0+14+j*16}" r="4" fill="{col}"/>')
         p.append(txt(x1 + 30, y0 + 18 + j * 16, k, size=9, color="#64748b"))
     p.append(txt(24, H - 10,
-                 "left of the dashed line = inside the round-off band; the "
-                 "stretched-grid hierarchy row is a recorded defect, not a gate",
+                 "left of the dashed line = inside the round-off band; every row "
+                 "is gated, the stretched-grid hierarchy included (at 1e-14)",
                  size=9, color="#64748b"))
     p.append("</svg>")
     with open(PLOT_PATH, "w") as f:

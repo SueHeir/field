@@ -182,5 +182,5 @@
 <text x="980" y="840" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">adjoint_rel</text>
 <circle cx="970" cy="852" r="4" fill="#d97706"/>
 <text x="980" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">rpx_max_abs</text>
-<text x="24" y="890" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">left of the dashed line = inside the round-off band; the stretched-grid hierarchy row is a recorded defect, not a gate</text>
+<text x="24" y="890" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">left of the dashed line = inside the round-off band; every row is gated, the stretched-grid hierarchy included (at 1e-14)</text>
 </svg>

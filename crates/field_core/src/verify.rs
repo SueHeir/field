@@ -273,6 +273,17 @@ pub struct HaloGeometry {
     pub offset: [usize; 3],
     /// Global grid dimensions.
     pub global: [usize; 3],
+    /// Which axes the halo wraps periodically, as
+    /// [`HaloPeriodicity`](crate::HaloPeriodicity) reports them.
+    ///
+    /// On a wrapped axis a ghost that sits outside the global domain **does**
+    /// have an owner — the cell one period away — so
+    /// [`global_of`](HaloGeometry::global_of) returns it instead of `None` and it
+    /// counts in the class totals rather than in
+    /// [`GhostTallyCounts::outside_writes`]. Default all-`false`
+    /// ([`from_mesh`](HaloGeometry::from_mesh)); set it with
+    /// [`with_periodicity`](HaloGeometry::with_periodicity).
+    pub periodic: [bool; 3],
 }
 
 impl HaloGeometry {
@@ -304,21 +315,51 @@ impl HaloGeometry {
             total: mesh.total_dims(),
             offset,
             global,
+            periodic: [false; 3],
         }
     }
 
-    /// Global cell index of a raw local index, or `None` when the cell lies
-    /// outside the **global domain** on some axis.
+    /// Declare which axes the halo wraps periodically.
+    ///
+    /// Pass `mesh.halo_periodicity().axes`. This is what makes the negative
+    /// control stay honest on a periodic run: without it every ghost outside the
+    /// global domain on a wrapped axis would be counted as "no owner anywhere",
+    /// and a plan that correctly filled it would be reported as writing outside
+    /// itself.
+    #[must_use]
+    pub fn with_periodicity(mut self, periodic: [bool; 3]) -> Self {
+        self.periodic = periodic;
+        self
+    }
+
+    /// Global cell index of a raw local index — the index of the cell that
+    /// **owns** it — or `None` when the cell lies outside the global domain on a
+    /// non-periodic axis.
     ///
     /// `None` is the negative-control case: no rank owns that cell, so a correct
     /// halo plan must never write it. It is not an error.
+    ///
+    /// On an axis declared periodic by
+    /// [`with_periodicity`](Self::with_periodicity) the index is taken **modulo**
+    /// the global extent instead, because the owner of a ghost one cell past the
+    /// high end of a periodic axis is the cell at the low end. The returned index
+    /// is therefore the owner's, not the ghost's own position — which is exactly
+    /// what a bitwise "ghost == owner" comparison needs, and is why a ghost on a
+    /// wrapped axis keeps an *extrapolated* geometry (the periodic image) while
+    /// carrying the owner's *values*.
     #[must_use]
     pub fn global_of(&self, raw: [usize; 3]) -> Option<[usize; 3]> {
         let mut g = [0usize; 3];
         for a in 0..3 {
+            let n = i64::try_from(self.global[a]).ok()?;
             let i = i64::try_from(raw[a]).ok()? - i64::try_from(self.ng).ok()?
                 + i64::try_from(self.offset[a]).ok()?;
-            if i < 0 || i >= i64::try_from(self.global[a]).ok()? {
+            let i = if (i < 0 || i >= n) && self.periodic[a] {
+                i.rem_euclid(n)
+            } else {
+                i
+            };
+            if i < 0 || i >= n {
                 return None;
             }
             #[allow(clippy::cast_sign_loss)]
