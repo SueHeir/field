@@ -1,0 +1,20 @@
+[package]
+name = "bench_halo_partition"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Multi-rank MPI-correctness gate for FIELD: halo exactness, partition invariance, AMR transfer conservation."
+publish = false
+
+[[bin]]
+name = "bench_halo_partition"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }
+grass_app.workspace = true
+grass_io.workspace = true
+grass_mpi.workspace = true
+serde.workspace = true

@@ -18,7 +18,8 @@
 
 use crate::forest::{Face, ForestGrid, NeighborSet};
 use field_core::{
-    AdaptiveMesh, CartesianMesh, CoarseFineFace, Face as MeshFace, FvMesh, HaloLink, HaloPlan, Vec3,
+    AdaptiveMesh, CartesianMesh, CoarseFineFace, Face as MeshFace, FvMesh, HaloLink, HaloPlan,
+    HaloTopology, Vec3,
 };
 
 #[derive(Clone, Copy)]
@@ -203,6 +204,11 @@ fn build_topology(grid: &ForestGrid) -> Topology {
 /// p4est emits this rank's mirrors to rank `r` in the same order rank `r`
 /// receives them as ghosts, so `send_cells[k] ↔ recv_cells[k]` lines up by
 /// construction. Empty (serial no-op) on a single rank.
+///
+/// The plan is declared [`HaloTopology::Full26`] (corner-complete): the shim
+/// builds the ghost layer with `p8est_ghost_new(.., P8EST_CONNECT_FULL)`
+/// (`csrc/shim.c`), so face, edge *and* corner neighbours are in the ghost
+/// layer and every ghost cell this mesh holds is filled by the exchange.
 fn build_halo_plan(grid: &ForestGrid, ghost_base: usize) -> HaloPlan {
     let mpisize = grid.mpisize();
     if mpisize <= 1 {
@@ -236,7 +242,7 @@ fn build_halo_plan(grid: &ForestGrid, ghost_base: usize) -> HaloPlan {
         }
         links.push(HaloLink { rank: r as i32, send_cells: send, recv_cells: recv });
     }
-    HaloPlan { links }
+    HaloPlan::new(links, HaloTopology::Full26)
 }
 
 impl ForestMesh {

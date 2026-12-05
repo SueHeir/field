@@ -59,11 +59,16 @@ Every committed plot under `examples/*/plots/` regenerated **byte-identically**
 and the numbers quoted here are the same run. No band, tolerance, config, or line
 of physics was changed while producing this document.
 
-**Inventory completeness.** FIELD has **five** example binaries (`fem_poisson`,
-`lbm_poiseuille`, `matrixfree_laplacian`, `mpm_elastic_bar`,
-`p4est_crossrank_halo`), **four** `sweep.py` gates, **four** per-example READMEs
-(`matrixfree_laplacian` has none), and **56** Rust tests across five library
-crates. There is **no `validation/manifest.toml`** in this repo — unlike
+**Inventory completeness.** FIELD has **six** example binaries
+(`bench_halo_partition`, `fem_poisson`, `lbm_poiseuille`, `matrixfree_laplacian`,
+`mpm_elastic_bar`, `p4est_crossrank_halo`), **five** `sweep.py` gates, **five**
+per-example READMEs (`matrixfree_laplacian` has none), and **56** Rust tests
+across five library crates. (`bench_halo_partition` was added on **2026-12-05**
+on branch `auto/cfd-field-halo-partition-invariance`; everything else in this
+paragraph was counted on 2026-11-28. It is a *verification* gate — MPI
+correctness and discrete identities, no physics — so it is documented in
+[`VERIFICATION.md`](VERIFICATION.md#uniformmesh-halo-exactness-partition-invariance-amr-transfer-bench_halo_partition),
+not here.) There is **no `validation/manifest.toml`** in this repo — unlike
 `dev_soil_sph`, `dev_soil_peri`, and `dev_field_efvm`, FIELD has no declarative
 validation/demo manifest, so this document and `VERIFICATION.md` are the only
 machine-independent record of what is claimed. The previous
@@ -454,22 +459,39 @@ a change that stayed inside the fitted numbers. I have not changed it.
 - **AMR accuracy.** Covered above: geometric closure yes, order of accuracy no,
   on either AMR backend. AMR **refluxing** — the whole reason `AdaptiveMesh`
   exposes coarse/fine face pairs — has no gate at all.
-- **Reverse (accumulate) halo exchange.** `halo_exchange_reverse_all` is not
-  called by any test or example in this repo (verified by grep across
-  `crates/` and `examples/`). The `FieldData` `pack_reverse` /
-  `unpack_reverse_add` contract *is* tested serially in
-  `crates/field_core/tests/derive.rs`, but the exchange driver that would move
-  those buffers between ranks is entirely uncovered. Since reverse accumulate is
-  the stated reason FIELD kept SOIL's `#[forward]`/`#[reverse]` split (for AMR
-  reflux and FEM assembly), this is the most consequential hole in the repo.
-  Tracked in `VERIFICATION.md`.
-- **Multi-rank anything except the p4est forward halo.** `UniformMesh`'s MPI
-  decomposition has only serial unit tests of the *link counts*; no example or
-  test runs a `UniformMesh` solve under `mpirun`. See `VERIFICATION.md`.
-- **Stretched / non-uniform meshes.** `UniformMeshConfig` accepts `y_edges` and
-  `z_edges`, and `StructuredMesh::spacing` is per-index for that reason, but
-  every validated case here uses uniform spacing on all axes. Two separate
-  entries above note that this makes an `h` vs `h²` confusion undetectable.
+- **Reverse (accumulate) halo exchange, on the p4est forest.** As of
+  **2026-12-05** `halo_exchange_reverse_all` *is* exercised multi-rank, by
+  `examples/bench_halo_partition` on `UniformMesh` at 1/2/3/4/6/8 ranks. It has
+  still never run on `field_p4est::ForestMesh`, and the AMR reflux it exists for
+  still has no gate at all. See `VERIFICATION.md`.
+- **Diagonal (edge/corner) ghosts in a *solver*.** As of **2026-12-05**
+  `UniformMesh` has an opt-in 26-neighbour halo plan
+  (`HaloTopology::Full26`), and `bench_halo_partition` gates it: all 18,048
+  owned edge/corner ghosts across the ladder are delivered bitwise exactly,
+  against **0** on the face-only default, and a 27-point stencil is
+  byte-identical across 11 decompositions on it while being wrong in every cell
+  of the field on a face-only plan. What is *not* validated is any solver: no
+  physics tier in this repo uses the corner-complete plan, and
+  `dev_field_lbm` (D3Q19/D3Q27 streaming), `dev_field_fem` (mixed-derivative
+  element stencils) and `dev_couple_*` (IBM image points) are the consumers that
+  need to adopt it.
+- **Ghost-band geometry.** Still open: on a stretched y axis a ghost cell's
+  centroid is off by up to `4.04e-02` (≈0.8 cell) from its owner's, because the
+  ghost edges are extrapolated rather than sliced from the global edge array.
+  Recorded in `VERIFICATION.md` and filed as a follow-up. The 26-neighbour plan
+  does not change it: the diagonal ghosts it now fills carry correct values and
+  the same wrong geometry.
+- **Multi-rank *physics*.** The substrate's data motion is now gated on 1/2/3/4/6
+  and 8 ranks, bitwise (`bench_halo_partition`), and the p4est forward halo at
+  `np = 2`. But no *solver* — `fem_poisson`, `lbm_poiseuille` — has an MPI leg,
+  so no decomposed physics result is compared against anything.
+- **Stretched / non-uniform meshes, in a solver.** `UniformMeshConfig` accepts
+  `y_edges` and `z_edges`, and `StructuredMesh::spacing` is per-index for that
+  reason. `bench_halo_partition` now runs its halo ladder with a stretched y axis
+  (interior spacing exact, ghost geometry wrong — above), but every *validated*
+  case in this document still uses uniform spacing on all axes, and `z_edges`
+  stretching is exercised nowhere. Two separate entries above note that this
+  makes an `h` vs `h²` confusion undetectable.
 - **`field_print`, VTK, restart.** The README's "Next" list names a `field_print`
   crate; it does not exist, so there is no I/O or restart evidence of any kind.
 
@@ -484,20 +506,25 @@ the same physics (found with
 `~/projects/repo-atlas/bin/atlas similar field <path> --other-repos`), it is named
 — those are specifications to port, not work to invent.
 
-**1. Reverse (accumulate) halo exchange is completely untested.** `field_core`
-exports `halo_exchange_reverse_all` and the `#[reverse]` column tag exists
-specifically so AMR reflux and FEM assembly can accumulate from ghosts back into
-owners. Not one test or example calls it. A solver that relies on it would be
-depending on code that has never run. Highest rank because it is shipped,
-load-bearing, and at zero coverage.
+**1. ~~Reverse (accumulate) halo exchange is completely untested.~~ Closed for
+`UniformMesh` on 2026-12-05, still open for the p4est forest.**
+`bench_halo_partition`'s `halo` mode now calls `halo_exchange_reverse_all` on 1,
+2, 3, 4, 6 and 8 ranks and requires each interior cell to have accumulated
+exactly one neighbour contribution per link that sends it, compared with the
+identical floating-point operation sequence so the check is exact. What remains
+uncovered: the reverse driver on `field_p4est::ForestMesh`, and the actual AMR
+reflux use it exists for (see item 4).
 
-**2. No `UniformMesh` solve under MPI.** Every multi-rank check in the repo is
-the p4est forward halo. The `UniformMesh` pencil decomposition — the path
-`dev_field_efvm`, `dev_field_lbm`, `dev_field_fem`, `dev_soil_mpm` and
-`dev_soil_pic` all use — is verified only by serial link-count unit tests.
-`dev_field_fem` demonstrates the right gate shape (identical L² to every printed
-digit at 1/2/4 ranks); `dev_field_lbm` reports checksums agreeing to 14 digits at
-1/2/3/4/8 ranks.
+**2. ~~No `UniformMesh` solve under MPI.~~ Closed on 2026-12-05.**
+`bench_halo_partition` builds the structured mesh on 1/2/3/4/6/8 real ranks
+through the production plugin stack, exchanges a multi-column payload across
+every seam with bitwise-exact ghosts, and requires the gathered trajectory after
+40 advection steps to be **byte-identical** to the single-rank run at 11
+decompositions including odd and forced-pencil grids. What remains: no *solver*
+(`fem_poisson`, `lbm_poiseuille`) has an MPI leg, so the gate covers the
+substrate's data motion rather than a decomposed physics result — the shape
+`dev_field_fem` demonstrates (identical L² to every printed digit at 1/2/4 ranks)
+is still worth having for FIELD's own FEM example (see item 7).
 
 **3. No order-of-accuracy gate on either AMR mesh.** Both `field_amr` and
 `field_p4est` are proven geometrically closed and conservative, and neither is
@@ -555,8 +582,13 @@ spacing on all axes also hides `h` vs `h²` errors in the Laplacian and transfer
 checks.
 
 ```
-FOLLOWUP: field-reverse-halo-exchange-gate — add examples/bench_reverse_halo/ exercising halo_exchange_reverse_all under mpirun -np 2 on UniformMesh and on field_p4est::ForestMesh: seed known values in ghosts, accumulate into owners, and gate the owner totals against the exact analytic sum (band 1e-12). halo_exchange_reverse_all is currently called by zero tests and zero examples.
-FOLLOWUP: field-uniformmesh-mpi-invariance — add examples/bench_mpi_decomposition/ running fem_poisson (or a linear-advection case) on UniformMesh at 1/2/4 ranks and gating bit-level or 1e-12 agreement of the L2 error and a field checksum, following dev_field_fem's VALIDATION.md table and dev_field_lbm's 14-digit checksum gate.
+FOLLOWUP: field-lbm-fem-adopt-full26-halo — have dev_field_lbm's D3Q19/D3Q27 streaming, dev_field_fem's mixed-derivative element stencils and dev_couple_*'s IBM image points build their mesh with UniformMeshPlugin::new(cfg).with_halo_topology(HaloTopology::Full26) and call HaloPlan::require_diagonal_coverage at setup, then add a multi-rank invariance leg to each. The substrate side landed 2026-12-05 (field_core, gated by examples/bench_halo_partition: 18,048 owned diagonal ghosts delivered bitwise exactly, a 27-point stencil byte-identical across 11 decompositions, and the same stencil wrong in all 3,510 cells on a face-only plan). Nothing in the stack consumes it yet, so every tier that reads a diagonal ghost is still running on the face-only default. (Closes field-uniformmesh-diagonal-halo and field-halo-plan-reject-overwide-ghost-band on the substrate side.)
+FOLLOWUP: field-p4est-corner-ghost-classification — classify p4est_crossrank_halo's received ghosts by face / edge / corner and gate that at least one corner ghost is received and exact. field_p4est's HaloPlan is now declared HaloTopology::Full26 on the strength of p8est_ghost_new(.., P8EST_CONNECT_FULL) in crates/field_p4est/csrc/shim.c, which is a code reading, not a measurement; a consumer that calls HaloPlan::require_diagonal_coverage on a forest mesh is trusting that declaration.
+FOLLOWUP: field-periodic-26-neighbour-halo — give UniformMesh periodic axes and make the 26-neighbour plan wrap across them. A D3Q27 lattice Boltzmann (the first intended consumer of HaloTopology::Full26) normally runs periodic, and today no UniformMesh halo link ever wraps, so bench_halo_partition cannot probe a periodic diagonal link at all.
+FOLLOWUP: field-p4est-reverse-and-registry-halo-gate — extend examples/p4est_crossrank_halo (or add examples/bench_p4est_registry_halo/) to call halo_exchange_forward_all and halo_exchange_reverse_all on field_p4est::ForestMesh at np = 2 and np = 4, with a multi-column payload, gating ghost values bitwise and reverse accumulation against the exact per-link sum. bench_halo_partition now gates both drivers on UniformMesh at 1/2/3/4/6/8 ranks; neither has ever run on a p4est forest, and np = 2 is still the only p4est rank count. (Supersedes field-reverse-halo-exchange-gate and field-uniformmesh-mpi-invariance, both closed for UniformMesh by bench_halo_partition on 2026-12-05.)
+FOLLOWUP: field-ghost-band-geometry-from-global-edges — fix UniformMesh::from_config_decomposed to build the ghost band's cell edges by slicing the global edge array (extended by one period of the stretch) instead of extrapolating interior_edges[0] - k*d_left. Measured by examples/bench_halo_partition on 2026-12-05: with y stretched by ratio 1.12 a ghost cell's own FvMesh::cell_centroid is off by up to 4.04e-02 from what its owner computes for the same global cell — about 0.8 of a nominal 0.05 cell — growing with ng (2.7e-3 at ng=1, 2.6e-2 at ng=3). Interior spacing is exact. Any physics deriving a quantity from a ghost centroid or ghost spacing (viscous stress with non-uniform spacing, gradient reconstruction, interpolation) loses partition invariance on a stretched mesh. Latent today because dev_field_efvm's cases are uniform.
+FOLLOWUP: field-meshhierarchy-volume-weighted-restriction — make MeshHierarchy::restrict actually volume-weighted, as hierarchy.rs already documents it to be ("a volume-weighted mean; with equal child volumes it is the plain mean") rather than acc/count unconditionally, and add the unequal-child case to its unit tests. Measured by examples/bench_halo_partition on 2026-12-05: with a geometrically stretched y axis the operator loses 2.09e-04 of the cell integral and is adjoint to prolongation only to 4.36e-04, while field_amr::ForestMesh::restrict_to_base — genuinely volume-weighted — is exactly 0.0 on the same identities across a real refinement jump. The correct operator already exists one crate over.
+FOLLOWUP: field-ci-mpi-and-sweep-gates — add --features mpi_backend to a CI job and run the bench_halo_partition and p4est_crossrank_halo sweeps there. Four of FIELD's five sweep.py gates, and both multi-rank gates, run only when someone runs them by hand; .github/workflows/ci.yml's validation step is still fem_poisson alone. The README's claim that "--features mpi_backend compiles" is verified by no automated check, and bench_halo_partition deliberately supplies its own "comm" capability provider rather than enabling that feature, because enabling it from an example unifies it across the whole workspace build — so field_core::CommPlugin's backend selection is covered by nothing.
 FOLLOWUP: field-amr-order-of-accuracy — add examples/bench_amr_order/ porting dev_field_efvm/crates/test_cfd/tests/p4est_isentropic_vortex_order.rs: Shu isentropic vortex (ICASE 97-65, 1998, sec 4.1) on a statically refined field_p4est forest, base resolution swept x2, fitted L1 density rate gated against the flux path's design order. Report the measured order honestly even if it is 1.
 FOLLOWUP: field-amr-reflux-conservation — add examples/bench_amr_reflux/ gating that a flux correction across coarse/fine hanging-node faces conserves the volume integral to 1e-12 on both field_amr::ForestMesh and field_p4est::ForestMesh. AdaptiveMesh's coarse/fine face pairs exist for refluxing and refluxing has no gate.
 FOLLOWUP: field-lbm-tau-and-grid-ladder — extend examples/lbm_poiseuille/sweep.py with a tau ladder {0.6, 0.8, 0.9330127, 1.0, 1.5} and a grid ladder, gating each tau against the BGK wall-slip reference from dev_field_lbm/validation/poiseuille.csv (exact only at tau = 0.5 + sqrt(3/16)) and gating an observed order on the grid ladder. The present single-point 3.5e-02 L2 band is 50x looser than the achieved 6.955e-04.

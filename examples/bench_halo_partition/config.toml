@@ -1,0 +1,54 @@
+# Deliberately non-cubic and not evenly divisible by the rank ladder: 26 x 15 x 9
+# forces remainder-carrying partitions (base+1 cells on the low ranks) at 2, 3, 4,
+# 6 and 8 ranks, which is where off-by-one offset bugs live.
+[grid]
+nx = 26
+ny = 15
+nz = 9
+ng = 1
+bounds_lo = [0.0, 0.0, 0.0]
+bounds_hi = [1.3, 0.75, 0.45]
+
+[halo]
+# Ghost-layer widths to exercise. The widest a UniformMesh halo plan can carry is
+# ng == min local interior extent on every axis; the binary reports the margin so
+# the "widest stencil" claim is measured, not assumed.
+ng_ladder = [1, 2, 3]
+# Stretch the y axis (geometric cell edges). `sweep.py` runs the whole ladder
+# both ways via --stretch-y: the exchanged values must stay bitwise exact either
+# way, while the ghost *geometry* deviation is a separate measurement that the
+# stretched pass is there to expose.
+stretch_y = false
+stretch_ratio = 1.12
+# Also probe ng = (thinnest interior extent on a split axis) + 1, which no rank
+# can pack. The plan must refuse it on exactly the ranks that are too thin.
+# Before build_halo_plan refused, the bench skipped these rather than trigger the
+# silent mis-packing they cause.
+probe_overwide = true
+
+[advect]
+# Deterministic sign-mixed linear advection: velocity has one negative component,
+# so both the low-side and high-side halo faces are read every step.
+steps = 40
+velocity = [0.7, -0.45, 0.3]
+dt = 0.01
+# Relaxation coefficient of the `--stencil box27` variant: a 27-point explicit
+# update that reads all 26 neighbours (D3Q27-style distance weights, total weight
+# 14), so it is only partition-invariant on a `full26` halo plan. Must stay below
+# 1/14 for stability; the binary asserts that.
+box27_coef = 0.05
+
+[amr]
+# Coarse base grid for the field_amr two-level refinement jump, and the coarse
+# cells to split 2x2x2. Non-cubic, and the refined block straddles the middle.
+base = [6, 5, 4]
+refine = [[2, 2, 1], [3, 2, 1], [2, 3, 2]]
+# MeshHierarchy ladder (uniform 2:1 coarsening, a separate operator pair from the
+# forest one). Every axis must stay even through the whole ladder, so these dims
+# are not the [grid] ones.
+hierarchy_base = [24, 16, 8]
+hierarchy_levels = 3
+# Second hierarchy pass with geometrically stretched y edges, which gives the
+# coarse cells unequal children — the case that tells a volume-weighted
+# restriction apart from a plain arithmetic mean.
+hierarchy_stretch_ratio = 1.12
