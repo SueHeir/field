@@ -276,6 +276,31 @@ result does not depend on which Mac a case landed on, and that the bench carries
 no host-dependent state. Combined with the x86_64 check below, every number in
 this directory has now been produced on three distinct host assignments.
 
+## Stability against the `uniform.rs` refactor landed under this branch
+
+Between this branch's base and the `main` it was rebased onto, another goal
+refactored `build_local_arrays` in `crates/field_core/src/uniform.rs` by 357
+lines, adding a **periodic** branch to `edge_at`. That is the exact function
+this bench's whole finding is about, so the gate was re-run from scratch on the
+rebased tree rather than assumed still valid.
+
+It passes, and the committed `results/ghost_band_bc_order.json` and
+`plots/ghost_band_bc_order.svg` came back **byte-identical** — zero diff — with
+all **225** bitwise preconditions green against the refactored `UniformMesh`,
+gate A at 84 rows / 0 outside band, gate B at 120 rows / 0 outside band, and the
+`5.121576e-01` cross-check unchanged.
+
+Two things follow. The refactor touched only the periodic path and left the
+**out-of-domain** continuation exactly as it was — still
+`global_edges[0] + g·d_first` on the low side and
+`global_edges[n] + (g−n)·d_last` on the high side — so the rule this bench
+measures is still FIELD's rule today, and the recommendation below still
+applies to current `main`. And because the 225 preconditions are asserted
+bitwise against a live `UniformMesh` rather than against a transcription, this
+directory detects such a change instead of silently going stale: had the
+refactor altered the band, the preconditions would have failed rather than the
+orders quietly shifting.
+
 ## Cross-architecture reproduction
 
 The whole 41-case matrix was additionally re-run on **elizabeth-hpc
