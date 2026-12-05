@@ -1,0 +1,4 @@
+# This example's own scratch output. The committed artefact is plots/.
+sweep/
+out/
+__pycache__/
