@@ -129,6 +129,14 @@ _ESCAPES = {
 # Control characters a string may not contain literally. TOML allows tab.
 _BAD_IN_STRING = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")
 
+# ... and the same for a comment, where tab is allowed and `\n` terminates.
+# TOML 1.0's `non-eol` is %x09 / %x20-7E / %x80-10FFFF, so DEL is out too.
+# Checked rather than ignored because `tomllib` rejects these: skipping a
+# comment without looking at it would make this reader *accept* a document
+# the standard library refuses, which is the one asymmetry this module is not
+# allowed to have.
+_BAD_IN_COMMENT = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
 _WS = " \t"
 
 
@@ -183,9 +191,17 @@ class _Reader:
             self.i += 1
 
     def skip_comment(self) -> None:
-        if self.peek() == "#":
-            nl = self.s.find("\n", self.i)
-            self.i = self.n if nl < 0 else nl
+        if self.peek() != "#":
+            return
+        nl = self.s.find("\n", self.i)
+        end = self.n if nl < 0 else nl
+        bad = _BAD_IN_COMMENT.search(self.s, self.i, end)
+        if bad:
+            raise self.fail(
+                f"literal control character {ord(bad.group(0)):#04x} in a comment",
+                bad.start(),
+            )
+        self.i = end
 
     def skip_blanks(self) -> None:
         """Whitespace, newlines and comments: the gaps between statements, and

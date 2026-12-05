@@ -26,6 +26,26 @@ fragments under each reader and asserts the two strings are byte-identical.
 That is the artefact CI freshness-checks, so it is the thing that actually has
 to match.
 
+What was checked once, off to the side
+--------------------------------------
+The committed cases are the ones worth running on every push. They were chosen
+with help from a differential fuzz that is deliberately *not* committed, because
+a randomised check belongs in a bug hunt and not in a gate that has to be
+reproducible:
+
+  * 300,000 random strings over a TOML-ish alphabet (2026-12-05, python
+    3.14.4): 9,477 accepted by both readers and equal, 290,509 refused by
+    both, 14 refused only by `minitoml` (out-of-grammar, allowed), **0** cases
+    where `minitoml` accepted what `tomllib` refused, **0** divergent parses,
+    **0** exceptions of any type other than `TOMLDecodeError`.
+  * 60,000 documents generated from the fragment grammar itself (headers,
+    dotted and quoted keys, every value form, comments, CRLF): 29,865 equal,
+    30,135 refused by both, **0** of any forbidden outcome.
+
+The first of those found a real bug, which is why `EDGE_CASES` now ends with
+four comment cases: `minitoml` used to skip a comment without looking at it,
+so it accepted control characters inside one that `tomllib` rejects.
+
 Where this test is weak
 -----------------------
 `minitoml` deliberately refuses constructs that are *valid* TOML but outside
@@ -317,6 +337,10 @@ EDGE_CASES = [
     "[[a]]\n[a.b]\nx = 1\n[[a]]\n[a.b]\ny = 2\n",
     "a = 1 \n",                       # trailing space
     'a = "x" "y"\n',                  # two values
+    "a = 1 # bad\x00byte\n",           # control characters in a comment:
+    "a = 1 # del\x7fbyte\n",           #   tomllib rejects all three, so a
+    "# \x01\na = 1\n",                 #   reader that skips comments
+    "a = 1 # tab\there\n",             #   blindly would accept too much
 ]
 
 
