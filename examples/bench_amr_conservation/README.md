@@ -1,0 +1,394 @@
+# bench_amr_conservation — does FIELD's coarse/fine AMR interface conserve?
+
+**Result: PASS.** Twelve cases (four mesh legs × a three-rung resolution
+ladder), fourteen gates, all passing on `field_amr` as of this branch. The same
+twelve cases against the **pre-fix** `field_amr` are committed alongside in
+`out_prefix/` and show the defect this benchmark was written to catch: the
+`ref_boundary` leg gained **1.2e-2 / 5.2e-3 / 2.6e-3** of total energy at
+n = 16 / 32 / 64, with **the whole of it carried through the slip walls**.
+
+Evidence tier: **exact identity** (a closed box conserves mass and energy to
+round-off in any conservative discretisation — no external reference needed, and
+no convergence argument), with an **unrefined-forest control** and a second
+`UniformMesh` control at the same finest resolution.
+
+---
+
+## 1. Why this benchmark exists
+
+`field_amr`'s module docs claimed conservation **by construction**: rather than a
+separate reflux pass, `ForestMesh::for_each_face` emits one face per *fine*
+sub-interface everywhere, so the solver's two-sided scatter sums the fine-face
+fluxes into the coarse owner automatically. The crate's only conservation test
+ran **5 steps of a 1.1× pressure pulse** and checked **mass**.
+
+The fleet's `dev_field_efvm` Sedov benchmark measured something else. Reading
+`dev_field_efvm/examples/bench_sedov_blast/out/*.json` directly (that example is
+owned by a concurrent goal and is not touched here):
+
+| case | mesh | cells | steps | energy drift at t = 0.5 | at t = 1.0 | mass drift at t = 1.0 |
+|---|---|---|---|---|---|---|
+| `amr_n400` | `ForestMesh`, one level refined | 150,320 | 3,406 | **3.241e-2** | **3.615e-2** | **7.08e-3** |
+| `amr_n400_noref` | the *same* `ForestMesh`, empty refine list | 40,000 | 1,701 | −5.46e-14 | −1.40e-13 | 1.32e-13 |
+| `ugen_n200` | `UniformMesh` via the generic-mesh path | 40,000 | 1,039 | −5.37e-14 | −1.40e-13 | 1.16e-13 |
+| `hllc_n200` | `UniformMesh`, structured path | 40,000 | 1,039 | −5.33e-14 | −1.40e-13 | 1.16e-13 |
+
+(The goal statement quotes 3.2e-2 over 2657 steps; that is the t = 0.5 sample of
+`amr_n400`. By t = 1.0 / 3,406 steps it is 3.6e-2. Peak Mach vs the ambient
+sound speed in that run is ≈ 320.)
+
+So: eleven orders of magnitude of difference, attributable to turning refinement
+on and nothing else. This benchmark is that defect reduced to FIELD's own tree,
+with the controls and residuals that **localise** it, so the substrate could be
+fixed and the fix gated here rather than downstream.
+
+## 2. The configuration
+
+A strong blast in a **closed box with slip walls on all six faces**, driven
+across a 2:1 refinement jump.
+
+| | |
+|---|---|
+| domain | `[-0.6, 0.6] × [-0.6, 0.6] × [-0.15, 0.15]` |
+| initial state | `rho = 1`, `v = 0`; `p = 1` inside `r < 0.1`, `p = 1e-6` outside |
+| pressure ratio | **1e6** |
+| gas | ideal, `gamma = 1.4` |
+| refined region | coarse cells with `x² + y² < 0.3²` |
+| flux | HLLC, first order (piecewise-constant reconstruction) |
+| time integration | forward Euler, `CFL = 0.4` on the finest cell width |
+| `t_end` | 0.8 |
+| peak Mach (vs ambient `c`) | **412 → 602** across the ladder |
+| boundary condition | slip wall: reflect wall-normal momentum, copy the rest, **one write per boundary face into `Face::other`** |
+
+The box is closed, so total mass and total energy are **exactly** conserved by
+the continuum problem and by any conservative discretisation of it. Total
+momentum changes only by the wall impulse, which the run accumulates and
+subtracts.
+
+The slip-wall fill is deliberately the *exact* pattern `dev_field_efvm`'s
+`boundary_system` uses, and the only pattern `Face`'s contract permits.
+
+### Four legs, so a failure is localised rather than merely detected
+
+| leg | mesh | coarse/fine faces | refined cells touch a domain boundary |
+|---|---|---|---|
+| `ref_interior` | `ForestMesh` | yes | **no** (the block is kept off every wall) |
+| `ref_boundary` | `ForestMesh` | yes | **yes** — the Sedov configuration (`ncz = 1` there makes *every* refined cell a z-boundary cell) |
+| `noref` | `ForestMesh`, empty refine list, at the refined legs' **finest** h | no | — |
+| `uniform` | `UniformMesh` at the same finest h | no | — |
+
+`noref` is the control the gate compares the refined legs against; `uniform` is a
+second, independent control that shares no code with `ForestMesh`. Both run at
+the refined legs' finest cell width, so all four legs resolve the same finest
+length scale and take the same number of steps.
+
+### Three-rung ladder
+
+`n` is coarse cells per side in x and y (`n/4` in z); the fine width is `h = L/2n`.
+
+| `n` | `h_fine` | `ref_boundary` leaves | `noref` / `uniform` cells | steps |
+|---|---|---|---|---|
+| 16 | 3.75e-2 | 4,128 | 11,560 | 158 |
+| 32 | 1.875e-2 | 26,120 | 78,408 | 330 |
+| 64 | 9.375e-3 | 180,720 | 574,600 | 700 |
+
+### Three residuals that say *which* piece is at fault
+
+1. **`div_resid`** — the discrete divergence identity
+   `Δ(Σ_c V_c U_c) + Σ_t Σ_boundary F·A dt = 0`, max over the five conserved
+   components (normalised by `mass0`, `mass0·c0`, `energy0`). This holds iff the
+   face list **telescopes**: every interior face's flux added to one cell and
+   subtracted from exactly one other with the matching area. It is the
+   **hanging-face flux emission** check, and it is blind to a wrong *value* of
+   the flux.
+2. **`wall_mass_leak` / `wall_energy_leak`** — `Σ_t Σ_boundary F·A dt` for mass
+   and energy. A slip wall passes exactly zero of both. This is the
+   **boundary-ghost** check.
+3. **`mass_drift` / `energy_drift`** — the raw closed-box drift, which is the sum
+   of the two above, and is the quantity the Sedov benchmark measured.
+
+Plus four static, solve-free mesh audits, so the transfer operators are
+exonerated (or implicated) by measurement and not by argument:
+
+| audit | what it means |
+|---|---|
+| `audit_area_closure` | `max_c |Σ signed face areas|` per axis — is each control volume geometrically closed |
+| `audit_telescope` | unit-flux telescoping residual `|Σ_local V_c rhs_c + Σ_boundary A| / Σ_boundary A` |
+| `audit_aliased_ghosts` / `audit_aliased_boundary_faces` | ghost cells referenced by boundary faces with **two or more distinct owners**, and the faces attached to them. `Face`'s contract says a boundary face's `other` is *the* ghost on that side, which a BC plugin fills from `owner`; one ghost cannot hold the mirror state of several owners |
+| `audit_restrict_integral_rel`, `audit_rpx_max_abs` | `restrict_to_base` conserves the cell integral; `restrict(prolong(x)) == x` |
+
+All reductions are Neumaier-compensated. That is not decoration: a naive sum of
+`V_c U_c` over 5.7e5 cells whose values span six orders of magnitude reached
+**2.1e-12** at the finest rung — within 5× of the 1e-11 band — and because the
+spatial distribution changes during the run, that error does *not* cancel
+between `t = 0` and `t_end`. The same applies to the two static audits (see the
+`sharpen the two static audits` commit on this branch): compensated, every
+reduction sits at ~1e-16 and the gates measure the mesh instead of themselves.
+
+## 3. Gates and bands
+
+Fourteen gates, applied by `sweep.py` to all twelve cases. Bands are set at
+**round-off scaled by the number of reductions** — this is an exact identity, so
+the only honest band is "round-off", with the loose factor covering the 1e3
+timesteps and 6e5 cells of the finest rung.
+
+| # | gate | band | why that number |
+|---|---|---|---|
+| G0 | every case completed | `timed_out == false` and `t_final >= t_end` | a timed-out case must not silently pass |
+| G1 | `energy_drift` | **≤ 1e-11** | exact identity; 1e3 steps × compensated reductions at ~1e-16 |
+| G2 | `mass_drift` | **≤ 1e-12** | as G1; mass has no cancellation between components |
+| G3 | `mom_resid` | **≤ 1e-11** | momentum minus the accumulated wall impulse |
+| G4 | `div_resid` | **≤ 1e-11** | as G1 |
+| G5 | `wall_mass_leak` | **≤ 1e-12** | a slip wall passes *exactly* zero mass |
+| G6 | `wall_energy_leak` | **≤ 1e-12** | and exactly zero energy |
+| G7 | `audit_aliased_ghosts`, `audit_aliased_boundary_faces` | **== 0** | an integer count; any nonzero value makes the BC ill-posed |
+| G8 | `audit_area_closure` | **≤ 1e-12** | absolute, on areas of order 1e-3 |
+| G9 | `audit_telescope` | **≤ 1e-12** | relative to the boundary area |
+| G10 | `audit_restrict_integral_rel` | **≤ 1e-13** | relative |
+| G11 | `audit_rpx_max_abs` | **≤ 1e-13** | absolute, on an O(1) probe field |
+| G12 | positivity | `min_rho > 0`, `min_p > 0` at every sample | a drift measured on a run that went negative means nothing |
+| G13 | refined-leg `energy_drift` / `noref` at the same h | **≤ 10×** | the goal's actual question: *does turning refinement on cost conservation?* A factor of 10 on a round-off quantity is noise; the pre-fix ratio was **8.2e+13** |
+
+No band was widened to make anything pass. G9 and G11 were originally violated
+at n = 64 by their own summation error and probe scaling; the **diagnostics** were
+sharpened (see section 6 and the commit named above), not the bands.
+
+## 4. Measured results
+
+Host for every number below: **`mini-1` — Elizabeths-Mac-Mini, Apple M6,
+12 cores, `aarch64-apple-darwin`**, via `mac-run`. Wall times are from that host
+and are not comparable to elizabeth-hpc timings.
+
+![AMR conservation ladder](plots/amr_conservation.svg)
+
+### After the fix (`out/`, gated) — ALL 14 GATES PASS
+
+| leg | n | leaves | fine | c/f faces | steps | wall s | `mass_drift` | `energy_drift` | `div_resid` | `wall_E_leak` | aliased ghosts |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `ref_interior` | 16 | 2,672 | 832 | 672 | 158 | 0.1 | 2.570e-16 | 1.645e-16 | 2.569e-16 | 6.846e-18 | 0 |
+| `ref_boundary` | 16 | 4,128 | 2,496 | 512 | 158 | 0.1 | 1.285e-16 | 1.495e-16 | 1.496e-16 | 1.416e-18 | 0 |
+| `noref` | 16 | 11,560 | 0 | 0 | 158 | 0.8 | 1.285e-16 | 1.495e-16 | 1.471e-16 | 4.189e-18 | 0 |
+| `uniform` | 16 | 11,560 | 0 | 0 | 158 | 0.1 | 1.285e-16 | 1.495e-16 | 1.515e-16 | 2.523e-18 | 0 |
+| `ref_interior` | 32 | 20,296 | 9,984 | 3,200 | 327 | 1.4 | 1.285e-16 | 1.687e-16 | 1.669e-16 | 2.070e-18 | 0 |
+| `ref_boundary` | 32 | 26,120 | 16,640 | 2,048 | 330 | 1.7 | 1.285e-16 | 1.687e-16 | 1.698e-16 | 1.822e-18 | 0 |
+| `noref` | 32 | 78,408 | 0 | 0 | 330 | 7.2 | 1.285e-16 | 1.687e-16 | 1.695e-16 | 1.168e-18 | 0 |
+| `uniform` | 32 | 78,408 | 0 | 0 | 330 | 2.9 | 1.285e-16 | **0.0** | 1.285e-16 | 3.290e-19 | 0 |
+| `ref_interior` | 64 | 157,984 | 90,944 | 13,664 | 695 | 18.9 | 1.285e-16 | 1.671e-16 | 1.678e-16 | 7.206e-19 | 0 |
+| `ref_boundary` | 64 | 180,720 | 116,928 | 8,192 | 700 | 19.4 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 3.498e-19 | 0 |
+| `noref` | 64 | 574,600 | 0 | 0 | 700 | 121.4 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 4.449e-19 | 0 |
+| `uniform` | 64 | 574,600 | 0 | 0 | 700 | 34.0 | **0.0** | **0.0** | 5.221e-19 | 6.852e-20 | 0 |
+
+Static audits, after the fix: `audit_area_closure ≤ 4.3e-19`,
+`audit_telescope ≤ 1.028e-15`, `audit_restrict_integral_rel = 0.0` **exactly**
+on all eight forest cases, `audit_rpx_max_abs ≤ 4.441e-16`.
+
+Gate summary as `sweep.py` prints it:
+
+```
+PASS  G0 every case completed   [12/12 cases, all reached t=0.8]
+PASS  G energy_drift <= 1e-11   [worst 1.687e-16 (ref_interior_n32)]
+PASS  G mass_drift <= 1e-12   [worst 2.570e-16 (ref_interior_n16)]
+PASS  G mom_resid <= 1e-11   [worst 9.175e-19 (uniform_n32)]
+PASS  G div_resid <= 1e-11   [worst 2.569e-16 (ref_interior_n16)]
+PASS  G wall_mass_leak <= 1e-12   [worst 3.776e-19 (ref_interior_n16)]
+PASS  G wall_energy_leak <= 1e-12   [worst 6.846e-18 (ref_interior_n16)]
+PASS  G ghost aliasing == 0   [worst (0, 0)]
+PASS  G audit_area_closure <= 1e-12   [worst 4.337e-19 (ref_interior_n16)]
+PASS  G audit_telescope <= 1e-12   [worst 1.028e-15 (ref_interior_n64)]
+PASS  G audit_restrict_integral_rel <= 1e-13   [worst 0.000e+00 (ref_interior_n16)]
+PASS  G audit_rpx_max_abs <= 1e-13   [worst 4.441e-16 (ref_interior_n32)]
+PASS  G positivity (rho>0, p>0)   [min rho 4.0062e-02]
+PASS  G refined/control energy drift <= 10x   [worst 1.10x (ref_interior_n16)]
+
+ALL GATES PASSED
+```
+
+### Before the fix (`out_prefix/`, recorded, never gated)
+
+Same twelve cases, same binary, same host, with `crates/field_amr/src/lib.rs`
+reverted to commit **`73bb9ab5`** (the parent of the fix commit `fdbfbe7`).
+Only the `ref_boundary` leg differs; every other case is bit-identical.
+
+| leg | n | leaves | `mass_drift` | `energy_drift` | **`wall_E_leak`** | **`div_resid`** | `restrict_int` | `rpx` | aliased ghosts / faces |
+|---|---|---|---|---|---|---|---|---|---|
+| `ref_interior` | 16 | 2,672 | 2.570e-16 | 1.645e-16 | 6.846e-18 | 2.569e-16 | 0.0 | 3.331e-16 | 0 / 0 |
+| **`ref_boundary`** | **16** | 3,400 | **1.496e-03** | **1.220e-02** | **1.220e-02** | 1.402e-16 | 0.0 | 3.331e-16 | **104 / 416** |
+| `noref` | 16 | 11,560 | 1.285e-16 | 1.495e-16 | 4.189e-18 | 1.471e-16 | 0.0 | 2.220e-16 | 0 / 0 |
+| `ref_interior` | 32 | 20,296 | 1.285e-16 | 1.687e-16 | 2.070e-18 | 1.669e-16 | 0.0 | 4.441e-16 | 0 / 0 |
+| **`ref_boundary`** | **32** | 23,208 | **6.799e-04** | **5.193e-03** | **5.193e-03** | 1.641e-16 | 0.0 | 4.441e-16 | **416 / 1,664** |
+| `noref` | 32 | 78,408 | 1.285e-16 | 1.687e-16 | 1.168e-18 | 1.695e-16 | 0.0 | 2.220e-16 | 0 / 0 |
+| `ref_interior` | 64 | 157,984 | 1.285e-16 | 1.671e-16 | 7.206e-19 | 1.678e-16 | 0.0 | 4.441e-16 | 0 / 0 |
+| **`ref_boundary`** | **64** | 169,352 | **2.828e-04** | **2.588e-03** | **2.588e-03** | 1.395e-16 | 0.0 | 4.441e-16 | **1,624 / 6,496** |
+| `noref` | 64 | 574,600 | 1.285e-16 | 1.671e-16 | 4.449e-19 | 1.669e-16 | 0.0 | 2.220e-16 | 0 / 0 |
+
+**What the four columns in bold say, and they say it unambiguously:**
+
+- `wall_energy_leak` **equals** `energy_drift` to every digit printed, at all
+  three rungs. The entire drift is flux through the slip walls. Nothing is lost
+  in the interior.
+- `div_resid` stays at **1.4e-16** while the drift is 1.2e-2 — a factor of
+  **1e14**. The interior face list telescopes *perfectly*. The hanging-face flux
+  emission, the thing the module docs called "conservative by construction", was
+  **never** the defect. The goal statement's prior ("most likely a missing
+  conservative flux correction at hanging faces") is measurably wrong.
+- `audit_restrict_integral_rel = 0.0` and `audit_rpx_max_abs = 3.3e-16`,
+  unchanged before and after. The prolongation and restriction operators are
+  **exonerated** by measurement.
+- `ref_interior` is at round-off *pre-fix*. The defect needs refined cells to
+  **touch a boundary**. That is the whole localisation, in one row.
+- `audit_aliased_ghosts` goes 104 → 416 → 1,624 as the ladder refines, and the
+  drift goes 1.2e-2 → 5.2e-3 → 2.6e-3: **first-order in h, not converging away**.
+  A conservation error that merely shrinks like `h` is still a conservation
+  error, which is why the band is round-off and not `O(h²)`.
+- Ratio against the unrefined-forest control at the same finest h (G13):
+  **8.2e+13 ×** at n = 16. After the fix: **1.10 ×**.
+
+## 5. The defect, and the fix
+
+**The ghost band did not mirror refinement.**
+
+`ForestMesh::from_config` refined the interior cells it was asked to and left
+the ghost ring at the coarse level. So a refined coarse cell at a domain (or, in
+the MPI design, a rank) boundary presented its **4 fine sub-faces against a
+single coarse ghost cell**.
+
+`Face`'s contract says a physical-boundary face's `other` is *the* ghost cell on
+that side, which an owner-only boundary condition fills from `owner`. Four faces,
+four different owners, **one storage slot**: the BC's last write won, the other
+three faces read a neighbour state belonging to a different cell, the slip wall
+therefore passed a nonzero mass and energy flux, and a closed box silently
+stopped conserving. The same reasoning applies to a halo ghost, which likewise
+carries exactly one neighbour cell's value.
+
+The fix (commit `fdbfbe7`): **mirror refinement into the ghost band** — a ghost
+coarse cell whose axis neighbour is refined is split too, so it carries the same
+level as the cell it shadows. The split is always the full `2×2×2`, so leaf
+volumes keep tiling the base grid exactly, which `restrict_to_base`,
+`prolong_from_base` and `field_transfer`'s leaf→parent recovery all depend on.
+The four outer children of a mirrored ghost are never referenced by a face; they
+cost storage and nothing else.
+
+Gated three ways: `audit_aliased_ghosts == 0` here (G7), the new
+`field_amr` unit test `every_boundary_ghost_serves_exactly_one_owner`, and the
+`leaf_counts_and_volumes` test's base-grid tiling assertion.
+
+**A second defect found in the same face walk and fixed with it:**
+`Face::centroid` was the midpoint of the two cell centres. That is not the face
+centroid whenever the two cells differ in size, or the face is one of several
+sub-faces of a larger cell face — i.e. at **every** coarse/fine interface, and at
+every same-level interface, where it collapsed all 2 or 4 emitted sub-faces onto
+one coincident point. It is now computed from the fine-slot geometry and gated by
+`face_centroid_is_the_subface_centroid`. Nothing in *this* benchmark reads
+`Face::centroid`, so this benchmark does not gate its physical consequences; a
+position-dependent boundary condition, a cut-cell geometry query or a
+distance-weighted reconstruction would.
+
+### Why this is a FIELD change and not a `dev_field_efvm` change
+
+Under Liz's FIELD rule, this is generic mesh-substrate AMR transfer machinery,
+and it cannot be fixed from outside: a consumer cannot add ghost leaves to a
+`ForestMesh` it did not build. Named second consumers:
+
+- **`dev_field_lbm`'s AMR path** — the same coarse/fine flux matching and the
+  same owner-only wall fill; a D3Q27 stream reading an aliased ghost gets another
+  cell's distribution.
+- **the `dev_field_mr` conduction tier** — an adapted heat-shield mesh must
+  conserve enthalpy across a refinement jump, and a wall that leaks enthalpy is
+  this same defect with a different conserved variable.
+
+## 6. Where this benchmark is weak
+
+Stated plainly, because the result is a PASS and a PASS is only as good as its
+honesty:
+
+- **Single rank, no MPI.** `field_amr` is a pure-Rust single-rank demonstration;
+  there is no `mpi_backend` path to run. The ghost-aliasing argument applies
+  *verbatim* to a halo ghost at a rank boundary, and the fix covers it by
+  construction (it mirrors into the whole ghost band, not just the domain-
+  boundary part), but **nothing here tests it under `mpirun`**. The p4est-backed
+  `ForestMesh` in `field_p4est` — the one that *is* distributed — is a different
+  implementation and is not exercised by this benchmark at all.
+- **One refinement level, static.** 2:1 only, no 4:1, and no dynamic regridding.
+  A conservative transfer during *re*-refinement is a separate question with no
+  gate anywhere in this repo.
+- **First order in space and time.** HLLC with piecewise-constant reconstruction
+  and forward Euler. A MUSCL reconstruction across a hanging face has to choose
+  a stencil, and a limiter at a 2:1 jump can break conservation in ways this
+  benchmark cannot see. `dev_field_efvm` owns that question.
+- **The energy drift is a scalar, and a scalar can hide structure.** Two equal
+  and opposite leaks cancel in the total. `wall_*_leak` and `div_resid` narrow
+  this a lot — they are separate signed accumulations — but a *spatial* audit of
+  where flux is misassigned does not exist.
+- **`audit_telescope` and `audit_restrict_*` are self-consistent.** They are
+  computed by walking the same `for_each_face` / `restrict_to_base` they check.
+  They can catch an inconsistency between the face list and the geometry; they
+  cannot catch a face list that is internally consistent and physically wrong.
+  The `uniform` leg is the real independent control, and it shares no code with
+  `ForestMesh`.
+- **Positivity, not accuracy.** Nothing here checks that the blast is *right* —
+  no Sedov self-similar comparison, no shock position. That is
+  `dev_field_efvm/examples/bench_sedov_blast`'s job, and this benchmark
+  deliberately does not duplicate it. A scheme can be perfectly conservative
+  and perfectly wrong.
+- **Two gate quantities were sharpened mid-flight.** `audit_telescope` and
+  `audit_rpx_max_abs` failed at n = 64 on their first full-ladder run because of
+  their *own* summation error and probe scaling, not because of the mesh (1.627e-12
+  and 3.411e-13 against 1e-12 and 1e-13 bands). They were fixed as diagnostics
+  — compensated summation, O(1) probe — and now read 1.028e-15 and 4.441e-16.
+  The honest read: the first two rungs of this ladder would not have caught that,
+  and a fourth rung might expose something similar again.
+- **The refined fraction is modest.** `r_refine = 0.3` of a 1.2-wide box: the
+  refined block is ~20% of the cells. A mesh that is mostly fine, or a
+  refinement pattern with many isolated single-cell patches, exercises more
+  distinct face topologies than this does.
+- **One host.** Every number here is from `mini-1` (Apple M6, `aarch64`). No
+  x86-64 reproduction of this ladder exists, so a platform-dependent round-off
+  difference would not show up.
+
+## 7. Running it
+
+```bash
+# full ladder: build, run 12 cases, apply 14 gates, regenerate the plot
+python3 examples/bench_amr_conservation/sweep.py
+
+# split across both Macs, then gate together. Pin the hosts: two concurrent
+# mac-run jobs from one worktree to the SAME Mac share a remote directory.
+mac-run --host mini-1 --pull examples/bench_amr_conservation/out \
+    -- 'python3 examples/bench_amr_conservation/sweep.py --run-only 16,32' &
+mac-run --host mini-2 --pull examples/bench_amr_conservation/out \
+    -- 'python3 examples/bench_amr_conservation/sweep.py --run-only 64' &
+wait
+python3 examples/bench_amr_conservation/sweep.py --no-run   # gate + plot only
+```
+
+`sweep.py` exits **0** iff all fourteen gates pass, and nonzero otherwise, so it
+works as a CI gate unchanged. It uses no third-party Python — the plot is
+hand-built SVG, so it regenerates byte-identically.
+
+Do **not** run two `mac-run` jobs from the same worktree against the same Mac
+concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)
+and `rsync --delete` over each other. That cost one ladder run on 2026-12-05 —
+the second job's sync deleted `plots/` underneath the first job's script.
+
+Every leg except `ref_boundary` is **bit-identical** between `out/` and
+`out_prefix/` (verified by hashing the JSON with `host` and `wall_seconds`
+removed), which is the cleanest possible statement that the fix touched only the
+configuration it was supposed to.
+
+### Reproducing `out_prefix/`
+
+```bash
+git show 73bb9ab5:crates/field_amr/src/lib.rs > crates/field_amr/src/lib.rs
+mac-run --host auto --pull examples/bench_amr_conservation/out_prefix -- 'set -e
+  cargo build --release -p bench_amr_conservation
+  mkdir -p examples/bench_amr_conservation/out_prefix
+  for n in 16 32 64; do for leg in ref_interior ref_boundary noref uniform; do
+    echo "$leg $n"; done; done | xargs -P 6 -n 2 bash -c \
+    "target/release/bench_amr_conservation --leg \$0 --n \$1 --t-end 0.8 \
+       --cfl 0.4 --max-secs 1500 \
+       --out examples/bench_amr_conservation/out_prefix/\${0}_n\${1}.json"'
+git checkout crates/field_amr/src/lib.rs
+```
+
+`out_prefix/` is read and reported by `sweep.py` as the recorded "before", and is
+**never gated** — a pre-fix tree is expected to fail.
