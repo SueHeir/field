@@ -4091,3 +4091,53 @@ cargo build --release                                    EFVM_BUILD_EXIT=0
   the *unfixed* crate. The re-run below adds a FIELD `[patch]` and a build-log
   assertion that fails loudly if `field_amr` ever again resolves to the git
   source. Anyone repeating this must patch **both** URLs.
+
+**The defect removed where the fleet originally measured it, on the merged
+tree.** The FIELD-side ladder above is the gate, but it is this branch's own
+construction. The independent check is the configuration that *found* the
+defect: `dev_field_efvm`'s `bench_sedov_blast`, `amr_n400`. That benchmark is
+owned by a concurrent goal and was **cloned and run, never modified**, with
+output to a scratch directory outside both repos (queue job 7725; the branch is
+`auto/cfd-efvm-sedov-locator-and-n800` at `2309a2e`, field at this branch's
+`07da4d1`, both FIELD and GRASS git URLs `[patch]`ed to the sibling checkouts,
+with a build-log assertion that `field_amr` resolved to the sibling and not the
+git source).
+
+| `amr_n400` (one level refined, 150,320 owned cells) | committed (pre-fix) | this run (post-fix) |
+|---|---|---|
+| `energy_drift` at t = 1.0 | **+3.6152e-02** | **+1.3585e-12** |
+| `mass_drift` at t = 1.0 | **+7.0815e-03** | **+1.9447e-12** |
+| steps | 3,406 | 3,340 |
+
+| `amr_n400_noref` (same mesh, nothing refined) | committed | this run |
+|---|---|---|
+| `energy_drift` at t = 1.0 | **-1.4013e-13** | **-1.4013e-13** (bit-identical) |
+| `mass_drift` at t = 1.0 | +1.3168e-13 | +1.3230e-13 |
+| steps | 1,701 | 1,701 |
+
+So the energy drift falls by a factor of **2.7e10** on the refined mesh, and the
+unrefined control reproduces its committed value **exactly** — the fix removes
+the defect and changes nothing when nothing is refined. These are the same
+numbers the pre-merge tree gave, which is an independent indication that the
+face-geometry merge did not disturb the fix's effect.
+
+Three riders, unchanged from the pre-merge measurement and still honest:
+
+- The residual **1.4e-12** is ~9.7x the unrefined control — inside this
+  benchmark's G13 10x band, but only just, and not the round-off the FIELD-side
+  ladder reaches. The likeliest cause is that benchmark's own uncompensated
+  `energy += rho_e * vol` over 150,320 cells of two different volumes, which is
+  the same order as the 2.1e-12 a naive sum reached here at 5.7e5 cells. That is
+  a hypothesis of consistent magnitude, **not a result**, and confirming it means
+  editing an example this goal may not touch.
+- **The step count moved 3,406 → 3,340**, because the pre-fix run was taking
+  wave speeds partly from aliased ghosts. Every committed `amr_n400` number on
+  that branch is therefore stale, and its owner needs to re-run it. That is a
+  cross-goal consequence, flagged here rather than fixed.
+- **The unchanged 150,320 cell count is not evidence the fix is free.** That
+  field counts *owned* cells; the mirrored leaves are ghosts. The wall time rose
+  138 s → 905 s between the two runs, but those are not comparable either — the
+  box was carrying ~20 other fleet agents during this one — so the real cost of
+  mirroring is **not measured here**. On a quasi-2D configuration it roughly
+  doubles the leaf count, which `field_amr`'s own *Known costs and limits*
+  section states.
