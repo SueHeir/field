@@ -1,0 +1,19 @@
+[package]
+name = "bench_forest_multilevel_faces"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "field_amr::ForestMesh's face list on three- and four-level forests and on deliberately unbalanced 4:1 and 8:1 jumps, against an independent geometric-adjacency oracle (emit-once, closure, divergence-theorem volume, coarse/fine antisymmetry)."
+publish = false
+
+# Pure Rust: field_core + field_amr only. No MPI, no p4est -- `field_amr` is a
+# single-rank mesh, so this runs in a bare clone with nothing provisioned, and
+# it is therefore a workspace *default* member.
+[[bin]]
+name = "bench_forest_multilevel_faces"
+path = "src/main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }

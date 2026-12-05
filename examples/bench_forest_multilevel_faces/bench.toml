@@ -1,0 +1,21 @@
+# Per-example registry fragment -- see examples/bench_halo_partition/bench.toml
+# for what each field does and examples/ADDING-AN-EXAMPLE.md for the workflow.
+
+[bench]
+name    = "bench_forest_multilevel_faces"
+summary = "field_amr::ForestMesh's face list on three- and four-level forests and on deliberately unbalanced 4:1 and 8:1 jumps, against an independent geometric-adjacency oracle plus a closed-form hand count: emit-once, closed-cell closure, divergence-theorem volume from stored metrics, coarse/fine normal antisymmetry and telescoping. The deeper rung of bench_mesh_identities' AMR arm."
+# Pure Rust: field_core + field_amr, no MPI and no p4est, so a bare
+# `cargo build` in a fresh clone includes it.
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Multi-level AMR face list (`bench_forest_multilevel_faces`)"
+
+[gate]
+script = "sweep.py"
+# Six meshes, single rank, about a second of arithmetic in release. The budget
+# is the build. The O(N^2) adjacency oracle is the slow part: ~3600 leaves on
+# the four-level case.
+timeout_minutes = 15
+needs_p4est = false
