@@ -61,6 +61,7 @@ fn base_cfg(ng: usize, stretch: bool) -> UniformMeshConfig {
         ng,
         bounds_lo: [-0.3, 0.0, 0.1],
         bounds_hi: [1.7, 1.0, 0.8],
+        x_edges: None,
         y_edges: None,
         z_edges: None,
     };
@@ -665,4 +666,105 @@ fn the_invariance_gate_is_not_vacuous() {
     let d0 = digest_f64(&v);
     v[5] = f64::from_bits(v[5].to_bits() + 1);
     assert_ne!(d0, digest_f64(&v), "the digest is not bit-sensitive");
+}
+
+// ───────────────── x grading (added 2026-12-05) ─────────────────
+//
+// `x_edges` made x a per-cell axis like y and z. Everything above runs x
+// *uniform*, so the x half of the ghost-band and partition arithmetic had no
+// gate at all. These two tests are the ladder's two central properties — a
+// ghost is bitwise its owner, and the run is bitwise partition-invariant —
+// re-run with the grading on x, at the 1- and 2-rank shapes the goal calls for
+// plus the 4-rank x-pencil, which is the first shape where a rank's low and high
+// x neighbours are two *different* ranks and neither is itself.
+
+/// The same global grid as [`base_cfg`], graded on **x** instead of y. The
+/// grading is on the axis the decompositions below split, which is the point:
+/// the ghost band then has to slice its widths out of the global x edge array
+/// rather than recompute them from a local step.
+fn x_graded_cfg(ng: usize) -> UniformMeshConfig {
+    let mut cfg = base_cfg(ng, false);
+    cfg.x_edges =
+        Some(UniformMeshConfig::geometric_edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0], 1.12));
+    cfg
+}
+
+/// (decomposition, label). 1 rank, every 2-rank shape, and the 4-rank x-pencil.
+const X_GRADED_LADDER: &[([i32; 3], &str)] = &[
+    ([1, 1, 1], "1 rank"),
+    ([2, 1, 1], "2 x-pencil"),
+    ([1, 2, 1], "2 y-pencil"),
+    ([1, 1, 2], "2 z-pencil"),
+    ([4, 1, 1], "4 x-pencil"),
+];
+
+#[test]
+fn an_x_graded_ghost_equals_its_owner_bitwise_at_one_and_two_ranks() {
+    // Bitwise, not nearly: `CellOracle::centre` is a function of the *global*
+    // integer index, so `got == want` is a meaningful comparison and is what
+    // `tally_ghosts` reports through `face_max_abs_err`/`diagonal_max_abs_err`.
+    // Pass band: both maxima exactly 0.0, no unowned cell written, and a
+    // non-vacuity floor (the wrap must have owned at least one ghost and the
+    // plan must have had at least one owned face ghost).
+    for &(topology, periodicity, pname) in &[
+        (HaloTopology::FaceOnly, HaloPeriodicity::ALL, "all axes"),
+        (HaloTopology::Full26, HaloPeriodicity::ALL, "all axes"),
+        // The wall-resolved shape this axis exists for: a physical wall on the
+        // graded axis, periodic in the two homogeneous ones.
+        (HaloTopology::Full26, HaloPeriodicity::on([false, true, true]), "y and z"),
+    ] {
+        for &(decomp, label) in X_GRADED_LADDER {
+            let probe = x_graded_cfg(2);
+            let cfg = x_graded_cfg(widest_ng(&probe, decomp));
+            let what =
+                format!("x-graded {label} decomp {decomp:?} ng={} {topology:?} periodic {pname}", cfg.ng);
+            let (t, wrapped) = run_rung(&cfg, decomp, topology, periodicity, &what);
+            let c = &t.counts;
+            assert!(
+                t.passes(topology.covers_diagonals()),
+                "{what}: tally {c:?} (face max |err| {:.3e}, diagonal {:.3e})",
+                t.face_max_abs_err,
+                t.diagonal_max_abs_err
+            );
+            assert_eq!(t.face_max_abs_err, 0.0, "{what}: a face ghost is not bitwise exact");
+            if topology.covers_diagonals() {
+                assert_eq!(
+                    t.diagonal_max_abs_err, 0.0,
+                    "{what}: a diagonal ghost is not bitwise exact"
+                );
+            }
+            assert!(wrapped > 0, "{what}: the wrap owned no ghost at all");
+            assert!(c.face_ghosts > 0, "{what}: no owned face ghost");
+            assert_eq!(
+                c.outside_writes, 0,
+                "{what}: the plan wrote {} cell(s) with no owner anywhere",
+                c.outside_writes
+            );
+        }
+    }
+}
+
+#[test]
+fn an_x_graded_periodic_run_is_bitwise_partition_invariant() {
+    // The strongest statement available without a launcher: 12 steps of a
+    // fully periodic 27-point relaxation, gathered in global index order and
+    // reduced to a digest of the raw IEEE-754 bytes, must give the *same 64
+    // bits* at every shape as it does serially. Pass band: equality of the
+    // digest, i.e. zero tolerance.
+    const STEPS: usize = 12;
+    let cfg = x_graded_cfg(1);
+    let reference = run_digest(&cfg, [1, 1, 1], HaloPeriodicity::ALL, STEPS);
+    for &(decomp, label) in X_GRADED_LADDER {
+        let got = run_digest(&cfg, decomp, HaloPeriodicity::ALL, STEPS);
+        assert_eq!(
+            got, reference,
+            "x-graded {label} decomp {decomp:?}: digest {got} != serial {reference} after \
+             {STEPS} steps of a fully periodic 27-point relaxation. The graded-x halo is not \
+             partition-invariant on this decomposition."
+        );
+    }
+    // Non-vacuity: the x grading must actually have changed the run, or this
+    // gate is the uniform-x gate wearing a different name.
+    let uniform = run_digest(&base_cfg(1, false), [1, 1, 1], HaloPeriodicity::ALL, STEPS);
+    assert_ne!(reference, uniform, "grading x made no difference to the relaxed field");
 }

@@ -137,6 +137,9 @@ impl StructuredSpec {
             ng: self.ng,
             bounds_lo: self.lo,
             bounds_hi: self.hi,
+            // Compile-only addition for field_core's new x grading axis; this
+            // bench's ratio[0] stays 1.0, so every case it runs is unchanged.
+            x_edges: None,
             y_edges: (self.ratio[1] != 1.0).then(|| self.edges(1)),
             z_edges: (self.ratio[2] != 1.0).then(|| self.edges(2)),
         }

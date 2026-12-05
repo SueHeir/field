@@ -124,6 +124,9 @@ fn ladder(ry: f64, rz: f64) -> MeshHierarchy {
         ng: NG,
         bounds_lo: [0.0; 3],
         bounds_hi: BOUNDS_HI,
+        // Compile-only addition for field_core's new `x_edges` grading axis.
+        // This bench grades y/z only, so every number it records is unchanged.
+        x_edges: None,
         y_edges: None,
         z_edges: None,
     }
