@@ -42,7 +42,8 @@
 //! | [`schedule`] | [`MeshScheduleSet`] — explicit-step phase ordering | no |
 //! | [`plugin`] | GRASS plugins that install the mesh and registry | — |
 //! | [`invariance`] | gather-to-root + bitwise digest: is the answer partition-independent? | no |
-//! | [`verify`] | halo verification harness: oracle, poison prefill, ghost classification | no |
+//! | [`hierarchy`] | [`MeshHierarchy`] — the coarsen/refine ladder and its transfer pair | yes |
+//! | [`verify`] | verification harness: halo oracle + poison prefill + ghost classification, and interior-only volume reductions + the closed-form multilinear field | no |
 //!
 //! The "method-agnostic" rows are the substrate a future non-FV topology (FEM/DG)
 //! would reuse unchanged; only [`mesh`] and [`uniform`] assume finite volume.
@@ -90,9 +91,10 @@ pub use uniform::{
     extent_offset, DecompositionError, FaceSnap, UniformMesh, UniformMeshConfig,
 };
 pub use verify::{
-    analytic_scalar, analytic_vec3, ghost_centroid_deviation, interior_spacing_deviation,
-    prefill_interior_and_poison, tally_ghosts, CellOracle, GhostClass, GhostComparison,
-    GhostTally, GhostTallyCounts, HaloGeometry, POISON,
+    analytic_multilinear, analytic_multilinear_box_integral, analytic_scalar, analytic_vec3,
+    ghost_centroid_deviation, interior_max_abs, interior_spacing_deviation,
+    prefill_interior_and_poison, tally_ghosts, volume_dot, volume_integral, CellOracle,
+    GhostClass, GhostComparison, GhostTally, GhostTallyCounts, HaloGeometry, POISON,
 };
 
 /// Commonly used FIELD imports.
