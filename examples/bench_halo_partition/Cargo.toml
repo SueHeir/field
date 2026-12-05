@@ -14,6 +14,7 @@ path = "main.rs"
 [dependencies]
 field_core = { path = "../../crates/field_core" }
 field_amr = { path = "../../crates/field_amr" }
+field_transfer = { path = "../../crates/field_transfer" }
 grass_app.workspace = true
 grass_io.workspace = true
 grass_mpi.workspace = true
