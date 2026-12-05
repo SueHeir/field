@@ -12,7 +12,31 @@ env:
 jobs:
   test:
     name: build + test + validation
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest`. On 2026-11-28 `ubuntu-latest` became the
+    # ubuntu-26.04 image, and on it `mpi` 0.8.0 (rsmpi, pulled in by
+    # grass_mpi's default `mpi_backend` feature) does not compile: its
+    # bindgen-generated `ompi_status_public_t` comes out opaque, so rsmpi's
+    # `point_to_point.rs` fails with `no field MPI_SOURCE` / `no field
+    # MPI_TAG`. That broke FIELD's CI at the first build step for every run
+    # from 2026-11-28 onward -- before this change the single validation step
+    # never executed, and after it none of the four gates below would either.
+    # Evidence (2026-12-05): run 47456477911 red on ubuntu-26.04, run
+    # 47457017284 green on ubuntu-24.04 with the identical commit otherwise,
+    # and run 47457568062 red again on ubuntu-26.04 with `clang libclang-dev`
+    # installed, which rules out a stale-libclang explanation. It is not the
+    # OpenMPI version as such: elizabeth-hpc is also Ubuntu 26.04 with
+    # libopenmpi-dev 5.0.10-1 and rsmpi builds and runs there.
+    #
+    # ubuntu-24.04 has OpenMPI 4.1.6 and libp4est-dev 2.3.6-1build2, and all
+    # four gates below pass on it. Unpin once rsmpi builds on the 26.04 image;
+    # that fix belongs in GRASS's dependency pin, not here.
+    #
+    # Caution when testing that: `Swatinem/rust-cache` keys on `Linux-x64`
+    # and the rustc version, not on the image version, so a 26.04 job can
+    # restore a 24.04 `target/` and pass without ever recompiling `mpi` (run
+    # 47457396983 did exactly that in 47 s). Bust the cache with a `key:`
+    # input before believing a green 26.04 run.
+    runs-on: ubuntu-24.04
     # A cold cache has to build the GRASS git dependencies plus four release
     # binaries, so this is generous; the multi-rank step below has its own much
     # tighter timeout so a wedged mpirun fails fast instead of burning the job.
