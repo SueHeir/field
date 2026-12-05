@@ -1019,7 +1019,6 @@ impl UniformMesh {
             c
         }
     }
-
 }
 
 impl FvMesh for UniformMesh {
