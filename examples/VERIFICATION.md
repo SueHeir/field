@@ -60,16 +60,39 @@ machine-dependent number — the advection digest — is only ever compared with
 single sweep, never across machines. The 2026-11-28 figures above were not
 re-run.
 
+**Extended 2026-12-05** (branch `auto/cfd-field-halo-plan-diagonal-and-overwide`).
+Two of the limitations `bench_halo_partition` recorded were fixed in
+`field_core` and are now gated by it: the opt-in 26-neighbour halo plan
+(`HaloTopology::Full26`) and the halo plan's refusal of a ghost band wider than a
+rank's interior (`HaloPlanError::GhostBandWiderThanInterior`). The extended sweep
+was run on **two** hosts:
+
+```
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (elizabeth-hpc, sim queue)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (mini-1, via mac-run, 13 s)
+```
+
+Every count is identical on both, and the new `plots/halo_partition.svg`
+regenerates **byte-identically** on both (`sha256 a86a20a4…`); only the digests
+differ by architecture, as before. mini-2 had no free `mac-run` slot while the
+sweep was queued, so the sweep itself ran only on mini-1 and elizabeth-hpc.
+The unit tests were later also run on **mini-2** (`cargo test --release -p field_core
+-p field_amr -p field_transfer -p field_derive`, exit 0, **64 passed**, of which
+`field_core` 43/43) — `cargo test --workspace` **cannot run on a Mac at all**
+because `field_p4est`'s build script needs a p4est install the Macs do not have,
+so the 68-test workspace number below is from elizabeth-hpc.
+
 ## Test inventory, as measured
 
-`cargo test --workspace` reports **56 passed, 0 failed, 0 ignored** across 14 test
-binaries, plus **6 ignored doctests** (they are `no_run`/illustrative snippets in
+`cargo test --workspace` reports **68 passed, 0 failed, 0 ignored** across 14 test
+binaries (56 before 2026-12-05; `crates/field_core/src/halo.rs` no longer has
+zero tests), plus **6 ignored doctests** (they are `no_run`/illustrative snippets in
 `field_core::component`, `field_core::field_data` ×2, `field_core::plugin`,
 `field_derive`, and `field_p4est`; none is a gate):
 
 | Crate / target | Tests | What they cover |
 |---|---:|---|
-| `field_core` lib | 31 | `UniformMesh` geometry + decomposition (14), `FieldData`/registry (5), `MeshHierarchy` (4), `Component` round-trips (3), `PartitionDirectory` (3), `CellVector`/`LinearOperator` (2) |
+| `field_core` lib | 43 | `UniformMesh` geometry + decomposition (14), the halo plan's topology and ghost-width refusal (**11, added 2026-12-05** — 6 in `uniform`, 5 in `halo`, which previously had none), `FieldData`/registry (5), `MeshHierarchy` (4), `Component` round-trips (3), `PartitionDirectory` (3), `CellVector`/`LinearOperator` (2) |
 | `field_core` `tests/derive.rs` | 6 | `#[derive(FieldData)]` forward/reverse/zero contracts |
 | `field_core` `tests/solve_primitives.rs` | 1 | hand-computed matrix-free Laplacian `apply` |
 | `field_amr` lib | 6 | two-level AMR leaf counts, volumes, face closure, flux-scatter conservation, coarse/fine detection, prolong/restrict |
@@ -248,16 +271,17 @@ solution at 15/31/63 points per side).
 
 ## Parallel (MPI) verification
 
-### `UniformMesh` halo exactness, partition invariance, AMR transfer (`bench_halo_partition`)
+### `UniformMesh` halo exactness, partition invariance, halo-plan refusal, AMR transfer (`bench_halo_partition`)
 
 **Tier:** exact identity (bitwise) for the halo; decomposition invariance
-(bitwise) for the trajectory; exact identity for the AMR transfer pair. **This
-entry supersedes the "hole, not a gate" finding two entries below.**
+(bitwise) for the trajectory; API contract for the halo-plan refusal; exact
+identity for the AMR transfer pair. **This entry supersedes the "hole, not a
+gate" finding two entries below.**
 
 `examples/bench_halo_partition` is FIELD's `UniformMesh` MPI gate, run over a
 rank ladder on a deliberately awkward **26 × 15 × 9** grid (non-cubic, and not
 evenly divisible by any rank count in the ladder, so every multi-rank case
-carries remainder partitions). Four modes:
+carries remainder partitions). Five modes:
 
 - **`parity`** — builds the mesh through the production plugin stack
   (`FieldRegistryPlugin` + `UniformMeshPlugin` + a live `MpiCommBackend` wired in
@@ -280,10 +304,25 @@ carries remainder partitions). Four modes:
   **`halo_exchange_reverse_all`** (accumulation compared against an expectation
   built with the identical operation sequence), the negative control that nothing
   outside the plan is written, and the single-rank case (empty plan, nothing
-  written).
-- **`advect`** — 40 steps of deterministic sign-mixed donor-cell upwind
-  advection, gathered to rank 0 in global index order and reduced to an FNV-1a
-  digest of the raw IEEE-754 bytes.
+  written). Run at **both** halo topologies (`--topology face_only|full26`): the
+  face-only plan must fill no diagonal ghost (still), the corner-complete plan
+  must fill and match **every** one of them. A row whose `ng` exceeds some rank's
+  interior extent on a split axis is a **refusal row**: the gate is that the plan
+  refused on exactly the ranks that are too thin.
+- **`advect`** — 40 steps of a deterministic scheme, gathered to rank 0 in global
+  index order and reduced to an FNV-1a digest of the raw IEEE-754 bytes. Two
+  stencils: sign-mixed donor-cell upwind (axis neighbours only, on a face-only
+  plan) and a 27-point relaxation that reads **all 26** neighbours with
+  D3Q27-style distance weights (on a corner-complete plan). The 27-point case is
+  also run on a *face-only* plan at 8 ranks `2,2,2` as a **negative control**,
+  where it must differ from serial.
+- **`refuse`** — serial; over 6 process grids × every rank × `ng ∈ 1..=6` × both
+  topologies (**492** combinations), requires
+  `UniformMesh::try_from_config_decomposed_with` to return
+  `Err(GhostBandWiderThanInterior)` exactly when `ng` exceeds this rank's extent
+  on a split axis, and `Ok` otherwise — and requires every accepted plan to send
+  no ghost cell and receive into no interior cell, which is the invariant the
+  refusal protects.
 - **`amr`** — serial; across a real refinement jump (`field_amr::ForestMesh`) and
   on the uniform `MeshHierarchy` ladder: `Σ V_c u_c` preserved by restriction and
   by prolongation, `R(P(x)) = x`, and `R = P*` under the volume-weighted inner
@@ -292,51 +331,79 @@ carries remainder partitions). Four modes:
 **Pass band** (`examples/bench_halo_partition/sweep.py`): halo —
 `face_exact == face_ghosts`, `face_unfilled == 0`, `outside_writes == 0`,
 `reverse_mismatch == 0`, `forward_max_err == 0.0` and `spacing_max_dev == 0.0`
-**exactly**, over 11 decompositions × `ng ∈ {1,2,3}` × {uniform, stretched-y};
-invariance — the gathered field must be **byte-identical** to the single-rank run
-at every rank count and decomposition; AMR — all four identities `≤ 1e-13`
-relative. The sweep also fails if the ladder stops probing edge/corner ghosts at
-all (a vacuous limitation check is a failure).
+**exactly**, over 11 decompositions × `ng ∈ {1,2,3}` × {uniform, stretched-y} ×
+{`face_only`, `full26`}, plus `edge_filled == corner_filled == 0` on
+`face_only` and `edge_filled == edge_exact == edge_ghosts`,
+`corner_filled == corner_exact == corner_ghosts` on `full26`; refusal rows —
+`refused == refusal_expected > 0` with a non-zero count of sends the pre-refusal
+packing would have mis-packed; refusal matrix — 0 disagreements out of 492, with
+both outcomes present; invariance — the gathered field must be
+**byte-identical** to the single-rank run at every rank count and decomposition,
+for both stencils, **and must differ** for the 27-point stencil on a face-only
+plan; AMR — all four identities `≤ 1e-13` relative. The sweep also fails if the
+ladder stops probing edge/corner ghosts, stops reaching a corner-producing
+decomposition, or stops probing an over-wide ghost band (a vacuous gate is a
+failed gate).
 
-**Current result — measured, by running it** on **2026-12-05** on **three**
-hosts: mini-2 and mini-1 (`aarch64-apple-darwin`, OpenMPI 5.0.11, via
-`mac-run`) and elizabeth-hpc (`x86_64-unknown-linux-gnu`, `build` queue).
-Exit `0` and `ALL CHECKS PASSED` on all three; every number below is identical
-on all three hosts and `plots/halo_partition.svg` regenerates
-**byte-identically** on all three (`sha256 5389ed3c…`). The one host-dependent
-quantity is the digest value itself (`01fa499138cb92c0` on both Macs,
-`cc45a2eebc24d3f4` on x86-64) — all 11
-decompositions agree with the single-rank run on each host, which is the claim;
-the figure does not draw the digest for that reason.
+**Current result — measured, by running it** on **2026-12-05**. The original
+face-only ladder was run on **three** hosts: mini-2 and mini-1
+(`aarch64-apple-darwin`, OpenMPI 5.0.11, via `mac-run`) and elizabeth-hpc
+(`x86_64-unknown-linux-gnu`, `build` queue) — exit `0` and `ALL CHECKS PASSED`
+on all three, with `plots/halo_partition.svg` byte-identical on all three
+(`sha256 5389ed3c…`). The **extended** ladder (both halo topologies, the refusal
+rows, the refusal matrix, the 27-point stencil and its negative control) was run
+on **two** of those hosts — elizabeth-hpc (`sim` queue) and mini-1 — with exit
+`0` and `ALL CHECKS PASSED` on both, every count identical, and the new figure
+(`sha256 a86a20a4…`) byte-identical across the two architectures. mini-2 was at
+4/4 `mac-run` slots throughout that session. Host-dependent quantities are the
+digests alone: upwind `cc45a2eebc24d3f4` (x86-64) / `01fa499138cb92c0`
+(aarch64) — both unchanged from the earlier face-only-only revision, so the new
+plan and the refusal changed nothing about that trajectory — and box27
+`43036fef2c5774f6` / `0dadffa51ff61025`. Every other number below is a ghost
+tally, an exact-copy comparison or a refusal decision, and is
+architecture-independent. The figure deliberately draws no digest.
 
 | gate | result | status |
 |---|---|---|
 | plugin parity | 2, 3, 4, 8 ranks; `bad_ranks = 0` on all | **PASS** |
-| halo exactness | 64 cases, **138,384** owned face ghosts, all bitwise exact; `forward_max_err = 0.0` | **PASS** |
-| partition invariance | 11 decompositions at 1/2/3/4/6/8 ranks, all digest `01fa499138cb92c0`, 0 cells differ | **PASS** |
+| halo exactness, `face_only` | 84 rows (20 refusal rows), **138,384** owned face ghosts all bitwise exact; `forward_max_err = 0.0`; 0 of 18,048 diagonal ghosts filled | **PASS** |
+| halo exactness, `full26` | 84 rows (20 refusal rows), the same face ghosts plus **18,048 / 18,048** edge+corner ghosts filled and bitwise exact; `reverse_mismatch = 0` with 26 links | **PASS** |
+| over-wide ghost band, in the ladder | 40 rows; each refused by exactly the ranks whose interior is too thin, avoiding **22,908** ghost-as-interior sends | **PASS** |
+| refusal matrix (`refuse`) | **492** combinations: 212 refused, 280 accepted, **0** wrong; the refused ones would have mis-packed **251,130** cells; no accepted plan sends a ghost | **PASS** |
+| partition invariance, upwind | 11 decompositions at 1/2/3/4/6/8 ranks, all digest `cc45a2eebc24d3f4`, 0 cells differ | **PASS** |
+| partition invariance, 27-point on `full26` | 11 decompositions, all digest `43036fef2c5774f6`, 0 cells differ | **PASS** |
+| negative control: 27-point on `face_only` | 8 ranks `2,2,2`: **3,510 of 3,510** cells differ from serial, max \|Δ\| **2.034** | **PASS** (must differ) |
 | AMR, `forest_jump` | `0.0`, `0.0`, `8.9e-16`, `0.0` | **PASS** |
 | AMR, `hierarchy_uniform` | `1.0e-15`, `2.0e-15`, `1.8e-15`, `1.1e-15` | **PASS** |
 
 ![FIELD MPI correctness](bench_halo_partition/plots/halo_partition.svg)
 
 *Panel 1: bitwise identity of the gathered field to the serial run at each
-decomposition. Panel 2: ghost coverage by class — face ghosts all exact, edge and
-corner ghosts never filled. Panel 3: the AMR transfer identities against the
-`1e-13` band.*
+decomposition, for both stencils. Panel 2: ghost coverage by class and halo
+topology — faces exact either way, diagonals exact only on the 26-neighbour
+plan. Panel 3: the two defects now gated (refused ghost bands, the mis-packed
+sends they avoid, the 492-combination refusal matrix, and the negative control's
+3,510 wrong cells). Panel 4: the AMR transfer identities against the `1e-13`
+band.*
 
-**Three things it recorded rather than gated** (all three are reported truthfully
-and filed as follow-ups in [`VALIDATION.md`](VALIDATION.md); none is a widened
-band):
+**What it recorded rather than gated.** Two of the three recorded findings in the
+first revision of this entry are now **fixed in `field_core` and gated above**;
+they are kept here as the measurement that motivated the fix. The third
+(ghost-band geometry) is still open. None of this widened a band.
 
-1. **No edge or corner ghost is ever filled.** **18,048** diagonal ghosts across
-   the ladder have an owner elsewhere in the global domain; **zero** were
-   written. This is `halo.rs`'s documented face-only design, now measured and
-   non-vacuous — including corner ghosts, which only the forced `2,2,2`
-   decomposition produces (`factor_decomposition` picks `4,2,1` at 8 ranks on
-   this grid, which has no corners). Consequence: a mixed derivative, a 27-point
-   stencil, trilinear sampling across a subdomain corner, or an IBM image point
-   is **not safe under MPI** on `UniformMesh`, and fails silently (the ghost holds
-   stale data, not a NaN).
+1. **No edge or corner ghost was ever filled — fixed, opt-in.** **18,048**
+   diagonal ghosts across the ladder have an owner elsewhere in the global
+   domain; **zero** were written by the face-only plan, and **all 18,048** are
+   now written and bitwise exact under `HaloTopology::Full26`. The face-only
+   plan remains the default and remains unsafe for a diagonal-reading scheme —
+   that is now a *gate*, so the two topologies cannot quietly converge and make
+   the comparison vacuous. Corner ghosts exist only in the forced `2,2,2`
+   decomposition (`factor_decomposition` picks `4,2,1` at 8 ranks on this grid,
+   which has none). The consumer-level consequence is measured by the 27-point
+   negative control: a scheme reading diagonals on a face-only plan is wrong in
+   **every** cell of the gathered field, silently (the ghost holds stale data,
+   not a NaN). `HaloPlan::require_diagonal_coverage(consumer)` is how such a
+   consumer refuses the default loudly at setup.
 2. **Ghost-band geometry is rank-dependent.** A ghost's own `cell_centroid`
    differs from the owner's by `2.2e-16` on a uniform grid but by up to
    **`4.04e-02`** with y stretched by 1.12 — about 0.8 of a nominal cell —
@@ -345,8 +412,23 @@ band):
    extrapolation is linear where the grid is geometric. Interior spacing is exact
    everywhere (gated). Everything this bench exchanges is still bitwise exact
    because its oracle is index-based, but a solver that derives a quantity from a
-   ghost centroid would not inherit that on a stretched grid.
-3. **`MeshHierarchy::restrict` is not volume-weighted.** On a stretched ladder it
+   ghost centroid would not inherit that on a stretched grid. **Still open**,
+   and unaffected by the 26-neighbour plan: the diagonal ghosts it now fills
+   carry correct values and the same wrong geometry.
+3. **A ghost band wider than a rank's interior was packed anyway — fixed.** The
+   plan packed send indices `ng + g` for `g in 0..ng`, which run past the end of
+   the interior block into the *opposite* ghost band once `ng > n[dim]`, so a
+   rank sent ghost cells to a neighbour as owned interior data with matching
+   buffer sizes and no warning. The first revision of this bench **skipped**
+   those cases rather than trigger the corruption.
+   `UniformMesh::try_from_config_decomposed` now returns
+   `HaloPlanError::GhostBandWiderThanInterior`, the ladder runs the cases (40
+   refusal rows, 22,908 mis-packed sends avoided), and a 492-combination matrix
+   checks the rule in both directions. The refusal is deliberately a `Result`
+   rather than a panic: it is a property of a rank's *own* extent, and in 8 of
+   the 10 ladder rows only some ranks refuse, so the caller must be able to
+   reduce it and fail collectively.
+4. **`MeshHierarchy::restrict` is not volume-weighted.** On a stretched ladder it
    loses `2.09e-04` of the cell integral and is adjoint to prolongation only to
    `4.36e-04`; `hierarchy.rs` documents it as "a volume-weighted mean" but
    implements `acc / count` unconditionally.
@@ -363,10 +445,24 @@ byte-identity means a decomposition changed nothing. Its limits:
   gate's centroid check and the cross-decomposition digest comparison are what
   cover that, and the invariance gate is the only check here with no shared
   oracle at all.
-- **The advection stencil reads only axis neighbours at distance one**, which is
-  exactly what the face-only halo supports — so gate 3 structurally *cannot*
-  detect the missing diagonal ghosts. Gate 2 is what measures them. A real MUSCL
-  or viscous scheme is not covered.
+- **Neither invariance stencil is real physics.** The upwind stencil reads only
+  axis neighbours at distance one, so it structurally cannot detect a missing
+  diagonal ghost; the 27-point stencil is chosen for its *shape* (all 26
+  neighbours, unequal weights so a mis-addressed diagonal cannot cancel), not
+  its dynamics. A real MUSCL reconstruction or viscous scheme is still not
+  covered.
+- **The refusal matrix is serial.** It builds every rank's partition in one
+  process. That is sound because `from_config_decomposed` is a pure function of
+  `(config, decomp, pos)` — which the parity gate is what establishes — but the
+  multi-rank refusal behaviour is covered only by the ladder's 40 refusal rows.
+- **`legacy_ghost_sends` is arithmetic, not a live measurement.** Once the
+  refusal exists the mis-packed indices cannot be produced to be counted, so the
+  figure restates the old packing formula. What is measured directly is the
+  invariant on all 280 accepted plans: no send index is a ghost, no recv index is
+  interior.
+- **Periodic axes are untested because they are unimplemented.** A D3Q27 lattice
+  Boltzmann would want a 26-neighbour plan on a periodic grid; `UniformMesh` has
+  no periodic axis, so no link ever wraps.
 - **Bitwise claims are per-machine.** The same ladder on elizabeth-hpc
   (x86-64 Linux) is internally consistent but yields digest `cc45a2eebc24d3f4`;
   `sin`/`cos` and FMA contraction differ. Digests are only ever compared within
@@ -375,8 +471,9 @@ byte-identity means a decomposition changed nothing. Its limits:
   rank-local by construction, and both the operators and the volumes come from
   FIELD, so it confirms an internal algebraic identity, not agreement with an
   outside reference.
-- **Not run in CI.** Like `p4est_crossrank_halo`, this is a manual sweep;
-  `.github/workflows/ci.yml` still runs only `fem_poisson`. And
+- **Not run in CI.** Unlike the other four sweeps, this one is still manual:
+  `.github/workflows/ci.yml` runs `fem_poisson`, `lbm_poiseuille`,
+  `mpm_elastic_bar` and `p4est_crossrank_halo`, not this. And
   `field_core`'s own `CommPlugin` line that selects `MpiCommBackend` over
   `SingleProcessComm` on the `mpi_backend` feature is still covered by nothing,
   because the example supplies its own `"comm"` provider (enabling
@@ -473,14 +570,36 @@ remain exactly as weak as they always were, and are kept for what they do cover.
   produces halo links whose lengths match the interface cell count;
 - `serial_has_no_halo` — a single-process mesh has an empty `HaloPlan`.
 
-**Current result — measured, by running it:** all pass (field_core 31/31,
-`TEST_EXIT=0`).
+**Added 2026-12-05**, with the opt-in 26-neighbour plan and the ghost-width
+refusal (11 more tests, still serial and still metadata-only):
+
+- `face_only_is_the_default_and_builds_six_links_in_the_interior`,
+  `full26_builds_twenty_six_links_and_the_first_six_are_the_face_only_plan` —
+  opting in adds 20 links and leaves the six face links byte-identical, so a
+  consumer that does not opt in sees no change at all;
+- `full26_link_blocks_have_the_right_shapes_and_cover_every_owned_ghost` — the
+  7 links of a `2,2,2` corner rank have sizes {32,32,32,16,16,16,8}, every recv
+  index is a distinct ghost, and together they cover exactly `6³ − 4³` ghosts;
+- `mirrored_links_agree_cell_for_cell_in_every_direction` — for all 26
+  directions, this rank's `send_cells` and the neighbour's `recv_cells` are the
+  same global cells in the same order (compared by centroid), which is the
+  `HaloPlan` producer contract;
+- `a_ghost_band_wider_than_the_interior_is_refused_not_mis_packed`,
+  `the_refusal_also_applies_to_the_diagonal_plan`,
+  `the_infallible_entry_point_panics_rather_than_corrupting` — and the five
+  tests now in `halo.rs` itself (the topology predicate, the serial plan
+  satisfying every topology, `require_diagonal_coverage` panicking on a
+  face-only plan, and the error message naming the axis, extent and neighbour).
+
+**Current result — measured, by running it:** all pass (field_core 43/43;
+`P4EST_PREFIX=$HOME/.local/p4est-validation cargo test --release --workspace`
+exit 0, 68 passed, 0 failed).
 
 **Honest read.** These check that the decomposition *arithmetic* is right and
 that the plan is the right *shape*, on one rank, from metadata only. They say
-nothing about data motion, and `crates/field_core/src/halo.rs` still contains
-**zero** `#[test]`s — the coverage of that module is entirely in
-`examples/bench_halo_partition`, which is a manual sweep rather than part of
+nothing about data motion: `crates/field_core/src/halo.rs` now has 5 tests but
+none of them exchanges anything, so the coverage of the exchange routines is
+entirely in `examples/bench_halo_partition`, a manual sweep rather than part of
 `cargo test`. What has changed is that the end-to-end parallel gate the path
 needed now exists: the structured mesh is built on 1, 2, 3, 4, 6 and 8 real
 ranks, data crosses every seam, and the trajectory is byte-identical across
@@ -679,9 +798,9 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
-| `bench_halo_partition` | `UniformMesh` halo exactness, partition invariance, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) | `forward_max_err == 0.0`, byte-identical gathered field, AMR identities ≤ 1e-13 | **PASS** | ran it; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; the advection stencil is face-only; serial AMR; **not in CI** |
+| `bench_halo_partition` | `UniformMesh` halo exactness at both halo topologies, partition invariance for an axis-only and a 27-point stencil, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) + API contract | `forward_max_err == 0.0`, every owned ghost the topology promises bitwise exact, byte-identical gathered field, refusals exactly where required, AMR identities ≤ 1e-13 | **PASS** | ran it on elizabeth-hpc; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; neither invariance stencil is real physics; refusal matrix is serial; one host this revision; **not in CI** |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
-| `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal | API contract | exact | **PASS**; 31/31 field_core | ran it, `TEST_EXIT=0` | **serial metadata only** — no `UniformMesh` data ever crosses a rank; `halo.rs` has zero tests |
+| `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal, halo topology, ghost-width refusal | API contract | exact | **PASS**; 43/43 field_core | ran it, `cargo test --release --workspace` exit 0, 68 passed | **serial metadata only** — no `UniformMesh` data ever crosses a rank in `cargo test`; multi-rank coverage is `bench_halo_partition` |
 | `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 1 tests | ran it, `TEST_EXIT=0` | the p4est directory test is written for multi-rank but `cargo test` runs it at size 1 |
 | Serial ghost no-op (`field_p4est`) | no phantom ghosts in serial | API contract (negative control) | exact | **PASS** | ran it, `TEST_EXIT=0` | one-rank case by construction |
 | `FieldData` derive + registry | forward overwrites, reverse accumulates, zero is selective, duplicates rejected | API contract | exact | **PASS**; 6 + 5 tests | ran it, `TEST_EXIT=0` | in-process only; the exchange driver that consumes these is untested |
@@ -697,14 +816,26 @@ path CI exercises is not bit-for-bit the one measured in this document.
   `halo_exchange_forward_all` and `halo_exchange_reverse_all` are gated
   multi-rank on `UniformMesh` by `bench_halo_partition`, but never run on
   `field_p4est::ForestMesh`.
-- **Edge and corner (diagonal) ghosts, anywhere.** Measured as never filled on
-  `UniformMesh` (18,048 owned diagonal ghosts, 0 written). A mixed-derivative or
-  27-point stencil is not safe under MPI on this substrate.
+- **Edge and corner (diagonal) ghosts on the *default* plan.** Still never
+  filled, now by gated design (18,048 owned diagonal ghosts, 0 written under
+  `HaloTopology::FaceOnly`). A mixed-derivative or 27-point stencil must opt into
+  `HaloTopology::Full26` — where all 18,048 are delivered bitwise exactly — or
+  call `HaloPlan::require_diagonal_coverage` and refuse to run. Nothing in this
+  repo *uses* the corner-complete plan yet: `bench_halo_partition` is its only
+  consumer here, and `dev_field_lbm` / `dev_field_fem` / `dev_couple_*` are the
+  tiers that need it.
+- **Diagonal ghosts on a p4est forest.** `field_p4est`'s plan is *declared*
+  `HaloTopology::Full26` on the strength of `p8est_ghost_new(.., P8EST_CONNECT_FULL)`
+  in `crates/field_p4est/csrc/shim.c`; no test checks that a p4est corner ghost is
+  actually filled. `p4est_crossrank_halo` does not classify its ghosts by face /
+  edge / corner.
 - **Ghost-band geometry on a stretched grid.** Measured as wrong by up to
   `4.04e-02` (≈0.8 cell) because the ghost edges are extrapolated rather than
   sliced from the global edge array.
-- **`crates/field_core/src/halo.rs` in `cargo test`.** It still has zero
-  `#[test]`s; its coverage is the manual `bench_halo_partition` sweep.
+- **Halo *exchange* in `cargo test`.** `crates/field_core/src/halo.rs` now has
+  5 unit tests, but they cover the plan's topology predicate, the refusal
+  message and the diagonal-coverage guard — not the exchange routines, whose
+  only coverage is the manual `bench_halo_partition` sweep.
 - **More than two ranks on the p4est path.** `p4est_crossrank_halo` is `np = 2`
   only; the rank ladder (1/2/3/4/6/8) exists only for `UniformMesh`.
 - **Reproducibility and restart.** No gate of any kind; no checkpoint format

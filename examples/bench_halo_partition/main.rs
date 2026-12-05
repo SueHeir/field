@@ -54,7 +54,10 @@ use std::process;
 use field_amr::{ForestConfig, ForestMesh};
 use field_core::prelude::*;
 use field_core::uniform::{factor_decomposition, rank_position};
-use field_core::{halo_exchange_forward_all, halo_exchange_reverse_all, MeshHierarchy};
+use field_core::{
+    halo_exchange_forward_all, halo_exchange_reverse_all, HaloPlanError, HaloTopology,
+    MeshHierarchy,
+};
 use grass_app::prelude::*;
 use grass_io::{load_toml, Config};
 use grass_mpi::{finalize_mpi, get_mpi_world, CommBackend, CommResource, MpiCommBackend};
@@ -72,6 +75,10 @@ struct HaloCase {
     ng_ladder: Vec<usize>,
     stretch_y: bool,
     stretch_ratio: f64,
+    /// Also probe `ng = thinnest split-axis extent + 1`, which no rank can pack:
+    /// the plan must *refuse* it. Before the refusal existed the bench skipped
+    /// these rather than trigger the corruption.
+    probe_overwide: bool,
 }
 
 impl Default for HaloCase {
@@ -80,6 +87,7 @@ impl Default for HaloCase {
             ng_ladder: vec![1, 2, 3],
             stretch_y: false,
             stretch_ratio: 1.12,
+            probe_overwide: true,
         }
     }
 }
@@ -90,6 +98,10 @@ struct AdvectCase {
     steps: usize,
     velocity: [f64; 3],
     dt: f64,
+    /// Relaxation coefficient of the 27-point stencil variant (`--stencil
+    /// box27`). Total stencil weight is 14, so this must stay below 1/14 for the
+    /// explicit update to be stable.
+    box27_coef: f64,
 }
 
 impl Default for AdvectCase {
@@ -98,6 +110,7 @@ impl Default for AdvectCase {
             steps: 40,
             velocity: [0.7, -0.45, 0.3],
             dt: 0.01,
+            box27_coef: 0.05,
         }
     }
 }
@@ -354,6 +367,14 @@ fn run_parity(grid: &UniformMeshConfig) -> bool {
             "comm processor grid",
         );
         note(comm.processor_position() == pos, "comm processor position");
+        note(
+            mesh.process_grid() == (decomp, pos),
+            "mesh-recorded process grid and position",
+        );
+        note(
+            mesh.halo_topology() == direct.halo_topology(),
+            "halo topology vs direct",
+        );
         note(mesh.dims() == extent, "local interior extent");
         note(mesh.dims() == direct.dims(), "dims vs direct");
         note(
@@ -432,6 +453,16 @@ fn run_parity(grid: &UniformMeshConfig) -> bool {
 
 struct HaloResult {
     ng: usize,
+    topology: HaloTopology,
+    /// Set when the plan refused this `ng` (see `expected_refusal`); every
+    /// measurement below is then zero, because no mesh was built.
+    refused: bool,
+    /// Whether *this* rank's own extent makes a refusal mandatory.
+    expected_refusal: bool,
+    /// How many interior-layer indices the pre-refusal face-only packing would
+    /// have taken from the opposite ghost band on this rank (0 when the plan is
+    /// legal). Measured, not assumed — see `legacy_mispacked_sends`.
+    legacy_ghost_sends: usize,
     serial_plan: bool,
     stretched: bool,
     decomp: [i32; 3],
@@ -458,6 +489,7 @@ fn run_halo(
     case: &HaloCase,
     comm: &MpiCommBackend,
     forced: Option<[i32; 3]>,
+    topology: HaloTopology,
 ) -> Vec<HaloResult> {
     let size = comm.size();
     let global = [base.nx, base.ny, base.nz];
@@ -471,8 +503,26 @@ fn run_halo(
     );
     let pos = rank_position(comm.rank(), decomp);
 
+    // Axes this decomposition actually splits: only those carry links, and only
+    // a split axis can make `ng` illegal.
+    let split_axes: Vec<usize> = (0..3).filter(|&a| decomp[a] > 1).collect();
+
+    let mut ng_ladder = case.ng_ladder.clone();
+    if case.probe_overwide && !split_axes.is_empty() {
+        // One more than the thinnest interior extent anywhere in the
+        // communicator on a split axis: the smallest ng that *must* be refused
+        // by at least one rank. Chosen collectively so every rank runs the same
+        // ladder.
+        let (ext, _) = extent_offset(global, decomp, pos);
+        let thinnest = split_axes.iter().map(|&a| ext[a]).min().unwrap_or(1);
+        let thinnest = comm.all_reduce_min_f64(thinnest as f64) as usize;
+        if !ng_ladder.contains(&(thinnest + 1)) {
+            ng_ladder.push(thinnest + 1);
+        }
+    }
+
     let mut out = Vec::new();
-    for &ng in &case.ng_ladder {
+    for &ng in &ng_ladder {
         let mut cfg = base.clone();
         cfg.ng = ng;
         if case.stretch_y {
@@ -486,27 +536,72 @@ fn run_halo(
         let oracle = Oracle::new(&cfg);
         let (extent, offset) = extent_offset(global, decomp, pos);
         let min_local = extent.iter().copied().min().unwrap_or(0);
-        // The plan's producer contract: `build_halo_plan` packs `ng` interior
-        // layers, which only exist if every local axis is at least `ng` cells
-        // deep. The decision has to be collective — if one rank skipped a case
-        // and another did not, the reductions below would mismatch and hang.
-        let min_global = comm.all_reduce_min_f64(min_local as f64) as usize;
-        if ng > min_global {
-            if comm.rank() == 0 {
+
+        // A plan packs `ng` interior layers per face, so it is only buildable
+        // when every *split* axis is at least `ng` cells deep on this rank. That
+        // is a per-rank property: remainder partitions give ranks different
+        // extents. `try_from_config_decomposed_with` must refuse exactly the
+        // ranks for which it fails, and the bench requires that count to match,
+        // reduced over the communicator.
+        let expected_refusal = split_axes.iter().any(|&a| ng > extent[a]);
+        let built =
+            UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology);
+        let n_expected = comm.all_reduce_sum_f64(f64::from(expected_refusal)) as usize;
+        let n_refused = comm.all_reduce_sum_f64(f64::from(built.is_err())) as usize;
+        if n_expected > 0 || n_refused > 0 {
+            // At least one rank cannot carry this ghost width, so no rank runs
+            // the data part (the reductions below would mismatch and hang). The
+            // row records the refusal itself as the gated result.
+            if let Err(e) = &built {
+                if !expected_refusal {
+                    eprintln!("rank {}: UNEXPECTED REFUSAL at ng={ng}: {e}", comm.rank());
+                }
+            } else if expected_refusal {
                 eprintln!(
-                    "skipping ng={ng}: the thinnest local extent in this decomposition is \
-                     {min_global} cells, and a UniformMesh halo plan cannot pack more interior \
-                     layers than a rank owns"
+                    "rank {}: MISSING REFUSAL at ng={ng}: extent {:?} on split axes \
+                     {split_axes:?} cannot carry {ng} ghost layers, but the plan was built",
+                    comm.rank(),
+                    extent
                 );
             }
+            out.push(HaloResult {
+                ng,
+                topology,
+                refused: built.is_err(),
+                expected_refusal,
+                legacy_ghost_sends: legacy_mispacked_sends(extent, ng, decomp, pos),
+                serial_plan: false,
+                stretched: case.stretch_y,
+                decomp,
+                min_local_extent: min_local,
+                face_ghosts: 0,
+                edge_ghosts: 0,
+                corner_ghosts: 0,
+                face_exact: 0,
+                face_unfilled: 0,
+                edge_filled: 0,
+                edge_exact: 0,
+                corner_filled: 0,
+                corner_exact: 0,
+                forward_max_err: 0.0,
+                outside_writes: 0,
+                reverse_mismatch: 0,
+                ghost_geom_max_dev: 0.0,
+                spacing_max_dev: 0.0,
+            });
             continue;
         }
-
-        let mesh = UniformMesh::from_config_decomposed(&cfg, decomp, pos);
+        let mesh = built.expect("no rank refused this ghost width");
         assert_eq!(
             mesh.dims(),
             extent,
             "local extent disagrees with the partition arithmetic"
+        );
+        assert_eq!(mesh.halo_topology(), topology, "mesh built with the wrong topology");
+        assert_eq!(
+            mesh.halo_plan().covers_diagonals(),
+            topology.covers_diagonals() || mesh.halo_plan().is_serial(),
+            "plan's diagonal-coverage predicate disagrees with its topology"
         );
 
         let mut reg = FieldRegistry::new();
@@ -586,6 +681,10 @@ fn run_halo(
         // Classify every ghost cell that *has* an owner somewhere in the domain.
         let mut res = HaloResult {
             ng,
+            topology,
+            refused: false,
+            expected_refusal: false,
+            legacy_ghost_sends: legacy_mispacked_sends(extent, ng, decomp, pos),
             serial_plan: mesh.halo_plan().is_serial(),
             stretched: case.stretch_y,
             decomp,
@@ -715,6 +814,163 @@ fn run_halo(
     out
 }
 
+/// How many send indices the **pre-refusal** face-only packing would have taken
+/// from outside this rank's interior block, for `ng` ghost layers on a rank with
+/// interior `extent` at process-grid position `pos`.
+///
+/// That packing was, per axis `dim` with a neighbour:
+///
+/// ```text
+/// lo side: send raw(ng + g, ...)        for g in 0..ng
+/// hi side: send raw(n[dim] + g, ...)    for g in 0..ng
+/// ```
+///
+/// and the interior occupies raw indices `[ng, ng + n[dim])` on that axis. So the
+/// lo list leaves the interior as soon as `ng + g >= ng + n[dim]`, i.e. for the
+/// `max(0, ng - n)` largest `g`, and the hi list starts *inside the lo ghost
+/// band* while `n[dim] + g < ng`, i.e. for the `max(0, ng - n)` smallest `g`.
+/// Each such layer is a whole transverse interior plane. The result is the number
+/// of cells this rank would have packed out of its *ghost* band and sent to a
+/// neighbour as owned interior data — same buffer size, no error, wrong values.
+/// Zero whenever the plan is legal, which is why it can be reported on every row.
+fn legacy_mispacked_sends(
+    extent: [usize; 3],
+    ng: usize,
+    decomp: [i32; 3],
+    pos: [i32; 3],
+) -> usize {
+    let mut total = 0usize;
+    for dim in 0..3 {
+        let bad_layers = ng.saturating_sub(extent[dim]);
+        if bad_layers == 0 {
+            continue;
+        }
+        let transverse = extent[(dim + 1) % 3] * extent[(dim + 2) % 3];
+        let sides = usize::from(pos[dim] > 0) + usize::from(pos[dim] < decomp[dim] - 1);
+        total += bad_layers * transverse * sides;
+    }
+    total
+}
+
+/// `refuse` mode: the refusal matrix, serial and launcher-free.
+///
+/// For a grid of (process grid, rank position, `ng`, topology) combinations,
+/// require `UniformMesh::try_from_config_decomposed_with` to return
+/// `Err(GhostBandWiderThanInterior)` **exactly** when `ng` exceeds this rank's
+/// interior extent on an axis it has a neighbour across, and `Ok` otherwise. For
+/// every accepted plan, also require the structural invariant the refusal exists
+/// to protect: every `send_cells` index is a local interior cell and every
+/// `recv_cells` index is a ghost.
+///
+/// Returns the number of failures.
+fn run_refuse(base: &UniformMeshConfig) -> usize {
+    let global = [base.nx, base.ny, base.nz];
+    let mut failures = 0usize;
+    let mut checked = 0usize;
+    let mut refused = 0usize;
+    let mut accepted = 0usize;
+    let mut mispacked_avoided = 0usize;
+
+    // Decompositions that put a thin rank on each axis in turn, plus the serial
+    // control (no neighbour anywhere, so no ng is ever illegal) and a 2x2x2 that
+    // splits all three at once.
+    let grids: [[i32; 3]; 6] =
+        [[1, 1, 1], [8, 1, 1], [1, 8, 1], [1, 1, 8], [2, 2, 2], [4, 2, 1]];
+    for decomp in grids {
+        let nranks = decomp[0] * decomp[1] * decomp[2];
+        for rank in 0..nranks {
+            let pos = rank_position(rank, decomp);
+            let (extent, _) = extent_offset(global, decomp, pos);
+            for ng in 1..=6usize {
+                for topology in [HaloTopology::FaceOnly, HaloTopology::Full26] {
+                    let mut cfg = base.clone();
+                    cfg.ng = ng;
+                    // The substrate's own rule, restated independently here: an
+                    // axis has a neighbour iff it is split.
+                    let want_err = (0..3).any(|a| decomp[a] > 1 && ng > extent[a]);
+                    checked += 1;
+                    match UniformMesh::try_from_config_decomposed_with(
+                        &cfg, decomp, pos, topology,
+                    ) {
+                        Err(HaloPlanError::GhostBandWiderThanInterior {
+                            axis,
+                            ng: e_ng,
+                            extent: e_ext,
+                            neighbor,
+                        }) => {
+                            refused += 1;
+                            mispacked_avoided +=
+                                legacy_mispacked_sends(extent, ng, decomp, pos);
+                            if !want_err {
+                                eprintln!(
+                                    "REFUSAL NOT EXPECTED: decomp={decomp:?} pos={pos:?} \
+                                     ng={ng} extent={extent:?}"
+                                );
+                                failures += 1;
+                            }
+                            if e_ng != ng
+                                || e_ext != extent[axis]
+                                || ng <= extent[axis]
+                                || decomp[axis] <= 1
+                                || neighbor < 0
+                                || neighbor >= nranks
+                            {
+                                eprintln!(
+                                    "REFUSAL MISREPORTS ITSELF: decomp={decomp:?} \
+                                     pos={pos:?} ng={ng} extent={extent:?} -> axis={axis} \
+                                     ng={e_ng} extent={e_ext} neighbor={neighbor}"
+                                );
+                                failures += 1;
+                            }
+                        }
+                        Ok(mesh) => {
+                            accepted += 1;
+                            if want_err {
+                                eprintln!(
+                                    "REFUSAL MISSING: decomp={decomp:?} pos={pos:?} ng={ng} \
+                                     extent={extent:?} topology={topology:?} — the plan would \
+                                     pack {} ghost cells as owned interior data",
+                                    legacy_mispacked_sends(extent, ng, decomp, pos)
+                                );
+                                failures += 1;
+                            }
+                            // The invariant: an accepted plan never sends a ghost
+                            // and never receives into an interior cell.
+                            for link in &mesh.halo_plan().links {
+                                if link.send_cells.len() != link.recv_cells.len() {
+                                    eprintln!("LINK LENGTH MISMATCH {decomp:?} {pos:?} ng={ng}");
+                                    failures += 1;
+                                }
+                                if link.send_cells.iter().any(|&c| !mesh.is_local_cell(c)) {
+                                    eprintln!(
+                                        "PLAN SENDS A GHOST: decomp={decomp:?} pos={pos:?} \
+                                         ng={ng} topology={topology:?}"
+                                    );
+                                    failures += 1;
+                                }
+                                if link.recv_cells.iter().any(|&c| mesh.is_local_cell(c)) {
+                                    eprintln!(
+                                        "PLAN RECEIVES INTO AN INTERIOR CELL: \
+                                         decomp={decomp:?} pos={pos:?} ng={ng}"
+                                    );
+                                    failures += 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!(
+        "REFUSE checked={checked} refused={refused} accepted={accepted} \
+         mispacked_sends_avoided={mispacked_avoided} failures={failures} status={}",
+        if failures == 0 { "PASS" } else { "FAIL" }
+    );
+    println!("RESULT mode=refuse checked={checked} refused={refused} failures={failures}");
+    failures
+}
+
 /// Raw per-axis indices of a flat cell index (the inverse of `idx_raw`).
 fn raw_of(mesh: &UniformMesh, c: usize) -> (usize, usize, usize) {
     let t = mesh.total_dims();
@@ -755,6 +1011,68 @@ fn advect_step(mesh: &UniformMesh, u: &[f64], un: &mut [f64], vel: [f64; 3], dt:
     }
 }
 
+/// The 26 neighbour offsets of a cell, in a fixed order, with D3Q27-style
+/// distance weights (face 1, edge 1/2, corner 1/4). Fixed order ⇒ every cell's
+/// update is the same floating-point operation sequence on every rank, which is
+/// what lets the partition-invariance gate be bitwise.
+const BOX27: [([i32; 3], f64); 26] = {
+    let mut out = [([0i32; 3], 0.0f64); 26];
+    let mut n = 0;
+    let mut dx = -1i32;
+    while dx <= 1 {
+        let mut dy = -1i32;
+        while dy <= 1 {
+            let mut dz = -1i32;
+            while dz <= 1 {
+                let nz = (dx != 0) as u32 + (dy != 0) as u32 + (dz != 0) as u32;
+                if nz > 0 {
+                    out[n] = (
+                        [dx, dy, dz],
+                        match nz {
+                            1 => 1.0,
+                            2 => 0.5,
+                            _ => 0.25,
+                        },
+                    );
+                    n += 1;
+                }
+                dz += 1;
+            }
+            dy += 1;
+        }
+        dx += 1;
+    }
+    out
+};
+
+/// One step of a **27-point** explicit relaxation: every one of the 26 neighbour
+/// directions contributes, including the 12 edge and 8 corner diagonals. This is
+/// the stencil shape a D3Q27 lattice-Boltzmann stream, a mixed derivative
+/// `∂²/∂x∂y` or an IBM image point needs — and the shape a face-only halo plan
+/// cannot feed, because its diagonal ghosts are never written.
+fn box27_step(mesh: &UniformMesh, u: &[f64], un: &mut [f64], coef: f64) {
+    let n = mesh.dims();
+    let ng = mesh.n_ghost();
+    let t = mesh.total_dims();
+    let stride = [(t[1] * t[2]) as i64, t[2] as i64, 1i64];
+    for i in 0..n[0] {
+        for j in 0..n[1] {
+            for k in 0..n[2] {
+                let c = mesh.idx_raw(i + ng, j + ng, k + ng);
+                let mut acc = 0.0;
+                for (off, w) in BOX27 {
+                    let nb = c as i64
+                        + off[0] as i64 * stride[0]
+                        + off[1] as i64 * stride[1]
+                        + off[2] as i64 * stride[2];
+                    acc += w * (u[nb as usize] - u[c]);
+                }
+                un[c] = u[c] + coef * acc;
+            }
+        }
+    }
+}
+
 /// Zero-gradient fill of the physical-boundary ghost band: a ghost outside the
 /// global domain copies the nearest interior cell along that axis. The copied cell
 /// is always owned by the same rank (the rank that owns the domain edge owns the
@@ -789,6 +1107,16 @@ fn fill_physical_ghosts(mesh: &UniformMesh, offset: [usize; 3], global: [usize; 
     }
 }
 
+/// Which stencil the partition-invariance gate integrates with.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Stencil {
+    /// Sign-aware donor-cell upwind: axis neighbours only — what a face-only
+    /// halo plan supports.
+    Upwind,
+    /// 27-point relaxation: reads all 26 neighbours, diagonals included.
+    Box27,
+}
+
 struct AdvectResult {
     decomp: [i32; 3],
     steps: usize,
@@ -804,6 +1132,8 @@ fn run_advect(
     case: &AdvectCase,
     comm: &MpiCommBackend,
     forced: Option<[i32; 3]>,
+    stencil: Stencil,
+    topology: HaloTopology,
 ) -> Option<AdvectResult> {
     let size = comm.size();
     let rank = comm.rank();
@@ -821,7 +1151,12 @@ fn run_advect(
 
     let cfg = base.clone();
     let oracle = Oracle::new(&cfg);
-    let mesh = UniformMesh::from_config_decomposed(&cfg, decomp, pos);
+    let mesh = UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology)
+        .unwrap_or_else(|e| panic!("rank {rank}: {e}"));
+    if stencil == Stencil::Box27 && topology.covers_diagonals() {
+        // The guard a diagonal-reading consumer is meant to call at setup.
+        mesh.halo_plan().require_diagonal_coverage("the bench's 27-point stencil");
+    }
     assert_eq!(
         mesh.dims(),
         extent,
@@ -839,6 +1174,12 @@ fn run_advect(
     ];
     let cfl = case.dt * (0..3).map(|a| case.velocity[a].abs() / d[a]).sum::<f64>();
     assert!(cfl < 1.0, "configured dt is unstable: CFL = {cfl}");
+    // Total BOX27 weight is 6*1 + 12*0.5 + 8*0.25 = 14.
+    assert!(
+        case.box27_coef * 14.0 < 1.0,
+        "configured box27_coef is unstable: {}",
+        case.box27_coef * 14.0
+    );
 
     let mut reg = FieldRegistry::new();
     reg.register(Advected::default());
@@ -867,7 +1208,12 @@ fn run_advect(
         halo_exchange_forward_all(mesh.halo_plan(), &reg, comm);
         let mut f = reg.get_mut::<Advected>().expect("Advected registered");
         fill_physical_ghosts(&mesh, offset, global, &mut f.u);
-        advect_step(&mesh, &f.u, &mut scratch, case.velocity, case.dt, d);
+        match stencil {
+            Stencil::Upwind => {
+                advect_step(&mesh, &f.u, &mut scratch, case.velocity, case.dt, d)
+            }
+            Stencil::Box27 => box27_step(&mesh, &f.u, &mut scratch, case.box27_coef),
+        }
         let n = mesh.dims();
         let ng = mesh.n_ghost();
         for i in 0..n[0] {
@@ -1213,10 +1559,20 @@ fn amr_hierarchy(case: &AmrCase, base_cfg: &UniformMeshConfig, stretch: f64) -> 
 
 // ───────────────────────── main ─────────────────────────
 
+/// Stable lower-case spelling of a topology for the machine-read output lines
+/// (`sweep.py` keys on it).
+fn topology_name(t: HaloTopology) -> &'static str {
+    match t {
+        HaloTopology::FaceOnly => "face_only",
+        HaloTopology::Full26 => "full26",
+    }
+}
+
 fn usage() -> ! {
     eprintln!(
-        "Usage: bench_halo_partition <halo|advect|amr|parity> <config.toml> \
-         [--decomp a,b,c] [--steps N] [--out FILE] [--stretch-y]"
+        "Usage: bench_halo_partition <halo|advect|amr|parity|refuse> <config.toml> \
+         [--decomp a,b,c] [--steps N] [--out FILE] [--stretch-y] \
+         [--topology face_only|full26] [--stencil upwind|box27]"
     );
     process::exit(2);
 }
@@ -1232,6 +1588,8 @@ fn main() {
     let mut steps_override: Option<usize> = None;
     let mut out_path: Option<String> = None;
     let mut stretch_y: Option<bool> = None;
+    let mut topology = HaloTopology::FaceOnly;
+    let mut stencil = Stencil::Upwind;
     let mut i = 3;
     while i < args.len() {
         match args[i].as_str() {
@@ -1250,6 +1608,28 @@ fn main() {
             "--stretch-y" => {
                 stretch_y = Some(true);
                 i += 1;
+            }
+            "--topology" => {
+                topology = match args[i + 1].as_str() {
+                    "face_only" => HaloTopology::FaceOnly,
+                    "full26" => HaloTopology::Full26,
+                    other => {
+                        eprintln!("--topology must be face_only or full26, got {other}");
+                        usage();
+                    }
+                };
+                i += 2;
+            }
+            "--stencil" => {
+                stencil = match args[i + 1].as_str() {
+                    "upwind" => Stencil::Upwind,
+                    "box27" => Stencil::Box27,
+                    other => {
+                        eprintln!("--stencil must be upwind or box27, got {other}");
+                        usage();
+                    }
+                };
+                i += 2;
             }
             other => {
                 eprintln!("unknown argument: {other}");
@@ -1296,6 +1676,11 @@ fn main() {
             }
             println!("RESULT mode=amr cases={}", results.len());
         }
+        "refuse" => {
+            // Serial, like `amr`: no communicator is created, so this runs under
+            // a bare `cargo run` with no MPI launcher.
+            failures += run_refuse(&grid);
+        }
         "parity" => {
             if !run_parity(&grid) {
                 failures += 1;
@@ -1313,7 +1698,7 @@ fn main() {
             });
             comm.set_processor_grid(decomp, rank_position(rank, decomp));
 
-            let results = run_halo(&grid, &halo, &comm, forced);
+            let results = run_halo(&grid, &halo, &comm, forced, topology);
             let n_cases = results.len();
             for r in &results {
                 // Global reductions so the printed line is the whole-communicator
@@ -1342,17 +1727,50 @@ fn main() {
                 // On one rank the same run is the negative control: the plan is
                 // empty, so there must be *no* owned ghost at all and nothing may
                 // have been written.
-                let gate_ok = if size == 1 {
+                let refused = comm.all_reduce_sum_f64(f64::from(r.refused)) as usize;
+                let refusal_expected =
+                    comm.all_reduce_sum_f64(f64::from(r.expected_refusal)) as usize;
+                let legacy_sends = comm.all_reduce_sum_f64(r.legacy_ghost_sends as f64) as usize;
+                // Branch on the *reduced* counts, not on this rank's own flags:
+                // with remainder partitions only some ranks are too thin for a
+                // given `ng`, and every rank must evaluate the same gate.
+                let gate_ok = if refused > 0 || refusal_expected > 0 {
+                    // Refusal row: the gate is that the plan refused on exactly
+                    // the ranks whose interior is too thin for `ng`, and nowhere
+                    // else. Before the refusal existed, those ranks would have
+                    // sent `legacy_sends` ghost cells as owned interior data.
+                    refusal_expected > 0 && refused == refusal_expected && legacy_sends > 0
+                } else if size == 1 {
                     face == 0
                         && edge == 0
                         && corner == 0
                         && outside == 0
                         && rev_bad == 0
                         && r.serial_plan
-                } else {
+                } else if topology.covers_diagonals() {
+                    // Corner-complete plan: *every* ghost with an owner must be
+                    // bitwise exact, diagonals included. A pencil decomposition
+                    // has no diagonal neighbour at all, so edge/corner counts of
+                    // zero are correct here; `sweep.py` is what requires the
+                    // *ladder* to reach a decomposition that has them.
                     face > 0
                         && face_exact == face
                         && face_unfilled == 0
+                        && edge_filled == edge
+                        && edge_exact == edge
+                        && corner_filled == corner
+                        && corner_exact == corner
+                        && outside == 0
+                        && rev_bad == 0
+                        && max_err == 0.0
+                } else {
+                    // Face-only plan: faces exact, diagonals recorded (the
+                    // documented limitation), nothing outside the plan written.
+                    face > 0
+                        && face_exact == face
+                        && face_unfilled == 0
+                        && edge_filled == 0
+                        && corner_filled == 0
                         && outside == 0
                         && rev_bad == 0
                         && max_err == 0.0
@@ -1362,7 +1780,9 @@ fn main() {
                 }
                 if rank == 0 {
                     println!(
-                        "HALO ranks={size} decomp={},{},{} ng={} stretch_y={} min_local_extent={} \
+                        "HALO ranks={size} decomp={},{},{} ng={} topology={} stretch_y={} \
+                         min_local_extent={} refused={} refusal_expected={} \
+                         legacy_ghost_sends={} \
                          face_ghosts={} face_exact={} face_unfilled={} edge_ghosts={} \
                          edge_filled={} edge_exact={} corner_ghosts={} corner_filled={} \
                          corner_exact={} outside_writes={} \
@@ -1372,8 +1792,12 @@ fn main() {
                         r.decomp[1],
                         r.decomp[2],
                         r.ng,
+                        topology_name(r.topology),
                         r.stretched,
                         min_ext,
+                        refused,
+                        refusal_expected,
+                        legacy_sends,
                         face,
                         face_exact,
                         face_unfilled,
@@ -1410,7 +1834,7 @@ fn main() {
                 factor_decomposition(size, global).expect("rank count must decompose")
             });
             comm.set_processor_grid(decomp, rank_position(rank, decomp));
-            let res = run_advect(&grid, &advect, &comm, forced);
+            let res = run_advect(&grid, &advect, &comm, forced, stencil, topology);
             if let Some(r) = res {
                 if let Some(p) = &out_path {
                     let mut bytes = Vec::with_capacity(r.gathered.len() * 8);
@@ -1420,11 +1844,16 @@ fn main() {
                     fs::write(p, &bytes).expect("writing the gathered field");
                 }
                 println!(
-                    "ADVECT ranks={size} decomp={},{},{} nx={} ny={} nz={} steps={} \
-                     digest={:016x} sum={:.17e} min={:.17e} max={:.17e}",
+                    "ADVECT ranks={size} decomp={},{},{} stencil={} topology={} nx={} ny={} \
+                     nz={} steps={} digest={:016x} sum={:.17e} min={:.17e} max={:.17e}",
                     r.decomp[0],
                     r.decomp[1],
                     r.decomp[2],
+                    match stencil {
+                        Stencil::Upwind => "upwind",
+                        Stencil::Box27 => "box27",
+                    },
+                    topology_name(topology),
                     grid.nx,
                     grid.ny,
                     grid.nz,

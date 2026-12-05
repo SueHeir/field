@@ -66,6 +66,7 @@ pub use field_data::{FieldData, FieldRegistry, FieldRegistryError};
 pub use field_derive::FieldData;
 pub use halo::{
     halo_exchange_forward, halo_exchange_forward_all, halo_exchange_reverse_all, HaloLink, HaloPlan,
+    HaloPlanError, HaloTopology,
 };
 pub use hierarchy::MeshHierarchy;
 pub use mesh::{
@@ -85,7 +86,8 @@ pub mod prelude {
     pub use crate::{
         register_field_data, try_register_field_data, BoundarySide, Bounds3, CommPlugin, Component,
         DecompositionError, Face, FieldData, FieldDefaultPlugins, FieldRegistry,
-        FieldRegistryError, FieldRegistryPlugin, FvMesh, MeshScheduleSet, PartitionDirectory,
-        PartitionExtent, StructuredMesh, UniformMesh, UniformMeshConfig, UniformMeshPlugin, Vec3,
+        FieldRegistryError, FieldRegistryPlugin, FvMesh, HaloPlanError, HaloTopology,
+        MeshScheduleSet, PartitionDirectory, PartitionExtent, StructuredMesh, UniformMesh,
+        UniformMeshConfig, UniformMeshPlugin, Vec3,
     };
 }

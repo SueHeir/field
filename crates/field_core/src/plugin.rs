@@ -15,6 +15,7 @@
 //!     .start();
 //! ```
 
+use crate::halo::HaloTopology;
 use crate::uniform::{factor_decomposition, rank_position};
 use crate::{FieldRegistry, FvMesh, UniformMesh, UniformMeshConfig};
 use grass_app::prelude::*;
@@ -61,12 +62,34 @@ impl Plugin for FieldRegistryPlugin {
 pub struct UniformMeshPlugin {
     /// Grid configuration used to build the mesh.
     pub config: UniformMeshConfig,
+    /// Which neighbour directions the decomposed mesh's halo plan covers.
+    pub halo_topology: HaloTopology,
 }
 
 impl UniformMeshPlugin {
-    /// Creates the plugin from a mesh configuration.
+    /// Creates the plugin from a mesh configuration, with a face-only halo plan
+    /// (six axis-face slabs — the historical behaviour).
     pub fn new(config: UniformMeshConfig) -> Self {
-        Self { config }
+        Self { config, halo_topology: HaloTopology::FaceOnly }
+    }
+
+    /// Request a halo [`HaloTopology`] for the decomposed mesh. Physics that
+    /// reads a diagonal (edge or corner) ghost — a mixed derivative, a 27-point
+    /// stencil, D3Q19/D3Q27 streaming, a corner-straddling trilinear sample, an
+    /// IBM image point — must set [`HaloTopology::Full26`], because the
+    /// face-only default never writes those ghosts and reports no error when
+    /// they are read.
+    ///
+    /// ```rust,ignore
+    /// app.add_plugins(UniformMeshPlugin::new(grid).with_halo_topology(HaloTopology::Full26));
+    /// ```
+    ///
+    /// This belongs to the physics tier, not to the user's TOML: a scheme that
+    /// needs diagonals needs them in every run, so it should not be possible to
+    /// configure it wrongly.
+    pub fn with_halo_topology(mut self, topology: HaloTopology) -> Self {
+        self.halo_topology = topology;
+        self
     }
 }
 
@@ -75,7 +98,10 @@ impl Plugin for UniformMeshPlugin {
         // Config is stashed as a resource so the setup systems can read it; the
         // mesh starts single-process and is replaced once the rank grid is known.
         app.add_resource(self.config.clone());
-        app.add_resource(UniformMesh::from_config(&self.config));
+        // The single-process mesh carries the requested topology, so the
+        // `PreSetup` decomposition system can read it back off the mesh it
+        // replaces and does not need a second resource.
+        app.add_resource(UniformMesh::from_config_with(&self.config, self.halo_topology));
         app.add_setup_system(decompose_mesh, ScheduleSetupSet::PreSetup);
         // `resize_fields` is mesh-type-generic (it only needs `n_cells_total`), so
         // a future `ForestMeshPlugin` reuses it as `resize_fields::<ForestMesh>`.
@@ -108,7 +134,12 @@ fn decompose_mesh(
         .unwrap_or_else(|e| panic!("UniformMesh decomposition failed: {e}"));
     let pos = rank_position(rank, decomp);
     comm.set_processor_grid(decomp, pos);
-    *mesh = UniformMesh::from_config_decomposed(&cfg, decomp, pos);
+    let topology = mesh.halo_topology();
+    // A refusal here is per-rank (remainder partitions give different extents),
+    // so the message names the rank: an aborting rank in an MPI job is otherwise
+    // hard to attribute.
+    *mesh = UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology)
+        .unwrap_or_else(|e| panic!("rank {rank} of {size}: {e}"));
 }
 
 /// `Setup`: size every registered field to the (now-final) mesh cell count, once.

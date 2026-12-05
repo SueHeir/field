@@ -13,8 +13,15 @@
 //! X is uniform (spacing `dx`); Y and Z support per-index spacing arrays for
 //! stretching. Indices are ghost-offset: interior cell `(0,0,0)` is at flat index
 //! `idx(0,0,0) = (ng, ng, ng)` raw.
+//!
+//! The halo plan is face-only by default and corner-complete on request
+//! ([`UniformMesh::try_from_config_decomposed_with`], or
+//! [`crate::UniformMeshPlugin::with_halo_topology`] through the plugin stack); it
+//! **refuses** to be built, rather than silently mis-packing, when `ng` exceeds a
+//! rank's local interior extent on an axis it has a neighbour across. See
+//! [`crate::halo`] for both.
 
-use crate::halo::{HaloLink, HaloPlan};
+use crate::halo::{HaloLink, HaloPlan, HaloPlanError, HaloTopology};
 use crate::mesh::{BoundarySide, CartesianMesh, Face, FvMesh, StructuredMesh, Vec3};
 use std::fmt;
 
@@ -83,6 +90,12 @@ pub struct UniformMesh {
     nk_total: usize,
     /// Neighbor rank per `[axis][lo=0/hi=1]`; `-1` = physical boundary.
     neighbor: [[i32; 2]; 3],
+    /// Process-grid shape this partition belongs to.
+    decomp: [i32; 3],
+    /// This rank's position in the process grid.
+    pos: [i32; 3],
+    /// Which neighbour directions `halo` covers.
+    topology: HaloTopology,
     /// Precomputed static halo pattern.
     halo: HaloPlan,
     /// Precomputed per-cell axis neighbours (flat, `6·n_cells_total`), indexed
@@ -94,17 +107,64 @@ pub struct UniformMesh {
 }
 
 impl UniformMesh {
-    /// Build a single-process mesh (no decomposition).
+    /// Build a single-process mesh (no decomposition), with a face-only halo
+    /// plan. A serial mesh has no links at all, so the topology only matters once
+    /// [`crate::plugin::UniformMeshPlugin`] re-partitions it.
     pub fn from_config(cfg: &UniformMeshConfig) -> Self {
         Self::from_config_decomposed(cfg, [1, 1, 1], [0, 0, 0])
     }
 
+    /// Build a single-process mesh whose halo plan covers `topology` once it is
+    /// decomposed. See [`HaloTopology`].
+    pub fn from_config_with(cfg: &UniformMeshConfig, topology: HaloTopology) -> Self {
+        Self::try_from_config_decomposed_with(cfg, [1, 1, 1], [0, 0, 0], topology)
+            .unwrap_or_else(|e| panic!("UniformMesh::from_config_with: {e}"))
+    }
+
     /// Build this rank's local partition for the given process-grid layout.
+    ///
+    /// # Panics
+    ///
+    /// Panics with the [`HaloPlanError`] message when the partition cannot carry
+    /// a halo plan — `ng` wider than the local interior on an axis with a
+    /// neighbour. Use [`try_from_config_decomposed`](Self::try_from_config_decomposed)
+    /// to handle that collectively instead of aborting one rank.
     pub fn from_config_decomposed(
         cfg: &UniformMeshConfig,
         decomp: [i32; 3],
         pos: [i32; 3],
     ) -> Self {
+        Self::try_from_config_decomposed(cfg, decomp, pos)
+            .unwrap_or_else(|e| panic!("UniformMesh::from_config_decomposed: {e}"))
+    }
+
+    /// Build this rank's local partition, returning [`HaloPlanError`] instead of
+    /// panicking when the requested ghost band is wider than this rank's interior
+    /// on an axis it has a neighbour across.
+    ///
+    /// Under MPI this is the entry point to prefer: the refusal is a *local*
+    /// property (remainder partitions give ranks different extents), so a caller
+    /// should reduce the per-rank result across the communicator and fail the run
+    /// collectively rather than let one rank abort.
+    pub fn try_from_config_decomposed(
+        cfg: &UniformMeshConfig,
+        decomp: [i32; 3],
+        pos: [i32; 3],
+    ) -> Result<Self, HaloPlanError> {
+        Self::try_from_config_decomposed_with(cfg, decomp, pos, HaloTopology::FaceOnly)
+    }
+
+    /// Build this rank's local partition with an explicit halo
+    /// [`HaloTopology`] — [`HaloTopology::Full26`] for physics that reads a
+    /// diagonal (edge or corner) ghost, which the face-only default never
+    /// writes. Fallible for the same reason as
+    /// [`try_from_config_decomposed`](Self::try_from_config_decomposed).
+    pub fn try_from_config_decomposed_with(
+        cfg: &UniformMeshConfig,
+        decomp: [i32; 3],
+        pos: [i32; 3],
+        topology: HaloTopology,
+    ) -> Result<Self, HaloPlanError> {
         let global_n = [cfg.nx, cfg.ny, cfg.nz];
         let lo = cfg.bounds_lo;
         let hi = cfg.bounds_hi;
@@ -206,12 +266,25 @@ impl UniformMesh {
             nj_total: local_n[1] + 2 * ng,
             nk_total: local_n[2] + 2 * ng,
             neighbor,
+            decomp,
+            pos,
+            topology,
             halo: HaloPlan::empty(),
             axis_nbr: Vec::new(),
         };
-        mesh.halo = mesh.build_halo_plan();
+        mesh.halo = mesh.try_build_halo_plan()?;
         mesh.axis_nbr = mesh.build_axis_nbr();
-        mesh
+        Ok(mesh)
+    }
+
+    /// Which neighbour directions this mesh's halo plan covers.
+    pub fn halo_topology(&self) -> HaloTopology {
+        self.topology
+    }
+
+    /// This rank's process-grid shape and position (`[1,1,1]`, `[0,0,0]` serial).
+    pub fn process_grid(&self) -> ([i32; 3], [i32; 3]) {
+        (self.decomp, self.pos)
     }
 
     /// Raw flat index from raw (ghost-inclusive) per-axis indices.
@@ -229,61 +302,113 @@ impl UniformMesh {
         (ir, jr, kr)
     }
 
-    /// Translate toy-cfd's slab packing into explicit per-neighbor index lists.
-    /// `send_cells` are the `ng` interior layers adjacent to a face; `recv_cells`
-    /// are the `ng` ghost layers on that face. Both ends iterate `(g, i1, i2)` in
-    /// the same order, so the flat buffers line up cell-for-cell.
-    fn build_halo_plan(&self) -> HaloPlan {
+    /// Translate slab packing into explicit per-neighbor index lists, one link
+    /// per neighbour direction this mesh's [`HaloTopology`] covers.
+    ///
+    /// For a direction `off ∈ {-1,0,1}³`, the send block is the product over axes
+    /// of: the first `ng` interior layers (`off = -1`), the last `ng` interior
+    /// layers (`off = +1`), or the whole interior extent (`off = 0`); the recv
+    /// block is the same product with the ghost band substituted on the non-zero
+    /// axes. Those blocks are disjoint across directions — a face link never
+    /// touches an edge or corner ghost — so adding the 20 diagonal links neither
+    /// double-writes a forward ghost nor double-counts a reverse contribution.
+    ///
+    /// **The producer contract** ([`HaloPlan`]): both ends enumerate the shared
+    /// block with the same axis nesting (the direction's first non-zero axis
+    /// outermost, then the other two in cyclic order) and ascending global index
+    /// on every axis, so `send_cells[k]` on this rank is `recv_cells[k]` on the
+    /// neighbour's mirrored link. On an `off = 0` axis the two ranks share a
+    /// process-grid position and therefore an extent, so the block shapes match.
+    /// The six face links come out in exactly the order and index order they had
+    /// when the plan was face-only by construction.
+    ///
+    /// Returns [`HaloPlanError::GhostBandWiderThanInterior`] when `ng` exceeds
+    /// this rank's interior extent on an axis it has a neighbour across: the send
+    /// indices for that axis would run past the interior block into the opposite
+    /// ghost band, so the rank would send ghost cells as owned data with matching
+    /// buffer sizes and no error anywhere.
+    fn try_build_halo_plan(&self) -> Result<HaloPlan, HaloPlanError> {
         let ng = self.ng;
         let n = [self.ni, self.nj, self.nk];
-        let mut links = Vec::new();
 
-        for dim in 0..3usize {
-            let dim1 = (dim + 1) % 3;
-            let dim2 = (dim + 2) % 3;
-            let n1 = n[dim1];
-            let n2 = n[dim2];
-
-            let raw = |d: usize, d1: usize, d2: usize| -> usize {
-                let mut ijk = [0usize; 3];
-                ijk[dim] = d;
-                ijk[dim1] = d1;
-                ijk[dim2] = d2;
-                self.raw_idx(ijk[0], ijk[1], ijk[2])
-            };
-
-            // lo side: send the first ng interior layers, recv into lo ghosts.
-            if self.neighbor[dim][0] >= 0 {
-                let mut send = Vec::with_capacity(ng * n1 * n2);
-                let mut recv = Vec::with_capacity(ng * n1 * n2);
-                for g in 0..ng {
-                    for i1 in 0..n1 {
-                        for i2 in 0..n2 {
-                            send.push(raw(ng + g, ng + i1, ng + i2));
-                            recv.push(raw(g, ng + i1, ng + i2));
-                        }
-                    }
-                }
-                links.push(HaloLink { rank: self.neighbor[dim][0], send_cells: send, recv_cells: recv });
+        for (axis, &extent) in n.iter().enumerate() {
+            if ng <= extent {
+                continue;
             }
-
-            // hi side: send the last ng interior layers, recv into hi ghosts.
-            if self.neighbor[dim][1] >= 0 {
-                let mut send = Vec::with_capacity(ng * n1 * n2);
-                let mut recv = Vec::with_capacity(ng * n1 * n2);
-                for g in 0..ng {
-                    for i1 in 0..n1 {
-                        for i2 in 0..n2 {
-                            send.push(raw(n[dim] + g, ng + i1, ng + i2));
-                            recv.push(raw(ng + n[dim] + g, ng + i1, ng + i2));
-                        }
-                    }
-                }
-                links.push(HaloLink { rank: self.neighbor[dim][1], send_cells: send, recv_cells: recv });
+            // Only a direction we actually exchange on can mis-pack; an axis with
+            // no neighbour contributes no link, so a thin serial axis is fine.
+            let nb = self.neighbor[axis].iter().copied().find(|&r| r >= 0);
+            if let Some(neighbor) = nb {
+                return Err(HaloPlanError::GhostBandWiderThanInterior {
+                    axis,
+                    ng,
+                    extent,
+                    neighbor,
+                });
             }
         }
 
-        HaloPlan { links }
+        let mut links = Vec::new();
+        for off in link_offsets(self.topology) {
+            let Some(rank) = self.neighbor_rank(off) else {
+                continue;
+            };
+            // Per-axis block: (send start, recv start, length) in raw indices.
+            let mut blk = [(0usize, 0usize, 0usize); 3];
+            for a in 0..3 {
+                blk[a] = match off[a] {
+                    -1 => (ng, 0, ng),
+                    1 => (n[a], ng + n[a], ng),
+                    _ => (ng, ng, n[a]),
+                };
+            }
+            // Nest the first non-zero axis outermost, then cyclically — which for
+            // a face direction is the traversal the face-only plan always used.
+            let p0 = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
+            let (p1, p2) = ((p0 + 1) % 3, (p0 + 2) % 3);
+            let count = blk[0].2 * blk[1].2 * blk[2].2;
+            let mut send = Vec::with_capacity(count);
+            let mut recv = Vec::with_capacity(count);
+            for t0 in 0..blk[p0].2 {
+                for t1 in 0..blk[p1].2 {
+                    for t2 in 0..blk[p2].2 {
+                        let mut t = [0usize; 3];
+                        t[p0] = t0;
+                        t[p1] = t1;
+                        t[p2] = t2;
+                        send.push(self.raw_idx(
+                            blk[0].0 + t[0],
+                            blk[1].0 + t[1],
+                            blk[2].0 + t[2],
+                        ));
+                        recv.push(self.raw_idx(
+                            blk[0].1 + t[0],
+                            blk[1].1 + t[1],
+                            blk[2].1 + t[2],
+                        ));
+                    }
+                }
+            }
+            links.push(HaloLink { rank, send_cells: send, recv_cells: recv });
+        }
+
+        Ok(HaloPlan::new(links, self.topology))
+    }
+
+    /// Rank at process-grid position `pos + off`, or `None` when that position is
+    /// outside the process grid (a physical domain boundary in that direction).
+    /// Uses the same `rank = px·npy·npz + py·npz + pz` ordering as
+    /// [`rank_position`], so for a face direction it agrees with `self.neighbor`.
+    fn neighbor_rank(&self, off: [i32; 3]) -> Option<i32> {
+        let mut p = [0i32; 3];
+        for a in 0..3 {
+            let q = self.pos[a] + off[a];
+            if q < 0 || q >= self.decomp[a] {
+                return None;
+            }
+            p[a] = q;
+        }
+        Some(p[0] * (self.decomp[1] * self.decomp[2]) + p[1] * self.decomp[2] + p[2])
     }
 
     /// Precompute the six axis neighbours of every cell as raw flat indices, in
@@ -568,6 +693,35 @@ impl CartesianMesh for UniformMesh {
         let dir = axis * 2 + hi as usize;
         &self.axis_nbr[c * 6 + dir..c * 6 + dir + 1]
     }
+}
+
+/// Neighbour directions a plan of this topology links, in a fixed order: the six
+/// axis faces first (`-x, +x, -y, +y, -z, +z` — the order the face-only plan has
+/// always emitted), then, for [`HaloTopology::Full26`], the 12 edge and 8 corner
+/// directions in lexicographic order. Every rank derives its list from the same
+/// function, and a direction and its negation are a matched pair, so the two ends
+/// of a link always agree on which block they are exchanging.
+fn link_offsets(topology: HaloTopology) -> Vec<[i32; 3]> {
+    let mut offs = Vec::with_capacity(if topology.covers_diagonals() { 26 } else { 6 });
+    for axis in 0..3usize {
+        for side in [-1i32, 1] {
+            let mut o = [0i32; 3];
+            o[axis] = side;
+            offs.push(o);
+        }
+    }
+    if topology.covers_diagonals() {
+        for dx in -1i32..=1 {
+            for dy in -1i32..=1 {
+                for dz in -1i32..=1 {
+                    if [dx, dy, dz].iter().filter(|&&d| d != 0).count() >= 2 {
+                        offs.push([dx, dy, dz]);
+                    }
+                }
+            }
+        }
+    }
+    offs
 }
 
 /// Bracket `p` against a raw cell-center array: find `lo` with
@@ -855,5 +1009,200 @@ mod tests {
         assert_eq!(count, 1000 * 3 + 3 * 100);
         // 6 sides * 100 faces are physical boundaries (serial: all sides physical).
         assert_eq!(boundary, 6 * 100);
+    }
+    // ── halo plan: topology and the ghost-width refusal ──
+
+    /// The mirrored link of `off` on the neighbour at `pos + off`: the same two
+    /// ranks, seen from the other side.
+    fn mirrored(
+        cfg: &UniformMeshConfig,
+        decomp: [i32; 3],
+        pos: [i32; 3],
+        off: [i32; 3],
+        topology: HaloTopology,
+    ) -> (UniformMesh, UniformMesh) {
+        let other = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+        (
+            UniformMesh::try_from_config_decomposed_with(cfg, decomp, pos, topology).unwrap(),
+            UniformMesh::try_from_config_decomposed_with(cfg, decomp, other, topology).unwrap(),
+        )
+    }
+
+    #[test]
+    fn face_only_is_the_default_and_builds_six_links_in_the_interior() {
+        // Middle rank of a 3x3x3 process grid: a neighbour in every direction.
+        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ..cfg() };
+        let m = UniformMesh::from_config_decomposed(&c, [3, 3, 3], [1, 1, 1]);
+        assert_eq!(m.halo_topology(), HaloTopology::FaceOnly);
+        assert_eq!(m.halo_plan().links.len(), 6);
+        assert!(!m.halo_plan().covers_diagonals());
+    }
+
+    #[test]
+    fn full26_builds_twenty_six_links_and_the_first_six_are_the_face_only_plan() {
+        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ..cfg() };
+        let face = UniformMesh::from_config_decomposed(&c, [3, 3, 3], [1, 1, 1]);
+        // A serial mesh records the topology even though it has no links.
+        assert_eq!(
+            UniformMesh::from_config_with(&c, HaloTopology::Full26).halo_topology(),
+            HaloTopology::Full26
+        );
+        let full = UniformMesh::try_from_config_decomposed_with(
+            &c,
+            [3, 3, 3],
+            [1, 1, 1],
+            HaloTopology::Full26,
+        )
+        .unwrap();
+        assert_eq!(full.halo_topology(), HaloTopology::Full26);
+        assert_eq!(full.halo_plan().links.len(), 26);
+        assert!(full.halo_plan().covers_diagonals());
+        // Opting in must not disturb the face links: same ranks, same index
+        // lists, same order as the face-only plan.
+        for (a, b) in face.halo_plan().links.iter().zip(full.halo_plan().links.iter()) {
+            assert_eq!(a.rank, b.rank);
+            assert_eq!(a.send_cells, b.send_cells);
+            assert_eq!(a.recv_cells, b.recv_cells);
+        }
+    }
+
+    #[test]
+    fn full26_link_blocks_have_the_right_shapes_and_cover_every_owned_ghost() {
+        // 2x2x2 process grid over 8x8x8 with ng = 2: each rank owns 4^3 and has
+        // 7 neighbours (3 faces, 3 edges, 1 corner).
+        let c = UniformMeshConfig { nx: 8, ny: 8, nz: 8, ng: 2, ..cfg() };
+        let m = UniformMesh::try_from_config_decomposed_with(
+            &c,
+            [2, 2, 2],
+            [0, 0, 0],
+            HaloTopology::Full26,
+        )
+        .unwrap();
+        let plan = m.halo_plan();
+        assert_eq!(plan.links.len(), 7);
+        let mut sizes: Vec<usize> = plan.links.iter().map(|l| l.send_cells.len()).collect();
+        sizes.sort_unstable();
+        // face 2*4*4 = 32 (x3), edge 2*2*4 = 16 (x3), corner 2*2*2 = 8.
+        assert_eq!(sizes, vec![8, 16, 16, 16, 32, 32, 32]);
+        // Every recv index is a distinct ghost cell, and together the links cover
+        // exactly the ghosts that have an owner in this process grid — the hi-side
+        // octant of the ghost band, 6^3 - 4^3 cells of it.
+        let mut recv: Vec<usize> = plan.links.iter().flat_map(|l| l.recv_cells.clone()).collect();
+        let n_recv = recv.len();
+        recv.sort_unstable();
+        recv.dedup();
+        assert_eq!(recv.len(), n_recv, "a ghost must be written by exactly one link");
+        assert_eq!(n_recv, 6 * 6 * 6 - 4 * 4 * 4);
+        assert!(recv.iter().all(|&c| !m.is_local_cell(c)), "links must only fill ghosts");
+        // and every send index is an interior cell.
+        for l in &plan.links {
+            assert_eq!(l.send_cells.len(), l.recv_cells.len());
+            assert!(l.send_cells.iter().all(|&c| m.is_local_cell(c)));
+        }
+    }
+
+    #[test]
+    fn mirrored_links_agree_cell_for_cell_in_every_direction() {
+        // The producer contract: for each of the 26 directions, this rank's
+        // send list must be the neighbour's recv list for the mirrored
+        // direction, element for element. Checked by global index, which is the
+        // only thing both ranks agree on.
+        let c = UniformMeshConfig { nx: 11, ny: 7, nz: 9, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let pos = [1, 1, 1];
+        for dx in -1i32..=1 {
+            for dy in -1i32..=1 {
+                for dz in -1i32..=1 {
+                    let off = [dx, dy, dz];
+                    if off == [0, 0, 0] {
+                        continue;
+                    }
+                    let (me, nb) = mirrored(&c, decomp, pos, off, HaloTopology::Full26);
+                    let my_rank = pos[0] * 9 + pos[1] * 3 + pos[2];
+                    let nb_rank = (pos[0] + dx) * 9 + (pos[1] + dy) * 3 + (pos[2] + dz);
+                    let mine = me
+                        .halo_plan()
+                        .links
+                        .iter()
+                        .find(|l| l.rank == nb_rank)
+                        .expect("a link to the neighbour in this direction");
+                    let theirs = nb
+                        .halo_plan()
+                        .links
+                        .iter()
+                        .find(|l| l.rank == my_rank)
+                        .expect("the mirrored link back");
+                    assert_eq!(mine.send_cells.len(), theirs.recv_cells.len(), "{off:?}");
+                    // Compare by cell centroid: the same global cell, addressed as
+                    // an interior cell here and as a ghost there.
+                    for (k, (&sc, &rc)) in
+                        mine.send_cells.iter().zip(theirs.recv_cells.iter()).enumerate()
+                    {
+                        let a = me.cell_centroid(sc);
+                        let b = nb.cell_centroid(rc);
+                        for ax in 0..3 {
+                            assert!(
+                                (a[ax] - b[ax]).abs() < 1e-12,
+                                "direction {off:?} element {k} axis {ax}: {a:?} vs {b:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_ghost_band_wider_than_the_interior_is_refused_not_mis_packed() {
+        // 9 cells over 4 ranks on z: extents 3, 2, 2, 2. At ng = 3 the three thin
+        // ranks cannot pack 3 interior layers, and the old plan silently packed
+        // send indices that landed in the opposite ghost band.
+        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
+        assert!(
+            UniformMesh::try_from_config_decomposed(&c, [1, 1, 4], [0, 0, 0]).is_ok(),
+            "a rank that owns exactly ng cells is still legal"
+        );
+        for p in 1..4 {
+            match UniformMesh::try_from_config_decomposed(&c, [1, 1, 4], [0, 0, p]) {
+                Ok(_) => panic!("ng = 3 on a 2-cell rank must be refused"),
+                Err(e) => assert_eq!(
+                    e,
+                    HaloPlanError::GhostBandWiderThanInterior {
+                        axis: 2,
+                        ng: 3,
+                        extent: 2,
+                        // rank = pz for this process grid; the lo-side neighbour
+                        // is reported first.
+                        neighbor: p - 1,
+                    }
+                ),
+            }
+        }
+        // Serial: no neighbour on any axis, so no link can mis-pack and a ghost
+        // band wider than the interior is accepted.
+        let thin = UniformMeshConfig { nx: 2, ny: 2, nz: 2, ng: 3, ..cfg() };
+        assert!(UniformMesh::try_from_config_decomposed(&thin, [1, 1, 1], [0, 0, 0]).is_ok());
+        // And an axis that is thin but unsplit is fine even when another is split.
+        let c2 = UniformMeshConfig { nx: 12, ny: 2, nz: 2, ng: 2, ..cfg() };
+        assert!(UniformMesh::try_from_config_decomposed(&c2, [2, 1, 1], [0, 0, 0]).is_ok());
+    }
+
+    #[test]
+    fn the_refusal_also_applies_to_the_diagonal_plan() {
+        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
+        assert!(UniformMesh::try_from_config_decomposed_with(
+            &c,
+            [1, 1, 4],
+            [0, 0, 1],
+            HaloTopology::Full26
+        )
+        .is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "halo plan refused")]
+    fn the_infallible_entry_point_panics_rather_than_corrupting() {
+        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
+        let _ = UniformMesh::from_config_decomposed(&c, [1, 1, 4], [0, 0, 1]);
     }
 }
