@@ -5759,6 +5759,30 @@ rustfmt --check on the three files this branch adds
                                           ->  clean (brick.rs, brick_tree_map.rs, point_query_cost.rs)
 ```
 
+**Re-confirmed on the branch tip** (`73dc296`, elizabeth-hpc build queue job
+**8252**, working tree clean but for this file):
+
+```
+RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets
+                                                   ->  FINAL_CLIPPY_EXIT=0
+RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive \
+    -p field_transfer -p field_p4est --lib         ->  FINAL_DOCS_GATE_EXIT=0
+cargo test --release -p field_p4est -p field_amr -p field_transfer -p field_derive
+                                                   ->  FINAL_TEST_EXIT=0
+python3 crates/field_p4est/tests/mpi_two_rank_gate.py
+                                                   ->  FINAL_MPI_GATE_EXIT=0
+python3 tools/registry.py check                    ->  FINAL_REG_CHECK_EXIT=0
+python3 tools/registry.py index                    ->  examples/INDEX.md unchanged
+```
+
+`rustfmt --check` on `crates/field_p4est/src/forest.rs`, `src/mesh.rs` and
+`src/lib.rs` is **DIFF**, and is DIFF on `origin/main` too — there is no
+`rustfmt.toml` in this repo and its prevailing style is not rustfmt's, so this
+crate is not a rustfmt-clean baseline and this branch does not change that.
+Running rustfmt on `lib.rs` is actively harmful here: rustfmt follows `mod`, so
+it rewrote 126 lines of `mesh.rs` that this branch does not touch. Only the
+three files the branch *adds* are formatted, and they are clean.
+
 **The brick-map gate under `mpirun`, at the rank counts where the defect bit.**
 The original routing defect only appeared from np = 4 up, so the `brick_tree_map`
 binary was run under `mpirun --oversubscribe` at np = **1, 2, 4 and 8** (job
@@ -5778,20 +5802,26 @@ OpenMPI 5.0.11; `mac-run ... exit=0 host=mini-2`):
 
 ```
 cargo test --release -p field_p4est                   ->  P4EST_TEST_EXIT=0
-     1 + 4 + 2 + 2 passed, 0 failed; mpi_two_rank status=PASS
-     (that aarch64 run predates the fifth brick_tree_map test; see the note below)
+     1 + 5 + 2 + 2 passed, 0 failed; mpi_two_rank status=PASS
 cargo test --release -p field_amr -p field_transfer -p field_derive
                                                       ->  OTHER_TEST_EXIT=0
 python3 crates/field_p4est/tests/mpi_two_rank_gate.py ->  MPI_GATE_EXIT=0
      np1_leaves=2256 np2_ghosts=296 np4_ghosts=624 checks_failed=0 ALL CHECKS PASSED
      every rank's boundary_owners list bit-identical to elizabeth-hpc's
 mpirun --oversubscribe -np {1,2,4,8} <brick_tree_map>
-                                     ->  4, 8, 16, 32 ranks' worth of
-                                         `test result: ok. 4 passed`, 0 FAILED;
+                                     ->  every one of the 15 rank-instances
+                                         `test result: ok. 5 passed`, 0 FAILED;
                                          mpirun exit 1 (proc-exit-no-sync) at each
 cargo run --release -p field_p4est --example point_query_cost -- 50000 3
                                                       ->  COST_EXIT=0, 0 disagreements
 ```
+
+The test and `mpirun` legs were re-run on mini-2 against the **final** tree
+(`7a89b4e`), after the fifth `brick_tree_map` test was added; the cost table
+above is from the earlier mini-2 run of the same branch, whose only difference
+is that fifth test. **Only mini-2 was reached.** Both minis sat at or over their
+four-slot limit for most of this sitting, and the mini-1 arm is **WITHHELD**
+unless the row below says otherwise.
 
 **Clippy cannot be measured on `field_p4est` alone on the Mac**, and the reason
 is worth recording. `RUSTFLAGS='-D warnings' cargo clippy --release
