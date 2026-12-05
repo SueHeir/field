@@ -300,11 +300,7 @@ impl HaloGeometry {
     /// Panics if `offset[d] + mesh.dims()[d] > global[d]` — the rank claims
     /// cells the global grid does not have, which means `offset`, `global` and
     /// the mesh were not built from one decomposition.
-    pub fn from_mesh<M: StructuredMesh>(
-        mesh: &M,
-        offset: [usize; 3],
-        global: [usize; 3],
-    ) -> Self {
+    pub fn from_mesh<M: StructuredMesh>(mesh: &M, offset: [usize; 3], global: [usize; 3]) -> Self {
         let dims = mesh.dims();
         for d in 0..3 {
             assert!(
@@ -757,11 +753,7 @@ mod tests {
                         for k in 0..extent[2] {
                             let cell = mesh.idx_raw(i + ng, j + ng, k + ng);
                             let got = mesh.cell_centroid(cell);
-                            let want = oracle.centre([
-                                offset[0] + i,
-                                offset[1] + j,
-                                offset[2] + k,
-                            ]);
+                            let want = oracle.centre([offset[0] + i, offset[1] + j, offset[2] + k]);
                             assert_eq!(
                                 got, want,
                                 "stretch={stretch} decomp={decomp:?} pos={pos:?} \
@@ -834,7 +826,10 @@ mod tests {
         assert_eq!(t.counts.face_exact, 0);
         assert_eq!(t.counts.edge_filled, 0);
         assert_eq!(t.counts.outside_writes, 0);
-        assert!(!t.passes(false), "unfilled faces must fail a face-only claim");
+        assert!(
+            !t.passes(false),
+            "unfilled faces must fail a face-only claim"
+        );
         // Now the same geometry with every ghost exact: both claims pass.
         let t = tally_ghosts(
             &mesh,
@@ -847,7 +842,10 @@ mod tests {
             |_c| false,
         );
         assert!(t.passes(true));
-        assert!(!t.passes(false), "a face-only claim forbids filled diagonals");
+        assert!(
+            !t.passes(false),
+            "a face-only claim forbids filled diagonals"
+        );
     }
 
     #[test]
@@ -865,8 +863,14 @@ mod tests {
             None => vals[cell] = POISON,
         });
         assert_eq!(n_int, 3 * 2 * 2);
-        assert_eq!(vals.iter().filter(|v| **v == POISON).count(), n_total - n_int);
-        assert!(!POISON.is_nan(), "POISON must compare, not poison comparisons");
+        assert_eq!(
+            vals.iter().filter(|v| **v == POISON).count(),
+            n_total - n_int
+        );
+        assert!(
+            !POISON.is_nan(),
+            "POISON must compare, not poison comparisons"
+        );
     }
 
     #[test]

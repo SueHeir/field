@@ -213,7 +213,11 @@ impl Problem {
 
     fn init(&self, x: Vec3) -> Cons {
         let r2 = x[0] * x[0] + x[1] * x[1] + x[2] * x[2];
-        let p = if r2 < self.r_dep * self.r_dep { self.p_hi } else { self.p_amb };
+        let p = if r2 < self.r_dep * self.r_dep {
+            self.p_hi
+        } else {
+            self.p_amb
+        };
         [self.rho0, 0.0, 0.0, 0.0, p / (GAMMA - 1.0)]
     }
 }
@@ -404,7 +408,11 @@ fn run<M: FvMesh>(mesh: &M, prob: &Problem, h_min: f64) -> RunResult {
             }
             lambda = lambda.max(3.0 * (s + a) / h_min);
         }
-        let mut dt = if lambda > 0.0 { prob.cfl / lambda } else { f64::INFINITY };
+        let mut dt = if lambda > 0.0 {
+            prob.cfl / lambda
+        } else {
+            f64::INFINITY
+        };
 
         let mut at_gate = false;
         if gate_i < prob.gates.len() && t + dt >= prob.gates[gate_i] - 1e-15 {
@@ -573,7 +581,10 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
     };
     let scale = boundary_area.max(1.0);
     let aliased_ghosts = (0..n).filter(|&c| ghost_alias[c]).count();
-    let aliased_faces: usize = (0..n).filter(|&c| ghost_alias[c]).map(|c| ghost_faces[c]).sum();
+    let aliased_faces: usize = (0..n)
+        .filter(|&c| ghost_alias[c])
+        .map(|c| ghost_faces[c])
+        .sum();
 
     MeshAudit {
         area_closure,
@@ -661,7 +672,10 @@ fn transfer_audit(mesh: &ForestMesh, prob: &Problem) -> TransferAudit {
             rpx = rpx.max((back[b] - x[b]).abs());
         }
     }
-    TransferAudit { restrict_integral_rel, rpx_max_abs: rpx }
+    TransferAudit {
+        restrict_integral_rel,
+        rpx_max_abs: rpx,
+    }
 }
 
 // ─── mesh construction ───────────────────────────────────────────────────────
@@ -809,7 +823,15 @@ fn main() {
             let a = audit(&mesh, n_cf);
             let t = transfer_audit(&mesh, &prob);
             let (nc, nf) = mesh.level_counts();
-            let r = run(&mesh, &prob, if leg == Leg::NoRef { dc_coarse / 2.0 } else { h_fine });
+            let r = run(
+                &mesh,
+                &prob,
+                if leg == Leg::NoRef {
+                    dc_coarse / 2.0
+                } else {
+                    h_fine
+                },
+            );
             (r, a, Some(t), nc, nf, "ForestMesh")
         }
     };
@@ -844,12 +866,27 @@ fn main() {
     s.push_str(&format!("  \"n_leaves_coarse\": {n_coarse},\n"));
     s.push_str(&format!("  \"n_leaves_fine\": {n_fine},\n"));
     s.push_str(&format!("  \"n_faces\": {},\n", aud.n_faces));
-    s.push_str(&format!("  \"n_boundary_faces\": {},\n", aud.n_boundary_faces));
-    s.push_str(&format!("  \"n_coarse_fine_faces\": {},\n", aud.n_coarse_fine_faces));
-    s.push_str(&format!("  \"audit_area_closure\": {},\n", f(aud.area_closure)));
+    s.push_str(&format!(
+        "  \"n_boundary_faces\": {},\n",
+        aud.n_boundary_faces
+    ));
+    s.push_str(&format!(
+        "  \"n_coarse_fine_faces\": {},\n",
+        aud.n_coarse_fine_faces
+    ));
+    s.push_str(&format!(
+        "  \"audit_area_closure\": {},\n",
+        f(aud.area_closure)
+    ));
     s.push_str(&format!("  \"audit_telescope\": {},\n", f(aud.telescope)));
-    s.push_str(&format!("  \"audit_aliased_ghosts\": {},\n", aud.aliased_ghosts));
-    s.push_str(&format!("  \"audit_aliased_boundary_faces\": {},\n", aud.aliased_faces));
+    s.push_str(&format!(
+        "  \"audit_aliased_ghosts\": {},\n",
+        aud.aliased_ghosts
+    ));
+    s.push_str(&format!(
+        "  \"audit_aliased_boundary_faces\": {},\n",
+        aud.aliased_faces
+    ));
     match &transfer {
         Some(t) => {
             s.push_str(&format!(
@@ -858,7 +895,9 @@ fn main() {
                 f(t.rpx_max_abs)
             ));
         }
-        None => s.push_str("  \"audit_restrict_integral_rel\": null,\n  \"audit_rpx_max_abs\": null,\n"),
+        None => {
+            s.push_str("  \"audit_restrict_integral_rel\": null,\n  \"audit_rpx_max_abs\": null,\n")
+        }
     }
     s.push_str(&format!("  \"mass0\": {},\n", f(res.mass0)));
     s.push_str(&format!("  \"energy0\": {},\n", f(res.energy0)));

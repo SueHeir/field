@@ -752,10 +752,7 @@ where
     restrict(&ones, &mut acc);
     for (parent, got) in acc.iter().enumerate() {
         if map.is_populated(parent) && (got - 1.0).abs() > ones_tol {
-            return Err(LeafParentMapError::RestrictOfOneIsNotOne {
-                parent,
-                got: *got,
-            });
+            return Err(LeafParentMapError::RestrictOfOneIsNotOne { parent, got: *got });
         }
     }
 
@@ -864,12 +861,7 @@ mod tests {
         let p = good_prolong(nc);
         let fv = |_: usize| 0.5f64;
         let cv = |_: usize| 1.0f64;
-        let check = TransferIdentityCheck::new(
-            Level::new(nf, &fv),
-            Level::new(nc, &cv),
-            &r,
-            &p,
-        );
+        let check = TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
         let (u, x, y) = fields(nf, nc);
         let id = check.run_serial(&u, &x, &y);
         assert!(id.passes(1e-13), "{id:?}");
@@ -920,11 +912,13 @@ mod tests {
                 fine[2 * c + 1] = coarse[s];
             }
         };
-        let check =
-            TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
+        let check = TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
         let (u, x, y) = fields(nf, nc);
         let id = check.run_serial(&u, &x, &y);
-        assert!(id.prolong_integral_rel < 1e-13, "still conservative: {id:?}");
+        assert!(
+            id.prolong_integral_rel < 1e-13,
+            "still conservative: {id:?}"
+        );
         assert!(id.rpx_max_abs > 1e-6, "R(P(x)) must break: {id:?}");
         assert!(id.adjoint_rel > 1e-6, "adjointness must break: {id:?}");
     }
@@ -945,8 +939,7 @@ mod tests {
             }
         };
         let p = good_prolong(nc);
-        let check =
-            TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
+        let check = TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
         let (u, x, y) = fields(nf, nc);
         let id = check.run_serial(&u, &x, &y);
         assert!(id.rpx_max_abs < 1e-13, "R(P(x)) still exact: {id:?}");
@@ -1213,8 +1206,7 @@ mod tests {
         let p = good_prolong(nc);
         let fv = |_: usize| 0.5f64;
         let cv = |_: usize| 1.0f64;
-        let check =
-            TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
+        let check = TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r, &p);
         let (u, x, y) = fields(nf, nc);
         let serial = check.run_serial(&u, &x, &y);
         let comm = grass_mpi::SingleProcessComm::new();
@@ -1242,8 +1234,7 @@ mod tests {
 
         // rank 1: the leaky block. Record its partial sums.
         let r1 = leaky_restrict(nc, 0.0625);
-        let check1 =
-            TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r1, &p);
+        let check1 = TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r1, &p);
         let mut tape = Tape::default();
         let local1 = check1.run(&Record(core::cell::RefCell::new(&mut tape)), &u, &x, &y);
         assert!(
@@ -1253,8 +1244,7 @@ mod tests {
 
         // rank 0: the sound block, both unreduced and reduced against rank 1.
         let r0 = good_restrict(nc);
-        let check0 =
-            TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r0, &p);
+        let check0 = TransferIdentityCheck::new(Level::new(nf, &fv), Level::new(nc, &cv), &r0, &p);
         let rank0_only = check0.run_serial(&u, &x, &y);
         assert!(
             rank0_only.passes(1e-13),
@@ -1354,7 +1344,11 @@ mod tests {
             let k = p % grid.dims[2];
             let j = (p / grid.dims[2]) % grid.dims[1];
             let i = p / (grid.dims[1] * grid.dims[2]);
-            i >= 1 && i + 1 < grid.dims[0] && j >= 1 && j + 1 < grid.dims[1] && k >= 1
+            i >= 1
+                && i + 1 < grid.dims[0]
+                && j >= 1
+                && j + 1 < grid.dims[1]
+                && k >= 1
                 && k + 1 < grid.dims[2]
         };
         let vol = map.volume_where(interior);

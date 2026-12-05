@@ -57,11 +57,31 @@ struct Xform {
 /// `dilate1p3` the one that is not. `shrink` checks the small-`s` direction,
 /// where a dimensionally wrong product would show up with the opposite sign.
 const VARIANTS: &[Xform] = &[
-    Xform { name: "base", s: 1.0, t: [0.0, 0.0, 0.0] },
-    Xform { name: "translate", s: 1.0, t: [0.37, -1.25, 2.5] },
-    Xform { name: "dilate2", s: 2.0, t: [0.0, 0.0, 0.0] },
-    Xform { name: "dilate1p3", s: 1.3, t: [0.0, 0.0, 0.0] },
-    Xform { name: "shrink", s: 0.0625, t: [0.0, 0.0, 0.0] },
+    Xform {
+        name: "base",
+        s: 1.0,
+        t: [0.0, 0.0, 0.0],
+    },
+    Xform {
+        name: "translate",
+        s: 1.0,
+        t: [0.37, -1.25, 2.5],
+    },
+    Xform {
+        name: "dilate2",
+        s: 2.0,
+        t: [0.0, 0.0, 0.0],
+    },
+    Xform {
+        name: "dilate1p3",
+        s: 1.3,
+        t: [0.0, 0.0, 0.0],
+    },
+    Xform {
+        name: "shrink",
+        s: 0.0625,
+        t: [0.0, 0.0, 0.0],
+    },
 ];
 
 // ---------------------------------------------------------------------------
@@ -120,7 +140,13 @@ impl StructuredSpec {
                 x.s * v[2] + x.t[2],
             ]
         };
-        StructuredSpec { n: self.n, ng: self.ng, lo: m(self.lo), hi: m(self.hi), ratio: self.ratio }
+        StructuredSpec {
+            n: self.n,
+            ng: self.ng,
+            lo: m(self.lo),
+            hi: m(self.hi),
+            ratio: self.ratio,
+        }
     }
 
     /// Global cell edges along `axis`.
@@ -230,10 +256,7 @@ impl StructuredSpec {
                 for k in 0..dims[2] {
                     let b = boxes[mesh.idx(i, j, k)].expect("interior cell has a box");
                     for (axis, n) in [(0, i), (1, j), (2, k)] {
-                        worst = worst.max(rel(
-                            mesh.spacing(axis, n) - b.size[axis],
-                            b.size[axis],
-                        ));
+                        worst = worst.max(rel(mesh.spacing(axis, n) - b.size[axis], b.size[axis]));
                     }
                 }
             }
@@ -271,7 +294,12 @@ impl ForestSpec {
                 x.s * v[2] + x.t[2],
             ]
         };
-        ForestSpec { nc: self.nc, lo: m(self.lo), hi: m(self.hi), refine: self.refine.clone() }
+        ForestSpec {
+            nc: self.nc,
+            lo: m(self.lo),
+            hi: m(self.hi),
+            refine: self.refine.clone(),
+        }
     }
 
     /// The `ForestConfig` FIELD is handed.
@@ -359,7 +387,12 @@ impl ForestSpec {
                                     ];
                                     expect.insert(
                                         key,
-                                        CellBox { center, size: half, level: 1, ghost: false },
+                                        CellBox {
+                                            center,
+                                            size: half,
+                                            level: 1,
+                                            ghost: false,
+                                        },
                                     );
                                 }
                             }
@@ -371,7 +404,15 @@ impl ForestSpec {
                             base_lo[1] + 0.5 * dc[1],
                             base_lo[2] + 0.5 * dc[2],
                         ];
-                        expect.insert(key, CellBox { center, size: dc, level: 0, ghost });
+                        expect.insert(
+                            key,
+                            CellBox {
+                                center,
+                                size: dc,
+                                level: 0,
+                                ghost,
+                            },
+                        );
                     }
                 }
             }
@@ -443,7 +484,15 @@ fn build_structured(spec: &StructuredSpec, decomp: [i32; 3], pos: [i32; 3]) -> B
     let faces = harvest(&mesh);
     let levels = vec![0u8; mesh.n_cells_total()];
     let gmap = global_index_map(&mesh, spec, decomp, pos);
-    Built { length: spec.diagonal(), mesh: Box::new(mesh), boxes, levels, faces, extra, gmap }
+    Built {
+        length: spec.diagonal(),
+        mesh: Box::new(mesh),
+        boxes,
+        levels,
+        faces,
+        extra,
+        gmap,
+    }
 }
 
 fn build_forest(spec: &ForestSpec) -> (Built, Vec<(usize, usize, Vec3, Vec3)>) {
@@ -475,7 +524,9 @@ fn build_forest(spec: &ForestSpec) -> (Built, Vec<(usize, usize, Vec3, Vec3)>) {
 fn run_identities(b: &Built, reflux: Option<&[(usize, usize, Vec3, Vec3)]>) -> Report {
     let m: &dyn FvMesh = b.mesh.as_ref();
     let mut r = closure_and_volume(m, &b.faces);
-    r.extend(stored_vs_analytic(m, &b.faces, &b.boxes, &b.levels, b.length));
+    r.extend(stored_vs_analytic(
+        m, &b.faces, &b.boxes, &b.levels, b.length,
+    ));
     r.extend(pair_orientation(m, &b.faces));
     r.extend(b.extra.clone());
     r.extend(coarse_fine(
@@ -545,8 +596,15 @@ fn run_serial() {
         let mut base: Option<Built> = None;
         for v in VARIANTS {
             let (built, reflux) = if structured {
-                let spec = if family == "uniform" { spec_uniform() } else { spec_stretched() };
-                (build_structured(&spec.apply(v), [1, 1, 1], [0, 0, 0]), Vec::new())
+                let spec = if family == "uniform" {
+                    spec_uniform()
+                } else {
+                    spec_stretched()
+                };
+                (
+                    build_structured(&spec.apply(v), [1, 1, 1], [0, 0, 0]),
+                    Vec::new(),
+                )
             } else {
                 let (b, rf) = build_forest(&spec_forest().apply(v));
                 (b, rf)
@@ -805,7 +863,11 @@ fn run_mpi(forced: Option<[i32; 3]>) {
     }
 
     for family in ["uniform", "stretched"] {
-        let spec0 = if family == "uniform" { spec_uniform() } else { spec_stretched() };
+        let spec0 = if family == "uniform" {
+            spec_uniform()
+        } else {
+            spec_stretched()
+        };
         let decomp = forced.unwrap_or_else(|| {
             factor_decomposition(size, [spec0.n[0], spec0.n[1], spec0.n[2]])
                 .expect("rank count must decompose")

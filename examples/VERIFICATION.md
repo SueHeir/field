@@ -4401,16 +4401,42 @@ cell and step counts — is identical to the committed data on a tree whose
 `out/` still matches the wall times quoted in the README. The fresh long pole
 (`uniform_n64`) read 32.1 s against the committed 31.2 s.
 
-**Downstream, job 7823.** A throwaway tree with sibling `dev_field_efvm`,
-`grass` (main) and `field` cloned at this branch, plus the
-`.cargo/config.toml` `[patch]` that points the GRASS git URL FIELD's crates
-declare at the same sibling path `dev_field_efvm` uses:
-`./validation/run.sh smoke` reported `ALL VALIDATIONS PASSED (mode=smoke)` with
-`EFVM_SMOKE_EXIT=0`, the Poiseuille gate included (relative L2 7.610e-4 against
-a 0.005 tolerance, with its wrong-viscosity negative control at 3.661e-1). The
-smoke script runs only after `cargo build --all-targets`, so the build
-necessarily succeeded; `qstat -f` tails 15 lines, so the two earlier echoed exit
-codes scrolled out of reach and are **not quoted here from this job**.
+**Downstream, jobs 7823 and 7847.** A throwaway tree with sibling
+`dev_field_efvm` (`da60f9e`), `grass` (main, `7b38507`) and `field` cloned at
+this branch's merged tip (`c899a6c`), plus the `.cargo/config.toml` `[patch]`
+that points the GRASS git URL FIELD's crates declare at the same sibling path
+`dev_field_efvm` uses — without it the two GRASS sources are distinct crates and
+the graph does not typecheck. Job 7823 ran it; job 7847 re-ran the three steps
+in the same tree writing each code to a file, because `qstat -f` tails only 15
+lines and 7823's first two codes had scrolled out of reach:
+
+```
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke);
+                                                                fitted orders 0.889 (design 1.0) and
+                                                                2.064 (design 2.0), unchanged -- as
+                                                                expected, since dev_field_efvm's gated
+                                                                smoke cases are serial and uniform, so
+                                                                the ghost mirroring cannot reach them
+```
+
+The Poiseuille gate inside the smoke run reported relative L2 7.610e-4 against
+its 0.005 tolerance, with its wrong-viscosity negative control at 3.661e-1. One
+caveat on this job's own bookkeeping: its `grep 'test result'` tally printed
+`EFVM_PASSED=0`, which contradicts nothing — `cargo test` exited 0 — but means
+the per-suite counts were not captured, so **no downstream test count is claimed
+here**, only the exit code.
+
+**One source change after the measurements above, and its re-check.** `cargo fmt`
+was red on the two long `assert!` lines this branch added to
+`every_boundary_ghost_serves_exactly_one_owner` (they postdate the branch's
+earlier rustfmt pass). Formatting `crates/field_amr/src/lib.rs` changes only
+those two assertions and no pre-existing line. The workspace suite was re-run on
+**mini-2** afterwards to confirm the reformat compiles and changes nothing:
+exit 0, **150 passed, 0 failed, 10 ignored over 28 harness suites** — identical
+totals to the pre-format run, with all 11 `field_amr` tests passing.
 
 **What this pass does not cover.** `mini-1` was `BAD` (`cargo -V failed/hung:
 timeout`, the wedged-launcher mode) for its whole duration, so the two-mini

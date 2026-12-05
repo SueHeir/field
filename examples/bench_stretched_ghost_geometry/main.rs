@@ -109,7 +109,10 @@ struct GeomCase {
 
 impl Default for GeomCase {
     fn default() -> Self {
-        Self { ng_ladder: vec![1, 2, 3], stretch_ratios: vec![1.0, 1.12, 1.35] }
+        Self {
+            ng_ladder: vec![1, 2, 3],
+            stretch_ratios: vec![1.0, 1.12, 1.35],
+        }
     }
 }
 
@@ -281,7 +284,11 @@ struct CaseResult {
 
 // ───────────────────────── the measurement ─────────────────────────
 
-#[allow(clippy::too_many_lines, clippy::cast_precision_loss, clippy::cast_sign_loss)]
+#[allow(
+    clippy::too_many_lines,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
 fn run_geom(
     grid: &UniformMeshConfig,
     case: &GeomCase,
@@ -318,12 +325,22 @@ fn run_geom(
             // collectively before either branch runs a collective of its own.
             let any_refused = rmax(if mesh.is_ok() { 0.0 } else { 1.0 }) > 0.5;
             if any_refused {
-                out.push(CaseResult { ng, ratio_y, ratio_z, refused: true, ..Default::default() });
+                out.push(CaseResult {
+                    ng,
+                    ratio_y,
+                    ratio_z,
+                    refused: true,
+                    ..Default::default()
+                });
                 continue;
             }
             let mesh = mesh.expect("agreed non-refusal");
             let (extent, offset) = extent_offset(global, decomp, pos);
-            assert_eq!(mesh.dims(), extent, "local extent disagrees with the partition");
+            assert_eq!(
+                mesh.dims(),
+                extent,
+                "local extent disagrees with the partition"
+            );
 
             let law = [
                 StretchLaw::new(cfg.bounds_lo[0], cfg.bounds_hi[0], cfg.nx, 1.0),
@@ -466,8 +483,9 @@ fn run_geom(
             let mut net = vec![[0.0f64; 3]; n_total];
             let mut abs_sum = vec![0.0f64; n_total];
             mesh.for_each_face(&mut |f| {
-                let mag =
-                    (f.area_normal[0].abs()).max(f.area_normal[1].abs()).max(f.area_normal[2].abs());
+                let mag = (f.area_normal[0].abs())
+                    .max(f.area_normal[1].abs())
+                    .max(f.area_normal[2].abs());
                 for (a, &an) in f.area_normal.iter().enumerate() {
                     net[f.owner][a] += an;
                     net[f.other][a] -= an;
@@ -629,7 +647,10 @@ fn parse_periodic(s: &str) -> HaloPeriodicity {
 }
 
 fn parse_decomp(s: &str) -> [i32; 3] {
-    let v: Vec<i32> = s.split(',').map(|t| t.trim().parse().expect("--decomp a,b,c")).collect();
+    let v: Vec<i32> = s
+        .split(',')
+        .map(|t| t.trim().parse().expect("--decomp a,b,c"))
+        .collect();
     assert_eq!(v.len(), 3, "--decomp needs three comma-separated integers");
     [v[0], v[1], v[2]]
 }

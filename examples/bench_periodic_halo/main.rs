@@ -89,7 +89,11 @@ struct HaloCase {
 
 impl Default for HaloCase {
     fn default() -> Self {
-        Self { ng_ladder: vec![1, 2, 3], stretch_ratio: 1.12, probe_widest: true }
+        Self {
+            ng_ladder: vec![1, 2, 3],
+            stretch_ratio: 1.12,
+            probe_widest: true,
+        }
     }
 }
 
@@ -104,7 +108,10 @@ struct RelaxCase {
 
 impl Default for RelaxCase {
     fn default() -> Self {
-        Self { steps: 40, coef: 0.05 }
+        Self {
+            steps: 40,
+            coef: 0.05,
+        }
     }
 }
 
@@ -162,8 +169,15 @@ fn periodic_name(p: HaloPeriodicity) -> &'static str {
 }
 
 fn parse_decomp(s: &str) -> [i32; 3] {
-    let parts: Vec<i32> = s.split(',').map(|t| t.trim().parse().expect("--decomp a,b,c")).collect();
-    assert_eq!(parts.len(), 3, "--decomp takes three comma-separated integers");
+    let parts: Vec<i32> = s
+        .split(',')
+        .map(|t| t.trim().parse().expect("--decomp a,b,c"))
+        .collect();
+    assert_eq!(
+        parts.len(),
+        3,
+        "--decomp takes three comma-separated integers"
+    );
     [parts[0], parts[1], parts[2]]
 }
 
@@ -260,13 +274,18 @@ fn run_halo(
     let decomp = forced.unwrap_or_else(|| {
         factor_decomposition(size, global).expect("rank count must decompose over this grid")
     });
-    assert_eq!(decomp[0] * decomp[1] * decomp[2], size, "decomposition must cover every rank");
+    assert_eq!(
+        decomp[0] * decomp[1] * decomp[2],
+        size,
+        "decomposition must cover every rank"
+    );
     let pos = rank_position(comm.rank(), decomp);
 
     // Which axes carry a link: a split axis, or a periodic one (which has a
     // neighbour across it even when unsplit — possibly this rank itself).
-    let linked_axes: Vec<usize> =
-        (0..3).filter(|&a| decomp[a] > 1 || periodicity.axis(a)).collect();
+    let linked_axes: Vec<usize> = (0..3)
+        .filter(|&a| decomp[a] > 1 || periodicity.axis(a))
+        .collect();
 
     // The thinnest interior extent anywhere in the communicator on a linked
     // axis: the widest ghost band every rank can carry. Reduced so every rank
@@ -356,24 +375,39 @@ fn run_halo(
             continue;
         }
         let mesh = built.expect("no rank refused this ghost width");
-        assert_eq!(mesh.dims(), extent, "local extent disagrees with the partition arithmetic");
-        assert_eq!(mesh.halo_periodicity(), periodicity, "mesh built with the wrong periodicity");
+        assert_eq!(
+            mesh.dims(),
+            extent,
+            "local extent disagrees with the partition arithmetic"
+        );
+        assert_eq!(
+            mesh.halo_periodicity(),
+            periodicity,
+            "mesh built with the wrong periodicity"
+        );
         // The guard a periodic consumer calls at setup. It must accept the plan
         // the mesh just built, for the axes the plan claims.
-        mesh.halo_plan().require_periodic_coverage(periodicity.axes, "bench_periodic_halo");
+        mesh.halo_plan()
+            .require_periodic_coverage(periodicity.axes, "bench_periodic_halo");
         if topology.covers_diagonals() {
-            mesh.halo_plan().require_diagonal_coverage("bench_periodic_halo's 27-point relaxation");
+            mesh.halo_plan()
+                .require_diagonal_coverage("bench_periodic_halo's 27-point relaxation");
         }
         // No link may be to this rank: a self-owned block is a local copy.
         for l in &mesh.halo_plan().links {
-            assert_ne!(l.rank, comm.rank(), "a plan link addresses this rank itself");
+            assert_ne!(
+                l.rank,
+                comm.rank(),
+                "a plan link addresses this rank itself"
+            );
         }
 
         let mut reg = FieldRegistry::new();
         reg.register(Probe::default());
         reg.resize_all(mesh.n_cells_total());
 
-        let geom = HaloGeometry::from_mesh(&mesh, offset, global).with_periodicity(periodicity.axes);
+        let geom =
+            HaloGeometry::from_mesh(&mesh, offset, global).with_periodicity(periodicity.axes);
         let global_of = |raw: [usize; 3]| geom.global_of(raw);
         let wrap_ghosts = wrap_owned_ghosts(&mesh, &geom, periodicity);
 
@@ -632,7 +666,11 @@ fn run_relax(
     let decomp = forced.unwrap_or_else(|| {
         factor_decomposition(size, global).expect("rank count must decompose over this grid")
     });
-    assert_eq!(decomp[0] * decomp[1] * decomp[2], size, "decomposition must cover every rank");
+    assert_eq!(
+        decomp[0] * decomp[1] * decomp[2],
+        size,
+        "decomposition must cover every rank"
+    );
     let pos = rank_position(rank, decomp);
     let (extent, offset) = extent_offset(global, decomp, pos);
 
@@ -649,9 +687,18 @@ fn run_relax(
         periodicity,
     )
     .unwrap_or_else(|e| panic!("rank {rank}: {e}"));
-    mesh.halo_plan().require_diagonal_coverage("bench_periodic_halo's 27-point relaxation");
-    assert_eq!(mesh.dims(), extent, "local extent disagrees with the partition arithmetic");
-    assert!(case.coef * 14.0 < 1.0, "configured coef is unstable: {}", case.coef * 14.0);
+    mesh.halo_plan()
+        .require_diagonal_coverage("bench_periodic_halo's 27-point relaxation");
+    assert_eq!(
+        mesh.dims(),
+        extent,
+        "local extent disagrees with the partition arithmetic"
+    );
+    assert!(
+        case.coef * 14.0 < 1.0,
+        "configured coef is unstable: {}",
+        case.coef * 14.0
+    );
 
     let mut reg = FieldRegistry::new();
     reg.register(Relaxed::default());
@@ -701,7 +748,13 @@ fn run_relax(
     };
     let gathered = gathered?;
     let summary = GlobalFieldSummary::of(&gathered);
-    Some(RelaxResult { decomp, steps: case.steps, periodicity, summary, gathered })
+    Some(RelaxResult {
+        decomp,
+        steps: case.steps,
+        periodicity,
+        summary,
+        gathered,
+    })
 }
 
 // ───────────────────────── main ─────────────────────────
@@ -792,8 +845,15 @@ fn main() {
             });
             comm.set_processor_grid(decomp, rank_position(rank, decomp));
 
-            let results =
-                run_halo(&grid, &halo, &comm, forced, topology, periodicity, stretch_y);
+            let results = run_halo(
+                &grid,
+                &halo,
+                &comm,
+                forced,
+                topology,
+                periodicity,
+                stretch_y,
+            );
             let n_cases = results.len();
             for r in &results {
                 // Whole-communicator reductions, so the printed line is the job's

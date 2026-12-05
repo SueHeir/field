@@ -207,7 +207,12 @@ impl Solve {
         let mut reg = FieldRegistry::new();
         reg.register(Temperature { t: vec![0.0; n] });
         reg.resize_all(n);
-        Solve { mesh, geom, reg, scratch: vec![0.0; n] }
+        Solve {
+            mesh,
+            geom,
+            reg,
+            scratch: vec![0.0; n],
+        }
     }
 
     /// Set the interior from a closure of the cell's global `(lo, hi)` box, so an
@@ -390,7 +395,11 @@ fn pick_dt_spatial(solve: &Solve, t_end: f64, frac: f64, h_nom: f64) -> (f64, us
     let dmax = max_diagonal(&solve.mesh, &solve.geom, ALPHA);
     let stab = frac / dmax;
     let cubic = TEMPORAL_BETA * h_nom * h_nom * h_nom;
-    let (cap, which) = if cubic <= stab { (cubic, "h3") } else { (stab, "stability") };
+    let (cap, which) = if cubic <= stab {
+        (cubic, "h3")
+    } else {
+        (stab, "stability")
+    };
     let n = (t_end / cap).ceil().max(1.0) as usize;
     (t_end / n as f64, n, which)
 }
@@ -463,7 +472,8 @@ fn mode_selfcheck() -> J {
     // (a) semi-infinite, erfc.
     {
         let (t_init, t_surf) = (0.0, 1.0);
-        let samples_a: &[(f64, f64)] = &[(0.05, 0.002), (0.10, 0.004), (0.20, 0.008), (0.03, 0.008)];
+        let samples_a: &[(f64, f64)] =
+            &[(0.05, 0.002), (0.10, 0.004), (0.20, 0.008), (0.03, 0.008)];
         for &(x, t) in samples_a {
             let fx = |xx: f64| analytic::semi_infinite_point(xx, t, ALPHA, t_init, t_surf);
             let ft = |tt: f64| analytic::semi_infinite_point(x, tt, ALPHA, t_init, t_surf);
@@ -506,8 +516,10 @@ fn mode_selfcheck() -> J {
         let (len, t_init, t_wall, tol) = (1.0, 1.0, 0.0, 1.0e-16);
         let samples_b: &[(f64, f64)] = &[(0.25, 0.02), (0.5, 0.02), (0.75, 0.005), (0.1, 0.05)];
         for &(x, t) in samples_b {
-            let fx = |xx: f64| analytic::finite_slab_point(xx, t, ALPHA, len, t_init, t_wall, tol).0;
-            let ft = |tt: f64| analytic::finite_slab_point(x, tt, ALPHA, len, t_init, t_wall, tol).0;
+            let fx =
+                |xx: f64| analytic::finite_slab_point(xx, t, ALPHA, len, t_init, t_wall, tol).0;
+            let ft =
+                |tt: f64| analytic::finite_slab_point(x, tt, ALPHA, len, t_init, t_wall, tol).0;
             let ht = (h * h).min(t * 0.1);
             let res = d1(&ft, t, ht) - ALPHA * d2(&fx, x, h);
             let scale = (ALPHA * d2(&fx, x, h)).abs().max(1.0);
@@ -605,7 +617,10 @@ fn mode_selfcheck() -> J {
     let band = 1.0e-6;
     J::obj(vec![
         ("mode", J::s("selfcheck")),
-        ("tier", J::s("exact identity (closed form substituted into the PDE)")),
+        (
+            "tier",
+            J::s("exact identity (closed form substituted into the PDE)"),
+        ),
         ("diff_step_h", J::N(h)),
         ("band_rel", J::N(band)),
         ("worst_rel", J::N(worst)),
@@ -737,8 +752,14 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
                 ("l2_spatial_richardson", J::N(l2x)),
                 ("linf_spatial_richardson", J::N(linfx)),
                 ("temporal_to_spatial_error_ratio", J::N(r_ratio)),
-                ("diffusion_length_sqrt_alpha_t", J::N((ALPHA * t_end).sqrt())),
-                ("cells_per_diffusion_length", J::N((ALPHA * t_end).sqrt() * nx as f64 / len)),
+                (
+                    "diffusion_length_sqrt_alpha_t",
+                    J::N((ALPHA * t_end).sqrt()),
+                ),
+                (
+                    "cells_per_diffusion_length",
+                    J::N((ALPHA * t_end).sqrt() * nx as f64 / len),
+                ),
                 ("analytic_reach_at_far_face", J::N(reach)),
                 ("numeric_far_cell_departure", J::N(numeric)),
                 ("probe_cic_applied", J::I(stats.applied as i64)),
@@ -753,7 +774,10 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
             ("dt", J::N(dt)),
             ("dt_quarter", J::N(dtq)),
             ("dt_over_limit", J::N(dt * dmax)),
-            ("sigma_dt_alpha_over_h2", J::N(dt * ALPHA / ((len / nx as f64).powi(2)))),
+            (
+                "sigma_dt_alpha_over_h2",
+                J::N(dt * ALPHA / ((len / nx as f64).powi(2))),
+            ),
             ("interior_spacing_max_rel_dev", J::N(interior_dev)),
             ("ghost_spacing_max_rel_dev", J::N(ghost_dev)),
             ("times", J::A(per_time)),
@@ -784,14 +808,30 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
             ("fit_r2_spatial", J::N(r2s)),
             (
                 "pairwise_orders_spatial",
-                J::A(pairwise_orders(h_used, &l2_space[ti]).into_iter().map(J::N).collect()),
+                J::A(
+                    pairwise_orders(h_used, &l2_space[ti])
+                        .into_iter()
+                        .map(J::N)
+                        .collect(),
+                ),
             ),
             (
                 "pairwise_orders_fully_discrete",
-                J::A(pairwise_orders(h_used, &l2_full[ti]).into_iter().map(J::N).collect()),
+                J::A(
+                    pairwise_orders(h_used, &l2_full[ti])
+                        .into_iter()
+                        .map(J::N)
+                        .collect(),
+                ),
             ),
-            ("l2_fully_discrete", J::A(l2_full[ti].iter().copied().map(J::N).collect())),
-            ("l2_spatial_richardson", J::A(l2_space[ti].iter().copied().map(J::N).collect())),
+            (
+                "l2_fully_discrete",
+                J::A(l2_full[ti].iter().copied().map(J::N).collect()),
+            ),
+            (
+                "l2_spatial_richardson",
+                J::A(l2_space[ti].iter().copied().map(J::N).collect()),
+            ),
             ("gated", J::B(gated)),
         ]));
     }
@@ -852,7 +892,11 @@ fn mode_case_b(levels: &[usize], budget: &Budget) -> J {
     let mut l2_full = Vec::new();
     let mut l2_space = Vec::new();
     let mut withheld = Vec::new();
-    let mut series = analytic::SeriesInfo { n_max: 0, n_terms: 0, tail_bound: 0.0 };
+    let mut series = analytic::SeriesInfo {
+        n_max: 0,
+        n_terms: 0,
+        tail_bound: 0.0,
+    };
 
     for &nx in levels {
         if budget.exhausted() {
@@ -897,7 +941,10 @@ fn mode_case_b(levels: &[usize], budget: &Budget) -> J {
             ("h", J::N(len / nx as f64)),
             ("dt", J::N(dt)),
             ("steps", J::I(nsteps as i64)),
-            ("sigma_dt_alpha_over_h2", J::N(dt * ALPHA / ((len / nx as f64).powi(2)))),
+            (
+                "sigma_dt_alpha_over_h2",
+                J::N(dt * ALPHA / ((len / nx as f64).powi(2))),
+            ),
             ("l2_fully_discrete", J::N(l2)),
             ("linf_fully_discrete", J::N(linf)),
             ("l2_at_quarter_dt", J::N(l2q)),
@@ -911,8 +958,16 @@ fn mode_case_b(levels: &[usize], budget: &Budget) -> J {
     }
 
     let two = l2_full.len() >= 2;
-    let (pf, r2f) = if two { fit_order(&hs, &l2_full) } else { (f64::NAN, f64::NAN) };
-    let (ps, r2s) = if two { fit_order(&hs, &l2_space) } else { (f64::NAN, f64::NAN) };
+    let (pf, r2f) = if two {
+        fit_order(&hs, &l2_full)
+    } else {
+        (f64::NAN, f64::NAN)
+    };
+    let (ps, r2s) = if two {
+        fit_order(&hs, &l2_space)
+    } else {
+        (f64::NAN, f64::NAN)
+    };
     let order_pass = (1.85..=2.15).contains(&pf) && (1.85..=2.15).contains(&ps);
     // The truncation gate compares the series bound to the *smallest* error the
     // ladder resolves -- the spatial (Richardson) error at the finest rung,
@@ -1020,10 +1075,21 @@ fn mode_case_c(levels: &[usize], budget: &Budget) -> J {
                 ("interior_spacing_max_rel_dev", J::N(interior_dev)),
                 ("ghost_spacing_max_rel_dev", J::N(ghost_dev)),
             ]));
-            eprintln!("case-c {name} n={n} done ({:.1}s elapsed)", budget.elapsed());
+            eprintln!(
+                "case-c {name} n={n} done ({:.1}s elapsed)",
+                budget.elapsed()
+            );
         }
-        let (p, r2) = if l2s.len() >= 2 { fit_order(&hs, &l2s) } else { (f64::NAN, f64::NAN) };
-        let pw = if l2s.len() >= 2 { pairwise_orders(&hs, &l2s) } else { Vec::new() };
+        let (p, r2) = if l2s.len() >= 2 {
+            fit_order(&hs, &l2s)
+        } else {
+            (f64::NAN, f64::NAN)
+        };
+        let pw = if l2s.len() >= 2 {
+            pairwise_orders(&hs, &l2s)
+        } else {
+            Vec::new()
+        };
         // Only the uniform variant carries the order-2 gate. The stretched
         // variant's order is *reported*, with a floor of 1.5 so a collapse to
         // first order would still be caught — see the README.
@@ -1038,7 +1104,10 @@ fn mode_case_c(levels: &[usize], budget: &Budget) -> J {
             ("fitted_order", J::N(p)),
             ("fit_r2", J::N(r2)),
             ("pairwise_orders", J::A(pw.into_iter().map(J::N).collect())),
-            ("order_band", J::A(vec![J::N(gated_band.0), J::N(gated_band.1)])),
+            (
+                "order_band",
+                J::A(vec![J::N(gated_band.0), J::N(gated_band.1)]),
+            ),
             ("order_pass", J::B(pass)),
             ("withheld_n", J::A(withheld)),
             ("rungs", J::A(rungs)),
@@ -1170,7 +1239,10 @@ fn mode_time_ladder(budget: &Budget) -> J {
     J::obj(vec![
         ("mode", J::s("time-ladder")),
         ("title", J::s("temporal order at fixed grid")),
-        ("tier", J::s("self-convergence (reference is the same grid at dt/128)")),
+        (
+            "tier",
+            J::s("self-convergence (reference is the same grid at dt/128)"),
+        ),
         ("scheme", J::s("forward Euler, expected first order")),
         ("t_end", J::N(t_end)),
         ("pass", J::B(all_pass)),
@@ -1297,11 +1369,20 @@ fn mode_maxprinciple(budget: &Budget) -> J {
                 ("ic", J::s(ic)),
                 ("summary", J::B(true)),
                 ("first_violating_multiplier", J::N(first_violation)),
-                ("multipliers_probed", J::A(
-                    vec![0.999f64, 1.0, 1.05, 1.25, 2.0, 4.0].into_iter().map(J::N).collect(),
-                )),
+                (
+                    "multipliers_probed",
+                    J::A(
+                        vec![0.999f64, 1.0, 1.05, 1.25, 2.0, 4.0]
+                            .into_iter()
+                            .map(J::N)
+                            .collect(),
+                    ),
+                ),
             ]));
-            eprintln!("maxprinciple {mesh_name}/{ic} done ({:.1}s elapsed)", budget.elapsed());
+            eprintln!(
+                "maxprinciple {mesh_name}/{ic} done ({:.1}s elapsed)",
+                budget.elapsed()
+            );
         }
     }
 
@@ -1402,7 +1483,10 @@ fn mode_enthalpy(budget: &Budget) -> J {
 
     J::obj(vec![
         ("mode", J::s("enthalpy")),
-        ("title", J::s("total-enthalpy conservation, insulated variant")),
+        (
+            "title",
+            J::s("total-enthalpy conservation, insulated variant"),
+        ),
         ("tier", J::s("exact identity (conserved to round-off)")),
         ("band_rel", J::N(band)),
         ("pass", J::B(pass)),
@@ -1495,8 +1579,14 @@ fn mode_amr(budget: &Budget) -> J {
             let l2 = level_l2(cmesh, &cgeom, &coarse, t_end, l);
             rows.push(J::obj(vec![
                 ("fine_level", J::I(lv as i64)),
-                ("fine_dims", J::A(fmesh.dims().iter().map(|&v| J::I(v as i64)).collect())),
-                ("coarse_dims", J::A(cmesh.dims().iter().map(|&v| J::I(v as i64)).collect())),
+                (
+                    "fine_dims",
+                    J::A(fmesh.dims().iter().map(|&v| J::I(v as i64)).collect()),
+                ),
+                (
+                    "coarse_dims",
+                    J::A(cmesh.dims().iter().map(|&v| J::I(v as i64)).collect()),
+                ),
                 ("integral_fine", J::N(integral_fine)),
                 ("integral_coarse", J::N(integral_coarse)),
                 ("integral_rel_change", J::N(integral_rel)),
@@ -1653,20 +1743,20 @@ fn mode_ranks(n: usize, steps: usize, amp: f64, forced: Option<[i32; 3]>) -> J {
     let pos = rank_position(rank, decomp);
     comm.set_processor_grid(decomp, pos);
 
-    let mesh = UniformMesh::try_from_config_decomposed_with(
-        &cfg,
-        decomp,
-        pos,
-        HaloTopology::FaceOnly,
-    )
-    .expect("halo plan must be constructible at this ng and decomposition");
+    let mesh =
+        UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, HaloTopology::FaceOnly)
+            .expect("halo plan must be constructible at this ng and decomposition");
     // This rank's global cell offset, from the partition arithmetic the mesh uses.
     let mut offset = [0usize; 3];
     for d in 0..3 {
         let base = global[d] / decomp[d] as usize;
         let rem = global[d] % decomp[d] as usize;
         let p = pos[d] as usize;
-        offset[d] = if p < rem { p * (base + 1) } else { rem * (base + 1) + (p - rem) * base };
+        offset[d] = if p < rem {
+            p * (base + 1)
+        } else {
+            rem * (base + 1) + (p - rem) * base
+        };
     }
     let dims = mesh.dims();
     let geom = Geom::new(&cfg, offset, bc);
@@ -1761,13 +1851,22 @@ fn mode_ranks(n: usize, steps: usize, amp: f64, forced: Option<[i32; 3]>) -> J {
     println!("RESULT mode=ranks ranks={size} digest={d:016x}");
     J::obj(vec![
         ("mode", J::s("ranks")),
-        ("title", J::s("decomposition invariance of a transient conduction run")),
+        (
+            "title",
+            J::s("decomposition invariance of a transient conduction run"),
+        ),
         ("tier", J::s("decomposition invariance")),
         ("ranks", J::I(size as i64)),
-        ("decomp", J::A(decomp.iter().map(|&v| J::I(v as i64)).collect())),
+        (
+            "decomp",
+            J::A(decomp.iter().map(|&v| J::I(v as i64)).collect()),
+        ),
         ("n", J::I(n as i64)),
         ("stretch_amp", J::N(amp)),
-        ("halo_topology", J::s("FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)")),
+        (
+            "halo_topology",
+            J::s("FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)"),
+        ),
         ("steps", J::I(steps as i64)),
         ("dt", J::N(dt)),
         ("t_end", J::N(dt * steps as f64)),
@@ -1895,10 +1994,16 @@ fn main() {
         }
     }
 
-    let budget = Budget { start: Instant::now(), max_secs };
+    let budget = Budget {
+        start: Instant::now(),
+        max_secs,
+    };
     let report = match mode.as_str() {
         "selfcheck" => mode_selfcheck(),
-        "case-a" => mode_case_a(&levels.clone().unwrap_or(vec![128, 256, 512, 1024]), &budget),
+        "case-a" => mode_case_a(
+            &levels.clone().unwrap_or(vec![128, 256, 512, 1024]),
+            &budget,
+        ),
         "case-b" => mode_case_b(&levels.clone().unwrap_or(vec![64, 128, 256, 512]), &budget),
         "case-c" => mode_case_c(&levels.clone().unwrap_or(vec![16, 24, 32, 48]), &budget),
         "time-ladder" => mode_time_ladder(&budget),
@@ -1964,11 +2069,20 @@ fn finish(report: J, out: Option<String>, budget: &Budget) {
         print!("{text}");
     }
     match pass {
-        Some(true) => println!("VERDICT mode={mode} PASS host={host} arch={arch} wall={:.1}s", budget.elapsed()),
+        Some(true) => println!(
+            "VERDICT mode={mode} PASS host={host} arch={arch} wall={:.1}s",
+            budget.elapsed()
+        ),
         Some(false) => {
-            println!("VERDICT mode={mode} FAIL host={host} arch={arch} wall={:.1}s", budget.elapsed());
+            println!(
+                "VERDICT mode={mode} FAIL host={host} arch={arch} wall={:.1}s",
+                budget.elapsed()
+            );
             process::exit(1);
         }
-        None => println!("VERDICT mode={mode} NOGATE host={host} arch={arch} wall={:.1}s", budget.elapsed()),
+        None => println!(
+            "VERDICT mode={mode} NOGATE host={host} arch={arch} wall={:.1}s",
+            budget.elapsed()
+        ),
     }
 }

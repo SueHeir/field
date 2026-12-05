@@ -58,9 +58,15 @@ impl Mode {
 /// `|k1| = 2.415`, `|k2| = 2.513`, so at the coarsest rung of every family
 /// (`h = 1/8`) the resolution parameter `|k|·h` is about `0.31` and the ladder
 /// starts inside the asymptotic range rather than climbing into it.
-pub const U1: Mode = Mode { k: [1.9, 1.3, -0.8], p: 0.57 };
+pub const U1: Mode = Mode {
+    k: [1.9, 1.3, -0.8],
+    p: 0.57,
+};
 /// Second mode of [`U1`]'s field; see there.
-pub const U2: Mode = Mode { k: [-1.2, 1.7, 1.4], p: 2.71 };
+pub const U2: Mode = Mode {
+    k: [-1.2, 1.7, 1.4],
+    p: 2.71,
+};
 /// Amplitude of the second mode.
 pub const U2_AMP: f64 = 0.6;
 
@@ -70,11 +76,20 @@ pub const U2_AMP: f64 = 0.6;
 /// mutually non-parallel and none of them axis-aligned. `F` is **not**
 /// solenoidal and is **not** a gradient, so the divergence arm and the Laplacian
 /// arm do not secretly measure the same field.
-pub const FA: Mode = Mode { k: [1.3, -0.9, 1.7], p: 0.31 };
+pub const FA: Mode = Mode {
+    k: [1.3, -0.9, 1.7],
+    p: 0.31,
+};
 /// Second component's mode of [`FA`]'s field; see there.
-pub const FB: Mode = Mode { k: [-1.1, 1.5, 0.8], p: 1.07 };
+pub const FB: Mode = Mode {
+    k: [-1.1, 1.5, 0.8],
+    p: 1.07,
+};
 /// Third component's mode of [`FA`]'s field; see there.
-pub const FC: Mode = Mode { k: [0.7, 1.1, -1.9], p: 2.13 };
+pub const FC: Mode = Mode {
+    k: [0.7, 1.1, -1.9],
+    p: 2.13,
+};
 
 /// `u(x)`.
 #[inline]

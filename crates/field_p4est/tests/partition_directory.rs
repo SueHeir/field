@@ -82,7 +82,9 @@ fn nudged_inward(point: [f64; 3], eps: f64) -> [f64; 3] {
 #[test]
 fn directory_queries_current_adaptive_partition_without_communication() {
     let mut grid = ForestGrid::new(layout()).expect("forest creation");
-    grid.refine(MAX_LEVEL, |cx, cy, _cz, h| cx < 0.25 && cy < 0.75 && h > 0.04);
+    grid.refine(MAX_LEVEL, |cx, cy, _cz, h| {
+        cx < 0.25 && cy < 0.75 && h > 0.04
+    });
 
     let size = grid.mpisize() as i32;
     let rank = grid.mpirank() as i32;
@@ -141,7 +143,9 @@ fn directory_queries_current_adaptive_partition_without_communication() {
 #[test]
 fn closed_boundary_ownership_is_half_open_and_agrees_with_leaf_search() {
     let mut grid = ForestGrid::new(layout()).expect("forest creation");
-    grid.refine(MAX_LEVEL, |cx, cy, _cz, h| cx < 0.25 && cy < 0.75 && h > 0.04);
+    grid.refine(MAX_LEVEL, |cx, cy, _cz, h| {
+        cx < 0.25 && cy < 0.75 && h > 0.04
+    });
 
     let size = grid.mpisize() as i32;
     let rank = grid.mpirank() as i32;
