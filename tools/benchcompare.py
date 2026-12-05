@@ -348,7 +348,19 @@ class ArchReport:
 
 
 def _archs(records):
-    return tuple(sorted({str(r.get("arch", "?")) for r in records.values()}))
+    """The architectures a record set claims, for the report's header.
+
+    Falls back to `host` because not every bench splits the two: FIELD's
+    `bench_mesh_identities` records a single `"<host>/<arch>"` string. A set
+    that declares neither reports `unrecorded`, which is honest — a
+    cross-architecture claim whose header says `? vs ?` reads as a bug in the
+    comparator rather than as a gap in the record.
+    """
+    out = set()
+    for r in records.values():
+        v = r.get("arch") or r.get("host")
+        out.add(str(v) if v else "unrecorded")
+    return tuple(sorted(out))
 
 
 def compare_arch(a, b, volatile=VOLATILE, gate=False):

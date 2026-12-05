@@ -11,10 +11,14 @@
  "current": "examples/bench_mesh_identities/results/ (this run)",
  "fields": 3980,
  "kind": "recorded-baseline",
- "run_id": "elizabeth-hpc/x86_64/ab70629f8b01",
+ "run_id": "elizabeth-hpc/x86_64/ec04ba2e93f2",
  "summary": "identical to the recorded baseline over 6 cases, 3980 fields",
- "target": [
-  "<6 cases>"
+ "target": null,
+ "target_keys": [
+  "case",
+  "mode",
+  "ranks",
+  "decomp"
  ],
  "unchanged": true,
  "volatile": [

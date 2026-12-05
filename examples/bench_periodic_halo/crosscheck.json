@@ -1,0 +1,25 @@
+{
+ "baseline": "examples/bench_periodic_halo/results/ at HEAD",
+ "cases": [
+  "control",
+  "halo",
+  "relax"
+ ],
+ "current": "examples/bench_periodic_halo/results/ (this run)",
+ "fields": 9727,
+ "kind": "recorded-baseline",
+ "run_id": "elizabeth-hpc/x86_64/ec04ba2e93f2",
+ "summary": "identical to the recorded baseline over 3 cases, 9727 fields",
+ "target": null,
+ "target_keys": [
+  "bench",
+  "gate",
+  "rungs"
+ ],
+ "unchanged": true,
+ "volatile": [
+  "host",
+  "arch",
+  "wall_seconds"
+ ]
+}

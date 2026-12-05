@@ -650,3 +650,38 @@ cargo run --release -p bench_mesh_identities -- serial
 mpirun -np 4 target/release/bench_mesh_identities mpi
 mpirun -np 4 target/release/bench_mesh_identities mpi 1,2,2
 ```
+
+## The record comparators
+
+`sweep.py` now diffs its own numbers, through `tools/benchcompare.py`, which is
+the single implementation of two comparators several FIELD benchmarks were
+writing for themselves.
+
+**Recorded baseline — `results/` against its committed self.** Every run writes
+`results/*.json` and then diffs it, field by field over the whole nested
+record, against the copy committed at `HEAD`. This is the regression check that
+needs no second committed directory: the committed records *are* the recorded
+"before". It **refuses**, and fails the sweep, rather than reporting, when the
+two sides are not comparable — a case added or dropped, a field added or
+dropped at any depth, a changed sample count, or a case pair whose declared
+target differs. Comparing the intersection instead would mean that deleting a
+case from the baseline made the check easier.
+
+**Cross-architecture — `results/` against `results_arm64/`.** `results/` is
+x86-64 Linux, the platform CI gates on; `results_arm64/` is the same cases on
+aarch64 Darwin (a Mac mini). Reported, **never gated**: a last-bit difference
+from FMA contraction or a different libm is a legitimate platform difference,
+not a regression, and failing a build over one would make a new host a red
+build. The comparison exists so that a change which *does* perturb it is
+visible.
+
+Only `host`, `arch` and `wall_seconds` are ignored. Everything else in the
+record is compared, including fields no gate reads — a comparator that skips
+whatever happens to differ proves nothing.
+
+`crosscheck.json` holds the recorded-baseline comparison stamped with the run
+that produced it. It is expected to change whenever the sweep is re-run, and
+that diff is the point: `benchcompare.cite_comparison()` refuses to quote a
+committed comparison into a document unless the run identity on the record is
+the run writing the document, so a document whose numbers were left behind by a
+later run cannot pass silently.

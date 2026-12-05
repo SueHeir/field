@@ -1,0 +1,27 @@
+{
+ "baseline": "examples/bench_stretched_ghost_geometry/results/ at HEAD",
+ "cases": [
+  "geom"
+ ],
+ "current": "examples/bench_stretched_ghost_geometry/results/ (this run)",
+ "fields": 14256,
+ "kind": "recorded-baseline",
+ "run_id": "elizabeth-hpc/x86_64/ec04ba2e93f2",
+ "summary": "identical to the recorded baseline over 1 cases, 14256 fields",
+ "target": [
+  "bench_stretched_ghost_geometry",
+  "geom",
+  8
+ ],
+ "target_keys": [
+  "bench",
+  "gate",
+  "rungs"
+ ],
+ "unchanged": true,
+ "volatile": [
+  "host",
+  "arch",
+  "wall_seconds"
+ ]
+}

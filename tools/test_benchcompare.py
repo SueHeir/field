@@ -633,6 +633,15 @@ class TestGlue(unittest.TestCase):
         self.assertEqual(f, [])
         self.assertIn("cross-architecture comparison is skipped", text)
 
+    def test_the_header_falls_back_to_host_then_says_unrecorded(self):
+        a, b = pair()
+        del a["c0"]["arch"]
+        a["c0"]["host"] = "elizabeth-hpc/x86_64"
+        self.assertIn("elizabeth-hpc/x86_64", compare_arch(a, b).report())
+        del a["c0"]["host"]
+        self.assertIn("unrecorded", compare_arch(a, b).report())
+        self.assertNotIn("? vs ?", compare_arch(a, b).report())
+
     def test_a_present_arch_dir_is_compared_and_reported(self):
         arch = os.path.join(self.repo, "examples", "b", "results_x86")
         other = copy.deepcopy(self.records)

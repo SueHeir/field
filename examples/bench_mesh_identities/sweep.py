@@ -47,8 +47,9 @@ PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "mesh_identities.svg")
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
 # A second architecture's copy of the same six cases, compared field by field
-# and *reported* -- never gated. See `tools/benchcompare.py`.
-ARCH_DIR = os.path.join(SCRIPT_DIR, "results_x86")
+# and *reported* -- never gated. results/ is x86-64 Linux (the CI platform), so
+# the second architecture is aarch64 Darwin. See `tools/benchcompare.py`.
+ARCH_DIR = os.path.join(SCRIPT_DIR, "results_arm64")
 # The stamped recorded-baseline comparison, rewritten on every run and citable
 # only by the run that wrote it.
 # Deliberately NOT inside results/: that directory is loaded wholesale as the

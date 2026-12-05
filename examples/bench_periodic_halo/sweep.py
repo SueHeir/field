@@ -74,7 +74,8 @@ OUT_DIR = os.path.join(SCRIPT_DIR, "out")
 # re-run is diffed against. See `tools/benchcompare.py`.
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
 # A second architecture's copy of the same records: reported, never gated.
-ARCH_DIR = os.path.join(SCRIPT_DIR, "results_x86")
+# results/ is x86-64 Linux (the CI platform); this is aarch64 Darwin.
+ARCH_DIR = os.path.join(SCRIPT_DIR, "results_arm64")
 # Outside results/, which is loaded wholesale as the record set.
 CROSSCHECK = os.path.join(SCRIPT_DIR, "crosscheck.json")
 # What a record pair must agree on before its numbers are worth diffing.

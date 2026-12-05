@@ -74,7 +74,8 @@ PLOT_PATH = os.path.join(PLOTS_DIR, "stretched_ghost_geometry.svg")
 # re-run is diffed against. See `tools/benchcompare.py`.
 RESULTS_DIR = os.path.join(HERE, "results")
 # A second architecture's copy of the same records: reported, never gated.
-ARCH_DIR = os.path.join(HERE, "results_x86")
+# results/ is x86-64 Linux (the CI platform); this is aarch64 Darwin.
+ARCH_DIR = os.path.join(HERE, "results_arm64")
 # Outside results/, which is loaded wholesale as the record set.
 CROSSCHECK = os.path.join(HERE, "crosscheck.json")
 # What a record pair must agree on before its numbers are worth diffing.
