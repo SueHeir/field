@@ -88,49 +88,51 @@
 <rect x="60" y="382" width="890" height="178" fill="#f8fafc" stroke="#e2e8f0"/>
 <rect x="88.16666666666669" y="422.0" width="42" height="138.0" fill="#2563eb" fill-opacity="0.35"/>
 <rect x="138.16666666666669" y="422.0" width="42" height="138.0" fill="#16a34a" fill-opacity="0.9"/>
-<text x="109.16666666666669" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">138384</text>
-<text x="159.16666666666669" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">138384</text>
+<text x="109.16666666666669" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">219696</text>
+<text x="159.16666666666669" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">219696</text>
 <text x="134.16666666666669" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">face</text>
 <text x="134.16666666666669" y="586" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="middle" font-weight="normal">face_only</text>
-<rect x="236.5" y="542.6" width="42" height="17.4" fill="#2563eb" fill-opacity="0.35"/>
+<rect x="236.5" y="529.3" width="42" height="30.7" fill="#2563eb" fill-opacity="0.35"/>
 <rect x="286.5" y="560.0" width="42" height="1.5" fill="#d97706" fill-opacity="0.9"/>
-<text x="257.5" y="536.576482830385" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">17472</text>
+<text x="257.5" y="523.2914572864322" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">48888</text>
 <text x="307.5" y="552.5" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="middle" font-weight="normal">0</text>
 <text x="282.5" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">edge</text>
 <text x="282.5" y="586" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="middle" font-weight="normal">face_only</text>
-<rect x="384.83333333333337" y="559.4" width="42" height="0.6" fill="#2563eb" fill-opacity="0.35"/>
+<rect x="384.83333333333337" y="559.0" width="42" height="1.0" fill="#2563eb" fill-opacity="0.35"/>
 <rect x="434.83333333333337" y="560.0" width="42" height="1.5" fill="#d97706" fill-opacity="0.9"/>
-<text x="405.83333333333337" y="553.4255983350677" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">576</text>
+<text x="405.83333333333337" y="552.9949748743719" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">1600</text>
 <text x="455.83333333333337" y="552.5" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="middle" font-weight="normal">0</text>
 <text x="430.83333333333337" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">corner</text>
 <text x="430.83333333333337" y="586" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="middle" font-weight="normal">face_only</text>
 <rect x="533.1666666666667" y="422.0" width="42" height="138.0" fill="#2563eb" fill-opacity="0.35"/>
 <rect x="583.1666666666667" y="422.0" width="42" height="138.0" fill="#16a34a" fill-opacity="0.9"/>
-<text x="554.1666666666667" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">138384</text>
-<text x="604.1666666666667" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">138384</text>
+<text x="554.1666666666667" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">219696</text>
+<text x="604.1666666666667" y="416.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">219696</text>
 <text x="579.1666666666667" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">face</text>
 <text x="579.1666666666667" y="586" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="middle" font-weight="normal">full26</text>
-<rect x="681.5" y="542.6" width="42" height="17.4" fill="#2563eb" fill-opacity="0.35"/>
-<rect x="731.5" y="542.6" width="42" height="17.4" fill="#16a34a" fill-opacity="0.9"/>
-<text x="702.5" y="536.576482830385" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">17472</text>
-<text x="752.5" y="536.576482830385" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">17472</text>
+<rect x="681.5" y="529.3" width="42" height="30.7" fill="#2563eb" fill-opacity="0.35"/>
+<rect x="731.5" y="529.3" width="42" height="30.7" fill="#16a34a" fill-opacity="0.9"/>
+<text x="702.5" y="523.2914572864322" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">48888</text>
+<text x="752.5" y="523.2914572864322" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">48888</text>
 <text x="727.5" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">edge</text>
 <text x="727.5" y="586" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="middle" font-weight="normal">full26</text>
-<rect x="829.8333333333334" y="559.4" width="42" height="0.6" fill="#2563eb" fill-opacity="0.35"/>
-<rect x="879.8333333333334" y="559.4" width="42" height="1.5" fill="#16a34a" fill-opacity="0.9"/>
-<text x="850.8333333333334" y="553.4255983350677" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">576</text>
-<text x="900.8333333333334" y="552.5" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">576</text>
+<rect x="829.8333333333334" y="559.0" width="42" height="1.0" fill="#2563eb" fill-opacity="0.35"/>
+<rect x="879.8333333333334" y="559.0" width="42" height="1.5" fill="#16a34a" fill-opacity="0.9"/>
+<text x="850.8333333333334" y="552.9949748743719" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="middle" font-weight="normal">1600</text>
+<text x="900.8333333333334" y="552.5" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="middle" font-weight="normal">1600</text>
 <text x="875.8333333333334" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">corner</text>
 <text x="875.8333333333334" y="586" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="middle" font-weight="normal">full26</text>
 <text x="962" y="398" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">pale = have an owner</text>
 <text x="962" y="412" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">solid = bitwise exact</text>
-<text x="962" y="434" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="14" fill="#d97706" text-anchor="start" font-weight="bold">0 of 18048</text>
+<text x="962" y="434" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="14" fill="#d97706" text-anchor="start" font-weight="bold">0 of 50488</text>
 <text x="962" y="448" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">diagonal ghosts filled</text>
 <text x="962" y="460" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="start" font-weight="normal">by the face-only plan</text>
-<text x="962" y="482" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="14" fill="#16a34a" text-anchor="start" font-weight="bold">18048 of 18048</text>
+<text x="962" y="482" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="14" fill="#16a34a" text-anchor="start" font-weight="bold">50488 of 50488</text>
 <text x="962" y="496" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">diagonal ghosts exact</text>
 <text x="962" y="508" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">on the full26 plan</text>
 <text x="962" y="530" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">forward_max_err = 0.0e+00</text>
+<text x="962" y="544" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">widest legal band: ng = 13</text>
+<text x="962" y="556" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">(40 rows; fixed ladder stops at 3)</text>
 <text x="24" y="628" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">3 — the two defects this bench now gates, not just measures</text>
 <rect x="60" y="642" width="890" height="84" fill="#f8fafc" stroke="#e2e8f0"/>
 <text x="74.0" y="676" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="22" fill="#d97706" text-anchor="start" font-weight="bold">40</text>
@@ -152,7 +154,7 @@
 <text x="741.5" y="716" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#64748b" text-anchor="start" font-weight="normal">(negative control)</text>
 <line x1="727.5" y1="650" x2="727.5" y2="718" stroke="#e2e8f0"/>
 <text x="962" y="662" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">parity: 4 rank counts</text>
-<text x="962" y="678" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">halo cases: 168</text>
+<text x="962" y="678" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">halo cases: 196</text>
 <text x="24" y="776" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">4 — AMR transfer identities (relative, log scale); the dashed line is the 1e-13 round-off band</text>
 <rect x="60" y="790" width="890" height="80" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="297.3" y1="790" x2="297.3" y2="870" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,4"/>

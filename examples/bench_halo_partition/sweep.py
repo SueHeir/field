@@ -9,7 +9,10 @@ Five gates, each with its own pass band (see README.md):
           nothing outside the plan is written, reverse exchange accumulates
           exactly, and a single-rank run has an empty plan. Run at both halo
           topologies: `face_only` (faces exact, diagonals measured as never
-          filled) and `full26` (faces *and* diagonals exact).
+          filled) and `full26` (faces *and* diagonals exact). Run at the fixed
+          ng ladder *and* at the widest band each decomposition can carry (ng ==
+          the thinnest interior extent on a split axis), one layer below the
+          refusal.
   refuse  `UniformMesh::try_from_config_decomposed_with` refuses exactly those
           (process grid, rank, ng) combinations whose ghost band is wider than
           the rank's interior on a split axis — the configurations that used to
@@ -234,6 +237,71 @@ def main():
             )
     refused_cases = len(refusal_rows)
     mispacked_avoided = sum(int(r["legacy_ghost_sends"]) for r in refusal_rows)
+
+    # ── the widest ghost band the plan can carry: exact, not merely accepted ──
+    #
+    # One layer below the refusal. The binary adds `ng = (thinnest interior
+    # extent on a split axis)` to every multi-rank case's ladder, so the send
+    # block spans the rank's whole interior on that axis and every index the
+    # packer emits sits at the edge of the legal range. Three things are gated:
+    # every multi-rank case must have probed it (a dropped `probe_widest` would
+    # otherwise silently narrow the deepest band tested to 3), those rows must be
+    # accepted and exact, and the probe must somewhere reach *deeper* than the
+    # fixed ladder -- if `max(ng_ladder)` ever grows past every decomposition's
+    # capacity the row would be real but vacuous.
+    widest_rows = [r for r in halo_rows if r["at_widest"] == "true"]
+    # The serial case splits no axis, so neither probe fires there: its rows are
+    # exactly the configured ng_ladder.
+    fixed_ladder_max = max(
+        (int(r["ng"]) for r in halo_rows if r["ranks"] == 1), default=0
+    )
+    missing_widest = []
+    for r in halo_rows:
+        if r["ranks"] == 1 or int(r["widest_legal_ng"]) == 0:
+            continue
+        key = (r["label"], r["decomp"])
+        if not any(
+            w["label"] == r["label"] and w["decomp"] == r["decomp"] for w in widest_rows
+        ):
+            if key not in missing_widest:
+                missing_widest.append(key)
+    for label, decomp in missing_widest:
+        failures.append(
+            f"halo {label} ({decomp}): the widest legal ghost band was never probed, "
+            "so the deepest packing this gate exercises is whatever the fixed "
+            "ng_ladder happens to contain"
+        )
+    for r in widest_rows:
+        if int(r["refused"]) != 0 or int(r["refusal_expected"]) != 0:
+            failures.append(
+                f"halo {r['label']} ng={r['ng']}: the widest *legal* ghost band was "
+                "refused; the refusal rule and this probe disagree about the limit"
+            )
+        elif r["status"] != "PASS":
+            failures.append(
+                f"halo {r['label']} ng={r['ng']}: widest legal ghost band is not exact"
+            )
+    deepest = max((int(r["ng"]) for r in widest_rows), default=0)
+    if deepest <= fixed_ladder_max:
+        failures.append(
+            f"the widest-band probe never exceeded the fixed ng_ladder "
+            f"(deepest {deepest} vs ladder max {fixed_ladder_max}), so it adds no "
+            "coverage and the 'widest stencil the plan supports' claim is untested"
+        )
+    widest_faces = sum(int(r["face_ghosts"]) for r in widest_rows)
+    widest_diag = sum(
+        int(r["edge_ghosts"]) + int(r["corner_ghosts"]) for r in widest_rows
+    )
+    notes.append(
+        f"WIDEST LEGAL GHOST BAND: {len(widest_rows)} rows ran at ng equal to the "
+        "thinnest interior extent on a split axis -- the widest band a UniformMesh "
+        f"plan can carry, one layer below the refusal -- reaching ng = {deepest} "
+        f"against a fixed ladder that stops at {fixed_ladder_max}. "
+        f"{widest_faces} face and {widest_diag} edge/corner ghosts were exchanged "
+        "at those widths, all bitwise exact. At ng == extent the send block is the "
+        "rank's entire interior on that axis, so the packer's indices are at the "
+        "edge of the legal range in both directions."
+    )
 
     # ── diagonal coverage, per topology ──
     def diag(rows, key):
@@ -497,6 +565,9 @@ def main():
             "f26_exact": f26_exact,
             "refused_cases": refused_cases,
             "mispacked_avoided": mispacked_avoided,
+            "widest_rows": len(widest_rows),
+            "deepest_ng": deepest,
+            "ladder_max_ng": fixed_ladder_max,
             "nc_ndiff": nc_ndiff,
             "refuse": refuse_row,
         },
@@ -514,7 +585,8 @@ def main():
         sys.exit(1)
     print(
         "ALL CHECKS PASSED: "
-        f"{len(halo_rows)} halo cases ({refused_cases} of them refused ghost bands), "
+        f"{len(halo_rows)} halo cases ({refused_cases} of them refused ghost bands, "
+        f"{len(widest_rows)} at the widest legal band, deepest ng={deepest}), "
         f"{f26_exact} diagonal ghosts bitwise exact on full26 and {fo_filled} filled "
         "on face_only, "
         f"{len(advect_rows)} decomposition/stencil runs bitwise identical to serial "
@@ -688,6 +760,15 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
     maxerr = max([float(r["forward_max_err"]) for r in halo_rows] or [0.0])
     p.append(txt(x1 + 12, y0 + 148, f"forward_max_err = {maxerr:.1e}", size=9,
                  color="#64748b"))
+    # The ghost band's depth, not just its direction coverage: the deepest row
+    # is ng == the thinnest interior extent on a split axis, one layer below the
+    # width the plan refuses.
+    p.append(txt(x1 + 12, y0 + 162,
+                 f"widest legal band: ng = {extra['deepest_ng']}", size=9,
+                 color="#64748b"))
+    p.append(txt(x1 + 12, y0 + 174,
+                 f"({extra['widest_rows']} rows; fixed ladder stops at "
+                 f"{extra['ladder_max_ng']})", size=9, color="#64748b"))
 
     # ── panel 3: the refusal path and the negative control ──
     x0, y0, x1, y1 = 60, 642, W - 250, 726

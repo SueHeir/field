@@ -79,6 +79,14 @@ struct HaloCase {
     /// the plan must *refuse* it. Before the refusal existed the bench skipped
     /// these rather than trigger the corruption.
     probe_overwide: bool,
+    /// Also probe `ng = thinnest split-axis extent`, the *widest* ghost band a
+    /// `UniformMesh` halo plan can carry on this decomposition — one layer below
+    /// the refusal. At that width the send block is the rank's whole interior on
+    /// the thinnest split axis, so every index the packer emits sits at the edge
+    /// of the legal range. The fixed `ng_ladder` never reaches it except by
+    /// coincidence, which would leave the goal's "widest stencil halo.rs
+    /// supports" claim resting on `ng = 3`.
+    probe_widest: bool,
 }
 
 impl Default for HaloCase {
@@ -88,6 +96,7 @@ impl Default for HaloCase {
             stretch_y: false,
             stretch_ratio: 1.12,
             probe_overwide: true,
+            probe_widest: true,
         }
     }
 }
@@ -467,6 +476,13 @@ struct HaloResult {
     stretched: bool,
     decomp: [i32; 3],
     min_local_extent: usize,
+    /// The widest ghost band this decomposition can carry on *every* rank:
+    /// the communicator-wide minimum interior extent over the split axes, or 0
+    /// when nothing is split (a serial mesh has no link to mis-pack, so the
+    /// substrate accepts any `ng`).
+    widest_legal: usize,
+    /// This row *is* that widest legal band.
+    at_widest: bool,
     face_ghosts: usize,
     edge_ghosts: usize,
     corner_ghosts: usize,
@@ -507,19 +523,31 @@ fn run_halo(
     // a split axis can make `ng` illegal.
     let split_axes: Vec<usize> = (0..3).filter(|&a| decomp[a] > 1).collect();
 
-    let mut ng_ladder = case.ng_ladder.clone();
-    if case.probe_overwide && !split_axes.is_empty() {
-        // One more than the thinnest interior extent anywhere in the
-        // communicator on a split axis: the smallest ng that *must* be refused
-        // by at least one rank. Chosen collectively so every rank runs the same
-        // ladder.
+    // The thinnest interior extent anywhere in the communicator on a split
+    // axis. Reduced over all ranks so every rank runs the *same* ng ladder —
+    // a per-rank ladder would put ranks in collectives their neighbours never
+    // enter. `thinnest` is the widest ghost band every rank can carry, and
+    // `thinnest + 1` the narrowest that at least one rank must refuse.
+    let thinnest_split = if split_axes.is_empty() {
+        0
+    } else {
         let (ext, _) = extent_offset(global, decomp, pos);
-        let thinnest = split_axes.iter().map(|&a| ext[a]).min().unwrap_or(1);
-        let thinnest = comm.all_reduce_min_f64(thinnest as f64) as usize;
-        if !ng_ladder.contains(&(thinnest + 1)) {
-            ng_ladder.push(thinnest + 1);
-        }
+        let local = split_axes.iter().map(|&a| ext[a]).min().unwrap_or(1);
+        comm.all_reduce_min_f64(local as f64) as usize
+    };
+
+    let mut ng_ladder = case.ng_ladder.clone();
+    if case.probe_widest && thinnest_split > 0 && !ng_ladder.contains(&thinnest_split) {
+        // The widest legal band. On this grid the fixed ladder tops out at 3,
+        // while a 2-rank x split can carry 13 — so without this row the
+        // deepest packing the exactness gate ever exercises is three layers,
+        // whatever the decomposition allows.
+        ng_ladder.push(thinnest_split);
     }
+    if case.probe_overwide && thinnest_split > 0 && !ng_ladder.contains(&(thinnest_split + 1)) {
+        ng_ladder.push(thinnest_split + 1);
+    }
+    ng_ladder.sort_unstable();
 
     let mut out = Vec::new();
     for &ng in &ng_ladder {
@@ -574,6 +602,8 @@ fn run_halo(
                 stretched: case.stretch_y,
                 decomp,
                 min_local_extent: min_local,
+                widest_legal: thinnest_split,
+                at_widest: thinnest_split > 0 && ng == thinnest_split,
                 face_ghosts: 0,
                 edge_ghosts: 0,
                 corner_ghosts: 0,
@@ -689,6 +719,8 @@ fn run_halo(
             stretched: case.stretch_y,
             decomp,
             min_local_extent: min_local,
+            widest_legal: thinnest_split,
+            at_widest: thinnest_split > 0 && ng == thinnest_split,
             face_ghosts: 0,
             edge_ghosts: 0,
             corner_ghosts: 0,
@@ -1718,6 +1750,11 @@ fn main() {
                 let geom = -comm.all_reduce_min_f64(-r.ghost_geom_max_dev);
                 let spac = -comm.all_reduce_min_f64(-r.spacing_max_dev);
                 let min_ext = comm.all_reduce_min_f64(r.min_local_extent as f64) as usize;
+                // `widest_legal` is already a communicator-wide reduction, but
+                // reduce again so the printed value cannot depend on which rank
+                // formatted the line.
+                let widest = comm.all_reduce_min_f64(r.widest_legal as f64) as usize;
+                let at_widest = comm.all_reduce_sum_f64(f64::from(r.at_widest)) as i32 == size;
 
                 // The contracted gate. On more than one rank: every face ghost
                 // that has an owner is bitwise exact, nothing outside the plan is
@@ -1781,7 +1818,8 @@ fn main() {
                 if rank == 0 {
                     println!(
                         "HALO ranks={size} decomp={},{},{} ng={} topology={} stretch_y={} \
-                         min_local_extent={} refused={} refusal_expected={} \
+                         min_local_extent={} widest_legal_ng={} at_widest={} \
+                         refused={} refusal_expected={} \
                          legacy_ghost_sends={} \
                          face_ghosts={} face_exact={} face_unfilled={} edge_ghosts={} \
                          edge_filled={} edge_exact={} corner_ghosts={} corner_filled={} \
@@ -1795,6 +1833,8 @@ fn main() {
                         topology_name(r.topology),
                         r.stretched,
                         min_ext,
+                        widest,
+                        at_widest,
                         refused,
                         refusal_expected,
                         legacy_sends,
