@@ -188,7 +188,11 @@ fn face_divergence_is_exact_for_a_quadratic_flux_on_a_stretched_mesh() {
             hi = hi.max(mesh.cell_volume(c));
         }
     }
-    assert!(hi / lo > 1.5, "the stretched mesh is not stretched: vol ratio {}", hi / lo);
+    assert!(
+        hi / lo > 1.5,
+        "the stretched mesh is not stretched: vol ratio {}",
+        hi / lo
+    );
 
     let d = face_divergence(&mesh, |f| extensive(f_quad(f.centroid), f.area_normal));
     let (e, c) = worst(&mesh, &d, div_f_quad);
@@ -227,12 +231,18 @@ fn face_divergence_pair_is_bit_identical_when_the_two_fluxes_are_the_same_value(
         let q = extensive(f_trig(f.centroid), f.area_normal);
         (q, q)
     });
-    assert_eq!(a, b, "one flux value scattered twice must give two identical fields");
+    assert_eq!(
+        a, b,
+        "one flux value scattered twice must give two identical fields"
+    );
 
     // And it must agree, bit for bit, with the single-variant entry point: the
     // two must not be two different summation orders of the same sum.
     let one = face_divergence(&mesh, |f| extensive(f_trig(f.centroid), f.area_normal));
-    assert_eq!(a, one, "face_divergence_pair's first arm must equal face_divergence");
+    assert_eq!(
+        a, one,
+        "face_divergence_pair's first arm must equal face_divergence"
+    );
 }
 
 #[test]
@@ -248,7 +258,10 @@ fn face_divergence_pair_keeps_two_genuinely_different_fluxes_apart() {
         "arm A must be the quadratic flux's exact divergence"
     );
     let (e, _) = worst(&mesh, &b, div_f_trig);
-    assert!(e > 0.0 && e < 1e-1, "arm B must be the trig flux's divergence, not arm A's");
+    assert!(
+        e > 0.0 && e < 1e-1,
+        "arm B must be the trig flux's divergence, not arm A's"
+    );
 }
 
 // ════════════════════════════ the two-point Laplacian ════════════════════════════
@@ -256,7 +269,9 @@ fn face_divergence_pair_keeps_two_genuinely_different_fluxes_apart() {
 /// `u` sampled at **every** cell centroid, ghosts included: the operator applies
 /// no boundary condition, so the caller seeds the ghosts.
 fn seed<M: FvMesh + ?Sized>(mesh: &M, u: impl Fn(Vec3) -> f64) -> Vec<f64> {
-    (0..mesh.n_cells_total()).map(|c| u(mesh.cell_centroid(c))).collect()
+    (0..mesh.n_cells_total())
+        .map(|c| u(mesh.cell_centroid(c)))
+        .collect()
 }
 
 #[test]
@@ -545,7 +560,10 @@ fn non_orthogonality_is_sqrt2_over_3_on_a_two_to_one_refinement_face() {
         }
     });
     assert_eq!(jump.len(), 4, "a 2:1 face is four sub-faces");
-    assert_eq!(flat, 0.0, "every same-level face must still be exactly orthogonal");
+    assert_eq!(
+        flat, 0.0,
+        "every same-level face must still be exactly orthogonal"
+    );
     let want = 2.0f64.sqrt() / 3.0;
     for v in jump {
         assert!(
@@ -586,7 +604,10 @@ fn two_point_laplacian_matches_the_hand_evaluated_stencil_at_a_two_to_one_interf
     // four sub-faces of area 1/4 to fine centres at x = 1.25:
     //     g = (1.25^2 - 0.5^2) / (1.25 - 0.5) = 1.3125 / 0.75 = 1.75
     //     acc = 4 x (1/4) x 1.75 = 1.75,  L = 1.75 / 1 = 1.75
-    assert_eq!(l[0], 1.75, "coarse cell: hand-evaluated 1.75, exact Laplacian 2");
+    assert_eq!(
+        l[0], 1.75,
+        "coarse cell: hand-evaluated 1.75, exact Laplacian 2"
+    );
 
     // Fine cell at (1.25, 0.25, 0.25), size 1/2, V = 1/8. It is the `other` of one
     // jump sub-face (-(1/4) x 1.75 = -0.4375) and the owner of one same-level face
@@ -594,7 +615,10 @@ fn two_point_laplacian_matches_the_hand_evaluated_stencil_at_a_two_to_one_interf
     //     g = (1.75^2 - 1.25^2) / 0.5 = 1.5 / 0.5 = 3,  +(1/4) x 3 = 0.75
     //     acc = 0.3125,  L = 0.3125 / 0.125 = 2.5
     let fine = fine_index([0, 0, 0]);
-    assert_eq!(l[fine], 2.5, "fine cell at the jump: hand-evaluated 2.5, exact 2");
+    assert_eq!(
+        l[fine], 2.5,
+        "fine cell at the jump: hand-evaluated 2.5, exact 2"
+    );
 
     // A fine cell one layer away from the jump, where the stencil is uniform and
     // the operator is therefore exact. (Its x-high face is a boundary face whose
@@ -700,7 +724,6 @@ fn fine_index(ijk: [usize; 3]) -> usize {
 }
 
 impl TwoLevelMesh {
-
     /// Whether the two cells a face joins sit at different refinement levels.
     fn is_jump_face(&self, f: &Face) -> bool {
         self.level[f.owner] != self.level[f.other]
@@ -746,13 +769,13 @@ impl TwoLevelMesh {
         // the boundary ghost it points at: centroid = owner reflected one owner
         // width outward along the face normal, volume = the owner's.
         let push = |m: &mut TwoLevelMesh,
-                        owner: usize,
-                        other: Option<usize>,
-                        axis: usize,
-                        hi: bool,
-                        area: f64,
-                        centroid: Vec3,
-                        patch: Option<u32>| {
+                    owner: usize,
+                    other: Option<usize>,
+                    axis: usize,
+                    hi: bool,
+                    area: f64,
+                    centroid: Vec3,
+                    patch: Option<u32>| {
             let mut an = [0.0f64; 3];
             an[axis] = if hi { area } else { -area };
             let other = match other {
@@ -781,7 +804,13 @@ impl TwoLevelMesh {
         };
 
         // Coarse cell: five boundary faces (x-low, y-low, y-high, z-low, z-high).
-        for (axis, hi) in [(0usize, false), (1, false), (1, true), (2, false), (2, true)] {
+        for (axis, hi) in [
+            (0usize, false),
+            (1, false),
+            (1, true),
+            (2, false),
+            (2, true),
+        ] {
             let mut cen = [0.5, 0.5, 0.5];
             cen[axis] = if hi { 1.0 } else { 0.0 };
             let side: u32 = (axis as u32) * 2 + u32::from(hi);
@@ -886,7 +915,11 @@ fn the_two_level_fixture_is_a_closed_two_to_one_mesh() {
     for c in 0..mesh.n_cells_total() {
         if mesh.is_local_cell(c) {
             for a in 0..3 {
-                assert_eq!(sum[c][a], 0.0, "cell {c} axis {a} does not close: {}", sum[c][a]);
+                assert_eq!(
+                    sum[c][a], 0.0,
+                    "cell {c} axis {a} does not close: {}",
+                    sum[c][a]
+                );
             }
         }
     }
