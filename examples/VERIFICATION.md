@@ -3419,3 +3419,184 @@ file, and is not worked around in either repo.
 > `examples/ADDING-AN-EXAMPLE.md`: several agents land benchmarks the same day
 > and that table is the repo's biggest merge-conflict surface. This section is
 > self-contained.
+
+---
+
+### x-axis mesh grading: closure, grading law, ghost exactness, graded-ladder transfer (`bench_graded_x_axis`)
+
+**What was missing, measured.** `UniformMeshConfig` carried `y_edges` and
+`z_edges` and no `x_edges`; `UniformMesh` carried a scalar `dx`
+(`crates/field_core/src/uniform.rs`, pre-change lines 40–42, with
+`build_global_edges` called for y and z only at 143–144). Three consequences,
+all of them measurable rather than stylistic:
+
+1. **A mesh graded in x could not be built.** x is the axis a plume impinging
+   *normal* to a surface grades on, and the axis a 1-D through-thickness
+   conduction stack grades on. Every such case had to be set up transposed. On
+   the geometry this bench uses — a 0.05 m stand-off, 48 cells, ratio 1.12 — the
+   first cell is **2.616e-05 m** against a uniform `dx` of **1.042e-03 m**, a
+   factor **39.8**. That factor is the modelling cost of the gap.
+2. **`StructuredMesh::spacing(0, i)` ignored `i`.** A consumer that graded x
+   would have read a wrong spacing with nothing raised anywhere.
+3. **A bug confined to the x index arithmetic was invisible to every gate in
+   this repo**, because every gate ran x uniform. The y and z halves of
+   `cell_volume`, `cell_centroid`, `for_each_face`, the ghost band and
+   `MeshHierarchy::restrict`/`prolong` were gated; the x halves were not.
+   `field_core::verify::interior_spacing_deviation` literally looped
+   `for axis in 1..3`, so the x comparison did not exist.
+   `bench_mesh_operators`' own weakness list already recorded this as "only two
+   of three axes graded because `UniformMesh` carries explicit edges in y and z
+   only".
+
+`x_edges` was added through `UniformMeshConfig`, `from_config_decomposed`,
+`hierarchy.rs`'s `decimate`, `partition.rs`'s ownership directory and
+`verify::CellOracle`, with `dx` becoming a derived per-raw-index array
+(`dx_arr`) rather than a scalar. `interior_spacing_deviation` now covers all
+three axes.
+
+**Evidence tier: *exact identity* + *closed form*** (FIELD's sharpest tiers).
+Every number is either the residual of an identity exact for any mesh of
+axis-aligned boxes, or a comparison against the closed-form geometric grading
+law derived independently of the mesh. Nothing converges, nothing is fitted, no
+band depends on resolution.
+
+**The mesh.** 48 × 12 × 8 over `[0, 0.05] × [0, 0.4] × [0, 0.3]` m, `ng = 2`, x
+on geometric cell edges of common ratio **1.12** clustering at `x = 0` (the
+impingement surface). 1.12 is the ratio FIELD's existing stretched cases use on
+y, kept identical so the x path is judged at the same stiffness. The three axis
+lengths and cell counts are mutually distinct, so an axis transposition cannot
+pass any check by coincidence.
+
+| gate | quantity | pass band (pre-registered) | measured |
+|---|---|---|---|
+| **closure** | `cell_volume` vs the product of the three edge-array widths | **bitwise** | **0.0**, both cases |
+| | per-cell Gauss closure `Σ_f F·A / V` vs `a + b + c`, `F = (1.7x, −2.3y, 0.9z)` | `≤ 1e-12` rel | **4.145e-14** |
+| | each boundary patch's summed area vs the bounding-box face | `≤ 1e-13` rel | **6.939e-16** |
+| | `Σ_c V_c` vs the box volume | `≤ 1e-13` rel | **1.021e-14** |
+| **spacing** | `spacing(0, i)` vs `w_i = L(r−1)r^i/(r^n−1)`, normalised by `L` | `≤ 1e-14` | **3.750e-16** |
+| | same, normalised by the cell itself | `≤ 5e-12` | **5.271e-13** (at `r = 0.9`) |
+| | x centroid vs `lo + L(r^i−1)/(r^n−1) + w_i/2`, normalised by `L` | `≤ 1e-14` | **4.163e-16** |
+| | `Σ_i w_i` vs `L` | `≤ 1e-13` rel | **2.220e-16** |
+| **halo** | received ghost vs the global `CellOracle` | **bitwise** | **0.0**, 7/7 rows |
+| | ghost band's own centroid vs the oracle | **bitwise** | **0.0**, 7/7 rows |
+| | interior `spacing` vs the global spacing, **all three axes** | **bitwise** | **0.0**, 7/7 rows |
+| | face ghosts never written / writes outside the plan | `0 / 0` | **0 / 0**, 7/7 rows |
+| | `digest(u)`, `digest(V)` of the gathered interior vs the 1-rank run | **bitwise** | equal, 7/7 rows |
+| **ladder** | restriction / prolongation cell-integral loss | `≤ 1e-13` rel | **4.544e-16 / 9.070e-16** |
+| | `R(P(x)) − x` | `≤ 1e-15` abs | **3.331e-16** |
+| | adjointness under the volume-weighted inner product | `≤ 1e-13` rel | **5.955e-16** |
+| | coarse x cell width vs its two fine children's sum | **bitwise** | **0.0**, 3/3 levels |
+
+**Result: PASS, 19/19 gates, plus both falsifications.**
+
+**Two bands are not bitwise, and the reason is stated rather than absorbed.** A
+graded axis builds its edges by cumulative addition and the mesh differences
+them, so the absolute error in a width is ~`ulp(L)` wherever that width sits;
+relative to the width itself it is amplified by `L/w_i`, which reaches 1.5e3 at
+the thin end of the `r = 0.9` rung. Hence two normalisations for the spacing
+gate, with the `/L` one as the tight band. And `restrict` divides by the summed
+child volume, so `R(P(x))` is `v·(ΣV/ΣV)` — one rounding step, ~1 ulp, not 0.
+
+**The two falsifications.** All-zeros results mean nothing unless the wrong
+computation is shown to produce a non-zero on the same mesh. Both are recorded
+and both are *gated as lower bounds*, so a future change that quietly makes a
+gate vacuous fails the sweep:
+
+| falsification | must exceed | measured |
+|---|---|---|
+| the Gauss closure re-run with **one** x width for every cell (the scalar `dx` the mesh used to carry), y/z face areas rescaled and x face centroids moved to `cc ± dx_flat/2` | `≥ 1.0` rel | **1.616e+02** |
+| the x-centroid deviation the **old** ghost rule would give on this graded axis — extrapolate the band from the rank's *local* end spacing instead of slicing the global edge array — over `[2,1,1]`, `[3,1,1]`, `[4,1,1]`, `[6,1,1]` | `≥ 1e-5` m | **5.372e-04** m |
+
+So the Gauss closure separates right from plausibly-wrong by **16 orders of
+magnitude**, and `ghost_geom_max_dev == 0.0` separates the global-edge slice from
+the local extrapolation by 5.372e-04 m — 1.07 % of the 0.05 m domain and
+**20.5× the first cell's own width**.
+
+**The rank ladder.** 1 (serial baseline), 2 auto → `[2,1,1]`, 2 forced
+`[2,1,1]`, 4 auto → `[4,1,1]`, 4 forced `[4,1,1]`, 4 forced `[2,2,1]`, 4 forced
+`[1,4,1]`. The first five split the **graded** axis, which is the only thing that
+exercises a graded-x ghost band at all; `[2,2,1]` splits x and y together; and
+`[1,4,1]` splits only y, so the graded axis is whole on every rank and the digest
+must *still* match — which is what catches a graded-x geometry that silently
+depends on `offset[0]` being zero.
+
+**A cross-architecture result worth recording.** Every `CLOSURE`, `LEGACY`,
+`SPACING` and `LADDER` number is **bit-identical** between
+`x86_64-unknown-linux-gnu` (elizabeth-hpc, rustc 1.96.1, OpenMPI 4.1) and
+`aarch64-apple-darwin` (mini-2, current stable, OpenMPI 5.0.11) — the same
+printed digits, not merely inside the band. So is `digest(V)`, the digest of the
+gathered **cell-volume** field: `de9f8f8395aeeb23` on both. The mesh geometry is
+reproducible across both architectures. `digest(u)`, the digest of the gathered
+**analytic scalar**, is not: `f6400ae141bee1d1` on Linux versus
+`77123db0c940db5f` on macOS, because `verify::analytic_scalar` has `x*x*x` and
+`x*y` terms that aarch64 contracts into FMAs and x86_64 does not. That does not
+weaken the gate — the invariance claim is within one run, each ladder against its
+own single-rank baseline on the same machine — but a reader diffing the committed
+raw results against a Linux re-run will see exactly that one field change and
+should know what it is.
+
+**Nothing moved that was not meant to.** A non-graded x axis keeps the
+*historical closed form* `lo + g·dx + 0.5·dx` for its cell centres rather than
+the edge midpoint `0.5·(e_g + e_{g+1})`. The two are algebraically equal and are
+**not** bitwise equal (`fl(g·d) + fl(d/2)` versus `0.5·(fl(g·d) + fl((g+1)·d))`),
+and every result FIELD and `dev_field_efvm` have recorded is pinned to the first.
+`StructuredMesh::locate` keeps its closed-form x weight for the same reason and
+brackets the centre array only when x is graded. `field_core`'s
+`a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed` asserts that
+with `==` on centroids, volumes and spacings across four decompositions and
+three grids.
+
+**Where this is weak.**
+- **Only geometric grading is gated.** `geometric_x_edges` is the only x grading
+  exercised. An arbitrary user-supplied `x_edges` — non-monotone, with a
+  zero-width cell, with a huge adjacent jump — is **not** tested, and the mesh
+  builder validates no axis's monotonicity. A hand-built `x_edges` that is subtly
+  wrong produces negative volumes with nothing raised. That is a pre-existing
+  property of `y_edges`/`z_edges` too; carried as a FOLLOWUP.
+- **No physics runs on an x-graded mesh here.** Every check is geometric or a
+  transfer identity. A graded x axis changes the truncation error of every flux
+  stencil above it — a MUSCL slope on a non-uniform grid is not the uniform
+  expression — and nothing here touches that. The claim is "the geometry is
+  right", not "the solver is right on it". A wall-normal-in-x order study belongs
+  in `dev_field_efvm`.
+- **The Gauss closure is linear-exact only.** `F = (a·x, b·y, c·z)` is exactly
+  the field for which the midpoint face rule is exact, so it cannot distinguish a
+  correct face centroid from one right only to first order. A quadratic test
+  field would need a second-order face quadrature the mesh does not supply.
+- **`halo` runs at `ng = 2` only**, face-only topology only. A graded-x bug that
+  appears only at `ng = 3`, at the widest legal band, or on a diagonal link would
+  not be seen. `bench_halo_partition` sweeps those, but with x uniform; its
+  ladder belongs to a concurrent goal, so extending it is a FOLLOWUP.
+- **The `ladder` mode is serial.** `bench_halo_partition`'s `amrmpi` mode gates
+  the transfer identities all-reduced across ranks; an x-graded transfer bug
+  confined to a non-root subdomain would not be seen here.
+- **Only the cell-centred `UniformMesh` is covered.** Neither
+  `field_amr::ForestMesh` nor `field_p4est` is built over a graded base here.
+- **The falsifications are reconstructions, not reverts.** `legacy_ghost_x_dev`
+  restates the old extrapolation rule in this bench's own code rather than
+  running the old substrate, so it is self-consistent in the same way
+  `field_core`'s `the_extrapolated_ghost_band_is_what_slicing_replaced` test is:
+  it measures what the documented old rule *would* give, not what the old binary
+  *did* give.
+- **The out-of-domain ghost band is still extrapolated from the end spacing**,
+  on x as on y and z. `bench_mesh_operators` recorded that this makes the
+  two-point Laplacian first order in the one-cell-deep boundary layer of a graded
+  axis. This change does not fix that, and now makes it reachable on x as well.
+
+**How it was obtained.** `python3 examples/bench_graded_x_axis/sweep.py` on
+2026-12-05 on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
+`aarch64-apple-darwin`, OpenMPI 5.0.11) through `~/projects/fleet/bin/mac-run`,
+exit 0, 6 s wall including the release build; and the identical sweep on
+**elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1), also
+PASS. `cargo test --release` for the whole default workspace plus
+`cargo test --release --doc -p field_core` on mini-2, exit 0. Raw output:
+`examples/bench_graded_x_axis/results/graded_x_axis.txt`; figure:
+`plots/graded_x_axis.svg`; full write-up, bands and weaknesses:
+[`bench_graded_x_axis/README.md`](bench_graded_x_axis/README.md).
+
+> **Not added to the summary table above.** The summary table and the main
+> section list are this repo's biggest concurrent-merge surface and several
+> agents are landing benchmarks the same day;
+> `examples/ADDING-AN-EXAMPLE.md` says to keep the edit to one's own appended
+> block. This section is self-contained and the generated
+> [`INDEX.md`](INDEX.md) row points at it.
