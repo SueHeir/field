@@ -26,7 +26,121 @@ struct AmrForest {
   double origin[3];
   double scale[3];
   int    trees[3];
+  /* Brick cell -> root-tree index, in lexicographic cell order
+   * `cx + Tx*(cy + Ty*cz)`. Built ONCE by build_brick_tree_map below from
+   * p4est's own vertex query; never re-derived. Length trees[0]*trees[1]*trees[2]. */
+  p4est_topidx_t *tree_of_cell;
 };
+
+/* ─── The brick-cell -> root-tree map ────────────────────────────────────
+ *
+ * `p8est_connectivity_new_brick` pads (Tx, Ty, Tz) up to powers of two and
+ * numbers the trees by walking that padded box in a bit-interleaved
+ * (Morton-like) order, keeping only the in-range cells. The resulting tree
+ * index is therefore NOT `cx + Tx*(cy + Ty*cz)`; assuming it was is the defect
+ * this map exists to make unrepeatable (it sent coupling points to a rank that
+ * did not hold their cell -- see examples/VERIFICATION.md, 2026-12-05).
+ *
+ * The connectivity is the only authority on the numbering, and it answers
+ * directly: tree t's lower corner, `p8est_qcoord_to_vertex(conn, t, 0, 0, 0)`,
+ * IS t's integer brick cell. We ask it once per tree at construction and
+ * invert, so every later query is an array index.
+ *
+ * Returns 1 on success, 0 if the map is not a bijection onto the brick's cells
+ * -- which would mean p4est's brick numbering is not what this code believes,
+ * and is reported by refusing to construct the forest rather than by silently
+ * answering about the wrong tree later. */
+static size_t brick_cell_index(const AmrForest *f, const int cell[3]) {
+  return (size_t) cell[0]
+       + (size_t) f->trees[0] * ((size_t) cell[1]
+       + (size_t) f->trees[1] * (size_t) cell[2]);
+}
+
+static int build_brick_tree_map(AmrForest *f) {
+  size_t n;
+  for (int d = 0; d < 3; ++d) {
+    if (f->trees[d] < 1) return 0;
+  }
+  n = (size_t) f->trees[0] * (size_t) f->trees[1] * (size_t) f->trees[2];
+  if ((size_t) f->conn->num_trees != n) return 0;
+
+  f->tree_of_cell = (p4est_topidx_t *) malloc(n * sizeof(p4est_topidx_t));
+  if (!f->tree_of_cell) return 0;
+  for (size_t i = 0; i < n; ++i) f->tree_of_cell[i] = -1;
+
+  for (p4est_topidx_t t = 0; t < (p4est_topidx_t) f->conn->num_trees; ++t) {
+    double v0[3];
+    int    cell[3];
+    size_t idx;
+    p8est_qcoord_to_vertex(f->conn, t, 0, 0, 0, v0);
+    for (int d = 0; d < 3; ++d) {
+      /* v0 is an integer brick coordinate; round rather than truncate so a
+       * representation wobble in the vertex blend cannot drop a cell. */
+      cell[d] = (int) floor(v0[d] + 0.5);
+      if (cell[d] < 0 || cell[d] >= f->trees[d]) return 0;
+    }
+    idx = brick_cell_index(f, cell);
+    if (f->tree_of_cell[idx] >= 0) return 0;   /* two trees in one cell */
+    f->tree_of_cell[idx] = t;
+  }
+  for (size_t i = 0; i < n; ++i) {
+    if (f->tree_of_cell[i] < 0) return 0;      /* a cell with no tree */
+  }
+  return 1;
+}
+
+/* ─── The one point -> (brick cell, tree-local coordinate) reduction ─────
+ *
+ * Every physical-point query in this shim goes through here, so there is one
+ * containment rule and one place it can be got wrong. Cells are half-open,
+ * `[lo, hi)` on every axis: the domain's lower bound is inside, its upper
+ * bound is not, and a point on an interior face belongs to the upper cell.
+ *
+ * `qc[d]` is the tree-local integer coordinate of the P8EST_MAXLEVEL quadrant
+ * containing the point -- the finest coordinate p4est has, 2^-30 of a tree, so
+ * a point is resolved to a unique descendant of whatever leaf contains it at
+ * any level p4est can store (<= P8EST_QMAXLEVEL).
+ *
+ * Written as `(u >= 0 && u < T)` rather than `!(u < 0 || u >= T)` so a NaN
+ * coordinate is REJECTED (both comparisons false) instead of reducing to a
+ * bogus cell. A degenerate axis (scale == 0) makes u infinite or NaN and is
+ * rejected the same way.
+ *
+ * Returns 1 on success, 0 when the point is outside the half-open domain. */
+static int amr_point_reduce(const AmrForest *f, const double p[3],
+                            int cell[3], p4est_qcoord_t qc[3]) {
+  for (int d = 0; d < 3; ++d) {
+    double u, w;
+    int    c;
+    p4est_qcoord_t k;
+    u = (p[d] - f->origin[d]) / f->scale[d];
+    if (!(u >= 0.0 && u < (double) f->trees[d])) return 0;
+    c = (int) floor(u);
+    if (c < 0) c = 0;                       /* unreachable given u >= 0 ... */
+    if (c >= f->trees[d]) c = f->trees[d] - 1;   /* ... and u < trees[d] */
+    /* u in [c, c+1) with c a small integer, so this subtraction is exact. */
+    w = u - (double) c;
+    k = (p4est_qcoord_t) (w * (double) P8EST_ROOT_LEN);
+    if (k < 0) k = 0;
+    if (k >= P8EST_ROOT_LEN) k = P8EST_ROOT_LEN - 1;
+    cell[d] = c;
+    qc[d]   = k;
+  }
+  return 1;
+}
+
+/* The reduction, plus the map lookup: point -> (root tree, tree-local
+ * MAXLEVEL coordinate). Returns 1 on success, 0 when the point has no cell. */
+static int amr_point_to_tree(const AmrForest *f, const double p[3],
+                             p4est_topidx_t *tree, p4est_qcoord_t qc[3]) {
+  int cell[3];
+  p4est_topidx_t t;
+  if (!amr_point_reduce(f, p, cell, qc)) return 0;
+  t = f->tree_of_cell[brick_cell_index(f, cell)];
+  if (t < 0) return 0;                      /* refused at construction */
+  *tree = t;
+  return 1;
+}
 
 static void rebuild_mesh(AmrForest *f) {
   if (f->mesh)  { p8est_mesh_destroy(f->mesh);  f->mesh  = NULL; }
@@ -96,6 +210,16 @@ AmrForest *amr_forest_new(int trees_x, int trees_y, int trees_z,
   f->trees[1]  = trees_y;
   f->trees[2]  = trees_z;
 
+  /* Built before the forest, and fatal if it is not a bijection: every point
+   * query below indexes it, so a brick numbering this code cannot invert must
+   * stop construction rather than surface later as a wrong owner rank. */
+  if (!build_brick_tree_map(f)) {
+    if (f->tree_of_cell) free(f->tree_of_cell);
+    p8est_connectivity_destroy(f->conn);
+    free(f);
+    return NULL;
+  }
+
   f->p8est = p8est_new_ext(sc_MPI_COMM_WORLD,
                            f->conn,
                            /* min_quadrants */ 0,
@@ -108,12 +232,51 @@ AmrForest *amr_forest_new(int trees_x, int trees_y, int trees_z,
   return f;
 }
 
+void amr_forest_brick_trees(const AmrForest *f, int32_t out[3]) {
+  for (int d = 0; d < 3; ++d) out[d] = (int32_t) f->trees[d];
+}
+
+int64_t amr_forest_brick_tree_at_cell(const AmrForest *f,
+                                      int cx, int cy, int cz) {
+  const int cell[3] = { cx, cy, cz };
+  for (int d = 0; d < 3; ++d) {
+    if (cell[d] < 0 || cell[d] >= f->trees[d]) return -1;
+  }
+  return (int64_t) f->tree_of_cell[brick_cell_index(f, cell)];
+}
+
+void amr_forest_fill_brick_tree_map(const AmrForest *f, int32_t *out) {
+  size_t n = (size_t) f->trees[0] * (size_t) f->trees[1] * (size_t) f->trees[2];
+  for (size_t i = 0; i < n; ++i) out[i] = (int32_t) f->tree_of_cell[i];
+}
+
+int amr_forest_brick_cell_of_point(const AmrForest *f,
+                                   double x, double y, double z,
+                                   int32_t out[3]) {
+  const double p[3] = { x, y, z };
+  int cell[3];
+  p4est_qcoord_t qc[3];
+  if (!amr_point_reduce(f, p, cell, qc)) return 0;
+  for (int d = 0; d < 3; ++d) out[d] = (int32_t) cell[d];
+  return 1;
+}
+
+int amr_forest_tree_lower_corner(const AmrForest *f, int64_t tree,
+                                 double out[3]) {
+  double v0[3];
+  if (tree < 0 || tree >= (int64_t) f->conn->num_trees) return 0;
+  p8est_qcoord_to_vertex(f->conn, (p4est_topidx_t) tree, 0, 0, 0, v0);
+  for (int d = 0; d < 3; ++d) out[d] = f->origin[d] + v0[d] * f->scale[d];
+  return 1;
+}
+
 void amr_forest_destroy(AmrForest *f) {
   if (!f) return;
   if (f->mesh)  p8est_mesh_destroy(f->mesh);
   if (f->ghost) p8est_ghost_destroy(f->ghost);
   if (f->p8est) p8est_destroy(f->p8est);
   if (f->conn)  p8est_connectivity_destroy(f->conn);
+  if (f->tree_of_cell) free(f->tree_of_cell);
   free(f);
 }
 
@@ -359,13 +522,21 @@ void amr_forest_face_neighbors(const AmrForest *f,
 /* ─── Phase 3a: spatial point query via p8est_search_local ──────────── */
 
 typedef struct {
-  double            x, y, z;
-  int64_t           result;
-  const AmrForest  *forest;
+  p4est_topidx_t  tree;    /* the ONE root tree that can contain the point */
+  p4est_qcoord_t  qc[3];   /* tree-local MAXLEVEL coordinate of the point */
+  int64_t         result;
 } search_ctx_t;
 
-/* Test: is the physical point inside this quadrant's bbox?
- * If yes, return 1 (descend / claim leaf); if no, return 0. */
+/* Does this branch contain the point? Pure integer containment against the
+ * tree-local coordinate `amr_point_reduce` produced, which is what makes this
+ * answer about the same cell as `amr_forest_owner_rank`: they share the
+ * reduction, so no float wobble can put the two on opposite sides of a face.
+ *
+ * Half-open on the high side (`q->x <= qc < q->x + qlen`), so a point on an
+ * interior face belongs to the upper cell and no face is double-claimed. A
+ * non-target tree is pruned in three integer compares instead of two vertex
+ * queries and a bbox build, which is also what makes the local search cheap
+ * on a brick with many root trees. */
 static int search_point_qf(p8est_t *p4est,
                            p4est_topidx_t which_tree,
                            p8est_quadrant_t *q,
@@ -373,27 +544,13 @@ static int search_point_qf(p8est_t *p4est,
                            void *point) {
   (void) point;
   search_ctx_t *ctx = (search_ctx_t *) p4est->user_pointer;
-  const AmrForest *f = ctx->forest;
-
-  double v0[3], v1[3];
   p4est_qcoord_t qlen = P8EST_QUADRANT_LEN(q->level);
-  p8est_qcoord_to_vertex(f->conn, which_tree, q->x,        q->y,        q->z,        v0);
-  p8est_qcoord_to_vertex(f->conn, which_tree, q->x + qlen, q->y + qlen, q->z + qlen, v1);
 
-  double x0 = f->origin[0] + v0[0] * f->scale[0];
-  double y0 = f->origin[1] + v0[1] * f->scale[1];
-  double z0 = f->origin[2] + v0[2] * f->scale[2];
-  double x1 = f->origin[0] + v1[0] * f->scale[0];
-  double y1 = f->origin[1] + v1[1] * f->scale[1];
-  double z1 = f->origin[2] + v1[2] * f->scale[2];
+  if (which_tree != ctx->tree) return 0;
+  if (ctx->qc[0] < q->x || ctx->qc[0] >= q->x + qlen) return 0;
+  if (ctx->qc[1] < q->y || ctx->qc[1] >= q->y + qlen) return 0;
+  if (ctx->qc[2] < q->z || ctx->qc[2] >= q->z + qlen) return 0;
 
-  /* Half-open at the high side so a point on a face goes to the lower
-   * cell, avoiding double-claims at boundaries. */
-  if (ctx->x <  x0 || ctx->x >= x1 ||
-      ctx->y <  y0 || ctx->y >= y1 ||
-      ctx->z <  z0 || ctx->z >= z1) {
-    return 0;
-  }
   if (local_num >= 0) {
     ctx->result = (int64_t) local_num;
   }
@@ -401,8 +558,19 @@ static int search_point_qf(p8est_t *p4est,
 }
 
 int64_t amr_forest_search_point(const AmrForest *f, double x, double y, double z) {
-  search_ctx_t ctx = { x, y, z, -1, f };
-  void *prev = f->p8est->user_pointer;
+  const double p[3] = { x, y, z };
+  search_ctx_t ctx;
+  p4est_topidx_t tree;
+  p4est_qcoord_t qc[3];
+  void *prev;
+
+  if (!amr_point_to_tree(f, p, &tree, qc)) return -1;
+
+  ctx.tree = tree;
+  ctx.qc[0] = qc[0]; ctx.qc[1] = qc[1]; ctx.qc[2] = qc[2];
+  ctx.result = -1;
+
+  prev = f->p8est->user_pointer;
   f->p8est->user_pointer = &ctx;
   p8est_search_local(f->p8est,
                      /* call_post */ 0,
@@ -493,35 +661,87 @@ static int partition_point_owner_cb(p8est_t *p8est,
   return 1;
 }
 
-/* Owner rank of a physical point, or -1 when no cell contains it.
+/* The reference point-owner query: p8est walks its own global partition and
+ * supplies `which_tree`, so this path assumes nothing at all about the brick
+ * numbering. It costs one point callback per ROOT TREE (each returns 0 at once
+ * unless it contains the point) plus a descent of the one split branch that
+ * does -- O(trees) per point, independent of the leaf count.
  *
- * This asks p8est to walk its own global partition rather than computing a
- * tree index arithmetically. Two defects that cost us, both measured on
- * 2026-12-05 and both structural rather than incidental:
- *
- *  1. `p8est_connectivity_new_brick` numbers trees in a bit-interleaved
- *     (Morton-like) order, NOT the lexicographic `tx + Tx*(ty + Ty*tz)` this
- *     function used to assume. On the 4x4x1 brick, 8 of the 16 trees have a
- *     different index under the two orders, so from np = 4 up this function
- *     named the wrong rank for *strictly interior* points -- e.g. the face
- *     centre [0.5, 0.0, 0.125] answered 0 while the leaf containing it lives
- *     on rank 1. Letting p8est supply `which_tree` removes the assumption.
- *  2. The old code passed `f->p8est->mpirank` as `p8est_comm_find_owner`'s
- *     initial guess, making the answer formally a function of *who asked*.
- *     The search here reads only `global_first_position`, which is replicated
- *     bit-identically on every rank, so rank agreement now holds by
- *     construction rather than by the binary search happening to be
- *     guess-independent on a given p4est build.
- *
- * Cost: one `point_fn` call per root tree (each returns 0 immediately unless
- * it contains the point) plus a descent of the one split branch that does.
- * No communication, and independent of the leaf count. */
-int amr_forest_owner_rank(const AmrForest *f, double x, double y, double z) {
+ * It is kept, exported, and shares no line of code with the fast path below,
+ * because that makes it a usable oracle: `tests/brick_tree_map.rs` asserts the
+ * two agree point for point, and `examples/point_query_cost.rs` times both. */
+int amr_forest_owner_rank_by_partition_walk(const AmrForest *f,
+                                            double x, double y, double z) {
   point_owner_ctx_t ctx = { .forest = f, .p = {x, y, z}, .owner = -1 };
   sc_array_t points;
   sc_array_init_data(&points, &ctx, sizeof(ctx), 1);
   p8est_search_partition(f->p8est, 0, NULL, partition_point_owner_cb, &points);
   return ctx.owner;
+}
+
+/* `p8est_comm_find_owner`'s initial guess. A CONSTANT on purpose: the binary
+ * search reads only `global_first_position`, which is replicated
+ * bit-identically, so the answer does not depend on the guess -- but passing
+ * `f->p8est->mpirank` (what this function did before 2026-12-05) made the
+ * answer formally a function of who asked, which is not a property a coupling
+ * directory should have to argue about. */
+#define AMR_OWNER_GUESS 0
+
+/* Owner rank of a physical point, or -1 when no cell contains it.
+ *
+ * Reduce the point to its brick cell, look the root tree up in the map built
+ * at construction, and binary-search p8est's replicated partition markers:
+ * O(log mpisize) per point, with no per-tree work and no communication.
+ *
+ * The two defects this replaced, both measured on 2026-12-05 and recorded in
+ * examples/VERIFICATION.md, were in the two halves of exactly this shape:
+ *
+ *  1. The tree index was computed as `cx + Tx*(cy + Ty*cz)`.
+ *     `p8est_connectivity_new_brick` numbers trees in a bit-interleaved order
+ *     over a power-of-two padded box instead, so on the 4x4x1 brick 8 of 16
+ *     trees got a different index and, from np = 4 up, strictly interior
+ *     points were routed to a rank that did not hold their cell. The fix is
+ *     not "stop doing arithmetic" -- it is to do the arithmetic once, at
+ *     construction, against p4est's own vertex query (`build_brick_tree_map`),
+ *     and to index that map here. The intervening fix walked the whole
+ *     partition per point, which was correct but gave up the O(log P) query.
+ *  2. A point on the domain's upper boundary was clamped into the last
+ *     quadrant of the last tree, naming an owner whose own leaf search
+ *     answers None there. `amr_point_reduce` is half-open on every axis, and
+ *     is the same reduction `amr_forest_search_point` uses, so
+ *     `owner_rank(p) == r  <=>  rank r's search_point(p) finds a leaf` now
+ *     holds by construction.
+ *
+ * Empty ranks: `p8est_comm_find_owner` can name a rank whose partition range
+ * is empty when several ranks share a marker, where the partition walk's
+ * `pfirst` is documented "guaranteed to be non-empty". The loop below steps
+ * to the first non-empty rank at or after the answer, so both paths name a
+ * rank that actually holds the quadrant. (Not gated: the in-process tests
+ * cannot produce an empty rank, since a forest at min_level >= 1 has at least
+ * 8 leaves per tree.) */
+int amr_forest_owner_rank(const AmrForest *f, double x, double y, double z) {
+  const double p[3] = { x, y, z };
+  p4est_topidx_t tree;
+  p4est_qcoord_t qc[3];
+  p8est_quadrant_t q;
+  int rank;
+
+  if (!amr_point_to_tree(f, p, &tree, qc)) return -1;
+
+  memset(&q, 0, sizeof(q));
+  q.x = qc[0];
+  q.y = qc[1];
+  q.z = qc[2];
+  q.level = P8EST_MAXLEVEL;
+
+  rank = p8est_comm_find_owner(f->p8est, tree, &q, AMR_OWNER_GUESS);
+  if (rank < 0 || rank >= f->p8est->mpisize) return -1;
+  while (rank + 1 < f->p8est->mpisize &&
+         f->p8est->global_first_quadrant[rank] ==
+         f->p8est->global_first_quadrant[rank + 1]) {
+    ++rank;
+  }
+  return rank;
 }
 
 int amr_forest_overlapping_ranks(const AmrForest *f,

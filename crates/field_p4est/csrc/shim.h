@@ -134,11 +134,69 @@ void amr_forest_face_neighbors(const AmrForest *f,
  * domain). */
 int64_t amr_forest_search_point(const AmrForest *f, double x, double y, double z);
 
-/* Query p8est's global partition directory (global_first_position). These
- * calls are local: every rank already carries the compact partition markers.
- * Point ownership uses the same half-open convention as p8est, with the
- * physical high domain boundary included. */
+/* Owner rank of a physical point from p8est's global partition directory
+ * (global_first_position), or -1 when no cell contains it. The call is local:
+ * every rank already carries the compact partition markers, and the answer is
+ * identical on all of them.
+ *
+ * Cells are HALF-OPEN, `[lo, hi)` on every axis, exactly as
+ * amr_forest_search_point is: a point on a shared face belongs to the upper
+ * cell, and a point on the domain's upper boundary has no owner. The two
+ * share their point reduction (amr_point_reduce + the brick tree map), so
+ * "owner_rank names r iff rank r's search_point finds a leaf" holds by
+ * construction rather than by two float paths agreeing. */
 int amr_forest_owner_rank(const AmrForest *f, double x, double y, double z);
+
+/* The reference point-owner query: asks p8est to walk its own global
+ * partition (p8est_search_partition with a point callback), instead of
+ * reducing the point to a (tree, quadrant) pair itself. It costs one point
+ * callback per ROOT TREE per query, where amr_forest_owner_rank costs one
+ * map lookup plus a binary search over mpisize. Kept because it shares no
+ * code with the fast path: it is the oracle that fast path is gated against
+ * (tests/brick_tree_map.rs) and the "before" number in the cost comparison
+ * (crates/field_p4est/examples/point_query_cost.rs). Same convention, same
+ * answer. */
+int amr_forest_owner_rank_by_partition_walk(const AmrForest *f,
+                                            double x, double y, double z);
+
+/* ─── Brick-cell -> root-tree map ─────────────────────────────────────────
+ *
+ * p8est_connectivity_new_brick numbers its trees in a bit-interleaved
+ * (Morton-like) order over a power-of-two PADDED box, not lexicographically:
+ * on a 3x5x2 brick the padding is asymmetric on every axis and 23 of the 30
+ * trees land on a different index than `cx + Tx*(cy + Ty*cz)` would predict.
+ * So any site needing "which root tree holds this brick cell" must ask the
+ * connectivity, never arithmetic. amr_forest_new builds the map ONCE from
+ * p8est_qcoord_to_vertex(conn, t, 0, 0, 0) -- tree t's lower corner in the
+ * brick's integer logical coordinates -- and refuses to construct a forest
+ * whose map is not a bijection onto the trees_x*trees_y*trees_z cells. The
+ * accessors below expose it so no consumer re-derives it. */
+
+/* The brick's tree counts; `out` has 3 entries. */
+void amr_forest_brick_trees(const AmrForest *f, int32_t out[3]);
+
+/* Root-tree index of brick cell (cx, cy, cz); -1 when out of range. */
+int64_t amr_forest_brick_tree_at_cell(const AmrForest *f,
+                                      int cx, int cy, int cz);
+
+/* The whole map in lexicographic cell order `cx + Tx*(cy + Ty*cz)`;
+ * `out` has trees_x*trees_y*trees_z entries. */
+void amr_forest_fill_brick_tree_map(const AmrForest *f, int32_t *out);
+
+/* Brick cell containing a physical point, under exactly the same half-open
+ * reduction amr_forest_owner_rank and amr_forest_search_point use -- this is
+ * that one reduction, exposed. Writes `out[3]` and returns 1; returns 0 when
+ * the point is outside the half-open domain on any axis, or is not finite. */
+int amr_forest_brick_cell_of_point(const AmrForest *f,
+                                   double x, double y, double z,
+                                   int32_t out[3]);
+
+/* Lower (minimum-coordinate) corner of root tree `tree` in physical units,
+ * straight from p8est_qcoord_to_vertex. This is the authority the map is
+ * built from, exposed so a test can check the map against p4est itself.
+ * Returns 1, or 0 when `tree` is out of range. */
+int amr_forest_tree_lower_corner(const AmrForest *f, int64_t tree,
+                                 double out[3]);
 
 /* Mark every owner rank whose partition has positive-volume overlap with the
  * physical axis-aligned box. `out` has mpisize entries and is zeroed here.

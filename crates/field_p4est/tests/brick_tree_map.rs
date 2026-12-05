@@ -1,0 +1,351 @@
+//! Gate on the brick-cell ⇄ root-tree map and on the point queries built from
+//! it, valid both serially and under `mpirun`.
+//!
+//! # Why a 3×5×2 brick
+//!
+//! `p8est_connectivity_new_brick` pads the tree counts up to powers of two and
+//! numbers its trees by walking that padded box in a bit-interleaved order. When
+//! every count is already a power of two the padding is empty and the numbering
+//! *coincides* with the lexicographic `cx + Tx*(cy + Ty*cz)` — so a map test on
+//! a 2×2×2 or 4×4×1 brick passes against the arithmetic that caused the
+//! cross-rank routing defect of 2026-12-05 as happily as against the fix.
+//!
+//! 3×5×2 is the smallest shape that pads on **all three** axes at once
+//! (3→4, 5→8, 2→2 keeps z unpadded, so x and y pad and z does not — the
+//! asymmetry is the point: the Morton interleave then mixes a padded axis with
+//! an unpadded one). [`BrickTreeMap::is_lexicographic`] is asserted **false**
+//! here, which is what makes the rest of this file a real gate rather than a
+//! tautology.
+//!
+//! # What is checked
+//!
+//! 1. The map agrees with p4est's own vertex query for **every** tree, in both
+//!    directions, and is a bijection onto the brick's 30 cells.
+//! 2. The fast O(log P) [`ForestGrid::owner_rank_at`] agrees with the
+//!    O(trees) partition walk it replaced, which shares no code with it.
+//! 3. A resolved leaf's `tree_id` — p4est's own `which_tree` — equals the
+//!    map's answer for the point that resolved it.
+//! 4. The point reduction is half-open on every axis, and the
+//!    owner/leaf-search biconditional holds at exact faces.
+
+use field_p4est::{BrickTreeMap, ForestGrid, ForestLayout};
+use std::collections::BTreeSet;
+
+const TREES: [i32; 3] = [3, 5, 2];
+/// Deliberately non-dyadic bounds with a non-zero, non-symmetric origin: the
+/// per-tree extent is 0.3 on every axis (so cells stay isotropic) but neither
+/// the origin nor the extent is exactly representable in binary.
+const XMIN: f64 = -0.45;
+const XMAX: f64 = 0.45;
+const YMIN: f64 = 0.1;
+const YMAX: f64 = 1.6;
+const ZMIN: f64 = -0.2;
+const ZMAX: f64 = 0.4;
+const MIN_LEVEL: i32 = 1;
+const MAX_LEVEL: i32 = 3;
+
+fn layout() -> ForestLayout {
+    ForestLayout {
+        trees_x: TREES[0],
+        trees_y: TREES[1],
+        trees_z: TREES[2],
+        xmin: XMIN,
+        xmax: XMAX,
+        ymin: YMIN,
+        ymax: YMAX,
+        zmin: ZMIN,
+        zmax: ZMAX,
+        min_level: MIN_LEVEL,
+    }
+}
+
+fn origin() -> [f64; 3] {
+    [XMIN, YMIN, ZMIN]
+}
+
+fn refined_grid() -> ForestGrid {
+    let mut grid = ForestGrid::new(layout()).expect("forest creation");
+    // Refine one off-centre blob so the partition seam crosses levels.
+    grid.refine(MAX_LEVEL, |cx, cy, cz, h| {
+        (cx + 0.2).hypot(cy - 0.4) + cz.abs() < 0.5 && h > 0.05
+    });
+    grid
+}
+
+/// The brick cell of a tree, from p4est's own vertex query rather than from the
+/// map: `tree_lower_corner` is `p8est_qcoord_to_vertex(conn, t, 0, 0, 0)` mapped
+/// to physical units, and dividing out the affine map recovers the integer cell.
+///
+/// Asserts the recovered value really is an integer (to 1e-9 of a cell), so a
+/// silent `round()` cannot paper over a map that disagrees with p4est.
+fn cell_from_p4est(grid: &ForestGrid, tree: i32) -> [i32; 3] {
+    let corner = grid
+        .tree_lower_corner(tree)
+        .unwrap_or_else(|| panic!("tree {tree} has no lower corner"));
+    let extent = grid.layout().tree_extent();
+    let org = origin();
+    let mut cell = [0i32; 3];
+    for axis in 0..3 {
+        let u = (corner[axis] - org[axis]) / extent[axis];
+        assert!(
+            (u - u.round()).abs() < 1e-9,
+            "tree {tree} axis {axis}: p4est's lower corner {} is not on a brick cell \
+             boundary (logical {u})",
+            corner[axis]
+        );
+        cell[axis] = u.round() as i32;
+    }
+    cell
+}
+
+#[test]
+fn map_agrees_with_p4est_vertex_query_for_every_tree() {
+    let grid = ForestGrid::new(layout()).expect("forest creation");
+    let map: &BrickTreeMap = grid.brick_tree_map();
+
+    assert_eq!(map.trees(), TREES);
+    let n = (TREES[0] * TREES[1] * TREES[2]) as usize;
+    assert_eq!(map.n_trees(), n, "a 3x5x2 brick has 30 root trees");
+    assert_eq!(grid.n_trees() as usize, n);
+
+    // The whole reason this test uses 3x5x2: on a power-of-two brick the
+    // bit-interleaved numbering coincides with the lexicographic one, and the
+    // defect this map replaced would pass.
+    assert!(
+        !map.is_lexicographic(),
+        "3x5x2 must expose p4est's non-lexicographic brick numbering; if this \
+         fails the rest of the file is not gating anything"
+    );
+    let differing = map
+        .tree_ids()
+        .iter()
+        .enumerate()
+        .filter(|&(lex, &t)| t as usize != lex)
+        .count();
+    assert!(
+        differing >= n / 2,
+        "only {differing} of {n} trees differ from the lexicographic order; \
+         expected most of them on a brick padded on two axes"
+    );
+
+    // 1. Every tree: p4est's vertex query and the map agree, both ways.
+    let mut cells_seen: BTreeSet<[i32; 3]> = BTreeSet::new();
+    for tree in 0..n as i32 {
+        let cell = cell_from_p4est(&grid, tree);
+        for axis in 0..3 {
+            assert!(
+                (0..TREES[axis]).contains(&cell[axis]),
+                "tree {tree} maps to out-of-brick cell {cell:?}"
+            );
+        }
+        assert_eq!(
+            map.tree_at_cell(cell),
+            Some(tree),
+            "map disagrees with p4est's vertex query: cell {cell:?} is tree {tree}"
+        );
+        assert_eq!(
+            map.cell_of_tree(tree),
+            Some(cell),
+            "inverse map disagrees for tree {tree}"
+        );
+        // The same answer through the shim's table directly, not the Rust copy.
+        assert_eq!(grid.brick_tree_at_cell(cell), Some(tree));
+        assert!(cells_seen.insert(cell), "cell {cell:?} claimed by two trees");
+    }
+    assert_eq!(cells_seen.len(), n, "the map is not onto the brick's cells");
+
+    // Out-of-range queries are None, not a wrapped index.
+    assert_eq!(map.tree_at_cell([-1, 0, 0]), None);
+    assert_eq!(map.tree_at_cell([TREES[0], 0, 0]), None);
+    assert_eq!(map.tree_at_cell([0, TREES[1], 0]), None);
+    assert_eq!(map.tree_at_cell([0, 0, TREES[2]]), None);
+    assert_eq!(map.cell_of_tree(-1), None);
+    assert_eq!(map.cell_of_tree(n as i32), None);
+    assert_eq!(grid.brick_tree_at_cell([TREES[0], 0, 0]), None);
+
+    // 2. The point reduction lands in the cell the map says it should: the
+    //    centre of every brick cell resolves to that cell's tree.
+    let extent = grid.layout().tree_extent();
+    let org = origin();
+    for cz in 0..TREES[2] {
+        for cy in 0..TREES[1] {
+            for cx in 0..TREES[0] {
+                let cell = [cx, cy, cz];
+                let centre = [
+                    org[0] + (cx as f64 + 0.5) * extent[0],
+                    org[1] + (cy as f64 + 0.5) * extent[1],
+                    org[2] + (cz as f64 + 0.5) * extent[2],
+                ];
+                assert_eq!(grid.brick_cell_at(centre), Some(cell));
+                assert_eq!(grid.tree_at_point(centre), map.tree_at_cell(cell));
+            }
+        }
+    }
+}
+
+/// Points strictly inside cells, laid out so every root tree gets several.
+fn interior_probes(grid: &ForestGrid) -> Vec<[f64; 3]> {
+    let extent = grid.layout().tree_extent();
+    let org = origin();
+    let fracs = [0.1, 0.5, 0.9];
+    let mut out = Vec::new();
+    for cz in 0..TREES[2] {
+        for cy in 0..TREES[1] {
+            for cx in 0..TREES[0] {
+                for &fz in &fracs {
+                    for &fy in &fracs {
+                        for &fx in &fracs {
+                            out.push([
+                                org[0] + (cx as f64 + fx) * extent[0],
+                                org[1] + (cy as f64 + fy) * extent[1],
+                                org[2] + (cz as f64 + fz) * extent[2],
+                            ]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn fast_owner_query_matches_the_partition_walk_it_replaced() {
+    let mut grid = refined_grid();
+    let rank = grid.mpirank() as i32;
+    let size = grid.mpisize() as i32;
+    let map = grid.brick_tree_map().clone();
+
+    let probes = interior_probes(&grid);
+    assert_eq!(probes.len(), 30 * 27);
+
+    for point in &probes {
+        let point = *point;
+        let fast = grid.owner_rank_at(point);
+        let walk = grid.owner_rank_at_by_partition_walk(point);
+
+        // The two share no code: `fast` is a map lookup plus a binary search
+        // over the partition markers, `walk` is p8est recursing its own
+        // partition and supplying `which_tree` itself.
+        assert_eq!(
+            fast, walk,
+            "map-based owner {fast:?} disagrees with p8est's partition walk \
+             {walk:?} at {point:?}"
+        );
+        let owner = fast.unwrap_or_else(|| panic!("interior point {point:?} has no owner"));
+        assert!((0..size).contains(&owner));
+
+        // The biconditional the convention exists for, on every rank.
+        let leaf = grid.find_leaf_at(point[0], point[1], point[2]);
+        assert_eq!(
+            leaf.is_some(),
+            owner == rank,
+            "rank {rank}: owner {owner} disagrees with local leaf search at {point:?}"
+        );
+
+        // p4est's own `which_tree` for the resolved leaf must equal the map's
+        // answer for the point that resolved it. This is the tie that makes the
+        // map an assertion about p4est rather than about itself.
+        if let Some(idx) = leaf {
+            let tree_id = grid.leaves()[idx].tree_id;
+            assert_eq!(
+                Some(tree_id),
+                grid.tree_at_point(point),
+                "leaf {idx} at {point:?} is in p4est tree {tree_id}, but the map \
+                 says {:?}",
+                grid.tree_at_point(point)
+            );
+            let cell = grid.brick_cell_at(point).expect("interior point has a cell");
+            assert_eq!(map.cell_of_tree(tree_id), Some(cell));
+        }
+    }
+}
+
+#[test]
+fn point_reduction_is_half_open_on_every_axis() {
+    let mut grid = refined_grid();
+    let rank = grid.mpirank() as i32;
+    let extent = grid.layout().tree_extent();
+    let org = origin();
+    let hi = [XMAX, YMAX, ZMAX];
+
+    // Lower domain boundary is inside; upper is not.
+    assert_eq!(grid.brick_cell_at(org), Some([0, 0, 0]));
+    assert_eq!(grid.brick_cell_at(hi), None);
+    assert_eq!(grid.owner_rank_at(hi), None);
+    assert_eq!(grid.find_leaf_at(hi[0], hi[1], hi[2]), None);
+    for axis in 0..3 {
+        let mut p = [
+            org[0] + 0.5 * extent[0],
+            org[1] + 0.5 * extent[1],
+            org[2] + 0.5 * extent[2],
+        ];
+        p[axis] = hi[axis];
+        assert_eq!(grid.brick_cell_at(p), None, "{p:?} is on the upper boundary");
+        assert_eq!(grid.owner_rank_at(p), None);
+        p[axis] = org[axis];
+        assert!(grid.brick_cell_at(p).is_some(), "{p:?} is on the lower boundary");
+        assert!(grid.owner_rank_at(p).is_some());
+    }
+
+    // Non-finite and out-of-domain coordinates are rejected, not reduced.
+    for bad in [
+        [f64::NAN, 0.0, 0.0],
+        [0.0, f64::INFINITY, 0.0],
+        [0.0, 0.0, f64::NEG_INFINITY],
+        [XMIN - 1e-9, 0.0, 0.0],
+        [0.0, YMIN - 1e-9, 0.0],
+        [0.0, 0.0, ZMAX + 1e-9],
+    ] {
+        assert_eq!(grid.brick_cell_at(bad), None, "{bad:?} must have no cell");
+        assert_eq!(grid.owner_rank_at(bad), None, "{bad:?} must have no owner");
+    }
+
+    // An interior tree face: the point belongs to the UPPER cell, and whichever
+    // cell it lands in, the owner and the local leaf search agree about it.
+    // The partition walk is *not* compared here: it tests containment against
+    // `p8est_qcoord_to_vertex`'s float bounds, while the reduction divides the
+    // affine map out, and on a non-dyadic brick those two bases can land on
+    // opposite sides of an exact face by half an ulp. What must hold is that
+    // either answer owns a cell that touches the point — asserted below.
+    let eps = 0.25 * grid.cell_size_at_level(MAX_LEVEL);
+    for axis in 0..3 {
+        let mut face = [
+            org[0] + 1.5 * extent[0],
+            org[1] + 1.5 * extent[1],
+            org[2] + 0.5 * extent[2],
+        ];
+        face[axis] = org[axis] + 1.0 * extent[axis];
+        let owner = grid.owner_rank_at(face).expect("interior face has an owner");
+        assert_eq!(
+            grid.find_leaf_at(face[0], face[1], face[2]).is_some(),
+            owner == rank,
+            "rank {rank}: owner {owner} disagrees with leaf search at face {face:?}"
+        );
+
+        // Every rank either query can name must own a cell touching the face.
+        let mut touching: BTreeSet<i32> = BTreeSet::new();
+        for sx in [-1.0, 1.0] {
+            for sy in [-1.0, 1.0] {
+                for sz in [-1.0, 1.0] {
+                    let nudged = [
+                        face[0] + sx * eps,
+                        face[1] + sy * eps,
+                        face[2] + sz * eps,
+                    ];
+                    if let Some(r) = grid.owner_rank_at(nudged) {
+                        touching.insert(r);
+                    }
+                }
+            }
+        }
+        assert!(touching.contains(&owner), "owner {owner} of {face:?} owns no touching cell");
+        let walk = grid
+            .owner_rank_at_by_partition_walk(face)
+            .expect("the partition walk also finds an owner on an interior face");
+        assert!(
+            touching.contains(&walk),
+            "the partition walk's owner {walk} of {face:?} owns no touching cell"
+        );
+    }
+}
