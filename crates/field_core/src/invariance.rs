@@ -47,6 +47,17 @@
 //! per-cell arithmetic in a fixed order (a fixed neighbour-offset table, not an
 //! iteration over a rank-local neighbour list) and the digest is exactly
 //! reproducible; see `examples/bench_halo_partition`'s `BOX27`.
+//!
+//! **A face loop is the one case the substrate now settles for you.** A
+//! finite-volume update does not choose its own summation order: the order a
+//! cell's six contributions arrive in is whatever order the mesh emitted its
+//! faces in. [`UniformMesh`](crate::UniformMesh) therefore *declares* that order
+//! and keeps it identical serial and partitioned (`x-lo, x-hi, y-lo, y-hi,
+//! z-lo, z-hi` for every cell, on every decomposition), so
+//! `acc[owner] += F; acc[other] -= F;` over
+//! [`FvMesh::for_each_face`](crate::FvMesh::for_each_face) is bitwise
+//! rank-invariant with no care required from the caller. The forest meshes do
+//! not declare one yet. See `crates/field_core/tests/face_accumulation_order.rs`.
 
 use crate::mesh::StructuredMesh;
 use grass_mpi::CommBackend;

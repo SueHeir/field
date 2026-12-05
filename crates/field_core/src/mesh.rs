@@ -149,6 +149,30 @@ pub trait FvMesh: Send + Sync + 'static {
     ///
     /// Implementors may *compute* faces on the fly (structured grids) or iterate
     /// a stored face list (unstructured); callers cannot tell the difference.
+    ///
+    /// # Emission order, and the property a bitwise MPI gate needs
+    ///
+    /// This trait fixes the face *set*, not the order. An FV accumulation
+    /// (`acc[owner] += F; acc[other] -= F;`) nevertheless reads the order,
+    /// because floating-point addition is not associative: the order in which a
+    /// cell's faces are emitted *is* the order its contributions are summed in.
+    /// A mesh whose emission order depends on where the partition falls
+    /// therefore gives the identical physics a different last bit per rank
+    /// count, and every bitwise rank-invariance gate on top of it
+    /// ([`crate::invariance::partition_digest`]) passes only by luck.
+    ///
+    /// The property that removes the luck is a **declared per-cell face order
+    /// that is identical serial and partitioned**: for each cell, its faces are
+    /// emitted in a fixed `(axis, sign)` sequence regardless of which side of
+    /// each face owns it. It is stated per implementation rather than required
+    /// here, because the cost of providing it differs by mesh:
+    ///
+    /// - [`crate::UniformMesh`] **guarantees** it — `x-lo, x-hi, y-lo, y-hi,
+    ///   z-lo, z-hi` on every decomposition. See its "Declared face order"
+    ///   section.
+    /// - The p4est forest path (`field_p4est`, `field_amr`) does **not** declare
+    ///   one yet; a multi-level emission order is being worked separately. Do
+    ///   not read a bitwise rank-invariance claim onto a forest mesh.
     fn for_each_face(&self, f: &mut dyn FnMut(&Face));
 
     /// The halo exchange plan for this rank's subdomain. Empty (no links) for a

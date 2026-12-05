@@ -347,6 +347,64 @@ impl UniformMeshConfig {
 }
 
 /// Structured Cartesian grid resource.
+///
+/// # Declared face order
+///
+/// [`FvMesh::for_each_face`] on this mesh emits faces **axis-major and
+/// plane-ascending**: every x face (planes `0 ..= ni` in order), then every y
+/// face, then every z face. No two faces in one plane touch the same cell, so
+/// the consequence is a *declared per-cell accumulation order*: whatever the
+/// decomposition, every cell receives its six face contributions as
+///
+/// ```text
+///   x-lo, x-hi, y-lo, y-hi, z-lo, z-hi
+/// ```
+///
+/// and a cell's low face is always emitted before its high face on the same
+/// axis, **whether that face is owned by this cell or by its neighbour**. That
+/// last clause is the whole point. The previous cell-major loop emitted, per
+/// interior cell, its three positive faces plus its low faces only at `i == 0`
+/// / `j == 0` / `k == 0`, so a cell one in from a *subdomain* edge got
+/// `(x-lo, y-lo, z-lo, x-hi, y-hi, z-hi)` — its low contributions arriving
+/// early, from the neighbour cell's loop iteration — while the same cell sitting
+/// *on* a subdomain edge got `(y-lo, z-lo, x-hi, x-lo, y-hi, z-hi)`, because
+/// there the low face was emitted by the cell itself, after its own high face.
+/// Floating-point addition is not associative, so the identical physics summed
+/// those six numbers into a different last bit depending on where the partition
+/// happened to fall.
+///
+/// # Why this is substrate machinery
+///
+/// Three mesh tiers already gate on the property this gives them:
+///
+/// - **`dev_field_mr`**'s explicit path records bitwise rank-invariance in its
+///   `VERIFICATION.md` as *fortunate* rather than guaranteed — it is this
+///   ordering, and before this it held only because its residual happened not to
+///   expose the subdomain-edge permutation.
+/// - **`dev_field_efvm`**'s MPI rank-count-invariance and conserved-totals gates
+///   need it for every flux accumulation.
+/// - **`dev_field_lbm`**'s refined-channel streaming accumulates the same way.
+///
+/// It is also what makes [`crate::invariance::partition_digest`] a usable gate
+/// for an FV solver at all: a digest can only be partition-invariant if the
+/// update is, and the face loop is where an FV update's order comes from.
+///
+/// # Face geometry is partition-independent, too
+///
+/// An order is not enough on its own: a face whose *centroid* depends on which
+/// rank emitted it defeats any accumulation of a position-dependent flux (an
+/// MMS forcing term, an analytic boundary state, a body force). So the face
+/// centroid is read off the **low-side** cell wherever that cell has an owner
+/// somewhere in the global domain. A cross-rank face then carries bitwise the
+/// centroid the serial run's `+axis` face of the same cell carries, because a
+/// ghost's [`FvMesh::cell_centroid`] is already bitwise its owner's (see this
+/// module's header). The exception is a face on the *global* low end of an axis
+/// — a physical-boundary face, or the periodic wrap face — which exactly one
+/// rank can ever see, whose low side is the extrapolated or wrapped band rather
+/// than a cell with an owner, and which therefore keeps the historical
+/// owner-relative arithmetic so that no recorded serial number moves.
+///
+/// Gated by `crates/field_core/tests/face_accumulation_order.rs`.
 pub struct UniformMesh {
     /// Interior cell counts (local to this rank).
     ni: usize,
@@ -1051,123 +1109,173 @@ impl FvMesh for UniformMesh {
         [self.x_arr[ir], self.y_arr[jr], self.z_arr[kr]]
     }
 
+    /// Visit every face of this rank's subdomain exactly once, in the
+    /// **declared per-cell accumulation order** described in the type-level
+    /// documentation: axis-major (all x faces, then all y, then all z), and
+    /// within an axis plane-ascending. Therefore every cell — interior, on a
+    /// subdomain edge, or on a physical boundary — receives its six
+    /// contributions in the order
+    ///
+    /// ```text
+    ///   x-lo, x-hi, y-lo, y-hi, z-lo, z-hi
+    /// ```
+    ///
+    /// on **every** decomposition, so an FV accumulation `acc[owner] += F;
+    /// acc[other] -= F;` is bitwise rank-invariant rather than accidentally so.
+    /// See [`UniformMesh`]'s "Declared face order" section for why that is a
+    /// substrate property and not a nicety, and
+    /// `crates/field_core/tests/face_accumulation_order.rs` for the gate.
+    ///
+    /// Face geometry is partition-independent too: the face centroid is taken
+    /// from the **low-side** cell wherever that cell has an owner somewhere in
+    /// the global domain, which is exactly the rule that makes a cross-rank
+    /// face's centroid bitwise the serial run's. The one exception is the face
+    /// on the *global* low end of an axis (a physical-boundary face, or the
+    /// periodic wrap face): no other rank can ever see it, its low side is the
+    /// extrapolated or wrapped band rather than a cell with an owner, and it
+    /// keeps the historical owner-relative arithmetic so no recorded serial
+    /// number moves.
     fn for_each_face(&self, f: &mut dyn FnMut(&Face)) {
         let ng = self.ng;
-        // Emit, for each interior cell, its three positive-axis faces, plus the
-        // low-side faces of the cells sitting on the low boundary. A positive face
-        // at the high boundary, and a low face at the low boundary, are physical
-        // boundary faces only when there is no MPI neighbor on that side.
-        for i in 0..self.ni {
+
+        // ── x faces: planes p = 0 ..= ni, ascending ────────────────────────
+        //
+        // Plane `p` separates interior cells `p-1` (low side) and `p` (high
+        // side); raw index of interior cell `i` is `i + ng`. For `p >= 1` the
+        // low side is a local interior cell, so it is the `owner` and the
+        // normal points `+x` — including at `p == ni`, where the high side is
+        // the ghost layer (an MPI halo cell, or the BC ghost of an `XHi`
+        // physical-boundary face). At `p == 0` the low side is the ghost band,
+        // which cannot own a face, so the high-side cell owns it and the normal
+        // points `-x`.
+        //
+        // This is the same face *set*, one emission each, that the old
+        // cell-major loop produced; only the order and the `p == 0` centroid
+        // changed. `(ni + 1) * nj * nk` x faces, as before.
+        for p in 0..=self.ni {
+            let hi_face = p > 0;
+            let (owner_r, other_r) = if hi_face { (p + ng - 1, p + ng) } else { (ng, ng - 1) };
+            // Signed normal component and the plane's x coordinate. For a high
+            // face both come from the owner, which is the low-side cell — the
+            // historical arithmetic, bit for bit. For `p == 0` the plane is read
+            // off the low-side ghost *when that ghost has an owner* (this rank
+            // is not on the global low end), which is what makes a cross-rank
+            // face bitwise the serial `+x` face of the same cell.
+            let sign = if hi_face { 1.0 } else { -1.0 };
+            let xf = if hi_face {
+                self.x_arr[owner_r] + 0.5 * self.dx_arr[owner_r]
+            } else if self.offset[0] > 0 {
+                self.x_arr[ng - 1] + 0.5 * self.dx_arr[ng - 1]
+            } else {
+                self.x_arr[ng] - 0.5 * self.dx_arr[ng]
+            };
+            let patch = if hi_face {
+                if p == self.ni && self.neighbor[0][1] < 0 {
+                    Some(BoundarySide::XHi as u32)
+                } else {
+                    None
+                }
+            } else if self.neighbor[0][0] < 0 {
+                Some(BoundarySide::XLo as u32)
+            } else {
+                None
+            };
             for j in 0..self.nj {
+                let dy = self.dy_arr[j + ng];
+                let yc = self.y_arr[j + ng];
                 for k in 0..self.nk {
-                    let owner = self.raw_idx(i + ng, j + ng, k + ng);
-                    let dx = self.dx_arr[i + ng];
-                    let dy = self.dy_arr[j + ng];
-                    let dz = self.dz_arr[k + ng];
-                    let cc = self.cell_centroid(owner);
+                    let area = dy * self.dz_arr[k + ng];
+                    let owner = self.raw_idx(owner_r, j + ng, k + ng);
+                    let other = self.raw_idx(other_r, j + ng, k + ng);
+                    f(&Face {
+                        owner,
+                        other,
+                        area_normal: [sign * area, 0.0, 0.0],
+                        centroid: [xf, yc, self.z_arr[k + ng]],
+                        patch,
+                    });
+                }
+            }
+        }
 
-                    // +x
-                    {
-                        let other = self.raw_idx(i + ng + 1, j + ng, k + ng);
-                        let area = dy * dz;
-                        let patch = if i + 1 == self.ni && self.neighbor[0][1] < 0 {
-                            Some(BoundarySide::XHi as u32)
-                        } else {
-                            None
-                        };
-                        f(&Face {
-                            owner,
-                            other,
-                            area_normal: [area, 0.0, 0.0],
-                            centroid: [cc[0] + 0.5 * dx, cc[1], cc[2]],
-                            patch,
-                        });
-                    }
-                    // -x boundary face only at the low edge
-                    if i == 0 {
-                        let other = self.raw_idx(i + ng - 1, j + ng, k + ng);
-                        let area = dy * dz;
-                        let patch = if self.neighbor[0][0] < 0 {
-                            Some(BoundarySide::XLo as u32)
-                        } else {
-                            None
-                        };
-                        f(&Face {
-                            owner,
-                            other,
-                            area_normal: [-area, 0.0, 0.0],
-                            centroid: [cc[0] - 0.5 * dx, cc[1], cc[2]],
-                            patch,
-                        });
-                    }
+        // ── y faces: planes p = 0 ..= nj, ascending ────────────────────────
+        for p in 0..=self.nj {
+            let hi_face = p > 0;
+            let (owner_r, other_r) = if hi_face { (p + ng - 1, p + ng) } else { (ng, ng - 1) };
+            let sign = if hi_face { 1.0 } else { -1.0 };
+            let yf = if hi_face {
+                self.y_arr[owner_r] + 0.5 * self.dy_arr[owner_r]
+            } else if self.offset[1] > 0 {
+                self.y_arr[ng - 1] + 0.5 * self.dy_arr[ng - 1]
+            } else {
+                self.y_arr[ng] - 0.5 * self.dy_arr[ng]
+            };
+            let patch = if hi_face {
+                if p == self.nj && self.neighbor[1][1] < 0 {
+                    Some(BoundarySide::YHi as u32)
+                } else {
+                    None
+                }
+            } else if self.neighbor[1][0] < 0 {
+                Some(BoundarySide::YLo as u32)
+            } else {
+                None
+            };
+            for k in 0..self.nk {
+                let dz = self.dz_arr[k + ng];
+                let zc = self.z_arr[k + ng];
+                for i in 0..self.ni {
+                    let area = self.dx_arr[i + ng] * dz;
+                    let owner = self.raw_idx(i + ng, owner_r, k + ng);
+                    let other = self.raw_idx(i + ng, other_r, k + ng);
+                    f(&Face {
+                        owner,
+                        other,
+                        area_normal: [0.0, sign * area, 0.0],
+                        centroid: [self.x_arr[i + ng], yf, zc],
+                        patch,
+                    });
+                }
+            }
+        }
 
-                    // +y
-                    {
-                        let other = self.raw_idx(i + ng, j + ng + 1, k + ng);
-                        let area = dx * dz;
-                        let patch = if j + 1 == self.nj && self.neighbor[1][1] < 0 {
-                            Some(BoundarySide::YHi as u32)
-                        } else {
-                            None
-                        };
-                        f(&Face {
-                            owner,
-                            other,
-                            area_normal: [0.0, area, 0.0],
-                            centroid: [cc[0], cc[1] + 0.5 * dy, cc[2]],
-                            patch,
-                        });
-                    }
-                    if j == 0 {
-                        let other = self.raw_idx(i + ng, j + ng - 1, k + ng);
-                        let area = dx * dz;
-                        let patch = if self.neighbor[1][0] < 0 {
-                            Some(BoundarySide::YLo as u32)
-                        } else {
-                            None
-                        };
-                        f(&Face {
-                            owner,
-                            other,
-                            area_normal: [0.0, -area, 0.0],
-                            centroid: [cc[0], cc[1] - 0.5 * dy, cc[2]],
-                            patch,
-                        });
-                    }
-
-                    // +z
-                    {
-                        let other = self.raw_idx(i + ng, j + ng, k + ng + 1);
-                        let area = dx * dy;
-                        let patch = if k + 1 == self.nk && self.neighbor[2][1] < 0 {
-                            Some(BoundarySide::ZHi as u32)
-                        } else {
-                            None
-                        };
-                        f(&Face {
-                            owner,
-                            other,
-                            area_normal: [0.0, 0.0, area],
-                            centroid: [cc[0], cc[1], cc[2] + 0.5 * dz],
-                            patch,
-                        });
-                    }
-                    if k == 0 {
-                        let other = self.raw_idx(i + ng, j + ng, k + ng - 1);
-                        let area = dx * dy;
-                        let patch = if self.neighbor[2][0] < 0 {
-                            Some(BoundarySide::ZLo as u32)
-                        } else {
-                            None
-                        };
-                        f(&Face {
-                            owner,
-                            other,
-                            area_normal: [0.0, 0.0, -area],
-                            centroid: [cc[0], cc[1], cc[2] - 0.5 * dz],
-                            patch,
-                        });
-                    }
+        // ── z faces: planes p = 0 ..= nk, ascending ────────────────────────
+        for p in 0..=self.nk {
+            let hi_face = p > 0;
+            let (owner_r, other_r) = if hi_face { (p + ng - 1, p + ng) } else { (ng, ng - 1) };
+            let sign = if hi_face { 1.0 } else { -1.0 };
+            let zf = if hi_face {
+                self.z_arr[owner_r] + 0.5 * self.dz_arr[owner_r]
+            } else if self.offset[2] > 0 {
+                self.z_arr[ng - 1] + 0.5 * self.dz_arr[ng - 1]
+            } else {
+                self.z_arr[ng] - 0.5 * self.dz_arr[ng]
+            };
+            let patch = if hi_face {
+                if p == self.nk && self.neighbor[2][1] < 0 {
+                    Some(BoundarySide::ZHi as u32)
+                } else {
+                    None
+                }
+            } else if self.neighbor[2][0] < 0 {
+                Some(BoundarySide::ZLo as u32)
+            } else {
+                None
+            };
+            for i in 0..self.ni {
+                let dx = self.dx_arr[i + ng];
+                let xc = self.x_arr[i + ng];
+                for j in 0..self.nj {
+                    let area = dx * self.dy_arr[j + ng];
+                    let owner = self.raw_idx(i + ng, j + ng, owner_r);
+                    let other = self.raw_idx(i + ng, j + ng, other_r);
+                    f(&Face {
+                        owner,
+                        other,
+                        area_normal: [0.0, 0.0, sign * area],
+                        centroid: [xc, self.y_arr[j + ng], zf],
+                        patch,
+                    });
                 }
             }
         }
