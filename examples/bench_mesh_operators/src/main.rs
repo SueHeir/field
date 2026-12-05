@@ -116,6 +116,9 @@ struct Norms {
 }
 
 /// Norms of `num − exact` over the owned cells `keep` selects.
+// The explicit cell-index loop reads as the cell sweep it is and indexes `num`
+// alongside three mesh accessors; see the file-level note in `src/mms.rs`.
+#[allow(clippy::needless_range_loop)]
 fn norms(
     mesh: &dyn FvMesh,
     num: &[f64],
@@ -449,6 +452,9 @@ fn classify(b: &Built) -> Classes {
     c
 }
 
+/// A named cell set: the label it is reported under and the owned-cell predicate.
+type CellSet<'a> = (&'static str, Box<dyn Fn(usize) -> bool + 'a>);
+
 /// The cell sets each norm is reported over, besides `all`.
 ///
 /// `all` is the only **pre-registered** set on the structured families and
@@ -472,8 +478,8 @@ fn cell_sets<'a>(
     jump: &'a [bool],
     bdry: &'a [bool],
     levels: &'a [u8],
-) -> Vec<(&'static str, Box<dyn Fn(usize) -> bool + 'a>)> {
-    let mut v: Vec<(&'static str, Box<dyn Fn(usize) -> bool + 'a>)> = vec![
+) -> Vec<CellSet<'a>> {
+    let mut v: Vec<CellSet<'a>> = vec![
         ("bdry", Box::new(move |c: usize| bdry[c])),
         ("interior", Box::new(move |c: usize| !bdry[c])),
     ];
@@ -577,20 +583,28 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     } else {
         &[("stored", Sample::Stored)]
     };
-    let mut div_stored: Vec<f64> = Vec::new();
-    let mut div_corrected: Vec<f64> = Vec::new();
-    for (label, s) in variants {
-        let d = mms::face_divergence(mesh, &b.faces, *s, &b.boxes);
-        let all = norms(mesh, &d, &mms::div_flux, &|_| true);
-        print_op(family, n, "div", label, "all", all);
+    // On the forest both variants come out of a single face pass, which is what
+    // makes `div_flat_delta` a bit-exact zero independent of codegen; see
+    // `mms::face_divergence_pair`. The structured families have no jump face and
+    // so only one variant to compute.
+    let (div_stored, div_corrected) = if is_forest {
+        let (s, c) = mms::face_divergence_pair(mesh, &b.faces, &b.boxes, levels);
+        (s, c)
+    } else {
+        (
+            mms::face_divergence(mesh, &b.faces, Sample::Stored, &b.boxes),
+            Vec::new(),
+        )
+    };
+    for (label, d) in variants
+        .iter()
+        .map(|(l, s)| (*l, if *s == Sample::Stored { &div_stored } else { &div_corrected }))
+    {
+        print_op(family, n, "div", label, "all",
+                 norms(mesh, d, &mms::div_flux, &|_| true));
         for (set, keep) in cell_sets(is_forest, jump, bdry, levels) {
             print_op(family, n, "div", label, set,
-                     norms(mesh, &d, &mms::div_flux, keep.as_ref()));
-        }
-        if *s == Sample::Stored {
-            div_stored = d;
-        } else {
-            div_corrected = d;
+                     norms(mesh, d, &mms::div_flux, keep.as_ref()));
         }
     }
 
@@ -616,8 +630,10 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
         // how many faces it has, and the level pair of each of them. A nonzero
         // value here means a cell this bench calls "flat" is fed by a face the
         // two variants sample differently, and the only readable evidence for
-        // *why* is the face list.
-        if worst > 0.0 && std::env::var("MESHOP_DEBUG_FLAT").is_ok() {
+        // *why* is the face list. Unconditional, not behind a debug flag: this
+        // is a precondition the gate fails on, and a gate that fails without
+        // saying where is a gate someone has to re-run to use.
+        if worst > 0.0 {
             println!(
                 "DBGFLAT family={family} n={n} cell={worst_c} level={} nface={} \
                  delta={worst:.6e} vol={:.6e}",

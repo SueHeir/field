@@ -297,6 +297,153 @@ step). FIELD's `AdaptiveMesh::for_each_coarse_fine_face` exists for exactly that
 and this bench deliberately does **not** use it — the measurement here is of the
 *uncorrected* operator, which is what a solver that ignores refluxing gets.
 
+## What the three missed bands turned out to be
+
+Five of the 30 pre-registered order bands were missed, on three arms. **The
+bands are unchanged.** What follows is a *second*, post-hoc derivation of each —
+written after the run, labelled as such, and confirmed by a cell-set split that
+was also added after the run (the `interior`/`bdry` and `jumpcoarse`/`jumpfine`
+sets in `src/main.rs`, reported in their own "post-hoc diagnostics" section of
+the sweep and gated nowhere). Each missed arm is then **pinned two-sided** at
+the derived order, ±0.25, so this gate goes red if the number moves either
+way — including if it gets *fixed*, which is the signal that the pin exists to
+produce. That is the convention `bench_mesh_identities` uses for the two
+`ForestMesh` defects it found, and it carries the same caveat: a band derived
+from the data that produced it is weaker evidence than one registered in
+advance, and re-registering these five against an independent run is a
+FOLLOWUP, not a claim made here.
+
+### A. The graded Laplacian is first order in the boundary cell layer only
+
+| set | `L∞` | `L2` | `L1` |
+|---|---|---|---|
+| `interior` (post-hoc) | **+1.994** | +2.024 | +2.021 |
+| `bdry` (post-hoc) | **+1.018** | +1.071 | +1.097 |
+| `all` (pre-registered, band `[1.80, 2.20]`) | **+1.018** ✗ | +1.552 ✗ | +1.972 ✓ |
+
+`UniformMesh`'s ghost layer repeats the **outermost interior cell's width**
+outward. On a graded axis the interior widths satisfy
+`h_{j+1} − h_j = φ''Δξ² + O(Δξ³) = O(h²)`, smoothly in `ξ`; the ghost instead
+gives `h_0 − h_{−1} = 0` **exactly**. Recall the face-gradient error from the
+band derivation: `((a − b)/2) u''` with `a − b = (h_{j+1} − h_j)/2`. So
+
+- an **interior** face errs by `((h_{j+1} − h_j)/4) u'' = O(h²)`, smooth in `ξ`;
+- the **boundary** face errs by exactly `0`.
+
+The Laplacian is the difference of two neighbouring face errors over `h_c`. In
+the interior those two errors are two samples of one smooth `O(h²)` function, so
+their difference is `O(h³)` and the Laplacian error is `O(h²)` — the
+pre-registered prediction, and `interior` measures **+1.994**. In the one boundary
+cell, one of the two is anomalously `0`, nothing cancels, and the error is
+`O(h²)/h = O(h)`.
+
+The `all` numbers are then forced: a first-order error on a one-cell-deep layer
+of volume fraction `O(h)` gives `L∞ ~ h`, `L2 ~ h·√h = h^1.5`, `L1 ~ h·h = h²`.
+Measured **1.018 / 1.552 / 1.972** against derived **1 / 1.5 / 2**.
+
+Three independent confirmations that the cause is the ghost *width* and not the
+operator or the grading:
+
+- `uniform lap bdry` = **+1.987**. With `q = 1` the constant-width ghost *is* the
+  map's continuation, and the boundary layer is second order.
+- `graded div bdry` = **+1.981**. The face divergence evaluates `F` at face
+  centroids and never reads a cell-to-cell distance, so it does not see the
+  ghost width at all.
+- `grade_dq slope` = **+1.043**, inside its own precondition band, so the graded
+  ladder really is one smooth map refined and the `O(h²)` interior argument
+  applies.
+
+**This is a FIELD finding, not a bench artefact.** On a graded `UniformMesh` the
+two-point Laplacian is second order in the interior and **first order in the
+boundary cell layer**, because the ghost extrapolation does not continue the
+stretching map. Extrapolating the ghost width by the map's own ratio
+(`h_{−1} = h_0 / q`) would restore it; that is a `crates/field_core` change, out
+of scope for an examples-and-docs benchmark, and is carried as a FOLLOWUP with
+this bench as the reproducer. `bench_mesh_identities` already flags the
+constant-width extrapolation as the soft spot in its own ghost geometry ("the
+only possible definition of the truth outside the domain"); this quantifies what
+it costs.
+
+### B. Correcting the coarse/fine centroid buys consistency, not second order
+
+| set | `L∞` | `L2` | `L1` |
+|---|---|---|---|
+| `jumpfine` (post-hoc) | **+2.024** | +1.978 | +1.977 |
+| `jumpcoarse` (post-hoc) | **+0.884** | +0.972 | +0.977 |
+| `jump` (pre-registered, band `[1.70, 2.30]`) | **+0.884** ✗ | +0.996 | +1.031 |
+| `all` (pre-registered, band `[1.70, 2.30]`) | **+0.884** ✗ | +1.589 ✗ | +1.997 ✓ |
+
+The band derivation above said "the midpoint rule errs by `(A/24)(h₁²∂₁² +
+h₂²∂₂²)(F·n)`, so the operator is `O(h²)`". That step skipped a cancellation it
+was silently relying on. Divided by `V`, a *single* face's midpoint error is
+`A h² / V = O(h)`, not `O(h²)`. Second order on a box mesh comes from the two
+**opposite** faces of each axis: their errors enter `Σ_f s_f ∫F·n` with opposite
+signs and differ only by the `O(h)` variation of `(∂₁² + ∂₂²)(F·n)` across the
+cell, so
+
+```text
+(A h²/24)[ g(x + h/2) − g(x − h/2) ] / V  =  (h⁴/24)(h ∂_x g)/h³  =  O(h²),
+                                              g = (∂_y² + ∂_z²) F_x
+```
+
+That cancellation is **unconditional only while every side of the cell is
+integrated by the same rule.** At a 2:1 interface with the corrected sampling
+point it is not. The coarse cell's jump side is integrated by a **2×2 composite**
+midpoint rule — four quarter-faces of extent `h/2` each — whose error is a
+*quarter* of the single-face rule's:
+
+```text
+single    : (A/24)( h²∂₁² + h²∂₂² ) g
+composite : 4 · (A/4)/24 · ( (h/2)²∂₁² + (h/2)²∂₂² ) g  =  (A/24)(h²/4)(∂₁² + ∂₂²) g
+```
+
+The opposite side still uses the single rule, so the residual is `3/4` of one
+side's error instead of `O(h)` of it:
+
+```text
+Σ_f s_f (error)  ≈  (A h²/24)[ g/4 − g ]  =  −(3/4)(A h²/24) g
+   divided by V  =  −(h/32)(∂_y² + ∂_z²) F_x        →   order 1
+```
+
+The **fine** side of the same interface keeps the single-face rule on all six of
+its own faces, keeps the cancellation, and keeps order 2 — which is exactly the
+`jumpfine` = **+2.024** / `jumpcoarse` = **+0.884** split measured, and it is why
+the pre-registered `jump` band failed while the pre-registered `flat` band passed
+at **+1.974**.
+
+So, as a result about FIELD:
+
+> **Correcting the stored coarse/fine face centroid raises the AMR face
+> divergence from *inconsistent* (order 0, an `O(1)` refinement-proof error) to
+> *consistent* (order 1). It does not restore second order.** Second order at a
+> 2:1 interface additionally needs the two sides of the coarse cell integrated at
+> matching order — a genuine flux correction (`AdaptiveMesh::for_each_coarse_fine_face`
+> exists for this) or a higher-order quadrature on the non-jump sides. A better
+> sampling point is necessary and not sufficient.
+
+That is a sharper statement than the pre-registered band would have produced if
+it had passed, and it is the kind of thing an MMS rung is for. It also means
+`bench_mesh_identities`' defect 1 is a real `O(1)` bug *and* fixing it alone will
+not give `dev_field_efvm` a second-order AMR flux divergence.
+
+### C. What the pre-registration got right about the AMR Laplacian
+
+Not a miss, recorded because the post-hoc split confirms a *mechanism* the band
+table asserted in advance. The band derivation claimed the `O(1)` transverse
+gradient error cancels over the coarse cell's four sub-faces and does not cancel
+on the fine side. Measured:
+
+| set | `L∞` | reading |
+|---|---|---|
+| `jumpfine` | **−0.940** | order −1: the error **grows** under refinement, as derived |
+| `jumpcoarse` | **+0.011** | order 0: the `O(1)` term cancelled, leaving `O(1)`, as derived |
+| `flat` | **+1.982** | order 2 |
+
+So the two sides of the interface behave differently in exactly the way the
+pre-registered derivation said, and the `all`-set orders (`−0.940`, `−0.420`,
+`+0.073` against derived `−1`, `−1/2`, `0`) follow from the `O(h)` volume
+fraction of the interface layer.
+
 ## Running it
 
 ```sh
@@ -321,8 +468,18 @@ cargo run --release -p bench_mesh_operators -- forest 16
 
 ## Results
 
-See [`RESULTS.md`](RESULTS.md) for the measured table, the host, and the
-commit the bands were pre-registered at.
+**25 of 30 pre-registered order bands met; three arms missed and explained after
+the fact; nothing withheld.** Three headline numbers, all on
+`field_amr::ForestMesh` or a graded `UniformMesh`:
+
+| | measured |
+|---|---|
+| FIELD's face divergence at a 2:1 interface | order **−0.014** — an `O(1)` error, flat across a factor 5 in `h`. Away from the interface, **+1.974** |
+| FIELD's two-point Laplacian at a 2:1 interface | order **−0.940** — the error *grows* from 39.6 to 180.0 as `h` shrinks 5× |
+| re-sampling at the correct coarse/fine face centroid | order **−0.014 → +0.884**: inconsistent to consistent, **not** to second order |
+
+See [`RESULTS.md`](RESULTS.md) for the full table, the ladder as run, the host,
+and the commits the bands were pre-registered at.
 
 ## Where this is weak
 
@@ -369,6 +526,26 @@ commit the bands were pre-registered at.
    constant settling within six rungs. Six rungs over a factor 8 in `h` is
    enough for a clean `h²`; it is thinner evidence for the fractional orders in
    arms 6 and 13, where the volume-fraction constant settles more slowly.
+9. **Five of the 30 bands were missed, and their replacements are post-hoc.**
+   The pins in [What the three missed bands turned out to
+   be](#what-the-three-missed-bands-turned-out-to-be) are derived from a second
+   stencil expansion, but they were written *after* seeing the numbers they are
+   pinned to, and the diagnostic cell sets that confirm them were added after
+   too. That is strictly weaker evidence than the 25 bands that were registered
+   in advance and met, and it is why the derived orders are carried as a
+   FOLLOWUP to be re-registered against an independent run rather than
+   presented as a prediction this bench verified. The honest reading of this
+   directory is: **25 of 30 pre-registered bands met; three arms explained after
+   the fact.**
+10. **`forest div corrected` is not a scheme anybody runs.** It is a *diagnostic
+    counterfactual*: FIELD does not sample at the corrected point, so arm 10/11
+    measures what would happen if `ForestMesh` were fixed, not what happens
+    today. Arm 5 is the number a solver on FIELD actually gets.
+11. **The order fit is a least-squares slope, not a Richardson estimate with an
+    error bar.** Six rungs, no uncertainty quantification, and the finest-four
+    window was chosen in advance but is still a window. The successive-pair
+    orders are in `results/operators.json` for anyone who wants to see how
+    steady the convergence is rung by rung.
 
 ## Who else reads these operators
 

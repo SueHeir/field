@@ -9,6 +9,13 @@
 //! truncation error and would make the measured order a statement about two
 //! things at once.
 
+// Explicit `0..3` axis loops and `0..n_cells` index loops read as the geometry
+// they are, and several of them index two or three parallel arrays at once,
+// which `enumerate` cannot express without a zip chain that obscures the
+// arithmetic. Same justification, and same allow, as
+// `bench_mesh_identities/src/identities.rs`.
+#![allow(clippy::needless_range_loop)]
+
 use crate::identities::{dot3, norm3, sub3, CellBox, FaceRec};
 use field_core::{FvMesh, Vec3};
 
@@ -189,6 +196,55 @@ pub fn face_divergence(
         }
     }
     acc
+}
+
+/// Both divergence variants from **one** face pass, so the null test is
+/// bit-exact *by construction* rather than by luck.
+///
+/// Returns `(D_stored, D_corrected)`. On a same-level face the quadrature point
+/// is the same point, so the flux `q` is computed **once** and the identical
+/// `f64` is added to both accumulators; only a jump face evaluates `F` twice.
+/// Every cell with no jump face therefore has two entries built from bit-identical
+/// terms added in bit-identical order, and `PRE … div_flat_delta` is exactly `0`
+/// whatever the compiler does.
+///
+/// That last clause is the reason this function exists at all. Calling
+/// [`face_divergence`] twice is mathematically the same thing, and the first
+/// production run of this bench did exactly that — and measured
+/// `div_flat_delta ≈ 1e-14` on the rungs where `1/nc` is *not* a power of two,
+/// zero on the rungs where it is. Two calls of one generic function are two
+/// specialisations the compiler may schedule differently (FMA contraction inside
+/// the dot product is enough), so "the two variants agree away from a jump" was a
+/// claim about codegen. Now it is a claim about the arithmetic.
+pub fn face_divergence_pair(
+    mesh: &dyn FvMesh,
+    faces: &[FaceRec],
+    boxes: &[Option<CellBox>],
+    levels: &[u8],
+) -> (Vec<f64>, Vec<f64>) {
+    let n = mesh.n_cells_total();
+    let mut s = vec![0.0f64; n];
+    let mut c = vec![0.0f64; n];
+    for f in faces {
+        let qs = dot3(flux(f.centroid), f.area_normal);
+        let qc = if levels[f.owner] == levels[f.other] {
+            qs
+        } else {
+            dot3(flux(face_point(f, Sample::Corrected, boxes)), f.area_normal)
+        };
+        s[f.owner] += qs;
+        s[f.other] -= qs;
+        c[f.owner] += qc;
+        c[f.other] -= qc;
+    }
+    for i in 0..n {
+        let v = mesh.cell_volume(i);
+        if v > 0.0 {
+            s[i] /= v;
+            c[i] /= v;
+        }
+    }
+    (s, c)
 }
 
 /// **The two-point-flux Laplacian.**
