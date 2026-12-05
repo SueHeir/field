@@ -466,9 +466,9 @@ fn ladder(h: &MeshHierarchy, level: usize) -> LadderResult {
 
     // Deterministic, non-symmetric fine data from the production geometry.
     let mut uf = vec![0.0f64; nf];
-    for c in 0..nf {
+    for (c, slot) in uf.iter_mut().enumerate() {
         if fine.is_local_cell(c) {
-            uf[c] = analytic_scalar(fine.cell_centroid(c));
+            *slot = analytic_scalar(fine.cell_centroid(c));
         }
     }
     let mut uc = vec![0.0f64; nc];
@@ -480,9 +480,9 @@ fn ladder(h: &MeshHierarchy, level: usize) -> LadderResult {
 
     // 2. Prolongation conserves it too, and R(P(x)) = x exactly.
     let mut vc = vec![0.0f64; nc];
-    for c in 0..nc {
+    for (c, slot) in vc.iter_mut().enumerate() {
         if coarse.is_local_cell(c) {
-            vc[c] = analytic_scalar(coarse.cell_centroid(c));
+            *slot = analytic_scalar(coarse.cell_centroid(c));
         }
     }
     let mut vf = vec![0.0f64; nf];

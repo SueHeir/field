@@ -1,7 +1,17 @@
 # bench_graded_x_axis — FIELD's x-axis mesh grading, gated
 
-`UniformMeshConfig` had `y_edges` and `z_edges`. It had no `x_edges`, and
-`UniformMesh` carried a scalar `dx`
+**What this directory is, and is not.** The substrate feature it gates —
+`UniformMeshConfig::x_edges` and `UniformMesh`'s per-raw-index `dx_arr` — is
+*already on `main`*, landed by `80dbaaf` together with its in-crate tests
+(including `hierarchy::tests::the_transfer_pair_is_conservative_and_adjoint_on_an_x_graded_ladder`)
+and `crates/field_core/MIGRATING-x_edges.md`. This directory adds no
+`field_core` code and changes none: it is the **examples-side gate** that
+substrate change left to be built — the four cases, the 4-rank MPI ladder, the
+bench-level restrict/prolong conservation pair, `sweep.py`, the committed plot
+and the `VERIFICATION.md` entry.
+
+Until `80dbaaf`, `UniformMeshConfig` had `y_edges` and `z_edges` and no
+`x_edges`, and `UniformMesh` carried a scalar `dx`
 (`crates/field_core/src/uniform.rs`, pre-change lines 40–42 and 143–144, where
 `build_global_edges` was called for y and z only). Three measured consequences:
 
@@ -17,7 +27,13 @@
    `cell_volume`, `cell_centroid`, `for_each_face`, the ghost band and
    `MeshHierarchy::restrict`/`prolong` were gated; the x halves were not.
    `field_core::verify::interior_spacing_deviation` literally looped
-   `for axis in 1..3`.
+   `for axis in 1..3`, and **it still does on today's `main`** — widening it to
+   `0..3` is a one-line, numerically inert change to `field_core/src/`, which
+   this examples-only goal is scoped out of. So this bench measures the x column
+   itself, in `interior_spacing_deviation_all_axes` in `src/main.rs`, against the
+   same `field_core::verify::CellOracle` the library function uses. That
+   duplication is deliberate and is listed as a weakness below; the loop bound
+   belongs in `field_core`, and is carried as a FOLLOWUP.
 
 This directory closes (3) and gates (1) and (2).
 
@@ -71,7 +87,7 @@ Bands were written down before the first run. `EXACT` means **bitwise**.
 | | `Σ_i w_i` vs `L` | `≤ 1e-13` rel | **2.22e-16** |
 | **halo** | received ghost vs the global `CellOracle` | `EXACT` | **0.0**, 7/7 rows |
 | | ghost band's own centroid vs the oracle | `EXACT` | **0.0**, 7/7 rows |
-| | interior `spacing` vs the global spacing, **all three axes** | `EXACT` | **0.0**, 7/7 rows |
+| | interior `spacing` vs the global spacing, **all three axes** (y, z via `field_core::verify::interior_spacing_deviation`; x via this bench's own `interior_spacing_deviation_all_axes`, same oracle) | `EXACT` | **0.0**, 7/7 rows |
 | | ghosts never written / writes outside the plan | `0` | **0 / 0** |
 | | `digest(u)` and `digest(V)` of the gathered interior vs 1 rank | `EXACT` | equal, 7/7 rows |
 | **ladder** | restriction / prolongation cell-integral loss | `≤ 1e-13` rel | **4.54e-16 / 9.07e-16** |
@@ -187,22 +203,40 @@ reproducibility.
    only appears at `ng = 3` or at the widest band would not be seen. Extending
    that bench's ladder to an x-graded case is a FOLLOWUP (its ladder belongs to
    a concurrent goal).
-5. **The corner-complete topology is untested on a graded x axis.** Everything
+5. **A periodic *and* graded x axis is untested.** `main` carries
+   `HaloPeriodicity`'s per-axis rank wrap, and it reaches the graded-x ghost band
+   (a wrapped x ghost is the periodic image of its owner's global edge, the same
+   rule y and z got in `bench_periodic_halo`), but every run here is
+   non-periodic in x. `field_core`'s own
+   `a_wrapped_ghost_on_a_graded_axis_is_the_image_of_its_owner_not_an_extrapolation`
+   covers the rule on y only. Gating the wrap on a graded x axis is a FOLLOWUP;
+   `bench_periodic_halo`'s ladder belongs to another bench's goal.
+6. **The corner-complete topology is untested on a graded x axis.** Everything
    here runs `HaloTopology::FaceOnly`. The diagonal links' index arithmetic is
    gated in `bench_halo_partition`, but not with x graded.
-6. **Only the cell-centred `UniformMesh` is covered.** `field_amr::ForestMesh`
+7. **Only the cell-centred `UniformMesh` is covered.** `field_amr::ForestMesh`
    and `field_p4est` are not built from a graded `UniformMeshConfig` here, so
    whether a refinement forest over a graded base is correct is unknown.
-7. **The ladder is serial.** `bench_halo_partition`'s `amrmpi` mode gates the
+8. **The ladder is serial.** `bench_halo_partition`'s `amrmpi` mode gates the
    transfer identities *all-reduced* across ranks; this bench's `ladder` mode is
    single-rank, so an x-graded transfer bug confined to a non-root subdomain
    would not be seen here.
-8. **The falsifications are reconstructions, not reverts.** `legacy_ghost_x_dev`
-   restates the old extrapolation rule in this bench's own code rather than
-   running the old substrate. It is therefore self-consistent in the same way
-   `field_core`'s `the_extrapolated_ghost_band_is_what_slicing_replaced` test
-   is: it measures what the documented old rule *would* give, not what the old
-   binary *did* give.
+9. **The x spacing column is checked by a copy of a library function.**
+   `field_core::verify::interior_spacing_deviation` still loops `for axis in
+   1..3`, so this bench carries `interior_spacing_deviation_all_axes`, a
+   nine-line `0..3` transcription of it over the same `CellOracle`. The *gate*
+   is as strong as the library one — same oracle, same comparison, bitwise — but
+   it is a second copy, so a future change to the library function's semantics
+   would not propagate here, and any other bench that grades x would have to
+   copy it again. The fix is the one-line loop bound in `field_core`; it is a
+   FOLLOWUP rather than part of this PR because this goal is examples-only.
+10. **The falsifications are reconstructions, not reverts.**
+    `legacy_ghost_x_dev` restates the old extrapolation rule in this bench's own
+    code rather than running the old substrate. It is therefore self-consistent
+    in the same way `field_core`'s
+    `the_extrapolated_ghost_band_is_what_slicing_replaced` test is: it measures
+    what the documented old rule *would* give, not what the old binary *did*
+    give.
 
 ## Linux vs macOS
 
@@ -234,16 +268,15 @@ indicted the substrate, and it agrees.
 ## A downstream consequence, stated plainly
 
 Adding a public field to `UniformMeshConfig` breaks every **exhaustive** struct
-literal of it. Inside this repo there were 19, all fixed here with a one-line
-`x_edges: None,` and a comment; none of their cases changed.
-
-Outside it there are 22, in five sibling repos: `dev_field_efvm` (14),
-`dev_couple_dem_cfd` (4), `dev_couple_sph_cfd` (2), `dev_field_fem` (1),
-`dev_couple_matrix` (1). Every one needs the same one-line addition and nothing
-else. `DOWNSTREAM-x_edges.patch` in this directory is the mechanical patch for
-`dev_field_efvm`, generated and used to prove that tier still builds; the other
-four are a `grep -n 'z_edges: ' -r <repo>` away. They are carried as FOLLOWUPs
-because they are other repositories' PRs, not this one's.
+literal of it. That is the substrate change's consequence, not this directory's,
+and it is already written up where it belongs:
+[`crates/field_core/MIGRATING-x_edges.md`](../../crates/field_core/MIGRATING-x_edges.md),
+with the mechanical `dev_field_efvm` patch next to it as
+`crates/field_core/DOWNSTREAM-x_edges.patch`. In short: 22 literals in five
+sibling repos (`dev_field_efvm` 14, `dev_couple_dem_cfd` 4,
+`dev_couple_sph_cfd` 2, `dev_field_fem` 1, `dev_couple_matrix` 1) each need the
+same one-line `x_edges: None,`. Those are other repositories' PRs; this one
+neither makes nor needs them, and no measurement here depends on them.
 
 ## What is reusable
 
