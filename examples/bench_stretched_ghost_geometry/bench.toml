@@ -1,0 +1,25 @@
+# Per-example registry fragment — see `examples/ADDING-AN-EXAMPLE.md`.
+
+[bench]
+name    = "bench_stretched_ghost_geometry"
+summary = "Exact geometric identity gate for the ghost band on a stretched mesh: every ghost centre and volume against the closed form of the continued stretching law, a per-cell face-area closure, and an in-domain ghost bitwise equal to its owner, serial and at 2 and 4 ranks."
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Stretched-mesh ghost geometry — centre, volume and face-area closure (`bench_stretched_ghost_geometry`)"
+
+[gate]
+script = "sweep.py"
+# 48 mpirun invocations plus a release build: 8 decompositions x 3 periodicity
+# cases x 2 halo topologies, each walking 3 ghost widths x 3 stretch ratios in
+# process. Every rung is a geometry construction and one halo exchange, so the
+# whole ladder is seconds of compute; the budget is the release build.
+timeout_minutes = 15
+needs_p4est = false
+
+# Same reason as the sibling halo benches: the ladder reaches 4 ranks on a CI
+# runner that may have fewer usable cores, and this makes OpenMPI sched_yield
+# instead of busy-polling while blocked. Scheduling only, never a result.
+[gate.env]
+OMPI_MCA_mpi_yield_when_idle = "1"

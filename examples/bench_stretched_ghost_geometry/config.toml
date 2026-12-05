@@ -1,0 +1,36 @@
+# bench_stretched_ghost_geometry — the stretched-mesh ghost geometry gate.
+#
+# The grid is deliberately indivisible: 23 x 17 x 11 shares no factor with 2, 3
+# or 4, so every rung of the rank ladder hands the ranks *unequal* interior
+# extents. That matters specifically for this defect: a ghost band built from a
+# rank's own end spacing is wrong by an amount that depends on where the cut
+# fell, so a grid that divided evenly would let several wrong implementations
+# agree with each other and pass.
+#
+# The bounds are not a unit cube and not symmetric between axes, so a y/z
+# transpose in the geometry cannot pass by coincidence.
+[grid]
+nx = 23
+ny = 17
+nz = 11
+ng = 2                       # overridden per rung by `geom.ng_ladder`
+bounds_lo = [0.0, 0.3, -0.4]
+bounds_hi = [1.7, 1.3, 0.35]
+
+[geom]
+# Ghost widths. The defect grows with ng (the band reaches further into a region
+# where a local and a global spacing differ more), so the ladder must not stop
+# at the 1-cell band.
+ng_ladder = [1, 2, 3]
+
+# Geometric common ratios for the y axis; z always takes the reciprocal, so y
+# clusters at its low end and z at its high end.
+#
+#   1.00  the uniform control. Must pass identically — that is what says the
+#         gate did not become a stretched-mesh-only check.
+#   1.12  the wall-normal grading `dev_field_efvm`'s Blasius plate and
+#         `bench_halo_partition`'s stretched case use. Over 17 cells the last
+#         cell is 1.12^16 = 6.1x the first.
+#   1.35  aggressive grading, the shape a conduction tier uses to resolve a
+#         thermal front at a heated surface: last/first = 1.35^16 = 1.1e2.
+stretch_ratios = [1.0, 1.12, 1.35]

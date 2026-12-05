@@ -1,0 +1,19 @@
+[package]
+name = "bench_stretched_ghost_geometry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Exact geometric identity gate for FIELD's ghost band on a stretched mesh: ghost centre, volume and face-area closure against the closed form of the continued stretching law, serial and at 2 and 4 ranks."
+publish = false
+
+[[bin]]
+name = "bench_stretched_ghost_geometry"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+grass_app.workspace = true
+grass_io.workspace = true
+grass_mpi.workspace = true
+serde.workspace = true
