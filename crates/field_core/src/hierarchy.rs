@@ -256,9 +256,13 @@ fn coarsen_config(cfg: &UniformMeshConfig) -> UniformMeshConfig {
     let decimate = |edges: &Option<Vec<f64>>, nc: usize| -> Option<Vec<f64>> {
         edges.as_ref().map(|e| (0..=nc).map(|i| e[2 * i]).collect())
     };
-    let nx = halve(cfg.nx, 'x');
+    // Order matters only for which axis an odd-extent config names in its
+    // panic: base `main` evaluated y, then z, then x (x was inline in the
+    // struct literal), and `odd_axis_is_rejected` records that message. Keeping
+    // the order makes `x_edges` a strictly additive change here.
     let ny = halve(cfg.ny, 'y');
     let nz = halve(cfg.nz, 'z');
+    let nx = halve(cfg.nx, 'x');
     UniformMeshConfig {
         nx,
         ny,
