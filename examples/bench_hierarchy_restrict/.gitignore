@@ -1,0 +1,5 @@
+# This example's own scratch output. Each example ignores its own, so the root
+# .gitignore does not have to collect every benchmark's directories.
+out/
+sweep/
+__pycache__/

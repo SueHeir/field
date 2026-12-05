@@ -587,6 +587,116 @@ mod tests {
         MeshHierarchy::from_base(&cfg, 3)
     }
 
+    /// A **multilinear** field: at most first degree in each coordinate, so its
+    /// exact average over an axis-aligned box is its value at the box centroid
+    /// (the mean of a product of separable coordinates over a box is the product
+    /// of the coordinate means). That makes it the one family for which the
+    /// restricted field has a *closed-form* answer, rather than only identities
+    /// relating the operator to itself.
+    fn multilinear(c: [f64; 3]) -> f64 {
+        0.531 + 1.9 * c[0] - 2.7 * c[1] + 1.1 * c[2] + 3.3 * c[0] * c[1]
+            - 0.7 * c[1] * c[2]
+            + 2.1 * c[0] * c[2]
+            + 1.45 * c[0] * c[1] * c[2]
+    }
+
+    /// **Four levels, both stretchable axes graded at once, against a closed
+    /// form.** The cases above stretch y alone over three levels and check the
+    /// operator against itself. This one pushes the ladder to the depth a real
+    /// V-cycle bottoms out at (32x32x8 down to 4x4x1, so the coarse limit is
+    /// genuinely 2-D), grades y *and* z so a coarse cell's children differ in
+    /// two directions at once, and checks the answer against something this
+    /// module does not compute: for a multilinear `f`, restricting the exact
+    /// fine cell averages must reproduce the exact *coarse* cell averages, cell
+    /// by cell, read off the coarse mesh's own centroids.
+    ///
+    /// That is strictly stronger than the aggregate identities — it cannot be
+    /// satisfied by an operator that merely moves the error around inside a
+    /// coarse cell — and the unweighted mean fails it, which is asserted here
+    /// too so the check cannot quietly become vacuous.
+    #[test]
+    fn a_four_level_ladder_stretched_on_two_axes_matches_the_closed_form() {
+        let cfg = UniformMeshConfig {
+            nx: 32,
+            ny: 32,
+            nz: 8,
+            ng: 1,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.3, 0.75, 0.45],
+            y_edges: None,
+            z_edges: None,
+        }
+        .geometric_y_edges(1.12)
+        .geometric_z_edges(1.20);
+        let h = MeshHierarchy::from_base(&cfg, 4);
+        assert_eq!(h.n_levels(), 4);
+        assert_eq!(h.coarsest().dims(), [4, 4, 1]);
+
+        for l in 0..h.n_levels() - 1 {
+            let (fine, coarse) = (h.level(l), h.level(l + 1));
+
+            // The guard that this level tests anything: the children of a coarse
+            // cell must actually differ in volume.
+            let c0 = fine.cell_volume(fine.idx(0, 0, 0));
+            let c1 = fine.cell_volume(fine.idx(0, 1, 1));
+            assert!(
+                (c1 / c0 - 1.0).abs() > 0.05,
+                "level {l}: children differ by only {:e}; the weighted and \
+                 unweighted means would be the same operator here",
+                c1 / c0 - 1.0
+            );
+
+            let uf: Vec<f64> = (0..fine.n_cells_total())
+                .map(|c| multilinear(fine.cell_centroid(c)))
+                .collect();
+            let want: Vec<f64> = (0..coarse.n_cells_total())
+                .map(|c| multilinear(coarse.cell_centroid(c)))
+                .collect();
+            let scale = (0..coarse.n_cells_total())
+                .filter(|&c| coarse.is_local_cell(c))
+                .map(|c| want[c].abs())
+                .fold(0.0, f64::max);
+
+            let mut got = vec![0.0; coarse.n_cells_total()];
+            h.restrict(l, &uf, &mut got);
+            let mut plain = vec![0.0; coarse.n_cells_total()];
+            restrict_unweighted(&h, l, &uf, &mut plain);
+
+            let worst = |v: &[f64]| {
+                (0..coarse.n_cells_total())
+                    .filter(|&c| coarse.is_local_cell(c))
+                    .map(|c| (v[c] - want[c]).abs())
+                    .fold(0.0, f64::max)
+                    / scale
+            };
+            let (w_weighted, w_plain) = (worst(&got), worst(&plain));
+            let (integral_rel, adjoint_rel) =
+                identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
+            println!(
+                "RESTRICT4 level={l} closed_form_rel={w_weighted:e} \
+                 closed_form_rel_unweighted={w_plain:e} \
+                 integral_rel={integral_rel:e} adjoint_rel={adjoint_rel:e}"
+            );
+
+            assert!(
+                w_weighted < 1e-13,
+                "level {l}: volume-weighted restriction missed the closed-form \
+                 coarse cell average by {w_weighted:e} relative"
+            );
+            assert!(
+                w_plain > 1e-5,
+                "level {l}: the unweighted mean should miss the closed form \
+                 visibly here, but it was off by only {w_plain:e} -- this check \
+                 is no longer distinguishing the two operators"
+            );
+            assert!(
+                integral_rel < 1e-13 && adjoint_rel < 1e-13,
+                "level {l}: cell integral off by {integral_rel:e}, adjointness \
+                 by {adjoint_rel:e}"
+            );
+        }
+    }
+
     #[test]
     fn the_unweighted_mean_is_what_volume_weighting_replaced() {
         // The recorded defect, measured in place so the before/after numbers stay
