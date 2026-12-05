@@ -169,6 +169,30 @@ pre-rebase run on the same host, so none of those three changes interacts with x
 grading. `mini-1` was `BAD` both sittings (`cargo -V` times out on it), so both
 macOS arms are mini-2.
 
+What the Linux re-run proves beyond "PASS": `sweep.py` rewrote
+`results/graded_x_axis.txt` and `plots/graded_x_axis.svg` in place and
+`git status` came back **clean**, so the committed artefacts are byte-exactly
+what this tree regenerates. The rest of that sitting, on elizabeth-hpc:
+
+```text
+cargo build --release --workspace          # P4EST_PREFIX=~/.local/p4est-validation
+                                           #   -> exit 0 (all 6 crates incl. field_p4est)
+cargo test --release -p field_core -p field_transfer
+                                           #   -> 134 passed, 0 failed, 8 ignored (MPI-only)
+python3 examples/bench_graded_x_axis/sweep.py
+                                           #   -> CHECKS PASSED, exit 0, git clean
+```
+
+The downstream tier was re-checked against this same tree: `dev_field_efvm`
+with the one-line `x_edges: None,` patch (`DOWNSTREAM-x_edges.patch`) applied
+gives `cargo check --workspace` exit 0, `cargo check --workspace --all-targets`
+exit 0, and `cargo test --workspace` **all green** (every suite `ok`, 0 failed),
+including its 66 s and 162 s convergence tests. That was run in a scratch graft
+(`field`, `grass` and `dev_field_efvm` as siblings, field's workspace grass
+deps repointed at the sibling so only one copy of `grass_app` is in the graph —
+two copies produce `ScheduleSet` trait-bound errors that have nothing to do with
+this change).
+
 ## Where this is weak
 
 1. **Only geometric grading is gated.** `UniformMeshConfig::geometric_x_edges`

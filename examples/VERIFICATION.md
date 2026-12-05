@@ -3578,6 +3578,12 @@ three grids.
   `field_core`'s `the_extrapolated_ghost_band_is_what_slicing_replaced` test is:
   it measures what the documented old rule *would* give, not what the old binary
   *did* give.
+- **A periodic *and* graded x axis is untested here.** Rebasing onto `main`
+  wired `HaloPeriodicity`'s per-axis wrap into the graded-x ghost band, so a
+  wrapped x ghost is now the periodic image of its owner's global edge — the
+  rule `bench_periodic_halo` gates on y and z. Every case in this bench is
+  non-periodic in x, and `field_core`'s own wrapped-ghost test grades y only,
+  so that combination is currently ungated. FOLLOWUP.
 - **The out-of-domain ghost band is still extrapolated from the end spacing**,
   on x as on y and z. `bench_mesh_operators` recorded that this makes the
   two-point Laplacian first order in the one-cell-deep boundary layer of a graded
@@ -3586,11 +3592,32 @@ three grids.
 **How it was obtained.** `python3 examples/bench_graded_x_axis/sweep.py` on
 2026-12-05 on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
 `aarch64-apple-darwin`, OpenMPI 5.0.11) through `~/projects/fleet/bin/mac-run`,
-exit 0, 6 s wall including the release build; and the identical sweep on
-**elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1), also
-PASS. `cargo test --release` for the whole default workspace plus
-`cargo test --release --doc -p field_core` on mini-2, exit 0. Raw output:
-`examples/bench_graded_x_axis/results/graded_x_axis.txt`; figure:
+exit 0, 2 s wall on a warm `target/` (6 s cold, including the release build);
+and the identical sweep on **elizabeth-hpc** (`x86_64-unknown-linux-gnu`,
+rustc 1.96.1, OpenMPI 4.1), also PASS. `mini-1` was `BAD` (`cargo -V` times
+out), so both macOS arms are mini-2.
+
+Both arms were re-run after this branch was rebased onto `main` 5c1dc20 —
+`main` had moved three times underneath it (the per-axis periodic rank wrap,
+the stretched-ghost global-edge slice, `field_amr`'s face-centroid fix) — and
+every `CLOSURE` / `LEGACY` / `SPACING` / `LADDER` number and every `HALO` field
+came back byte-identical on each host. On the Linux arm `sweep.py` rewrote the
+committed `results/graded_x_axis.txt` and `plots/graded_x_axis.svg` in place and
+`git status` came back **clean**, so the committed artefacts are byte-exactly
+what this tree regenerates.
+
+The rest of that sitting, all on elizabeth-hpc and all exit 0:
+`cargo build --release --workspace` with
+`P4EST_PREFIX=~/.local/p4est-validation` (so `field_p4est` is in the build, not
+skipped); `cargo test --release -p field_core -p field_transfer` — **134
+passed, 0 failed, 8 ignored** (the ignored ones need a multi-rank launcher);
+and the downstream tier, `dev_field_efvm` with the one-line `x_edges: None,`
+patch applied in a scratch graft — `cargo check --workspace`,
+`cargo check --workspace --all-targets` and `cargo test --workspace` all green,
+including its 66 s and 162 s convergence tests.
+
+Raw output: `examples/bench_graded_x_axis/results/graded_x_axis.txt` (Linux)
+and `results/graded_x_axis-mini-2.txt` (macOS); figure:
 `plots/graded_x_axis.svg`; full write-up, bands and weaknesses:
 [`bench_graded_x_axis/README.md`](bench_graded_x_axis/README.md).
 
