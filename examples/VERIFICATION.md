@@ -90,6 +90,28 @@ recording because FIELD's own guidance warns that f64 results can differ in the
 last bits between these two targets. The committed artifacts are the **mini-1**
 run; elizabeth-hpc is the confirming second host.
 
+**Re-verified 2026-12-05, and one derivation corrected.** The gate was re-run
+independently against this branch: `cargo test --release` (the default-member
+set) gives **64 tests passed, exit 0** on **mini-2** via `mac-run`. Note that
+`cargo test --release --workspace` exits **101** on either Mac — `--workspace`
+pulls in `field_p4est`, whose build script panics where no p4est is installed,
+which is exactly why that crate is outside `default-members`. That is a property
+of the Macs, not a regression in this branch.
+
+The re-verification also found the **sign of the `i2_rel` defect stated
+backwards** in this file, in the bench README and in `sweep.py`'s pin comment:
+the recovered volume is 25% **high**, not low. A sign-carrying probe (a
+throwaway binary over the same `ForestMesh`, run on elizabeth-hpc's `build`
+queue) prints the signed deviation `(1/3)∮x·n / V − 1` as exactly `+1/4` on 16
+cells, `+1/6` on 8 and `−1/24` on 16, with 197 cells at 0 — the spectrum
+`+k/12` per fine leaf with `k` jump faces, `−m/24` per coarse cell with `m` jump
+sides. The **pinned value is unchanged at `0.25`**, because `i2_rel` is a
+maximum of absolute values; only the prose derivation was wrong, and it is now
+corrected everywhere. The README's minimal reproducer also did not compile as
+written (`cell_level` needs `field_core::AdaptiveMesh` in scope) and claimed
+`0.75 × cell_volume`; it is now compile-checked, and reports `1.25 ×` on all 8
+fine leaves of its single-patch mesh. No band and no gate logic changed.
+
 `ALL CHECKS PASSED` is the sweep's own last line; the exit code is the shell's,
 captured without a pipe. `plots/mesh_identities.svg` carries no host label by
 design, so it regenerates byte-identically anywhere; `results/*.json` record the
@@ -234,7 +256,9 @@ cell *centres*. For a same-level face that is the face centre and the bench
 measures it as exactly right. Across a 2:1 interface it is off by `dc/8` along
 the normal **and** `dc/8` on both transverse axes, which makes a jump-adjacent
 fine cell's volume — recovered from its own stored metrics by the divergence
-theorem — exactly **25% low**. Separately, `for_each_face` is documented to
+theorem — exactly **25% high** (`+1/4`: each of the 3 jump faces of such a leaf
+contributes an excess of `h_f³/12`; signed, the mesh shows `+1/4`, `+1/6` and
+`−1/24`, and `i2_rel` reports the `0.25` maximum of absolute values). Separately, `for_each_face` is documented to
 "visit every face exactly once" but emits a same-level coarse interface as its
 four fine sub-slots, which are byte-identical because the record's centroid and
 area-normal are both functions of the cell pair alone; that count is exactly 3

@@ -160,7 +160,7 @@ pin after seeing a number.
 
 | pinned row | derived value | derivation |
 |---|---|---|
-| `forest i2_rel` | `0.25` | a jump-adjacent fine leaf has 3 of its 6 faces sampled at `h_f/8` from its centre instead of `h_f/2`, so each contributes `h_f³/12` instead of `h_f³/6`: `(1/3)∮x·n` returns `3V/4`, a relative error of exactly **1/4** |
+| `forest i2_rel` | `0.25` | a jump face's stored centroid sits `3h_f/4` from the fine leaf's centre along the normal instead of `h_f/2`, so that face contributes `h_f³/4` instead of `h_f³/6` — an **excess of `h_f³/12` per jump face**. A fine leaf with 3 jump faces recovers `V + 3·V/12 = 5V/4`, a relative error of exactly **1/4** (the sign is **high**, not low). Transverse offsets cancel exactly: `x_f·n̂` reads only the normal component, and `i1_closure = 0`, so the recovered volume is origin-independent |
 | `forest i3_cent_jump` | `0.25` | the stored centroid sits `(h_f/4, h_f/4, h_f/4)` from the true sub-face centroid, i.e. `√3·h_f/4`, against a cell diagonal of `√3·h_f`: exactly **1/4** |
 | `forest i3_cent_local` | `1/48` | the same deviation against the **domain** diagonal: `(√3·dc/8) / (√3·1.5)` = **1/48** |
 | `forest i4_bytedups` | `2217` | every record of one `(owner, other)` pair is byte-identical (the centroid is a function of the pair), so the count is 3 per same-level coarse interface. This mesh has 739: `1344` adjacent coarse pairs `− 588` ghost/ghost `− 17` touching a refined cell. `3 × 739 = ` **2217** |
@@ -276,10 +276,26 @@ the normal **and** `dc/8` on *both* transverse axes.
 Consequences, as measured:
 
 - **`i2_rel = 0.25` exactly**: a jump-adjacent fine cell's volume, recovered from
-  its own stored face metrics by the divergence theorem, is 25% low. Any
+  its own stored face metrics by the divergence theorem, is 25% **high**. Any
   discretisation that integrates a flux at the face centroid — a diffusive flux,
   an FEM face integral, a second-order reconstruction — inherits that as an O(1)
   error in every jump-adjacent cell.
+
+  The signed deviation `(1/3)∮x·n / V − 1` takes exactly **three** non-zero
+  values on this mesh, and all three follow from the one defect — `+k/12` for a
+  fine leaf with `k` jump faces, `−m/24` for a coarse cell with `m` jump sides:
+
+  | signed deviation | cells | which |
+  |---|---:|---|
+  | `+1/4` | 16 | fine leaves with 3 jump faces (all 8 of the isolated patch, plus the 8 outer-corner leaves of the adjacent pair) |
+  | `+1/6` | 8 | fine leaves with 2 jump faces — the leaves of the adjacent pair whose third outward face is the fine/fine interface, which is sampled correctly |
+  | `−1/24` | 16 | the coarse cell on the other side of each of the 16 coarse/fine interfaces |
+
+  `i2_rel` is a maximum of absolute values, so it reports `0.25`; the spectrum
+  above is what the sign-carrying probe measures. The `−1/24` row is the same
+  arithmetic from the coarse side: the four sub-face centroids all sit `dc/8`
+  *inside* the true face plane, so the coarse cell's jump side contributes
+  `dc³/8` instead of `dc³/6`.
 - **`i3_cent_jump = 0.25` exactly**, on all 80 jump-adjacent `(cell, side)`
   pairs, at every one of the five transform variants.
 - Nothing else: `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`,
@@ -292,7 +308,7 @@ Minimal reproducer (no MPI, no solver, `cargo test`-sized):
 
 ```rust
 use field_amr::{ForestConfig, ForestMesh};
-use field_core::FvMesh;
+use field_core::{AdaptiveMesh, FvMesh};   // AdaptiveMesh: `cell_level` lives there
 
 let mesh = ForestMesh::from_config(&ForestConfig {
     ncx: 3, ncy: 3, ncz: 3,
@@ -309,8 +325,9 @@ mesh.for_each_face(&mut |f| {
 });
 for c in 0..mesh.n_cells_total() {
     if mesh.is_local_cell(c) && mesh.cell_level(c) == 1 {
-        // FAILS: v[c] is 0.75 * mesh.cell_volume(c) for the fine leaves that
-        // touch the refinement jump.
+        // FAILS: v[c] is 1.25 * mesh.cell_volume(c) for all 8 fine leaves of
+        // this single-patch mesh (each has 3 jump faces). The 6 coarse cells
+        // across the interface sit at 1 - 1/24 of their volume.
         assert!((v[c] / mesh.cell_volume(c) - 1.0).abs() < 1e-12);
     }
 }

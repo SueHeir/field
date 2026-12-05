@@ -121,9 +121,15 @@ EXACT_KEYS = [
 # Nothing here was moved into this table after seeing a number, and neither band
 # above was touched. The derivations are in README.md, "Pinned expected failures".
 #
-#   i2_rel        a jump-adjacent fine leaf has 3 of its 6 faces sampled at
-#                 h_f/8 from its centre instead of h_f/2, so (1/3)*closed(x.n)
-#                 returns 3V/4: a relative error of exactly 1/4.
+#   i2_rel        a jump face's stored centroid sits 3*h_f/4 from the fine
+#                 leaf's centre along the normal instead of h_f/2, so that face
+#                 contributes h_f**3/4 instead of h_f**3/6 -- an excess of
+#                 h_f**3/12 per jump face. A fine leaf with 3 jump faces
+#                 recovers 5V/4: a relative error of exactly 1/4, on the HIGH
+#                 side. (Signed, this mesh shows +k/12 for a fine leaf with k
+#                 jump faces and -m/24 for a coarse cell with m jump sides:
+#                 +1/4 on 16 cells, +1/6 on 8, -1/24 on 16. i2_rel is a max of
+#                 absolute values, so it reports 0.25.)
 #   i3_cent_jump  the stored centroid sits (h_f/4, h_f/4, h_f/4) from the true
 #                 sub-face centroid, i.e. sqrt(3)*h_f/4 against a cell diagonal
 #                 of sqrt(3)*h_f: exactly 1/4.
