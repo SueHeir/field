@@ -78,20 +78,16 @@ impl PartitionDirectory {
             (0..3).all(|axis| decomp[axis] as usize <= global_n[axis]),
             "decomposition cannot create zero-cell partitions"
         );
+        // One validated source for the edges, shared with the mesh builder:
+        // length, finiteness and strict increase, named by axis and index. The
+        // three length assertions this replaces were all that stood between a
+        // reversed or duplicated edge and a partition extent whose `hi` is below
+        // its `lo` — silently, since `Bounds3` does not check either.
         let edges = [
-            cfg.x_edges
-                .clone()
-                .unwrap_or_else(|| uniform_edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0])),
-            cfg.y_edges
-                .clone()
-                .unwrap_or_else(|| uniform_edges(cfg.ny, cfg.bounds_lo[1], cfg.bounds_hi[1])),
-            cfg.z_edges
-                .clone()
-                .unwrap_or_else(|| uniform_edges(cfg.nz, cfg.bounds_lo[2], cfg.bounds_hi[2])),
+            cfg.axis_edges(0),
+            cfg.axis_edges(1),
+            cfg.axis_edges(2),
         ];
-        assert_eq!(edges[0].len(), cfg.nx + 1, "x_edges must have length nx+1");
-        assert_eq!(edges[1].len(), cfg.ny + 1, "y_edges must have length ny+1");
-        assert_eq!(edges[2].len(), cfg.nz + 1, "z_edges must have length nz+1");
 
         let mut extents = Vec::with_capacity((decomp[0] * decomp[1] * decomp[2]) as usize);
         for px in 0..decomp[0] {
@@ -172,12 +168,6 @@ impl PartitionDirectory {
         ranks.dedup();
         ranks
     }
-}
-
-fn uniform_edges(n: usize, lo: f64, hi: f64) -> Vec<f64> {
-    (0..=n)
-        .map(|index| lo + index as f64 * (hi - lo) / n as f64)
-        .collect()
 }
 
 fn partition_span(global_n: usize, parts: usize, position: usize) -> (usize, usize) {

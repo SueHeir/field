@@ -148,33 +148,24 @@ impl CellOracle {
     ///
     /// # Panics
     ///
-    /// Panics if `cfg.x_edges` / `cfg.y_edges` / `cfg.z_edges` is `Some` with a
-    /// length other than `nx + 1` / `ny + 1` / `nz + 1` — the same contract the
-    /// mesh builder asserts.
+    /// Panics if any explicit `cfg.x_edges` / `cfg.y_edges` / `cfg.z_edges` is
+    /// not a usable mesh — wrong length, non-finite, or not strictly increasing
+    /// — which is the same contract the mesh builder enforces, there as a
+    /// returned [`crate::EdgeArrayError`]. An oracle built on an edge array the
+    /// mesh would refuse could only agree with a mesh that does not exist.
     #[must_use]
     pub fn new(cfg: &UniformMeshConfig) -> Self {
-        let edges = |n: usize, lo: f64, hi: f64, user: &Option<Vec<f64>>| -> Vec<f64> {
-            if let Some(e) = user {
-                assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
-                e.clone()
-            } else {
-                #[allow(clippy::cast_precision_loss)]
-                (0..=n)
-                    .map(|i| lo + (i as f64) * (hi - lo) / (n as f64))
-                    .collect()
-            }
-        };
+        // `axis_edges` is the one validated source of the edges, shared with the
+        // mesh builder, so the oracle's arrays are bitwise the mesh's by
+        // construction rather than by a restated expression.
         #[allow(clippy::cast_precision_loss)]
         let dx = (cfg.bounds_hi[0] - cfg.bounds_lo[0]) / cfg.nx as f64;
         Self {
             origin: cfg.bounds_lo,
             dx,
-            x_edges: cfg
-                .x_edges
-                .as_ref()
-                .map(|_| edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0], &cfg.x_edges)),
-            y_edges: edges(cfg.ny, cfg.bounds_lo[1], cfg.bounds_hi[1], &cfg.y_edges),
-            z_edges: edges(cfg.nz, cfg.bounds_lo[2], cfg.bounds_hi[2], &cfg.z_edges),
+            x_edges: cfg.x_edges.as_ref().map(|_| cfg.axis_edges(0)),
+            y_edges: cfg.axis_edges(1),
+            z_edges: cfg.axis_edges(2),
         }
     }
 
@@ -1121,6 +1112,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         };
