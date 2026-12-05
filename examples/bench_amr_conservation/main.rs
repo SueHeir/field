@@ -511,7 +511,7 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
     let n = mesh.n_cells_total();
     let mut net = vec![[0.0f64; 3]; n];
     let mut rhs = vec![0.0f64; n];
-    let mut boundary_area = 0.0f64;
+    let mut boundary_area_acc = Kahan::default();
     let mut n_faces = 0usize;
     let mut n_bnd = 0usize;
     // ghost cell -> (first owner seen, number of distinct owners, faces)
@@ -536,7 +536,7 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
             }
         } else {
             n_bnd += 1;
-            boundary_area += area;
+            boundary_area_acc.add(area);
             ghost_faces[f.other] += 1;
             if ghost_owner[f.other] == usize::MAX {
                 ghost_owner[f.other] = f.owner;
@@ -546,6 +546,8 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
         }
     });
 
+    let boundary_area = boundary_area_acc.total();
+
     let mut area_closure = 0.0f64;
     for c in 0..n {
         if mesh.is_local_cell(c) {
@@ -554,10 +556,21 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
             }
         }
     }
-    let total: f64 = (0..n)
-        .filter(|&c| mesh.is_local_cell(c))
-        .map(|c| rhs[c] * mesh.cell_volume(c))
-        .sum();
+    // Compensated, for the same reason the run's reductions are: each
+    // `rhs_c * V_c` is the *sum of the cell's face areas*, which is far larger
+    // than the boundary area this residual is normalised by, and the identity
+    // is pure cancellation across O(10^6) of them. Summed naively this reached
+    // 1.6e-12 at the finest rung -- a measurement of the diagnostic, not of the
+    // mesh. Compensated it is 1e-16 there.
+    let total = {
+        let mut acc = Kahan::default();
+        for c in 0..n {
+            if mesh.is_local_cell(c) {
+                acc.add(rhs[c] * mesh.cell_volume(c));
+            }
+        }
+        acc.total()
+    };
     let scale = boundary_area.max(1.0);
     let aliased_ghosts = (0..n).filter(|&c| ghost_alias[c]).count();
     let aliased_faces: usize = (0..n).filter(|&c| ghost_alias[c]).map(|c| ghost_faces[c]).sum();
@@ -607,7 +620,7 @@ fn transfer_audit(mesh: &ForestMesh, prob: &Problem) -> TransferAudit {
         (prob.hi[1] - lo[1]) / (bd[1] - 2) as f64,
         (prob.hi[2] - lo[2]) / (bd[2] - 2) as f64,
     ];
-    let mut leaf_sum = 0.0;
+    let mut leaf_acc = Kahan::default();
     for c in 0..n {
         let p = mesh.cell_centroid(c);
         let mut ci = [0usize; 3];
@@ -618,12 +631,26 @@ fn transfer_audit(mesh: &ForestMesh, prob: &Problem) -> TransferAudit {
         let b = (ci[0] * bd[1] + ci[1]) * bd[2] + ci[2];
         let v = mesh.cell_volume(c);
         vol[b] += v;
-        leaf_sum += field[c] * v;
+        leaf_acc.add(field[c] * v);
     }
-    let base_sum: f64 = (0..nb).map(|b| base[b] * vol[b]).sum();
+    let leaf_sum = leaf_acc.total();
+    let base_sum = {
+        let mut acc = Kahan::default();
+        for b in 0..nb {
+            acc.add(base[b] * vol[b]);
+        }
+        acc.total()
+    };
     let restrict_integral_rel = (base_sum - leaf_sum).abs() / leaf_sum.abs().max(1e-300);
 
-    let x: Vec<f64> = (0..nb).map(|b| 0.3 + 0.017 * b as f64 - (0.0031 * b as f64).sin()).collect();
+    // An **O(1)** probe field. `R(P(x)) = x` is reported as a max *absolute*
+    // difference, so the probe must not grow with the cell count or the band
+    // stops meaning anything: an earlier `0.3 + 0.017 * b` reached ~1e4 at the
+    // finest rung, where a 1.8e-12 absolute difference is 1.8e-16 *relative* --
+    // round-off reported as a hundredfold band violation.
+    let x: Vec<f64> = (0..nb)
+        .map(|b| 0.3 + 0.7 * (0.0031 * b as f64).sin() - 0.25 * (0.137 * b as f64).cos())
+        .collect();
     let mut p = vec![0.0; n];
     mesh.prolong_from_base(&x, &mut p);
     let mut back = vec![0.0; nb];
