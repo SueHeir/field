@@ -49,20 +49,26 @@
 //! `~/compute/opt/openmpi`, so both probes missed and the shim failed at
 //! `csrc/shim.c:7` with `'mpi.h' file not found`. The order is now:
 //!
-//! 1. **An explicit override: `$MPICC`, then `$MPI_HOME`.** Each is read every
-//!    way it can be read, best first: the wrapper's own answer
-//!    (`mpicc --showme:incdirs` / `--showme:libdirs`), then `mpicc -show`, then
-//!    the prefix itself (`<MPI_HOME>/include` + `<MPI_HOME>/lib`, or the
-//!    grandparent of `$MPICC`). The prefix form is what covers a wrapper with
-//!    no `--showme:` support at all — MPICH's has none.
+//! 1. **An explicit override: `$MPICC`, then `$MPI_HOME`, then `$OMPI_HOME`.**
+//!    Each is read every way it can be read, best first: the wrapper's own
+//!    answer (`mpicc --showme:incdirs` / `--showme:libdirs`), then
+//!    `mpicc -show`, then the prefix itself (`<prefix>/include` +
+//!    `<prefix>/lib`, or the grandparent of `$MPICC`). The prefix form is what
+//!    covers a wrapper with no `--showme:` support at all — MPICH's has none.
 //!
-//!    If either variable is set and **nothing** usable can be derived from it,
-//!    the script panics instead of falling through, exactly as `P4EST_PREFIX`
-//!    does. Falling through would compile the shim against a *different* MPI
-//!    than the operator named; an `mpi.h` that disagrees with the `libmpi` the
-//!    rest of the process links shows up as a corrupt run or a confusing
-//!    runtime abort, not as a build failure, so a named-but-wrong override has
-//!    to be fatal.
+//!    `MPI_HOME` is the portable spelling of "prefix"; `OMPI_HOME` is the one
+//!    Open MPI's own docs and several site modulefiles (Lmod/Spack `openmpi`)
+//!    export, and is accepted for the same reason `MPI_HOME` is — a host that
+//!    sets only that one would otherwise look to this script exactly like a
+//!    host with no MPI.
+//!
+//!    If any of the three is set and **nothing** usable can be derived from
+//!    them, the script panics instead of falling through, exactly as
+//!    `P4EST_PREFIX` does. Falling through would compile the shim against a
+//!    *different* MPI than the operator named; an `mpi.h` that disagrees with
+//!    the `libmpi` the rest of the process links shows up as a corrupt run or a
+//!    confusing runtime abort, not as a build failure, so a named-but-wrong
+//!    override has to be fatal.
 //! 2. **`mpicc` on `PATH`** — the same two questions, `--showme:` first and
 //!    `-show` second. This is the no-configuration case and the one that holds
 //!    on all three hosts the fleet builds on.
@@ -77,13 +83,17 @@
 //! where a system install puts it). That is the precise check the old code
 //! lacked: `pkg-config`'s absence was reported as success-by-fallback onto a
 //! Cellar path that does not exist off one developer's Mac. As with p4est, a
-//! total miss panics with every location tried — naming `MPI_HOME` and `MPICC`
-//! as the way to fix it — and a hit is echoed as a `cargo:warning`.
+//! total miss panics with every location tried — naming `MPI_HOME`,
+//! `OMPI_HOME` and `MPICC` as the way to fix it — and a hit is echoed as a
+//! `cargo:warning`.
 //!
 //! MPI is probed **before** p4est on purpose. p4est is the dependency more
-//! often missing (there is none on either Mac mini), and probing MPI first
-//! means such a host still prints a verified MPI line before the p4est panic —
-//! so one failed build tells you about both halves instead of one.
+//! often missing, and probing MPI first means a host without it still prints a
+//! verified MPI line before the p4est panic — so one failed build tells you
+//! about both halves instead of one. (Both Mac minis now carry a source-built
+//! p4est 2.8.7 under `~/compute/opt/p4est`, named through `P4EST_PREFIX` by
+//! `~/compute/env.sh`; the ordering argument stands for any host that does
+//! not.)
 //!
 //! # Finding Homebrew
 //!
@@ -118,6 +128,19 @@ const MPI_PROBE_HEADER: &str = "mpi.h";
 
 /// The historical hard-coded Open MPI location, now the last resort.
 const HOMEBREW_CELLAR_MPI: &str = "/opt/homebrew/Cellar/open-mpi/5.0.9";
+
+/// Environment variables that name an MPI **install prefix**, in probe order.
+/// `MPI_HOME` is the portable spelling; `OMPI_HOME` is the one Open MPI's own
+/// documentation and several site modulefiles (Lmod/Spack `openmpi`) export,
+/// and a host that has only that one is otherwise indistinguishable from a
+/// host with no MPI at all. Both are read the same two ways — see
+/// `mpi_env_candidates`.
+const MPI_PREFIX_ENV_VARS: [&str; 2] = ["MPI_HOME", "OMPI_HOME"];
+
+/// Every environment variable the MPI override step reads, prefix variables
+/// plus the wrapper variable, in probe order. Used for the `rerun-if-env-changed`
+/// list and for the panic message that has to name what the operator can set.
+const MPI_OVERRIDE_ENV_VARS: [&str; 3] = ["MPICC", "MPI_HOME", "OMPI_HOME"];
 
 /// Homebrew's `brew`, looked for by absolute path because it is routinely
 /// installed without being on `PATH` (both Mac minis). `$HOMEBREW_PREFIX/bin`
@@ -189,8 +212,9 @@ fn main() {
     println!("cargo:rerun-if-env-changed=P4EST_PREFIX");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
     println!("cargo:rerun-if-env-changed=HOME");
-    println!("cargo:rerun-if-env-changed=MPI_HOME");
-    println!("cargo:rerun-if-env-changed=MPICC");
+    for key in MPI_OVERRIDE_ENV_VARS {
+        println!("cargo:rerun-if-env-changed={key}");
+    }
     println!("cargo:rerun-if-env-changed=HOMEBREW_PREFIX");
 }
 
@@ -306,8 +330,9 @@ fn discover_p4est() -> P4est {
 fn discover_mpi() -> Mpi {
     let mut tried: Vec<String> = Vec::new();
 
-    // 1. An explicit override, `$MPICC` or `$MPI_HOME`. Set-but-unusable is
-    //    fatal, never a fall-through onto some other MPI: see the module docs.
+    // 1. An explicit override: `$MPICC`, `$MPI_HOME` or `$OMPI_HOME`.
+    //    Set-but-unusable is fatal, never a fall-through onto some other MPI:
+    //    see the module docs.
     let overrides = mpi_env_candidates();
     if !overrides.is_empty() {
         let mut why: Vec<String> = Vec::new();
@@ -319,14 +344,22 @@ fn discover_mpi() -> Mpi {
         }
         panic!(
             "{} set, but no usable MPI install can be derived. Tried:\n  {}\n\n\
-             Set MPI_HOME=<prefix> (holding include/{MPI_PROBE_HEADER} and lib/), or \
-             MPICC=<prefix>/bin/mpicc, or unset both — with neither set this build script \
-             asks `mpicc` on PATH and then pkg-config `ompi`.",
+             Set MPI_HOME=<prefix> (or OMPI_HOME=<prefix>, holding \
+             include/{MPI_PROBE_HEADER} and lib/), or MPICC=<prefix>/bin/mpicc, or unset \
+             all of them — with none set this build script asks `mpicc` on PATH and then \
+             pkg-config `ompi`.",
             set_override_names(),
             why.join("\n  ")
         );
     }
-    tried.push("$MPICC, $MPI_HOME: unset (or empty)".to_string());
+    tried.push(format!(
+        "{}: unset (or empty)",
+        MPI_OVERRIDE_ENV_VARS
+            .iter()
+            .map(|k| format!("${k}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    ));
 
     // 2. `mpicc` on PATH, asked the same two ways. The authoritative source
     //    when it exists: the wrapper that will be used to *run* the code
@@ -369,8 +402,8 @@ fn discover_mpi() -> Mpi {
          \x20 - Debian/Ubuntu: `sudo apt-get install -y libopenmpi-dev openmpi-bin`\n\
          \x20 - macOS: `brew install open-mpi`\n\
          \x20 - an install in a private directory: put its `bin` on PATH so `mpicc` is\n\
-         \x20   found, or set `MPI_HOME=<prefix>` (holding include/{MPI_PROBE_HEADER} and lib/),\n\
-         \x20   or `MPICC=<prefix>/bin/mpicc`\n\n\
+         \x20   found, or set `MPI_HOME=<prefix>` or `OMPI_HOME=<prefix>` (holding\n\
+         \x20   include/{MPI_PROBE_HEADER} and lib/), or `MPICC=<prefix>/bin/mpicc`\n\n\
          field_p4est and examples/p4est_crossrank_halo are outside the workspace's \
          default-members for exactly this reason, so a plain `cargo build` in a fresh \
          clone needs neither p4est nor MPI headers.",
@@ -396,9 +429,10 @@ const WRAPPER_PROBES: [(&str, DirProbe); 2] = [
 ];
 
 /// The candidates named by the environment, in probe order: `$MPICC` as a
-/// wrapper then as a prefix, then `$MPI_HOME` the same way. Empty when neither
-/// variable is set — which is what tells `discover_mpi` that falling through
-/// to `PATH` is allowed rather than a silent substitution.
+/// wrapper then as a prefix, then each of `MPI_PREFIX_ENV_VARS` (`$MPI_HOME`,
+/// then `$OMPI_HOME`) the same way. Empty when none of them is set — which is
+/// what tells `discover_mpi` that falling through to `PATH` is allowed rather
+/// than a silent substitution.
 ///
 /// `$MPICC`'s grandparent is its prefix: `<prefix>/bin/mpicc` -> `<prefix>`.
 fn mpi_env_candidates() -> Vec<MpiCandidate> {
@@ -419,14 +453,17 @@ fn mpi_env_candidates() -> Vec<MpiCandidate> {
             });
         }
     }
-    if let Some(home) = non_empty_env("MPI_HOME") {
+    for key in MPI_PREFIX_ENV_VARS {
+        let Some(home) = non_empty_env(key) else {
+            continue;
+        };
         let exe = PathBuf::from(&home).join("bin").join("mpicc");
         out.push(MpiCandidate::Wrapper {
-            label: format!("$MPI_HOME/bin/mpicc ({})", exe.display()),
+            label: format!("${key}/bin/mpicc ({})", exe.display()),
             exe,
         });
         out.push(MpiCandidate::Prefix {
-            label: format!("$MPI_HOME={home}"),
+            label: format!("${key}={home}"),
             prefix: PathBuf::from(home),
         });
     }
@@ -436,7 +473,7 @@ fn mpi_env_candidates() -> Vec<MpiCandidate> {
 /// Which override variables are actually set, for the panic message — so the
 /// error names the variable the operator has to correct, not just a path.
 fn set_override_names() -> String {
-    let set: Vec<&str> = ["MPICC", "MPI_HOME"]
+    let set: Vec<&str> = MPI_OVERRIDE_ENV_VARS
         .into_iter()
         .filter(|key| non_empty_env(key).is_some())
         .collect();
