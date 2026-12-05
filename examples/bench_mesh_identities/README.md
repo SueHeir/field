@@ -25,16 +25,22 @@ is the point — see [The follow-on rung](#the-follow-on-rung) for what is
 deliberately *not* here and why.
 
 **Evidence tier: *exact identity*** (FIELD's sharpest tier), with two parts
-flagged ***self-consistent***: the ghost band's analytic geometry is the
-substrate's own documented extrapolation rule restated, and the reflux
-cross-check compares two enumerations built in the same loop. Both are called out
-in [Where this is weak](#where-this-is-weak).
+flagged ***self-consistent***: the analytic geometry of the ghost band *outside
+the physical domain* is the substrate's own documented extrapolation rule
+restated, and the reflux cross-check compares two enumerations built in the same
+loop. Both are called out in [Where this is weak](#where-this-is-weak), which
+also records that the ghost band *inside* the domain is no longer in that
+position — it has an independent reference now, and this bench's oracle has not
+caught up to it.
 
 ## Result in one line
 
 The two structured families satisfy **every** identity to round-off (most of them
 to *exactly* zero), including bitwise-exact normal antisymmetry across the ghost
-layer on four ranks. `field_amr`'s `ForestMesh` satisfies every **area** and
+layer on four ranks — with the one exception dated at the top of
+[Measured results](#measured-results), where `629ab09`'s change to `UniformMesh`'s
+ghost edges left *this bench's* analytic boxes behind and the stretched family's
+two 4-rank arms now fail. `field_amr`'s `ForestMesh` satisfies every **area** and
 **volume** identity exactly — the 2:1 sub-faces telescope perfectly — and **fails
 the two identities that read a face centroid**, by exactly the derived magnitude.
 That failure is recorded here and fixed elsewhere: this change is examples-only.
@@ -166,6 +172,36 @@ pin after seeing a number.
 | `forest i4_bytedups` | `2217` | every record of one `(owner, other)` pair is byte-identical (the centroid is a function of the pair), so the count is 3 per same-level coarse interface. This mesh has 739: `1344` adjacent coarse pairs `− 588` ghost/ghost `− 17` touching a refined cell. `3 × 739 = ` **2217** |
 
 ## Measured results
+
+> **Superseded in part — 2026-12-05.** Everything below this note was measured
+> before [`629ab09`](../VERIFICATION.md) landed on `main`. Against `main` at
+> `d2dfa15` the `stretched` family's two **4-rank** arms now **FAIL**, because
+> this bench's analytic ghost boxes and `UniformMesh` no longer agree on what an
+> *in-domain* ghost's cell edges are. Nothing else moved; no band and no pinned
+> value is touched; the committed `results/*.json` and `plots/` here are still
+> the earlier passing run, left alone deliberately; and the substrate is not at
+> fault. Measured on `mini-2` (Apple M6, `aarch64-apple-darwin`, OpenMPI
+> 5.0.11) through `~/projects/fleet/bin/mac-run`, exit code read directly:
+>
+> ```
+> python3 tools/registry.py gates --only bench_mesh_identities   ->  exit 1
+>
+>   stretched mpi-r4     (2,2,1)   i3_vol = 3.225000e-01   i3_cellcent = 7.942712e-03
+>   stretched mpi-r4-122 (1,2,2)   i3_vol = 6.327160e-01   i3_cellcent = 1.251831e-02
+>   20 violations: those two rows, each across all five variants
+> ```
+>
+> Both magnitudes are **derived**, which is what identifies the cause. `629ab09`
+> made an in-domain ghost's edges a slice of the *global* edge array;
+> `StructuredSpec::boxes` still extrapolates the *rank-local* end spacing, so a
+> ghost `k` layers past a rank seam is given the seam cell's width instead of the
+> true one — wrong by exactly `r^k` on an axis graded at ratio `r`. At `ng = 2`
+> that is `1.15² − 1 = 0.3225` for the y-split, and `1.15²/0.9² − 1 = 0.632716`
+> for the corner ghost of the y-and-z split; the centroid figures follow from the
+> same two edge arrays. `mpi-r4-411` is clean because it pencils on **x**, the one
+> axis that stays uniform, and `mpi-r2` because `factor_decomposition` splits x
+> there too. See *Where this is weak*, item 1: the oracle is what has to catch up,
+> and that is a change to this bench's code.
 
 Run on **two hosts**: `mini-1` (Apple M6, `aarch64-apple-darwin`, OpenMPI
 5.0.11) through `~/projects/fleet/bin/mac-run`, and `elizabeth-hpc` (x86-64
@@ -421,15 +457,45 @@ substrate level rather than inside `dev_field_efvm`:
 
 ## Where this is weak
 
-1. ***Self-consistent*, ghost-band geometry.** Outside the domain there is no
-   independent definition of the truth, so the analytic ghost boxes restate
-   `UniformMesh`'s documented rule (repeat the outermost interior cell's width
-   outward). For ghost cells, I3 therefore checks that `cell_volume`,
-   `cell_centroid`, `spacing` and the stored face areas are *mutually consistent*
-   with that rule — not that the rule is the right one. It is not: a ghost band's
-   geometry should be sliced from the global edge array, and `bench_halo_partition`
-   already records the resulting deviation as an open defect. Interior cells have
-   no such caveat.
+1. ***Self-consistent* outside the domain; a stale oracle inside it.** The
+   caveat this item used to carry has split in two, and only one half survives.
+
+   **Outside** the physical domain no rank owns the cell, so there is still no
+   independent definition of the truth. `UniformMesh` extrapolates the global end
+   spacing outward, the analytic ghost boxes here restate that same rule, and for
+   that band I3 therefore checks only that `cell_volume`, `cell_centroid`,
+   `spacing` and the stored face areas are *mutually consistent* with it — never
+   that the rule is the right one. `bench_stretched_ghost_geometry` is where that
+   question is pushed as far as it can be: it gates the out-of-domain band against
+   the documented linear continuation **as the documented choice**, and separately
+   *measures* the gap against continuing the grading instead
+   (`outside_geometric_gap_rel`) — a figure this bench cannot even see.
+
+   **Inside** the domain the caveat is gone. An in-domain ghost has an owner, and
+   therefore two independent references: the owner's own `cell_centroid` /
+   `cell_volume`, and the closed form of the stretching law. `UniformMesh` now
+   slices every such edge straight out of the global edge array, so the two ranks
+   evaluate the same expression on the same two `f64`s and agree **bitwise**
+   (`629ab09`, on `main`). The wrapped-ghost half — a periodic ghost is the
+   opposite end's cell displaced by one period, not a linear continuation off the
+   wrong end's spacing — is fixed on the `cfd-field-stretched-ghost-geometry`
+   branch, where `bench_stretched_ghost_geometry` is the multi-rank gate for both
+   halves. An earlier revision of this item said a ghost band's geometry "should
+   be sliced from the global edge array" and called the deviation an open defect
+   "recorded by `bench_halo_partition`"; both halves are now fixed, and that
+   bench's ladder reports `ghost_geom_max_dev = 0.000e+00` on every row, uniform
+   and stretched alike.
+
+   What is actually weak now is **this bench's oracle**, not the substrate.
+   `StructuredSpec::boxes` still builds the ghost band by extrapolating the
+   *rank-local* end spacing — precisely the rule `UniformMesh` stopped using. On a
+   uniform axis the two agree to within a rounding step, so five of the six cases
+   are unaffected; wherever a *geometric* axis is actually split, the oracle is the
+   wrong side of the comparison and the gate fails. That is measured, derived and
+   dated in the note at the top of *Measured results*. Correcting it means
+   changing this bench's code, which the revision that found it was not scoped to
+   do. Interior owned cells have no such caveat in any case.
+
 2. ***Self-consistent*, the reflux cross-check.** `i4cf_reflux_*` compares
    `for_each_face`'s jump faces against `AdaptiveMesh::for_each_coarse_fine_face`.
    Both lists are built in the same loop in `ForestMesh::from_config`, so
