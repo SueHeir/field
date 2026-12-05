@@ -1,0 +1,13 @@
+{
+ "bench": "bench_periodic_halo",
+ "gate": "control",
+ "rows": [
+  {
+   "nowrap_digest": "7758f9c1e85dc92b",
+   "nowrap_sum": 6191.406980429918,
+   "periodic_digest": "675489f7e52ee098",
+   "periodic_sum": 33376.446854287184
+  }
+ ],
+ "rungs": 13
+}
