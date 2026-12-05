@@ -2800,13 +2800,13 @@ aarch64 macOS** — the two sweeps printed the same digits and
 and it is what makes the committed figure reproducible rather than host-specific.
 
 **Static checks, stated as they came out.** `RUSTFLAGS=-D warnings cargo clippy
---release --all-targets` over `field_core` and the new bench was green on the
-approved pre-rebase tree, after two `needless_range_loop`s in the new binary
-were fixed; the rebase changed no Rust, so that result carries. It was not
-re-run this sitting, and that is a gap, stated rather than papered over. `cargo fmt --check` is **red, and not
-because of this branch**: on elizabeth-hpc's rustfmt 1.9.0-stable it reports
-diffs in `field_data.rs`, `halo.rs`, `hierarchy.rs`, `invariance.rs` and
-`periodic_halo_ladder.rs` — none of which this branch touches — and
+--release --all-targets -p field_core -p bench_stretched_ghost_geometry` is
+green on the tree that lands (job 7381, `CLIPPY_EXIT=0`) — it is worth
+mentioning only because an earlier run of the same command caught two
+`needless_range_loop`s in the new binary, which are fixed. `cargo fmt --check` is **red, and not
+because of this branch**: on elizabeth-hpc's rustfmt 1.9.0-stable (job 7381,
+`FMT_TOUCHED_EXIT=1`) the first diffs it reports are in
+`crates/field_core/src/field_data.rs` — a file this branch does not touch — and
 `rustfmt --check` on a pristine `git archive origin/main` tree is red on the same
 files. The repo is formatted with the newer rustfmt the Macs' toolchain carries;
 that component is not installed on either Mac, so the check could not be run
