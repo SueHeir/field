@@ -203,22 +203,22 @@ are not comparable with each other.
 
 | leg | n | leaves | fine | c/f faces | steps | wall s | `mass_drift` | `energy_drift` | `div_resid` | `wall_E_leak` | aliased ghosts |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `ref_interior` | 16 | 2,672 | 832 | 672 | 158 | 0.1 | 2.570e-16 | 1.645e-16 | 2.569e-16 | 6.846e-18 | 0 |
-| `ref_boundary` | 16 | 4,128 | 2,496 | 512 | 158 | 0.1 | 1.285e-16 | 1.495e-16 | 1.496e-16 | 1.416e-18 | 0 |
-| `noref` | 16 | 11,560 | 0 | 0 | 158 | 0.5 | 1.285e-16 | 1.495e-16 | 1.471e-16 | 4.189e-18 | 0 |
+| `ref_interior` | 16 | 2,672 | 832 | 672 | 158 | 0.0 | 2.570e-16 | 1.645e-16 | 2.570e-16 | 7.434e-18 | 0 |
+| `ref_boundary` | 16 | 4,128 | 2,496 | 512 | 158 | 0.0 | 1.285e-16 | 1.495e-16 | 1.496e-16 | 1.416e-18 | 0 |
+| `noref` | 16 | 11,560 | 0 | 0 | 158 | 0.2 | 1.285e-16 | 1.495e-16 | 1.468e-16 | 5.060e-18 | 0 |
 | `uniform` | 16 | 11,560 | 0 | 0 | 158 | 0.2 | 1.285e-16 | 1.495e-16 | 1.515e-16 | 2.523e-18 | 0 |
-| `ref_interior` | 32 | 20,296 | 9,984 | 3,200 | 327 | 1.1 | 1.285e-16 | 1.687e-16 | 1.669e-16 | 2.070e-18 | 0 |
-| `ref_boundary` | 32 | 26,120 | 16,640 | 2,048 | 330 | 1.1 | 1.285e-16 | 1.687e-16 | 1.698e-16 | 1.822e-18 | 0 |
-| `noref` | 32 | 78,408 | 0 | 0 | 330 | 6.4 | 1.285e-16 | 1.687e-16 | 1.695e-16 | 1.168e-18 | 0 |
-| `uniform` | 32 | 78,408 | 0 | 0 | 330 | 2.8 | 1.285e-16 | **0.0** | 1.285e-16 | 3.290e-19 | 0 |
-| `ref_interior` | 64 | 157,984 | 90,944 | 13,664 | 695 | 15.3 | 1.285e-16 | 1.671e-16 | 1.678e-16 | 7.206e-19 | 0 |
-| `ref_boundary` | 64 | 180,720 | 116,928 | 8,192 | 700 | 15.9 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 3.498e-19 | 0 |
-| `noref` | 64 | 574,600 | 0 | 0 | 700 | 80.7 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 4.449e-19 | 0 |
-| `uniform` | 64 | 574,600 | 0 | 0 | 700 | 31.1 | **0.0** | **0.0** | 5.221e-19 | 6.852e-20 | 0 |
+| `ref_interior` | 32 | 20,296 | 9,984 | 3,200 | 327 | 0.6 | 1.285e-16 | 1.687e-16 | 1.674e-16 | 1.331e-18 | 0 |
+| `ref_boundary` | 32 | 26,120 | 16,640 | 2,048 | 330 | 0.6 | 1.285e-16 | 1.687e-16 | 1.698e-16 | 1.940e-18 | 0 |
+| `noref` | 32 | 78,408 | 0 | 0 | 330 | 1.9 | 1.285e-16 | 1.687e-16 | 1.696e-16 | 9.271e-19 | 0 |
+| `uniform` | 32 | 78,408 | 0 | 0 | 330 | 2.7 | 1.285e-16 | **0.0** | 1.285e-16 | 3.290e-19 | 0 |
+| `ref_interior` | 64 | 157,984 | 90,944 | 13,664 | 695 | 8.8 | 1.285e-16 | 1.671e-16 | 1.672e-16 | 5.237e-19 | 0 |
+| `ref_boundary` | 64 | 180,720 | 116,928 | 8,192 | 700 | 9.4 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 3.498e-19 | 0 |
+| `noref` | 64 | 574,600 | 0 | 0 | 700 | 27.2 | 1.285e-16 | 1.671e-16 | 1.670e-16 | 2.086e-19 | 0 |
+| `uniform` | 64 | 574,600 | 0 | 0 | 700 | 31.2 | **0.0** | **0.0** | 5.221e-19 | 6.852e-20 | 0 |
 
-Static audits, after the fix: `audit_area_closure ≤ 4.3e-19`,
-`audit_telescope ≤ 1.028e-15`, `audit_restrict_integral_rel = 0.0` **exactly**
-on all eight forest cases, `audit_rpx_max_abs ≤ 4.441e-16`.
+Static audits, after the fix: `audit_area_closure ≤ 4.337e-19`,
+`audit_telescope ≤ 2.878e-15`, `audit_restrict_integral_rel = 0.0` **exactly**
+on all nine forest cases, `audit_rpx_max_abs ≤ 4.441e-16`.
 
 Gate summary as `sweep.py` prints it:
 
@@ -227,18 +227,16 @@ PASS  G0 every case completed   [12/12 cases, all reached t=0.8]
 PASS  G energy_drift <= 1e-11   [worst 1.687e-16 (ref_interior_n32)]
 PASS  G mass_drift <= 1e-12   [worst 2.570e-16 (ref_interior_n16)]
 PASS  G mom_resid <= 1e-11   [worst 9.175e-19 (uniform_n32)]
-PASS  G div_resid <= 1e-11   [worst 2.569e-16 (ref_interior_n16)]
-PASS  G wall_mass_leak <= 1e-12   [worst 3.776e-19 (ref_interior_n16)]
-PASS  G wall_energy_leak <= 1e-12   [worst 6.846e-18 (ref_interior_n16)]
+PASS  G div_resid <= 1e-11   [worst 2.570e-16 (ref_interior_n16)]
+PASS  G wall_mass_leak <= 1e-12   [worst 4.807e-19 (noref_n16)]
+PASS  G wall_energy_leak <= 1e-12   [worst 7.434e-18 (ref_interior_n16)]
 PASS  G ghost aliasing == 0   [worst (0, 0)]
 PASS  G audit_area_closure <= 1e-12   [worst 4.337e-19 (ref_interior_n16)]
-PASS  G audit_telescope <= 1e-12   [worst 1.028e-15 (ref_interior_n64)]
+PASS  G audit_telescope <= 1e-12   [worst 2.878e-15 (noref_n64)]
 PASS  G audit_restrict_integral_rel <= 1e-13   [worst 0.000e+00 (ref_interior_n16)]
 PASS  G audit_rpx_max_abs <= 1e-13   [worst 4.441e-16 (ref_interior_n32)]
 PASS  G positivity (rho>0, p>0)   [min rho 4.0062e-02]
 PASS  G refined/control energy drift <= 10x   [worst 1.10x (ref_interior_n16)]
-
-ALL GATES PASSED
 ```
 
 ### Before the fix (`out_prefix/`, recorded, never gated)
@@ -439,26 +437,52 @@ remains an estimate with roughly 3x headroom over the one loaded-x86
 measurement, not a measurement on the runner itself.
 
 **Load matters more than the hardware spread suggests.** The same `noref_n64`
-case, same binary, same mini-2, has now been measured three times: **80.7 s**
-(the committed `out/`), **124.5 s** with ~10 other fleet agents working, and
-**89.1 s** on the 2026-12-05 re-verification run with mini-2 at 4/4 `mac-run`
-slots. A 1.5x spread from load alone. None of the wall times in this README is a
-clean hardware measurement, and none of them should be read as a comparison
-between hosts.
+case, same binary, same mini-2, was measured three times before the merge:
+**80.7 s** (then-committed `out/`), **124.5 s** with ~10 other fleet agents
+working, and **89.1 s** with mini-2 at 4/4 `mac-run` slots. A 1.5x spread from
+load alone. The committed `out/` now reports **27.2 s**, but that is **not** a
+fourth sample of the same quantity — the face dedup described below cut this
+leg's face work exactly 4x, so it is a different amount of work. None of the
+wall times in this README is a clean hardware measurement, and none of them
+should be read as a comparison between hosts.
 
 Do **not** run two `mac-run` jobs from the same worktree against the same Mac
 concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)
 and `rsync --delete` over each other. That cost one ladder run on 2026-12-05 —
 the second job's sync deleted `plots/` underneath the first job's script.
 
-Every leg except `ref_boundary` is **bit-identical** between `out/` and
-`out_prefix/` — re-checked field by field, not by hash: 9 of the 12 cases have
-**0** differing numeric fields, and the 3 `ref_boundary` cases differ in 42-46.
-That is the cleanest possible statement that the fix touched only the
-configuration it was supposed to. It is also a second, independent confirmation
-of the cross-mini reproduction, because `out_prefix/` was written on **mini-1**
-and `out/` on **mini-2**: those 9 cases are bit-identical across the two
-machines as committed, with no extra run needed to check it.
+**`out_prefix/` is now two changes behind `out/`, not one — read it with that
+in mind.** It was recorded against `field_amr` at `73bb9ab5`, which predates
+*both* this branch's ghost-mirroring fix and the concurrent
+`cfd-field-amr-face-geometry-defects` fix that `origin/main` landed underneath
+this branch. An earlier revision of this README claimed that every leg except
+`ref_boundary` was bit-identical between the two directories; that was true of
+the pre-merge tree and is **no longer true**, because the face-geometry fix
+deduplicates same-level face records and so perturbs the round-off-level
+residuals on every `ForestMesh` leg. Measured field by field, excluding
+`wall_seconds`:
+
+| leg | differing numeric fields vs `out_prefix/` | why |
+|---|---|---|
+| `uniform` (×3) | **0** — bit-identical | `UniformMesh` does not use the forest face walk, so neither fix touches it |
+| `ref_interior` (×3) | 18-20 | face dedup only: round-off in the residuals, plus `n_faces` |
+| `noref` (×3) | 20-22 | face dedup only |
+| `ref_boundary` (×3) | 45-48 | face dedup **and** the ghost-mirroring fix — the only leg where a *gated* quantity moves, from 1.2e-2 to 1.5e-16 |
+
+So the clean separation still holds where it matters: `ref_boundary` is the only
+leg whose conserved quantities change, and the other nine move only in digits
+that were never gated. The three `uniform` cases remain bit-identical across
+**mini-1** (where `out_prefix/` was written) and **mini-2** (`out/`), which is
+still a free cross-machine reproduction, just a narrower one than before.
+
+**A side effect worth recording.** The face dedup removed exactly the 4×
+redundancy on same-level interfaces, and the `noref` leg is *all* same-level
+interfaces: its face count fell exactly 4× (6,389,760 → 1,597,440 at n = 64) and
+its wall time 117.2 s → 27.2 s on mini-2. More useful than the speedup is what
+the count now equals — `noref_n64` emits **1,597,440** faces and `uniform_n64`
+emits **1,597,440**. An unrefined `ForestMesh` and a `UniformMesh` at the same
+resolution now agree on the face count exactly, which is an independent check on
+the dedup that this benchmark gets for free from having both controls.
 
 ### Reproducing `out_prefix/`
 
@@ -500,8 +524,14 @@ python3 examples/bench_amr_conservation/sweep.py --no-run   # prints the compari
 
 `sweep.py` then reports `out_x86/` against `out/` over every numeric field and
 says `bit-identical` or names the worst-differing field and its relative
-difference. It never gates it. 12 cases at `-P 6` took **10 min 58 s** wall on
-elizabeth-hpc (queue job 7308, 2026-12-05, build included); the `noref_n64` long
-pole reported **645.3 s** there against **80.7 s** on mini-2. Do not read that
-8× as a hardware comparison: elizabeth-hpc was carrying ~20 other fleet agents
-at the time, and six of these cases ran concurrently on it.
+difference. It never gates it. On the merged tree the 12 cases were re-run as queue job
+7667 (elizabeth-hpc, 2026-12-05, build included); the `noref_n64` long pole
+reported **256.1 s** there against **27.2 s** on mini-2. Do not read that 9x as
+a hardware comparison: elizabeth-hpc was carrying ~20 other fleet agents at the
+time and ran six of these cases concurrently, and the same leg's wall time on
+one host already spans 1.5x from load alone (section above). The pre-merge
+measurement of the same sweep, for the record, was **10 min 58 s** wall with the
+long pole at 645.3 s (job 7308) — the drop is the face dedup, not the hardware.
+
+`out_x86/` and `out/` are **bit-identical over all 924 numeric fields** on the
+merged tree, which is the only claim this directory is here to support.
