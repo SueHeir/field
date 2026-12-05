@@ -1,5 +1,21 @@
 //! Gate on the brick-cell ⇄ root-tree map and on the point queries built from
-//! it, valid both serially and under `mpirun`.
+//! it, valid both serially and under `mpirun`, with a **custom harness**
+//! (`harness = false` in `Cargo.toml`) so that every rank runs the checks in a
+//! fixed collective order and calls [`field_p4est::finalize`] before exiting.
+//!
+//! # Custom harness and failure policy
+//!
+//! `ForestGrid::new` initialises MPI (`MPI_Init`), so a libtest binary from
+//! this crate exits without calling `MPI_Finalize` (making `mpirun` exit
+//! non-zero even when every assertion passes) and runs `#[test]` functions on a
+//! thread pool in unspecified order. Owning `main()` lets every rank execute
+//! the five check functions sequentially in lockstep, drop every `ForestGrid`
+//! before teardown, and call [`field_p4est::finalize`] once before exiting `0`.
+//!
+//! Following `tests/mpi_two_rank.rs`, assertion failures deliberately do **not**
+//! call `field_p4est::finalize()`: a failing rank panics and exits non-zero
+//! without entering collective `MPI_Finalize`, avoiding deadlocks and letting
+//! `mpirun` tear the job down promptly.
 //!
 //! # Why a 3×5×2 brick
 //!
@@ -111,7 +127,6 @@ fn cell_from_p4est(grid: &ForestGrid, tree: i32) -> [i32; 3] {
     cell
 }
 
-#[test]
 fn map_agrees_with_p4est_vertex_query_for_every_tree() {
     let grid = ForestGrid::new(layout()).expect("forest creation");
     let map: &BrickTreeMap = grid.brick_tree_map();
@@ -235,7 +250,6 @@ fn interior_probes(grid: &ForestGrid) -> Vec<[f64; 3]> {
     out
 }
 
-#[test]
 fn fast_owner_query_matches_the_partition_walk_it_replaced() {
     let mut grid = refined_grid();
     let rank = grid.mpirank() as i32;
@@ -299,7 +313,6 @@ fn fast_owner_query_matches_the_partition_walk_it_replaced() {
     }
 }
 
-#[test]
 fn point_reduction_is_half_open_on_every_axis() {
     let mut grid = refined_grid();
     let rank = grid.mpirank() as i32;
@@ -427,7 +440,6 @@ fn point_reduction_is_half_open_on_every_axis() {
 /// — which is rank 0 serially, where `cargo test` runs this. Measured on
 /// elizabeth-hpc at np = 1, 2, 4 and 8: before this guard was scoped, every
 /// rank *but* that one failed it while every invariant passed.
-#[test]
 fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
     let mut grid = refined_grid();
     let rank = grid.mpirank() as i32;
@@ -540,7 +552,6 @@ fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
 ///
 /// The `is_lexicographic()` column is the measured fact, from this test; see
 /// [`BrickTreeMap::is_lexicographic`] for what it means.
-#[test]
 fn map_agrees_with_p4est_on_every_padding_shape() {
     // (trees, expected is_lexicographic) — see the table in this test's docs.
     let shapes: [([i32; 3], bool); 5] = [
@@ -650,4 +661,20 @@ fn map_agrees_with_p4est_on_every_padding_shape() {
             }
         }
     }
+}
+
+fn main() {
+    // Run every check sequentially in a fixed order so all MPI ranks enter
+    // every `ForestGrid::new` / `refine` collective in lockstep. Each function
+    // owns and drops its local `ForestGrid` before returning, leaving no live
+    // p4est handles when finalizing. On assertion failure a rank panics and
+    // exits non-zero without calling `finalize()`, avoiding collective
+    // `MPI_Finalize` deadlocks.
+    map_agrees_with_p4est_vertex_query_for_every_tree();
+    fast_owner_query_matches_the_partition_walk_it_replaced();
+    point_reduction_is_half_open_on_every_axis();
+    exact_leaf_face_is_a_tie_between_adjacent_cells();
+    map_agrees_with_p4est_on_every_padding_shape();
+
+    field_p4est::finalize();
 }
