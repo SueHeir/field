@@ -512,6 +512,29 @@ precondition values and the agreement table above. Regenerate either arm with
 the two commands under *Reproducing*.
 
 
+### What was run, on what base
+
+Rebased onto `origin/main` at **`2d9e56c`** (`fleet:
+cfd-field-hierarchy-restrict-volume-weighting`) and re-verified there, because
+that base added 108 lines to `crates/field_core/src/hierarchy.rs` after the two
+arms above were measured:
+
+```
+cargo test --release                                  (mini-2, aarch64-apple-darwin)
+  -> TEST_EXIT=0; 22 test binaries, 143 passed, 0 failed, 0 ignored-as-failure
+python3 examples/bench_mesh_operators/sweep.py --local (elizabeth-hpc, x86_64)
+  -> CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met), exit 0
+     git status --porcelain examples/bench_mesh_operators/  ->  empty
+python3 tools/registry.py check                        (elizabeth-hpc)
+  -> registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh
+```
+
+The last two lines together are the reproducibility claim: on the rebased base
+the gate regenerates both committed artefacts **byte for byte**, so nothing in
+this directory is stale with respect to the code it measures. The change itself
+contains no Rust and touches no `src/`, so `dev_field_efvm`, which depends on
+`field`'s crates and not on its examples, cannot be affected by it.
+
 ### The finding
 
 **Eight of the 30 pre-registered bands are missed, and the bands were not
