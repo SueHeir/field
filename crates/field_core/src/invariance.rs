@@ -162,6 +162,13 @@ pub fn global_index(g: [usize; 3], global: [usize; 3]) -> usize {
 /// Returns `Some(global_field)` on rank 0 and `None` on every other rank. Every
 /// rank must call it (it ends in a barrier).
 ///
+/// **A field containing `NaN` cannot be gathered**: `NaN` is the sentinel for
+/// "no rank wrote this cell", so a genuine `NaN` in the data is reported as a
+/// hole. That is deliberate — a `NaN` in a field being gated for bitwise
+/// partition invariance is a bug worth stopping on, and the alternative (a
+/// parallel occupancy mask) would double the payload for a case that should not
+/// occur. Infinities gather normally.
+///
 /// # Panics
 ///
 /// Panics on rank 0 if `mesh.dims()` disagrees with the gathered extents, if a

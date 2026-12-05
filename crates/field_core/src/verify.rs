@@ -483,6 +483,15 @@ impl GhostTally {
     /// corner-complete plan (edges and corners must be exact too), `false` for a
     /// face-only one (edges and corners must be **unfilled**, which is the
     /// documented limitation being measured rather than assumed).
+    ///
+    /// **This does not check that the plan is non-vacuous.** A serial mesh, or a
+    /// rank with no owned ghost at all, has `face_ghosts == 0` and passes
+    /// trivially — correctly, since there is nothing to get wrong. A *gate* must
+    /// additionally require `counts.face_ghosts > 0` on the multi-rank rungs, or
+    /// it will go green on a run that exchanged nothing; that requirement
+    /// belongs to the caller, which is the only place that knows whether a
+    /// decomposition should have produced ghosts (a pencil decomposition
+    /// legitimately has no diagonal neighbour).
     #[must_use]
     pub fn passes(&self, diagonals: bool) -> bool {
         let c = &self.counts;
