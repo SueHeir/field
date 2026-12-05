@@ -7651,3 +7651,156 @@ fleet-side edit.
   - `RbfMapper` uses dense $O(N^3)$ LU factorization (suitable for hundreds of interface vertices, not $10^4+$-vertex 3D surfaces without partition-of-unity RBF or sparse/FMM solves).
   - `AitkenAccelerator` and `IqnIlsAccelerator` compute dot products locally (serial); MPI-partitioned interface vectors need an all-reduce hook before scaling across distributed interface ranks.
   - Both mappers assume a static interface geometry per construction; large-deformation FSI rebuilds the mapper when the interface moves.
+
+---
+
+## `UniformMesh`'s declared per-cell face accumulation order
+
+**Tier:** *Decomposition invariance* (bitwise), plus an *API contract* arm on
+the declared order itself and an *exact identity* arm on the face set. There is
+no external reference and none is wanted: the claim is that a parallel run
+reproduces the serial run's **bytes**, and the serial run is the reference.
+
+**Gate:** `crates/field_core/tests/face_accumulation_order.rs` (6 tests, part of
+`cargo test`; no launcher, no p4est, no feature flags).
+
+### What was wrong
+
+A finite-volume update does not choose its own summation order. The order a
+cell's six face contributions arrive in *is* the order `for_each_face` emitted
+its faces in, and floating-point addition is not associative. `UniformMesh`
+emitted faces **cell-major**: for each interior cell its three positive faces,
+plus its low faces only at `i == 0` / `j == 0` / `k == 0`. Under that scheme the
+order a cell summed in depended on where the partition fell:
+
+| the same cell | emission order it summed in |
+|---|---|
+| one in from a subdomain edge | `x-lo, y-lo, z-lo, x-hi, y-hi, z-hi` (its low contributions arriving early, from the *neighbour's* loop iteration) |
+| sitting **on** a subdomain edge | `y-lo, z-lo, x-hi, x-lo, y-hi, z-hi` (its low face emitted by itself, *after* its own high face) |
+
+The permutation is not exotic and it was not confined to MPI: on a **serial**
+mesh the low-corner cell already summed `x-hi, x-lo, y-hi, y-lo, z-hi, z-lo`
+while every interior cell summed `x-lo, y-lo, z-lo, x-hi, y-hi, z-hi`. Three
+tiers' bitwise rank-invariance gates stood on the property anyway —
+`dev_field_mr`'s explicit path records it in its `VERIFICATION.md` as
+*fortunate* rather than guaranteed, which is exactly right — and they were
+passing because their particular residuals happened not to expose the
+permutation, not because the substrate forbade it.
+
+A second, independent dependence sat underneath: the face **centroid**. A
+cross-rank face was computed from whichever cell emitted it, so the same
+physical face carried `x_low + dx_low/2` in the serial run and
+`x_high − dx_high/2` on the rank whose subdomain started there — equal in exact
+arithmetic, not in `f64`. Measured on the pre-fix code at a 2-rank x split:
+`0.7769230769230768` versus `0.776923076923077`. An ordering fix alone would
+leave every position-dependent flux (MMS forcing, an analytic boundary state, a
+body force) still partition-dependent.
+
+### What is declared now
+
+Emission is **axis-major and plane-ascending** — every x face (planes `0 ..= ni`
+in order), then every y, then every z. No two faces in one plane touch the same
+cell, so every cell, wherever the partition falls, receives its contributions as
+
+```text
+  x-lo, x-hi, y-lo, y-hi, z-lo, z-hi
+```
+
+and the face centroid is read off the **low-side** cell wherever that cell has an
+owner somewhere in the global domain (a ghost's `cell_centroid` is already
+bitwise its owner's, so a cross-rank face then carries bitwise the serial run's
+`+axis` face of the same cell). A face on the *global* low end of an axis — a
+physical-boundary face, or the periodic wrap face — is seen by exactly one rank
+and keeps the historical owner-relative arithmetic, so **no recorded serial
+number moves**.
+
+### Pass bands, stated before running, and results
+
+Executed on **mini-1** (Apple M6, 12 cores, macOS) via `mac-run`,
+`cargo test --release`, on 2026-12-05.
+
+| Arm | Pass band | Measured | |
+|---|---|---|---|
+| **Declared order** | for every local cell of every rank of every process grid, the `(axis, sign)` sequence of the faces touching it, in emission order, is exactly `x-lo, x-hi, y-lo, y-hi, z-lo, z-hi` — no tolerance, it is an integer sequence | **56 process grids** × uniform and stretched × non-periodic and fully periodic, **56 056 cells**, every sequence exact | **PASS** |
+| **Cell sums, 1/2/4/8 ranks** | `digest_f64` of the gathered global field, in global index order, bitwise equal to the `[1,1,1]` run, for the `1/2/4/8` ladder through the production `factor_decomposition` plus 12 forced grids, at `ng ∈ {1,2,3}`, uniform and stretched, non-periodic and periodic | every grid **bitwise identical** to serial | **PASS** |
+| **Face geometry** | centroid and area, keyed by *global* face identity `(axis, plane, transverse)`, bitwise equal across decompositions and between the two ranks that share a face | **3 164 faces** per grid, every `f64` bit-identical to serial | **PASS** |
+| **Face set unchanged** | `3·nx·ny·nz + ny·nz + nx·nz + nx·ny` faces, the same physical-boundary count per side, and `Σ_faces n_a = 0` per cell within `2e-16` of its largest face area | exact counts; closure holds | **PASS** |
+
+### Non-vacuity, and the defect reproduced
+
+A bitwise-agreement gate is worthless if the thing being summed cannot see a
+reordering, so two controls are part of the file:
+
+- `the_quantity_is_order_sensitive_at_all` — the probe mixes per-axis magnitudes
+  `1e7 / 1 / 1e-7`, and **all 5** non-trivial rotations of a cell's six addends
+  move the digest. Six comparable addends would sum to the same `f64` in any
+  order and the gate would be a statement about nothing.
+- `the_legacy_cell_major_order_really_did_depend_on_the_partition` — the
+  superseded cell-major order, re-implemented from the public `StructuredMesh`
+  API so it outlives the code it describes, is required to **disagree** with
+  serial on every one of 5 process grids, and the declared order is required to
+  agree on those same meshes. If a future change made the two orders coincide
+  this control fails rather than going quietly green.
+
+The gate was also run against `origin/main`'s pre-fix `for_each_face` (a
+`git archive` of `origin/main` in a scratch tree, with this test file dropped in;
+job **8291** on elizabeth-hpc, `cargo test -p field_core --test
+face_accumulation_order`): **4 of 6 tests fail**, with
+
+```
+the_declared_per_cell_face_order_holds_on_every_rank
+  1 rank(s), auto [1,1,1] rank 0 cell 354: faces arrived as [1, 0, 3, 2, 5, 4]
+  left: [1, 0, 3, 2, 5, 4]   right: [0, 1, 2, 3, 4, 5]
+cell_sums_are_bitwise_identical_at_1_2_4_and_8_ranks
+  ng=1 stretch=false periodic=false — 2 rank(s), auto [2,1,1]:
+  digest 89c8eff6a3fbee89 != serial 7f0aab74fd88d913
+face_geometry_is_bitwise_partition_independent
+  face (0, 7, 0, 0): one emission gave (0.7769230769230768, …),
+                     another           (0.776923076923077,  …)
+```
+
+so the property it gates was genuinely absent before, and the two surviving
+tests are the two that do not depend on it.
+
+### Where this is weak
+
+- **It gates the mesh, not any solver.** The quantity accumulated is a function
+  of face geometry alone, chosen so that no rank needs a neighbour's *data* and
+  the test needs no communicator. That isolates the face emission, which is the
+  point — but it means a tier whose own update reads a rank-local index range,
+  or reduces in rank order, is still non-deterministic and this gate will not
+  say so. The caller's side of the contract is unchanged; see
+  `field_core::invariance`'s "Determinism is the caller's job".
+- **One process, not one launcher.** Every rank's `UniformMesh` is built in one
+  process. For *this* property that is strictly stronger than `mpirun` (it
+  reaches `[1,2,2]` and `[4,1,1]`, which a fixed rank ladder never visits) and
+  there is nothing a transport could contribute, because nothing is exchanged.
+  It would be the wrong test for anything that is exchanged;
+  `bench_periodic_halo` and `bench_mesh_identities` are where the real
+  communicator is gated.
+- **`UniformMesh` only.** The p4est forest path (`field_p4est`, `field_amr`)
+  declares no face order and is untouched here — a multi-level emission order is
+  a separate piece of work. A bitwise rank-invariance claim must not be read
+  onto a forest mesh. `FvMesh::for_each_face`'s documentation now says so
+  explicitly rather than leaving it to be inferred.
+- **The order is a choice, not an identity.** `x-lo, x-hi, y-lo, y-hi, z-lo,
+  z-hi` is no more correct than any other fixed order; what matters is that one
+  is declared and kept. Pinning it does mean the last bits of every FV
+  accumulation on a `UniformMesh` moved once, on this commit, relative to the
+  old cell-major order — including in serial, for boundary cells. That is a
+  one-time, deliberate change, not a correction of a wrong answer.
+- **No performance claim.** The loop was restructured, not optimised; no timing
+  was measured and none is asserted.
+
+### Side effects measured, not assumed
+
+`bench_mesh_identities`' **I4 across the ghost layer** row records cross-rank
+face centroids agreeing to `≤ 4.75e-16` of the domain diagonal, with the note
+that "bitwise equality is not required there". With the centroid now taken from
+the low-side cell that quantity is **bitwise zero**, so that row's measured
+number is now pessimistic rather than wrong; its gate band is unchanged and
+still passes. The row itself belongs to that benchmark's entry and is left for
+its owner to re-measure — a FOLLOWUP.
+
+Every `examples/*/bench.toml` gate was re-run on the Macs after the change: see
+the run record at the end of this entry.
