@@ -43,17 +43,27 @@ on Debian/Ubuntu).
 [`field_p4est`](crates/field_p4est) wraps the p4est C library through a build
 script, so it needs a p4est install that the build cannot provision itself. It
 and `examples/p4est_crossrank_halo` are therefore outside the workspace's
-`default-members` — the commands above skip them. Opt in by pointing
-`P4EST_PREFIX` at an install directory containing `include/` and `lib/`:
+`default-members` — the commands above skip them. Install p4est and opt in by
+name; no environment variable is needed:
 
 ```sh
-sudo apt-get install -y libp4est-dev
-P4EST_PREFIX=/usr cargo build --workspace
-P4EST_PREFIX=/usr cargo test --workspace
+sudo apt-get install -y libp4est-dev   # or: brew install p4est
+cargo build --workspace
+cargo test --workspace
 ```
 
+The build script searches, in order, `P4EST_PREFIX`, `pkg-config p4est`, the
+standard prefixes (`/usr/local`, `/usr`, `$HOME/.local`, `/opt/homebrew`,
+`/opt/local`), `brew --prefix`, and a `toy-cfd` sibling checkout; it reports
+which one it used and, if none match, names every location it tried. Point
+`P4EST_PREFIX` at a prefix (holding `include/` and `lib/`) to override that, or
+set `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` for a source build in a private
+directory.
+
 They are still full workspace members sharing the one `Cargo.lock`, and CI
-builds and tests them this way.
+builds and tests them with `--workspace`. (`ci.yml` also sets an explicit
+`P4EST_PREFIX=/usr`, which exercises the override branch; the
+`docs-coverage.yml` job sets nothing and so gates the search itself.)
 
 ### Developing against a local GRASS checkout
 
