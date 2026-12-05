@@ -16,7 +16,8 @@
 //!    `cell_centroid`, `for_each_face`, the ghost band and
 //!    `restrict`/`prolong` were untested while the y and z halves were gated.
 //!    `field_core::verify::interior_spacing_deviation` literally looped
-//!    `for axis in 1..3`.
+//!    `for axis in 1..3`, and still does — see
+//!    [`interior_spacing_deviation_all_axes`] below.
 //!
 //! This binary closes (3) and gates (1) and (2). Four modes, each with a band
 //! stated in `README.md` *before* it was run:

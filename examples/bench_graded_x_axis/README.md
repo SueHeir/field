@@ -54,8 +54,11 @@ is **bitwise** the owner's value with the ghost band's own geometry **bitwise**
 the global oracle's and the gathered-field digests bitwise equal to serial on all
 seven decompositions; and the restrict/prolong pair is conservative and adjoint
 to 9.1e-16 on a 4-level x-graded ladder with coarse x faces a **bitwise** subset
-of the fine ones. The two falsifications separate those zeros from vacuity by 14
-and 16 orders of magnitude.
+of the fine ones. The two falsifications keep those zeros from being vacuous:
+the Gauss closure separates right from plausibly-wrong by **16 orders of
+magnitude** (4.1e-14 against 1.6e+02), and the ghost geometry's exact 0.0
+separates the global-edge slice from the old local extrapolation by
+**5.4e-04 m** — 1.1 % of the domain and 20.5× the first cell's own width.
 
 ## The mesh
 
@@ -339,6 +342,17 @@ neither makes nor needs them, and no measurement here depends on them.
 
 ## What is reusable
 
-See the PR's `PROMOTE:` FOLLOWUPs. In short: the per-cell Gauss-closure assembly
-and the "falsify the gate by recomputing it wrongly" pattern are both generic
-mesh diagnostics that three other benches restate in their own words.
+See the PR's `PROMOTE:` FOLLOWUPs. In short, three things in `src/main.rs` are
+generic mesh diagnostics rather than anything about x grading, and other benches
+already restate them in their own words:
+
+- `cell_integral` and `inner` — `Σ_c V_c u_c` and the volume-weighted inner
+  product over a mesh's interior. `bench_hierarchy_restrict` and
+  `bench_amr_conservation` each carry their own copy.
+- the per-cell Gauss-closure assembly in `closure` — accumulate `Σ_f F·A` per
+  cell from `for_each_face` and divide by `cell_volume`. `bench_mesh_identities`
+  and `bench_mesh_operators` each carry their own.
+- `interior_spacing_deviation_all_axes` — which should not exist at all; it is a
+  nine-line copy of a `field_core` function whose loop bound needs widening.
+
+Nothing is moved in this PR: the benchmark PR stays a benchmark PR.
