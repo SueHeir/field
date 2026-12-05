@@ -172,11 +172,29 @@ def run_at(exe: str, nranks: int):
         return rows, "WITHHELD"
 
     # (1) the defect itself.
+    #
+    # The MPI_Finalize attribution is only made when the ranks actually ran and
+    # reported: that defect's signature is *every rank passing* and `mpirun`
+    # exiting non-zero anyway. With no `P4EST_MPI` line at all, nothing got far
+    # enough to finalize anything and naming the defect would be a wrong
+    # diagnosis -- measured, build-queue job 8425, 2026-12-05: a hostfile
+    # carrying `max_slots` makes this OpenMPI 5.0.x `mpirun` *segfault*
+    # (`returncode` -11) rather than decline the placement, and the old message
+    # blamed that on the MPI_Finalize defect at all four rungs above np = 2.
     if proc.returncode != 0:
-        fail(
-            f"np={nranks}: mpirun exited {proc.returncode}; a green multi-rank run "
-            f"must exit 0 (this is the MPI_Finalize defect)"
-        )
+        if rows:
+            fail(
+                f"np={nranks}: mpirun exited {proc.returncode} though {len(rows)} rank(s) "
+                f"reported; a green multi-rank run must exit 0 (this is the "
+                f"MPI_Finalize defect this gate exists for)"
+            )
+        else:
+            fail(
+                f"np={nranks}: mpirun exited {proc.returncode} and no rank produced a "
+                f"P4EST_MPI line, so nothing ran; this is not the MPI_Finalize defect "
+                f"and not a placement refusal either (those are WITHHELD above) -- "
+                f"check the launcher"
+            )
     # (2) every rank's own verdict, and no missing ranks.
     if len(rows) != nranks:
         fail(f"np={nranks}: got {len(rows)} P4EST_MPI lines, expected {nranks}")
@@ -225,6 +243,51 @@ def gate_sums(nranks: int, rows: list[dict]) -> dict:
     rev_mismatch = total("rev_mismatch")
     rev_err = worst("rev_err")
     spread = worst("ghost_spread")
+
+    # ── the ownership directory, compared *between* processes ───────────────
+    #
+    # `main.rs` already checks, on every rank, the biconditional
+    # `owner_rank_at(p) == Some(r)  <=>  rank r's find_leaf_at(p) is Some(_)`.
+    # What a single process cannot check is that all of them name the *same*
+    # owner for the same point: a directory that answered "me" everywhere would
+    # satisfy the biconditional on no rank, but a directory that answered a
+    # consistent lie would satisfy it on none either -- what it could do is
+    # answer differently depending on who asks, which is exactly the shape of
+    # the closed-boundary defect `main` fixed in `shim.c`. So the owners of the
+    # 15 leaf-corner / face-centre probes are compared across ranks here.
+    #
+    # Carried over from `crates/field_p4est/tests/mpi_two_rank_gate.py`, which
+    # this file replaces, and strengthened: that file ran at np = 1 and 2 only.
+    owners_seen = {r["boundary_owners"] for r in rows}
+    if len(owners_seen) != 1:
+        per_rank = ", ".join(f"rank {r['rank']}→{r['boundary_owners']}" for r in rows)
+        fail(
+            f"np={nranks}: ranks disagree on the boundary-probe owners; "
+            f"owner_rank_at must answer the same for a point whoever asks: {per_rank}"
+        )
+    else:
+        owners = sorted(owners_seen)[0].split(",")
+        if len(owners) != 15:
+            fail(f"np={nranks}: expected 15 boundary-probe owners, got {len(owners)}")
+        # Indices 0..13 are the 8 domain corners then the 6 face centres, in the
+        # order `BOUNDARY_PROBES` lists them; index 14 is the domain centre.
+        # Any probe on the domain's *upper* boundary (x=1, y=1 or z=0.25) lies
+        # in no half-open leaf and must be `x`; every other must name a rank in
+        # range. Hard-coded from that list rather than recomputed, so a change
+        # to either side has to be made deliberately on both.
+        upper = {1, 2, 3, 4, 5, 6, 7, 9, 11, 13}
+        for i, o in enumerate(owners):
+            if i in upper:
+                if o != "x":
+                    fail(
+                        f"np={nranks}: upper-boundary probe #{i} claims owner {o}; "
+                        f"half-open leaves contain no such point"
+                    )
+            elif not (o.isdigit() and 0 <= int(o) < nranks):
+                fail(
+                    f"np={nranks}: in-domain probe #{i} has owner {o!r}, "
+                    f"expected a rank in 0..{nranks}"
+                )
 
     globals_seen = {int(r["global_leaves"]) for r in rows}
     if len(globals_seen) != 1:

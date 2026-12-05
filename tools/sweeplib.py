@@ -110,9 +110,41 @@ def build_release(package, cwd=None, bin_name=None):
 #                       emits "requested ... slots than ... allocated"
 #   "oversubscribe"     what PRRTE (5.x) says when it declines to oversubscribe
 #
+#   "rmaps-base:alloc-error"
+#                       PRRTE's *help topic* for "cannot place these ranks",
+#                       which is all you get when the install is missing its
+#                       help-text files. Measured on elizabeth-hpc, build-queue
+#                       job 8393, 2026-12-05: with a 2-slot default hostfile,
+#                       `mpirun -np 8 /bin/true` exits 1 having printed only
+#
+#                           Sorry!  You were supposed to get help about:
+#                               prte-rmaps-base:alloc-error
+#                           But I couldn't open the help file:
+#                               .../prrte3/share/prte/help-prte-rmaps-base.txt:
+#                               No such file or directory.
+#
+#                       -- the words "slots" and "oversubscribe" live in that
+#                       unopenable file, so none of the three tests above
+#                       matched and `launch_complaint` said False. The
+#                       consequences were not subtle: `mpirun` was run **once**,
+#                       plainly, the over-subscribe retry ladder below never
+#                       fired at all, and every rank-ladder gate in this repo
+#                       reported a launcher refusal as a *benchmark failure* --
+#                       `bench_p4est_mpi` blamed it on the MPI_Finalize defect
+#                       the gate exists to catch, and recorded FAIL where its
+#                       own documented contract says WITHHELD. A gate whose
+#                       WITHHELD path cannot be reached does not have one.
+#                       Matched on the topic name rather than the prose because
+#                       the prose is exactly what is missing.
+#
 # Testing the union in one place is the point: before this, the same launcher
 # message made one sweep retry and another give up on its first attempt.
-LAUNCH_COMPLAINTS = ("not enough slots", "slots", "oversubscribe")
+LAUNCH_COMPLAINTS = (
+    "not enough slots",
+    "slots",
+    "oversubscribe",
+    "rmaps-base:alloc-error",
+)
 
 # The over-subscribe spellings, in the order to try them. Plain first, so a
 # machine with enough real slots never sees an over-subscribe flag at all.

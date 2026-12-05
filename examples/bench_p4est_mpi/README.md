@@ -117,6 +117,21 @@ the band is left exactly where it is. `np = 1` and `np = 2` are mandatory: if
 either is withheld the gate **fails**, because then nothing cross-rank was
 proved at all.
 
+### 4. The old test's boundary probes, kept and gated over the ladder
+
+Deleting `crates/field_p4est/tests/mpi_two_rank.rs` would otherwise have cost
+the probe coverage `main` had just added to it. It is ported here instead:
+`BOUNDARY_PROBES` (the eight domain corners and six face centres),
+`on_upper_boundary`, the `eps = 0.25 · cell_size_at_level(3)` nudge-inward probe
+and the `boundary_owners=` report field in `main.rs`, and the cross-rank
+comparison of those owners in `sweep.py`. Both are strengthened rather than
+transcribed: a 15th probe is added — the domain centre `[0.5, 0.5, 0.125]`, a
+corner shared by eight level-3 leaves — and `sweep.py` now pins *which* entries
+must be `x` and that the rest must name a rank in range, where the old gate
+compared the strings between ranks without checking their content. The old test
+ran at np = 1 and 2; these run at all six rungs, which is where the
+interior-corner split that `main` has since fixed used to live.
+
 ## Running it
 
 ```sh
@@ -151,6 +166,43 @@ be tuned from outside is a gate that can be tuned until it passes.
 - Domain volume `0.25` exactly, and every leaf volume is a negative power of
   two, so the volume sum is exact in binary floating point rather than nearly
   exact.
+
+## Measured, on both arches
+
+Both hosts, same ladder, same gate. **Every gated integer is identical between
+them**, as is the whole `RESULT` line and all six `boundary_owners` strings.
+
+| | elizabeth-hpc | mini-1 |
+|---|---|---|
+| target | `x86_64-unknown-linux-gnu` | `aarch64-apple-darwin` (`uname -m` = `arm64`) |
+| launcher | Open MPI 5.0.x `mpirun` (PRRTE) | Open MPI 5.0.11 |
+| p4est | `P4EST_PREFIX=$HOME/.local/p4est-validation` | 2.8.7 at `$HOME/compute/opt/p4est`, from `~/compute/env.sh`; nothing set on the `mac-run` line |
+| how | build-queue jobs 8367 / 8385 / 8443, re-checked on the rebased tree as job **8451** | `mac-run --host auto`, `MAC_RUN_HOST=Elizabeths-Mac-Mini`, `slot=2/4` |
+| verdict | `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS` | same |
+| worst forward / reverse error | `0.000e0` at every rung | `0.000e0` at every rung |
+
+| np | Σ leaves (global) | Σ ghosts = Σ recv | Σ mirrors = Σ send | links | asym. | fwd cols | rev accum. | `boundary_owners` |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2256 (2256) | 0 | 0 | 0 | 0 | 0 | 0 | `0,x,x,x,x,x,x,x,0,x,0,x,0,x,0` |
+| 2 | 2256 (2256) | 296 | 296 | 2 | 0 | 1480 | 296 | `0,x,x,x,x,x,x,x,1,x,0,x,1,x,1` |
+| 3 | 2256 (2256) | 904 | 904 | 6 | 0 | 4520 | 828 | `0,x,x,x,x,x,x,x,1,x,0,x,2,x,2` |
+| 4 | 2256 (2256) | 624 | 624 | 12 | 0 | 3120 | 560 | `0,x,x,x,x,x,x,x,2,x,1,x,3,x,3` |
+| 6 | 2256 (2256) | 1546 | 1546 | 30 | 20 | 7730 | 1214 | `0,x,x,x,x,x,x,x,3,x,1,x,4,x,5` |
+| 8 | 2256 (2256) | 1668 | 1668 | 50 | 40 | 8340 | 1218 | `0,x,x,x,x,x,x,x,4,x,2,x,6,x,6` |
+
+**25,190 forward ghost columns** across the ladder, every one bit-identical to
+its owner's value on both hosts; **4,116 reverse accumulations**, every one
+bit-exact against own-value + one contribution per mirroring link. Σ local leaf
+volume is `0.25` exactly at every rung. Per-cell geometric closure is
+`worst_closure=0.000e0` on every rank at every rung.
+
+Supporting gates on the final tree (job **8443**, elizabeth-hpc):
+`tools/registry.py gates --only bench_p4est_mpi` → `::: PASS bench_p4est_mpi
+(exit 0)`; `tools/registry.py check` → *16 example directories, 16 fragments, 15
+gates, INDEX.md fresh*; `cargo clippy -p bench_p4est_mpi --all-targets -D
+warnings` → exit 0; `cargo test --workspace` → **186 passed, 0 failed**; and
+with `P4EST_PREFIX` **unset**, `cargo build` and `cargo test` both exit 0 (the
+bare-clone gate the `default-members` glob rewrite had to preserve).
 
 ## Pass bands
 
@@ -193,20 +245,82 @@ both hosts.
 
 ## Honest weaknesses
 
-- **Everything measured here is x86_64-linux. The aarch64 arm is WITHHELD.**
-  `mac-run --host mini-2 --wait 4200` was launched and never got a slot
-  (`active=4/4`, at times `5/4`, for 104 minutes, while mini-1 stayed `BAD
-  cargo -V failed/hung`), so the four new rungs, the bit-exactness of all
-  25,190 ghost columns and the reverse accumulation are unverified on a Mac.
-  Details and what specifically is unverified: `examples/VERIFICATION.md`.
-- **`np = 8` was not actually oversubscribed anywhere it ran.** elizabeth-hpc
-  has 32 cores and a Mac mini has 12, so `-np 8` fits in physical cores on both
-  and `sweeplib.mpirun`'s first (flagless) attempt succeeds. The
-  over-subscription path — the `--oversubscribe` / `--map-by :OVERSUBSCRIBE`
-  retry ladder and the `OMPI_MCA_*` fallbacks in `bench.toml` — is therefore
-  **exercised only on a CI runner with fewer than 8 cores**, and no WITHHELD
-  rung has ever been produced by a real launcher refusal. The WITHHELD path is
-  reasoned and coded, not provoked.
+- **Both arches are measured, and they agree exactly — but on two
+  OpenMPI 5.0.11 builds, which is the remaining single point of failure.** The
+  full ladder ran on `mini-1` (`Elizabeths-Mac-Mini`, `arm64`, macOS, p4est
+  2.8.7 at `$HOME/compute/opt/p4est`) and on elizabeth-hpc (`x86_64-linux`,
+  p4est at `~/.local/p4est-validation`), and every gated integer — global
+  leaves, per-rung ghost and mirror totals, link counts, `asym_links`,
+  coarse/fine face totals, `fwd_checked`, `rev_accumulated` — is **identical**
+  between them at all six rungs, as are all six `boundary_owners` strings. Both
+  hosts report `fwd_err = rev_err = 0.000e0`. What that does *not* cover: both
+  hosts run OpenMPI 5.0.11, so the ladder has never run on an OpenMPI 4.x or an
+  MPICH launcher, and the `OMPI_MCA_rmaps_base_oversubscribe` fallback in
+  `bench.toml` is 4.x-only spelling that no host here can exercise.
+- **The over-subscribe retry ladder is PROVOKED and works; the WITHHELD path
+  still is not, and this run establishes *why* it cannot be here.** The first
+  draft recorded both as "coded and reasoned, not provoked". Half of that is now
+  closed, and closing it turned up a defect — see the next item.
+
+  Neither host has to over-subscribe on its own: elizabeth-hpc has 32 cores and
+  a Mac mini 12, so `-np 8` fits in physical cores and `sweeplib.mpirun`'s
+  first, flagless attempt succeeds. So the host was constrained instead, by
+  **environment alone** — a `PRTE_MCA_prte_default_hostfile` naming
+  `localhost slots=2`, which is the same kind of knob `bench.toml`'s
+  `[gate.env]` already uses, with no edit to the gate.
+
+  | provocation | expected | measured |
+  |---|---|---|
+  | 2 slots, over-subscription allowed (job **8401**) | plain attempt refused at np ≥ 3, `--oversubscribe` rescues it, gate PASS | **as expected**: `+ mpirun -np 3 …` then `+ mpirun --oversubscribe -np 3 …` → `MPIRUN_EXIT_np3=0`, and likewise at np = 4, 6, 8; `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS` |
+  | same, on the **pre-fix** `sweeplib` (job **8393**) | — | `FAIL` at np = 3, 4, 6, 8, the retry ladder never firing — the defect below |
+  | 2 slots + `:NOOVERSUBSCRIBE` mapping policy (jobs 8393, 8401) | np ≥ 3 WITHHELD | **not provoked**: an explicit `--oversubscribe` on the command line *overrides* the MCA mapping policy, so the retry places the ranks anyway and the gate PASSes with 0 withheld |
+  | hostfile `max_slots=2`, a cap `--oversubscribe` cannot exceed (job **8425**) | np ≥ 3 WITHHELD | **not provoked**: this OpenMPI 5.0.x `mpirun` **segfaults** (`returncode` −11, `Segmentation fault (core dumped)`) instead of declining, even for `-np 8 /bin/true`. A launcher crash is not a placement refusal, so recording it as WITHHELD would be wrong |
+
+  So: **the retry ladder is measured, and the WITHHELD branch is still only
+  reasoned.** It is unreachable on either host available here, because every
+  mechanism that caps placement either loses to the `--oversubscribe` flag or
+  crashes the launcher. It remains reachable in principle on a launcher that
+  declines cleanly — an OpenMPI 4.x, an MPICH, or a resource-manager allocation
+  — and on the CI runner, whose core count is below 8. The goal asked for an
+  honest record of a host that cannot over-subscribe 8 ranks; the honest record
+  is that no host here can be made to refuse cleanly, and the band was not
+  widened to pretend otherwise.
+- **A `sweeplib` defect this provocation found, affecting every rank-ladder gate
+  in the repo, now fixed.** `sweeplib.launch_complaint()` decided "did the
+  launcher refuse?" by looking for `"not enough slots"`, `"slots"` or
+  `"oversubscribe"` in the output. On elizabeth-hpc, PRRTE's install is missing
+  its help-text files, so a refusal prints only its *topic name*:
+
+      Sorry!  You were supposed to get help about:
+          prte-rmaps-base:alloc-error
+      But I couldn't open the help file:
+          .../prrte3/share/prte/help-prte-rmaps-base.txt: No such file or directory.
+
+  The words being matched on live in the file that could not be opened. So
+  `launch_complaint` said `False`, `mpirun` was run **once**, the entire
+  over-subscribe retry ladder never fired, and the refusal was reported as a
+  benchmark failure — `bench_p4est_mpi` blaming it on the very MPI_Finalize
+  defect the gate exists to catch, and recording FAIL where its own documented
+  contract says WITHHELD (job 8393). A gate whose WITHHELD path cannot be
+  reached does not have one. Fixed by adding `"rmaps-base:alloc-error"` to
+  `LAUNCH_COMPLAINTS` — matched on the topic name, because the prose is exactly
+  what is missing. This is a shared-harness change, so its blast radius was
+  measured rather than argued: `python3 tools/registry.py gates`, the whole
+  repo's suite as CI runs it, is **`::: PASS` on all 15 gates** afterwards (job
+  **8401**). It can only ever widen what counts as a refusal, and only on a run
+  that has already exited non-zero, so it cannot turn a passing gate red.
+  Scope of that measurement, exactly: 15 gates were what the repo had when job
+  8401 ran. A 16th, `bench_graded_x_axis`, landed on `origin/main` while this
+  branch was finishing and this branch was rebased onto it; that gate is **not**
+  covered by the all-gates run above. It calls `sweeplib.mpirun` like the
+  others, so the argument covers it even though the measurement does not.
+- **`bench_p4est_mpi`'s own failure message was misattributing crashes, now
+  fixed.** It asserted "this is the MPI_Finalize defect" on *any* non-zero
+  `mpirun` exit. That defect's signature is every rank passing and `mpirun`
+  exiting non-zero anyway, so the attribution is only sound when ranks actually
+  reported; with zero `P4EST_MPI` lines nothing got far enough to finalize. The
+  `max_slots` segfault above made it say so four times in one run. The message
+  now splits on whether any rank reported.
 - **One rank-count-dependent quantity is reported, not gated.** The coarse/fine
   face *total* is compared across rungs only when no coarse/fine face straddles
   a rank seam at any rung, because such a face is held by both of its ranks and
@@ -227,35 +341,47 @@ both hosts.
   np = 2; it is replaced by the per-peer tie-back above. The doc comment is a
   `field_core` `src/` issue this benchmark does not own and is reported as a
   follow-up.
-- **This directory is based on `c74de9b`; `origin/main` moved to `5c1dc20`
-  under it, and the two commits it gained (`ed57cf2`, `ad84df8`) change the two
-  files this change deletes.** They fix `owner_rank_at`'s containment rule in
-  `csrc/shim.c` and add 113 lines of boundary probes to the old test plus 110 to
-  the old gate. A merge reports `CONFLICT (modify/delete)` on both; the correct
-  resolution is to take the delete and port their additions here. Not done:
-  the collision surfaced with under 40 minutes of this goal's budget left. See
-  `examples/VERIFICATION.md`, "Collision with `origin/main`".
-- **Two pre-existing directory defects found and deliberately not gated**
-  (the second is probably already fixed by `ed57cf2` above and must be
-  re-measured before being treated as open).
-  `grid.owner_rank_at` is not rank-consistent for a point that lies exactly on
-  a leaf boundary:
-  - on the **closed upper boundary** of the domain, `[1.0, 1.0, 0.25]` answers
-    `Some(0)` on rank 0 and `Some(1)` on rank 1 at np = 2, while `find_leaf_at`
-    answers `None` everywhere (leaves are half-open);
-  - on an **interior leaf corner**, the two disagree about *which* rank owns the
-    point. At the domain centre `[0.5, 0.5, 0.125]` — a corner shared by eight
-    level-3 leaves — the directory said rank 2 while p4est's own rank-local
-    `find_leaf_at` found the leaf on rank 3 at np = 4, with the same split at
-    np = 6 and np = 8 (elizabeth-hpc, build-queue job 7440, 2026-12-05). At
-    np = 1, 2, 3 the Morton cut falls elsewhere and they agree, which is why
-    this never showed up before the ladder existed.
+- **The `origin/main` collision is resolved, not outstanding** (it was recorded
+  as outstanding in the first draft of this directory). This branch is now
+  rebased onto `dbff790`, which contains `ed57cf2` / `ad84df8` — the commits
+  that fixed `owner_rank_at`'s containment rule in `csrc/shim.c` and added
+  boundary probes to the two files this change deletes. The `modify/delete`
+  conflict the first draft predicted did not materialise, because those two
+  commits had already landed in this branch's merge base; the three conflicts
+  that did (`Cargo.lock`, `examples/INDEX.md`, `examples/VERIFICATION.md`) are
+  additive-registry ones and both sides were kept. Their boundary probes **are**
+  ported here — see `BOUNDARY_PROBES` in `main.rs` and the cross-rank
+  `boundary_owners` comparison in `sweep.py` — so deleting the old test target
+  costs no probe coverage, and those probes now run at six rank counts instead
+  of two.
+- **Two directory defects this gate's first draft reported as open are
+  CLOSED on today's `main`, and are now gated here rather than reported.**
+  Retraction, because the first draft of this README asserted them as live:
+  - the **closed upper boundary** case — `owner_rank_at([1.0, 1.0, 0.25])`
+    answering `Some(rank)` on whichever rank asked, while `find_leaf_at`
+    answered `None` everywhere;
+  - the **interior leaf corner** case — at the domain centre
+    `[0.5, 0.5, 0.125]`, a corner shared by eight level-3 leaves, the directory
+    naming rank 2 while p4est's own `find_leaf_at` found the leaf on rank 3, at
+    np = 4, 6 and 8.
 
-  Both are `field_p4est` `src/` defects this gate does not own, so its probes
-  are now odd multiples of 1/64 — a half-cell offset from every leaf boundary at
-  every level on this forest — and both cases are reported as follow-ups.
-  A coupling consumer that routes by `owner_rank_at` on a support touching a
-  leaf boundary will route the same point to two different ranks.
+  Both were real on the base that draft measured (`c74de9b`, build-queue job
+  7440). `ed57cf2` then landed on `main` and rewrote
+  `partition_point_owner_cb` in `csrc/shim.c` to use `[qlo, qhi)` on every
+  axis, the same half-open rule `search_point_qf` uses — "which is what makes
+  `amr_forest_owner_rank` and `amr_forest_search_point` answer about the same
+  cell". Re-measured on the rebased branch at all six rungs on both hosts
+  (elizabeth-hpc job 8367; `mini-1`): the biconditional holds for every one of
+  the 15 `BOUNDARY_PROBES`, including both of those points, and all ranks agree
+  on `boundary_owners` at every rung. So the follow-ups those cases generated
+  are closed, and the probes that found them are gated again — at six rank
+  counts, which is strictly more than the np = 1, 2 the old test reached and is
+  where the interior-corner split lived.
+
+  What is *not* retracted: the first draft's leaf-interior probes (odd multiples
+  of 1/64, a half-cell offset from every leaf boundary at every level) are kept
+  alongside the boundary ones, because they probe the common case and would
+  survive a future regression of the containment rule as a clean control.
 - **No AMR order of accuracy, and no physics.** This is a halo and bookkeeping
   gate on a forest. It says nothing about the accuracy of anything computed on
   that forest; the coarse/fine flux treatment, the restriction/prolongation
@@ -279,3 +405,15 @@ both hosts.
 | `Cargo.toml` | the package; `grass_mpi` is a direct dependency only because the exchange drivers take a `&dyn CommBackend` |
 | `.gitignore` | this example's own scratch output |
 | `README.md` | this file |
+
+Touched outside this directory, and why each was unavoidable:
+
+| file | why |
+|---|---|
+| `crates/field_p4est/tests/mpi_two_rank.rs`, `…_gate.py` | **deleted** — they *are* `main.rs` and `sweep.py` here; leaving copies behind would mean two gates to keep in step, one of which CI still could not find |
+| `crates/field_p4est/Cargo.toml` | drops the now-dangling `[[test]]` block for the deleted target |
+| `Cargo.toml` (root) | `default-members`' `examples/bench_*` glob matched this directory and cargo cannot subtract a name from a glob; rewritten as the pair `examples/bench_[!p]*` + `examples/bench_p[!4]*` |
+| `tools/sweeplib.py` | one entry added to `LAUNCH_COMPLAINTS`; without it the over-subscribe retry ladder and the WITHHELD path in this gate are both unreachable on this launcher. Shared harness — see the weakness, and the all-15-gates blast-radius run |
+| `tools/registry.py` | its error message told the reader to do the thing cargo cannot do |
+| `.github/workflows/ci.yml` | comment only: what this gate's ladder means on a 4-core runner. The step itself needed no edit, which is the point |
+| `examples/INDEX.md`, `examples/VALIDATION.md`, `examples/VERIFICATION.md`, `examples/ADDING-AN-EXAMPLE.md` | this benchmark's own rows and section, plus the naming convention the glob encodes |
