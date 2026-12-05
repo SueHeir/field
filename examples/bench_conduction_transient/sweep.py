@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""Run `bench_conduction_transient`'s cases, then regenerate the committed plots.
+
+Two independent halves, deliberately:
+
+  * ``--run``   executes the binary, one JSON per case into ``data/``.
+  * ``--plot``  reads the **committed** JSON in ``data/`` and writes ``plots/``.
+
+So the plots in the repo are reproducible from the committed data by anyone
+without a Mac, an MPI launcher, or a release build — which is the point of
+committing the JSON rather than only the pictures.
+
+Needs nothing but the standard library for ``--run``. ``--plot`` needs
+matplotlib; if it is missing, the plot step is skipped with a clear message and
+the checks still run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+DATA = HERE / "data"
+PLOTS = HERE / "plots"
+
+# (case name, argv tail). Serial modes need no launcher.
+SERIAL_CASES = [
+    ("selfcheck", ["selfcheck"]),
+    ("case_a_semi_infinite", ["case-a"]),
+    ("case_b_finite_slab", ["case-b"]),
+    ("case_c_product_3d", ["case-c"]),
+    ("time_ladder", ["time-ladder"]),
+    ("maxprinciple", ["maxprinciple"]),
+    ("enthalpy", ["enthalpy"]),
+    ("amr_restriction", ["amr"]),
+]
+
+RANK_LADDER = [1, 2, 4, 8]
+
+
+def binary() -> Path:
+    exe = REPO / "target" / "release" / "bench_conduction_transient"
+    if not exe.exists():
+        sys.exit(
+            f"missing {exe}\n"
+            "build it first:  mac-run -- cargo build --release -p bench_conduction_transient"
+        )
+    return exe
+
+
+def mpirun(nranks: int, argv: list[str]) -> subprocess.CompletedProcess:
+    """Run under mpirun, trying each OpenMPI spelling of over-subscribe."""
+    if shutil.which("mpirun") is None:
+        sys.exit("mpirun is not on PATH; the rank ladder cannot run")
+    attempts = [[], ["--oversubscribe"], ["--map-by", ":OVERSUBSCRIBE"]]
+    last = None
+    for extra in attempts:
+        cmd = ["mpirun", *extra, "-np", str(nranks), *argv]
+        proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
+        last = proc
+        if proc.returncode == 0 or "oversubscribe" not in (proc.stderr or "").lower():
+            return proc
+    return last
+
+
+def run_all(max_secs: float, only: list[str] | None) -> int:
+    DATA.mkdir(exist_ok=True)
+    exe = binary()
+    failures = 0
+    for name, tail in SERIAL_CASES:
+        if only and name not in only:
+            continue
+        out = DATA / f"{name}.json"
+        cmd = [str(exe), *tail, "--out", str(out), "--max-secs", str(max_secs)]
+        print(f"=== {name}: {' '.join(cmd)}", flush=True)
+        proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
+        sys.stdout.write(proc.stdout)
+        sys.stderr.write(proc.stderr)
+        if proc.returncode != 0:
+            print(f"--- {name}: exit {proc.returncode} (a FAIL verdict also exits 1)")
+            failures += 1
+    if not only or "ranks" in only:
+        failures += run_rank_ladder(exe, max_secs)
+    return failures
+
+
+def run_rank_ladder(exe: Path, max_secs: float) -> int:
+    DATA.mkdir(exist_ok=True)
+    digests = {}
+    rows = []
+    for nranks in RANK_LADDER:
+        out = DATA / f"ranks_{nranks}.json"
+        argv = [
+            str(exe), "ranks",
+            "--out", str(out),
+            "--max-secs", str(max_secs),
+        ]
+        print(f"=== ranks {nranks}: mpirun -np {nranks} ...", flush=True)
+        proc = mpirun(nranks, argv)
+        sys.stdout.write(proc.stdout or "")
+        sys.stderr.write(proc.stderr or "")
+        if proc.returncode != 0:
+            print(f"--- ranks {nranks}: exit {proc.returncode}")
+            return 1
+        rec = json.loads(out.read_text())
+        digests[nranks] = rec["digest_hex"]
+        rows.append(rec)
+    ref = digests[RANK_LADDER[0]]
+    mismatched = {k: v for k, v in digests.items() if v != ref}
+    summary = {
+        "mode": "rank-ladder",
+        "tier": "decomposition invariance",
+        "ladder": RANK_LADDER,
+        "digests": digests,
+        "reference_ranks": RANK_LADDER[0],
+        "bitwise_identical": not mismatched,
+        "mismatched": mismatched,
+        "runs": rows,
+    }
+    (DATA / "rank_ladder.json").write_text(json.dumps(summary, indent=2) + "\n")
+    if mismatched:
+        print(f"CHECK FAIL rank ladder: digests differ from 1 rank: {mismatched}")
+        return 1
+    print(f"CHECK PASS rank ladder: all of {RANK_LADDER} give digest {ref}")
+    return 0
+
+
+# ───────────────────────── checks over committed JSON ─────────────────────────
+
+
+def load(name: str):
+    p = DATA / f"{name}.json"
+    if not p.exists():
+        return None
+    return json.loads(p.read_text())
+
+
+def check() -> int:
+    """Re-assert every pass band from the committed JSON, so a reviewer can
+    verify the verdicts without re-running anything."""
+    failures = 0
+
+    def report(label: str, ok: bool, detail: str):
+        nonlocal failures
+        print(f"{'PASS' if ok else 'FAIL'} {label}: {detail}")
+        if not ok:
+            failures += 1
+
+    r = load("selfcheck")
+    if r:
+        report(
+            "selfcheck",
+            r["worst_rel"] < r["band_rel"],
+            f"worst PDE/BC/IC residual {r['worst_rel']:.3e} < band {r['band_rel']:.0e}",
+        )
+
+    r = load("case_a_semi_infinite")
+    if r:
+        gated = [o for o in r["orders"] if o["gated"]]
+        for o in gated:
+            lo, hi = r["order_band"]
+            report(
+                f"case-a order at t={o['t']:.4g}",
+                lo <= o["fitted_order"] <= hi,
+                f"fitted {o['fitted_order']:.3f} (R2 {o['fit_r2']:.5f}) in [{lo}, {hi}]",
+            )
+        report(
+            "case-a non-contamination",
+            r["non_contamination_pass"],
+            f"analytic reach {r['analytic_reach_worst']:.3e}, "
+            f"measured far-cell departure {r['numeric_far_cell_departure_worst']:.3e} "
+            f"< {r['non_contamination_band']:.0e}",
+        )
+
+    r = load("case_b_finite_slab")
+    if r:
+        lo, hi = r["order_band"]
+        report(
+            "case-b order",
+            lo <= r["fitted_order"] <= hi,
+            f"fitted {r['fitted_order']:.3f} (R2 {r['fit_r2']:.5f}) in [{lo}, {hi}]",
+        )
+        report(
+            "case-b series truncation",
+            r["series_pass"],
+            f"tail bound {r['series_tail_bound']:.3e} is {r['series_headroom_factor']:.3e}x "
+            f"below the finest L2 {r['finest_l2']:.3e} (need >= 100x)",
+        )
+
+    r = load("case_c_product_3d")
+    if r:
+        for v in r["variants"]:
+            lo, hi = v["order_band"]
+            report(
+                f"case-c {v['variant']} order",
+                v["order_pass"],
+                f"fitted {v['fitted_order']:.3f} (R2 {v['fit_r2']:.5f}) in [{lo}, {hi}]",
+            )
+
+    r = load("time_ladder")
+    if r:
+        for v in r["variants"]:
+            if v.get("withheld"):
+                report(f"time-ladder {v['variant']}", False, "WITHHELD")
+                continue
+            lo, hi = v["order_band"]
+            report(
+                f"time-ladder {v['variant']}",
+                v["order_pass"],
+                f"fitted temporal order {v['fitted_order']:.3f} in [{lo}, {hi}]",
+            )
+
+    r = load("maxprinciple")
+    if r:
+        report(
+            "maxprinciple at/inside the limit",
+            r["gate_pass"],
+            "no run at dt <= dt_limit exceeded the initial/boundary extremes",
+        )
+        report(
+            "maxprinciple negative controls",
+            r["negative_controls_have_teeth"],
+            "every dt > dt_limit run did violate the bounds (so the gate has teeth)",
+        )
+
+    r = load("enthalpy")
+    if r:
+        for row in r["rows"]:
+            if row.get("withheld"):
+                report(f"enthalpy {row['mesh']}", False, "WITHHELD")
+                continue
+            report(
+                f"enthalpy {row['mesh']}",
+                row["pass"],
+                f"worst relative drift {row['rel_drift_worst']:.3e} "
+                f"({row['rel_drift_worst_in_eps']:.1f} eps) over {row['steps']} steps "
+                f"< band {r['band_rel']:.0e}",
+            )
+
+    r = load("amr_restriction")
+    if r:
+        for v in r["variants"]:
+            if v.get("withheld"):
+                report(f"amr {v['mesh']}", False, "WITHHELD")
+                continue
+            report(
+                f"amr {v['mesh']} R(P(x))=x",
+                v["rpx_pass"],
+                f"max |R(P(x)) - x| = {v['rpx_worst']:.3e} < {v['rpx_band']:.0e}",
+            )
+            if v["integral_gated"]:
+                report(
+                    f"amr {v['mesh']} cell integral",
+                    v["integral_pass"],
+                    f"worst relative change {v['integral_rel_change_worst']:.3e}",
+                )
+            else:
+                print(
+                    f"NOTE amr {v['mesh']} cell integral: worst relative change "
+                    f"{v['integral_rel_change_worst']:.3e} (reported, not gated -- "
+                    "MeshHierarchy::restrict is an unweighted child mean)"
+                )
+
+    r = load("rank_ladder")
+    if r:
+        report(
+            "rank ladder",
+            r["bitwise_identical"],
+            f"ranks {r['ladder']} all give digest {r['digests'][str(r['reference_ranks'])]}"
+            if r["bitwise_identical"]
+            else f"mismatches: {r['mismatched']}",
+        )
+
+    return failures
+
+
+# ───────────────────────── plots from committed JSON ─────────────────────────
+
+
+def plot() -> None:
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception as exc:  # pragma: no cover
+        print(f"skipping plots: matplotlib unavailable ({exc})")
+        return
+    PLOTS.mkdir(exist_ok=True)
+
+    # 1. Spatial convergence: all three cases on one axes.
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
+    plotted = False
+    r = load("case_a_semi_infinite")
+    if r:
+        hs = [g["h"] for g in r["rungs"]]
+        for o in r["orders"]:
+            ax.loglog(
+                hs[: len(o["l2"])],
+                o["l2"],
+                "o-",
+                label=f"(a) semi-infinite, t={o['t']:.4g}  p={o['fitted_order']:.2f}",
+            )
+            plotted = True
+    r = load("case_b_finite_slab")
+    if r:
+        ax.loglog(
+            [g["h"] for g in r["rungs"]],
+            [g["l2"] for g in r["rungs"]],
+            "s-",
+            label=f"(b) finite slab  p={r['fitted_order']:.2f}",
+        )
+        plotted = True
+    r = load("case_c_product_3d")
+    if r:
+        for v in r["variants"]:
+            ax.loglog(
+                [g["h_nominal"] for g in v["rungs"]],
+                [g["l2"] for g in v["rungs"]],
+                "^-" if v["variant"] == "uniform" else "v--",
+                label=f"(c) 3-D {v['variant']}  p={v['fitted_order']:.2f}",
+            )
+            plotted = True
+    if plotted:
+        xs = ax.get_xlim()
+        ax.loglog(
+            [xs[0], xs[1]],
+            [1e-2 * (xs[0] / xs[1]) ** 2, 1e-2],
+            "k:",
+            lw=1,
+            label="slope 2 (reference)",
+        )
+        ax.set_xlabel("nominal cell width $h$")
+        ax.set_ylabel(r"volume-weighted $L_2$ error vs. analytic cell average")
+        ax.set_title("Transient conduction: spatial convergence")
+        ax.legend(fontsize=7, loc="lower right")
+        ax.grid(True, which="both", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(PLOTS / "spatial_convergence.png", dpi=140)
+    plt.close(fig)
+
+    # 2. Temporal order.
+    r = load("time_ladder")
+    if r:
+        fig, ax = plt.subplots(figsize=(5.8, 4.2))
+        for v in r["variants"]:
+            if v.get("withheld"):
+                continue
+            ax.loglog(
+                [g["dt"] for g in v["rungs"]],
+                [g["l2_vs_reference"] for g in v["rungs"]],
+                "o-",
+                label=f"{v['variant']}  p={v['fitted_order']:.2f}",
+            )
+        xs = ax.get_xlim()
+        ax.loglog([xs[0], xs[1]], [1e-4 * xs[0] / xs[1], 1e-4], "k:", lw=1, label="slope 1")
+        ax.set_xlabel(r"$\Delta t$")
+        ax.set_ylabel(r"$L_2$ vs. the same grid at $\Delta t/128$")
+        ax.set_title("Forward Euler: temporal order at fixed grid")
+        ax.legend(fontsize=8)
+        ax.grid(True, which="both", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(PLOTS / "temporal_order.png", dpi=140)
+        plt.close(fig)
+
+    # 3. Maximum principle: overshoot vs. dt multiplier.
+    r = load("maxprinciple")
+    if r:
+        fig, ax = plt.subplots(figsize=(6.0, 4.2))
+        groups: dict[tuple[str, str], list[tuple[float, float]]] = {}
+        for row in r["rows"]:
+            if row.get("withheld"):
+                continue
+            key = (row["mesh"], row["ic"])
+            over = max(row["overshoot"], row["undershoot"])
+            if row["non_finite"]:
+                over = float("nan")
+            groups.setdefault(key, []).append((row["dt_multiplier"], over))
+        for (mesh, ic), pts in sorted(groups.items()):
+            pts.sort()
+            ax.semilogy(
+                [p[0] for p in pts],
+                [max(p[1], 1e-18) for p in pts],
+                "o-",
+                label=f"{mesh} / {ic}",
+            )
+        ax.axvline(1.0, color="k", ls="--", lw=1)
+        ax.axhline(r["tolerance"], color="grey", ls=":", lw=1)
+        ax.text(1.005, ax.get_ylim()[0] * 3, r"$\Delta t = 1/\max_c D_c$", fontsize=7)
+        ax.set_xlabel(r"$\Delta t \,/\, \Delta t_{\mathrm{limit}}$")
+        ax.set_ylabel("worst bound violation (overshoot or undershoot)")
+        ax.set_title("Discrete maximum principle across the stability limit")
+        ax.legend(fontsize=8)
+        ax.grid(True, which="both", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(PLOTS / "maximum_principle.png", dpi=140)
+        plt.close(fig)
+
+    # 4. Enthalpy drift.
+    r = load("enthalpy")
+    if r:
+        fig, ax = plt.subplots(figsize=(5.8, 4.2))
+        for row in r["rows"]:
+            if row.get("withheld"):
+                continue
+            ax.semilogy(
+                [p["step"] for p in row["trace"]],
+                [max(p["rel_drift"], 1e-18) for p in row["trace"]],
+                "o-",
+                ms=3,
+                label=row["mesh"],
+            )
+        ax.axhline(r["band_rel"], color="r", ls="--", lw=1, label=f"band {r['band_rel']:.0e}")
+        ax.set_xlabel("step")
+        ax.set_ylabel(r"$|\Delta(\Sigma V_c T_c)| / \Sigma V_c T_c^0$")
+        ax.set_title("Insulated variant: total-enthalpy drift")
+        ax.legend(fontsize=8)
+        ax.grid(True, which="both", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(PLOTS / "enthalpy_conservation.png", dpi=140)
+        plt.close(fig)
+
+    # 5. AMR restriction: per-level L2.
+    r = load("amr_restriction")
+    if r:
+        fig, ax = plt.subplots(figsize=(5.8, 4.2))
+        for v in r["variants"]:
+            if v.get("withheld"):
+                continue
+            ax.semilogy(
+                [row["coarse_dims"][0] for row in v["rows"]],
+                [row["coarse_l2_vs_analytic"] for row in v["rows"]],
+                "o-",
+                label=v["mesh"],
+            )
+        ax.set_xlabel("coarse-level cells per axis")
+        ax.set_ylabel(r"$L_2$ of the restricted field vs. analytic")
+        ax.set_title("AMR restriction of a transient field")
+        ax.legend(fontsize=8)
+        ax.grid(True, which="both", alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(PLOTS / "amr_restriction.png", dpi=140)
+        plt.close(fig)
+
+    print(f"wrote plots to {PLOTS}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--run", action="store_true", help="execute the cases into data/")
+    ap.add_argument("--plot", action="store_true", help="regenerate plots/ from data/")
+    ap.add_argument("--check", action="store_true", help="re-assert the pass bands from data/")
+    ap.add_argument("--max-secs", type=float, default=900.0, help="per-case wall-clock cap")
+    ap.add_argument("--only", default=None, help="comma-separated case names to run")
+    args = ap.parse_args()
+    if not (args.run or args.plot or args.check):
+        args.plot = args.check = True
+
+    failures = 0
+    if args.run:
+        failures += run_all(args.max_secs, args.only.split(",") if args.only else None)
+    if args.check:
+        failures += check()
+    if args.plot:
+        plot()
+    if failures:
+        print(f"CHECKS FAILED: {failures}")
+        sys.exit(1)
+    print("CHECKS PASSED" if (args.check or args.run) else "done")
+
+
+if __name__ == "__main__":
+    main()
