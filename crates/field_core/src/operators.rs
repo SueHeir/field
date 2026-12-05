@@ -310,8 +310,13 @@ where
 /// back into `O(h²)`. So the order is **2** on both — but only because the graded
 /// mesh is refined by *keeping the map and raising N*. Refining at a fixed
 /// per-cell ratio `q` instead gives `h_{j+1} − h_j = (q−1)h_j` and a residual
-/// `((q−1)²/4q)·u''`, which is `O(1)`: that sequence reads order **0** and
-/// measures the mesh sequence rather than the operator.
+/// `((q−1)²/4q)·u''`, which is `O(1)`: that sequence tends to order **0** and
+/// measures the mesh sequence rather than the operator. The approach to 0 is
+/// slow for a mild `q` — the coefficient is `≈8e-4` at `q = 1.12` — so in
+/// practice such a sequence reads *some* low order rather than exactly zero:
+/// `fixed_per_cell_ratio_is_not_a_second_order_sequence` in
+/// `tests/operators_closed_form.rs` measures `+1.016` at `n = 8 → 16`, and gates
+/// the statement that matters, which is that it is not **2**.
 ///
 /// Two consequences worth stating, both measured in
 /// `examples/bench_mesh_operators`:

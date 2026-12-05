@@ -678,9 +678,10 @@ a test result.
 
 ### Re-verified at the branch tip
 
-The block above was measured before the last commit on this branch, which
-formats the new test file and writes this section. Re-run afterwards, so that
-every number here belongs to the commit actually under review:
+The block above was measured before the last two commits on this branch, which
+format the new test file, replace one inherited figure with a measured one, and
+write this section. Re-run afterwards, so that every number here belongs to the
+commit actually under review:
 
 ```
 cargo test --workspace && cargo test --release --workspace
@@ -700,6 +701,10 @@ cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
 cargo fmt -p field_core -p bench_mesh_operators -- --check
   -> exit 1, 116 sites — identical file-for-file *and* count-for-count to
      `origin/main`'s 116; only line numbers shift. This branch adds none.
+cargo doc -p field_core --no-deps
+  -> exit 0, 4 rustdoc warnings, all four pre-existing on `origin/main`
+     (hierarchy.rs:60, invariance.rs:82, verify.rs:722, field_data.rs:317).
+     The new `operators.rs` and the added `verify.rs` docs raise none.
 python3 tools/registry.py check
   -> REGISTRY_TIP_EXIT=0; 13 example directories, 13 fragments, 12 gates
 ```
@@ -737,12 +742,24 @@ Two findings came out of writing them, both recorded rather than smoothed over:
    what changed is that the docs and the two gates now say which claim is which
    (`== 0` for `n` a power of two, `≤ 1e-15` otherwise).
 2. **A stretched *mesh sequence* at fixed per-cell ratio is not second order.**
-   `h_max` tends to a constant, so the error plateaus; the first draft of the
-   order gate used such a sequence and read `+0.95` (divergence) and `+0.15`
-   (Laplacian) off a correct operator. The caveat was already in the stencil
-   analysis — it is the difference between this bench's `graded` family and a
+   `h_max` tends to a constant, so the error plateaus and a *correct* operator
+   reads a low order off it. That is now gated rather than footnoted:
+   `fixed_per_cell_ratio_is_not_a_second_order_sequence` builds the pathological
+   sequence (1.12 per cell in y, 0.9 in z, at every `n`), runs
+   `two_point_laplacian` on it over interior cells only, and requires the fitted
+   order to be **outside** `[1.80, 2.20)` and below `1.70`. It prints what it
+   measures, so the number is a run and not a recollection:
+
+   ```
+   fixed-per-cell-ratio sequence: order +1.016 from 2.331e-2 -> 1.153e-2
+                             (elizabeth-hpc, x86_64, rustc 1.96.1, n = 8 -> 16)
+   ```
+
+   The caveat was already in the stencil analysis — it is the difference between
+   this bench's `graded` family, which refines a *fixed* total expansion, and a
    naive one — and it is now a test, because the distinction is invisible in the
-   code and anyone who gets it wrong will come looking for a bug in `field_core`.
+   code and anyone who gets it wrong will come looking for a bug in
+   `field_core`.
 
 
 ## Reproducing

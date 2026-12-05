@@ -421,6 +421,14 @@ fn fixed_per_cell_ratio_is_not_a_second_order_sequence() {
         errs.push(w);
     }
     let p = order(errs[0], errs[1]);
+    // Printed, not just gated: the *value* is the finding this test exists to
+    // record (a correct operator reading a low order off a bad mesh sequence),
+    // and a number quoted in RESULTS.md ought to come out of a run rather than
+    // out of a draft nobody can re-measure. `cargo test -- --nocapture` shows it.
+    println!(
+        "fixed-per-cell-ratio sequence: order {p:+.3} from {:.3e} -> {:.3e}",
+        errs[0], errs[1]
+    );
     assert!(
         !(1.8..2.2).contains(&p),
         "a fixed-per-cell-ratio sequence must NOT read second order (it reads \
