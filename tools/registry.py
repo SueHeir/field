@@ -405,7 +405,11 @@ def cmd_gates(args) -> int:
     print("\n=== gate summary ===")
     for name, status, rc in results:
         print(f"{status:5s} {name}" + (f" (exit {rc})" if rc not in (0, None) else ""))
-    print(f"=== {sum(1 for _, s, _ in results if s == 'PASS')}/{len(results)} passed ===")
+    n = {k: sum(1 for _, s, _ in results if s == k) for k in ("PASS", "FAIL", "SKIP")}
+    print(
+        f"=== {n['PASS']} passed, {n['FAIL']} failed, {n['SKIP']} skipped "
+        f"of {len(results)} ==="
+    )
     return overall
 
 
