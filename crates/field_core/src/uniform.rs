@@ -1286,6 +1286,229 @@ mod tests {
         .is_err());
     }
 
+    /// Global integer index of raw cell `cell` on a mesh whose interior starts at
+    /// global `offset` — the only address two ranks agree on, and an *exact*
+    /// comparison, unlike a centroid.
+    fn global_ijk(m: &UniformMesh, offset: [usize; 3], cell: usize) -> [i64; 3] {
+        let t = m.total_dims();
+        let ng = m.n_ghost() as i64;
+        let kr = (cell % t[2]) as i64;
+        let jr = ((cell / t[2]) % t[1]) as i64;
+        let ir = (cell / (t[1] * t[2])) as i64;
+        [ir - ng + offset[0] as i64, jr - ng + offset[1] as i64, kr - ng + offset[2] as i64]
+    }
+
+    #[test]
+    fn the_full26_direction_list_is_six_faces_twelve_edges_eight_corners_matched_in_pairs() {
+        let offs = link_offsets(HaloTopology::Full26);
+        assert_eq!(offs.len(), 26);
+        let mut uniq = offs.clone();
+        uniq.sort_unstable();
+        uniq.dedup();
+        assert_eq!(uniq.len(), 26, "each direction must be emitted exactly once");
+        let by_class = |n: usize| {
+            offs.iter().filter(|o| o.iter().filter(|&&d| d != 0).count() == n).count()
+        };
+        assert_eq!(by_class(0), 0, "the zero direction is not a link");
+        assert_eq!(by_class(1), 6, "six axis faces");
+        assert_eq!(by_class(2), 12, "twelve edges");
+        assert_eq!(by_class(3), 8, "eight corners");
+        // The producer contract rests on every direction being matched by its
+        // negation: that is what guarantees the neighbour builds the mirrored
+        // block for the same pair of ranks.
+        for o in &offs {
+            assert!(offs.contains(&[-o[0], -o[1], -o[2]]), "{o:?} has no mirrored direction");
+        }
+        // The face-only list is the first six entries of the full one, in order.
+        let face = link_offsets(HaloTopology::FaceOnly);
+        assert_eq!(face.len(), 6);
+        assert_eq!(&face[..], &offs[..6]);
+    }
+
+    #[test]
+    fn full26_emits_one_link_per_direction_with_the_right_rank_and_block_volume() {
+        // Interior rank of a 3x3x3 process grid, with a *different* local extent
+        // on each axis, so a face block cannot be mistaken for an edge block by
+        // coincidence of shape.
+        let c = UniformMeshConfig { nx: 12, ny: 9, nz: 15, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let pos = [1, 1, 1];
+        let m =
+            UniformMesh::try_from_config_decomposed_with(&c, decomp, pos, HaloTopology::Full26)
+                .unwrap();
+        let n = m.dims();
+        let ng = m.n_ghost();
+        assert_eq!(n, [4, 3, 5], "the three axes must have distinct extents");
+        let plan = m.halo_plan();
+        assert_eq!(plan.links.len(), 26);
+        // An interior rank has every direction, so link k is direction k.
+        for (off, l) in link_offsets(HaloTopology::Full26).iter().zip(plan.links.iter()) {
+            let expect_rank = (pos[0] + off[0]) * (decomp[1] * decomp[2])
+                + (pos[1] + off[1]) * decomp[2]
+                + (pos[2] + off[2]);
+            assert_eq!(l.rank, expect_rank, "direction {off:?} links the wrong rank");
+            // Block volume: ng layers on each non-zero axis, the whole interior
+            // extent on each zero axis.
+            let vol: usize = (0..3).map(|a| if off[a] == 0 { n[a] } else { ng }).product();
+            assert_eq!(l.send_cells.len(), vol, "send volume for direction {off:?}");
+            assert_eq!(l.recv_cells.len(), vol, "recv volume for direction {off:?}");
+        }
+        // Distinct ranks matter: `halo_exchange_forward_all` does one blocking
+        // `sendrecv_f64` per link, so two links to the same rank would be two
+        // unordered messages on the same pair.
+        let mut ranks: Vec<i32> = plan.links.iter().map(|l| l.rank).collect();
+        ranks.sort_unstable();
+        ranks.dedup();
+        assert_eq!(ranks.len(), 26, "26 links must go to 26 distinct ranks");
+        assert!(!ranks.contains(&m_rank(pos, decomp)), "no rank links itself");
+    }
+
+    /// `rank = px*(npy*npz) + py*npz + pz`, the ordering `UniformMesh` uses.
+    fn m_rank(pos: [i32; 3], decomp: [i32; 3]) -> i32 {
+        pos[0] * (decomp[1] * decomp[2]) + pos[1] * decomp[2] + pos[2]
+    }
+
+    #[test]
+    fn full26_links_partition_the_remotely_owned_ghost_region_at_every_process_position() {
+        // All 27 positions of a 3x3x3 process grid: interior, face, edge and
+        // corner ranks, over a grid divisible by nothing so extents differ.
+        let c = UniformMeshConfig { nx: 11, ny: 8, nz: 10, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let global = [c.nx, c.ny, c.nz];
+        // The expectation below assumes the ghost band reaches the *immediate*
+        // neighbour and no further, which holds exactly when ng <= the thinnest
+        // interior extent anywhere in the process grid. `UniformMesh` cannot
+        // express a two-hop halo, so a config that needed one is not a case this
+        // test is entitled to make claims about.
+        for p in 0..3 {
+            let (e, _) = extent_offset(global, decomp, [p, p, p]);
+            assert!(e.iter().all(|&x| x >= c.ng), "ng must not outrun any extent: {e:?}");
+        }
+        for px in 0..3 {
+            for py in 0..3 {
+                for pz in 0..3 {
+                    let pos = [px, py, pz];
+                    let m = UniformMesh::try_from_config_decomposed_with(
+                        &c,
+                        decomp,
+                        pos,
+                        HaloTopology::Full26,
+                    )
+                    .unwrap();
+                    let (extent, offset) = extent_offset(global, decomp, pos);
+                    let ng = m.n_ghost();
+                    let t = m.total_dims();
+                    // Independent expectation, built from the global index and
+                    // not from the plan: a ghost cell has a remote owner exactly
+                    // when its global index is inside the global domain.
+                    let mut expect: Vec<usize> = Vec::new();
+                    for ir in 0..t[0] {
+                        for jr in 0..t[1] {
+                            for kr in 0..t[2] {
+                                let raw = [ir, jr, kr];
+                                let mut in_domain = true;
+                                let mut local = true;
+                                for a in 0..3 {
+                                    let g = raw[a] as i64 - ng as i64 + offset[a] as i64;
+                                    if g < 0 || g >= global[a] as i64 {
+                                        in_domain = false;
+                                    }
+                                    if raw[a] < ng || raw[a] >= ng + extent[a] {
+                                        local = false;
+                                    }
+                                }
+                                if in_domain && !local {
+                                    expect.push(m.idx_raw(ir, jr, kr));
+                                }
+                            }
+                        }
+                    }
+                    expect.sort_unstable();
+                    let plan = m.halo_plan();
+                    let mut got: Vec<usize> =
+                        plan.links.iter().flat_map(|l| l.recv_cells.clone()).collect();
+                    let n_got = got.len();
+                    got.sort_unstable();
+                    let mut uniq = got.clone();
+                    uniq.dedup();
+                    assert_eq!(
+                        uniq.len(),
+                        n_got,
+                        "pos {pos:?}: a ghost cell is written by more than one link, so a \
+                         forward exchange double-writes it and a reverse exchange \
+                         double-counts it"
+                    );
+                    assert_eq!(
+                        got, expect,
+                        "pos {pos:?}: the links must fill exactly the ghosts with a remote owner"
+                    );
+                    for l in &plan.links {
+                        assert_eq!(l.send_cells.len(), l.recv_cells.len(), "pos {pos:?}");
+                        assert!(
+                            l.send_cells.iter().all(|&x| m.is_local_cell(x)),
+                            "pos {pos:?}: a send index is not an interior cell"
+                        );
+                        assert!(
+                            l.recv_cells.iter().all(|&x| !m.is_local_cell(x)),
+                            "pos {pos:?}: a recv index is not a ghost cell"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mirrored_links_agree_on_the_global_cell_index_in_both_directions() {
+        // Strengthens `mirrored_links_agree_cell_for_cell_in_every_direction`,
+        // which compares centroids to 1e-12: here the comparison is on the
+        // integer global index, so it is exact. That is what the positional f64
+        // buffer in `halo_exchange_forward_all` actually requires — a
+        // permuted-but-same-length ordering passes the size assert and delivers
+        // wrong-neighbour values. The *reverse* pairing is checked too, since
+        // `halo_exchange_reverse_all` swaps the send/recv roles.
+        let c = UniformMeshConfig { nx: 11, ny: 7, nz: 9, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let pos = [1, 1, 1];
+        let global = [c.nx, c.ny, c.nz];
+        let (_, my_off) = extent_offset(global, decomp, pos);
+        for off in link_offsets(HaloTopology::Full26) {
+            let other = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+            let (_, nb_off) = extent_offset(global, decomp, other);
+            let (me, nb) = mirrored(&c, decomp, pos, off, HaloTopology::Full26);
+            let mine = me
+                .halo_plan()
+                .links
+                .iter()
+                .find(|l| l.rank == m_rank(other, decomp))
+                .expect("a link to the neighbour in this direction");
+            let theirs = nb
+                .halo_plan()
+                .links
+                .iter()
+                .find(|l| l.rank == m_rank(pos, decomp))
+                .expect("the mirrored link back");
+            assert_eq!(mine.send_cells.len(), theirs.recv_cells.len(), "{off:?}");
+            assert_eq!(mine.recv_cells.len(), theirs.send_cells.len(), "{off:?}");
+            for (k, (&sc, &rc)) in mine.send_cells.iter().zip(theirs.recv_cells.iter()).enumerate()
+            {
+                assert_eq!(
+                    global_ijk(&me, my_off, sc),
+                    global_ijk(&nb, nb_off, rc),
+                    "forward direction {off:?}, element {k}"
+                );
+            }
+            for (k, (&rc, &sc)) in mine.recv_cells.iter().zip(theirs.send_cells.iter()).enumerate()
+            {
+                assert_eq!(
+                    global_ijk(&me, my_off, rc),
+                    global_ijk(&nb, nb_off, sc),
+                    "reverse direction {off:?}, element {k}"
+                );
+            }
+        }
+    }
+
     #[test]
     #[should_panic(expected = "halo plan refused")]
     fn the_infallible_entry_point_panics_rather_than_corrupting() {
