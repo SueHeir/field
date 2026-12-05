@@ -2,7 +2,7 @@
 <rect width="1180" height="2670" fill="#ffffff"/>
 <text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">FIELD mesh operators — observed order of accuracy by MMS</text>
 <text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
-<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">face divergence and two-point Laplacian; three mesh families, 6 rungs each, one process per rung; 25/30 pre-registered bands met, 5 missed and pinned at a derived post-hoc order (amber); host(s) Elizabeths-Mac-Mini-2 (aarch64)</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">face divergence and two-point Laplacian; three mesh families, 6 rungs each, one process per rung; 22/30 pre-registered bands met, 8 missed and pinned at a derived post-hoc order (amber); host(s) elizabeth-hpc (x86_64)</text>
 <text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">1. Structured families, L-inf error (expect slope 2 on all four)</text>
 <rect x="60" y="110" width="870" height="240" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="60" y1="331.3" x2="930" y2="331.3" stroke="#e2e8f0"/>
@@ -67,14 +67,10 @@
 <text x="970" y="174" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">graded lap</text>
 <text x="24" y="406" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">2. Forest/AMR face divergence — stored vs corrected face centroid, L-inf</text>
 <rect x="60" y="420" width="870" height="240" fill="#f8fafc" stroke="#e2e8f0"/>
-<line x1="60" y1="611.0" x2="930" y2="611.0" stroke="#e2e8f0"/>
-<text x="54" y="614.5021495329846" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
-<line x1="60" y1="556.0" x2="930" y2="556.0" stroke="#e2e8f0"/>
-<text x="54" y="559.5305152956645" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
-<line x1="60" y1="501.1" x2="930" y2="501.1" stroke="#e2e8f0"/>
-<text x="54" y="504.5588810583443" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
-<line x1="60" y1="446.1" x2="930" y2="446.1" stroke="#e2e8f0"/>
-<text x="54" y="449.5872468210241" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<line x1="60" y1="577.3" x2="930" y2="577.3" stroke="#e2e8f0"/>
+<text x="54" y="580.7863514186486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="484.5" x2="930" y2="484.5" stroke="#e2e8f0"/>
+<text x="54" y="487.9883124664033" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
 <line x1="866.3" y1="660" x2="866.3" y2="664" stroke="#334155"/>
 <text x="866.2614018540016" y="675" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/8</text>
 <line x1="679.2" y1="660" x2="679.2" y2="664" stroke="#334155"/>
@@ -89,60 +85,60 @@
 <text x="123.73859814599837" y="675" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/40</text>
 <text x="495.0" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">nominal h = 1/nc</text>
 <text x="16" y="414" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">max |error|</text>
-<polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,440.0 930.0,440.0"/>
-<text x="926" y="436.01246404709764" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 0</text>
-<polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,446.6 930.0,356.6"/>
-<text x="926" y="352.56882109618374" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 2</text>
-<polyline fill="none" stroke="#dc2626" stroke-width="2" points="866.3,442.8 679.2,441.4 546.5,440.6 359.4,439.2 226.7,440.4 123.7,440.0"/>
-<circle cx="866.3" cy="442.8" r="3" fill="#dc2626"/>
-<circle cx="679.2" cy="441.4" r="3" fill="#dc2626"/>
-<circle cx="546.5" cy="440.6" r="3" fill="#dc2626"/>
-<circle cx="359.4" cy="439.2" r="3" fill="#dc2626"/>
-<circle cx="226.7" cy="440.4" r="3" fill="#dc2626"/>
-<circle cx="123.7" cy="440.0" r="3" fill="#dc2626"/>
+<polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,516.0 930.0,516.0"/>
+<text x="926" y="511.9878677481155" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 0</text>
+<polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,527.1 930.0,375.1"/>
+<text x="926" y="371.1260116961962" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 2</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="866.3,452.5 679.2,469.0 546.5,483.4 359.4,496.3 226.7,507.3 123.7,516.0"/>
+<circle cx="866.3" cy="452.5" r="3" fill="#dc2626"/>
+<circle cx="679.2" cy="469.0" r="3" fill="#dc2626"/>
+<circle cx="546.5" cy="483.4" r="3" fill="#dc2626"/>
+<circle cx="359.4" cy="496.3" r="3" fill="#dc2626"/>
+<circle cx="226.7" cy="507.3" r="3" fill="#dc2626"/>
+<circle cx="123.7" cy="516.0" r="3" fill="#dc2626"/>
 <line x1="944" y1="432" x2="964" y2="432" stroke="#dc2626" stroke-width="2"/>
 <text x="970" y="436" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">stored, all cells</text>
-<polyline fill="none" stroke="#d97706" stroke-width="2" points="866.3,442.8 679.2,441.4 546.5,440.6 359.4,439.2 226.7,440.4 123.7,440.0"/>
-<circle cx="866.3" cy="442.8" r="3" fill="#d97706"/>
-<circle cx="679.2" cy="441.4" r="3" fill="#d97706"/>
-<circle cx="546.5" cy="440.6" r="3" fill="#d97706"/>
-<circle cx="359.4" cy="439.2" r="3" fill="#d97706"/>
-<circle cx="226.7" cy="440.4" r="3" fill="#d97706"/>
-<circle cx="123.7" cy="440.0" r="3" fill="#d97706"/>
+<polyline fill="none" stroke="#d97706" stroke-width="2" points="866.3,452.5 679.2,469.0 546.5,483.4 359.4,496.3 226.7,507.3 123.7,516.0"/>
+<circle cx="866.3" cy="452.5" r="3" fill="#d97706"/>
+<circle cx="679.2" cy="469.0" r="3" fill="#d97706"/>
+<circle cx="546.5" cy="483.4" r="3" fill="#d97706"/>
+<circle cx="359.4" cy="496.3" r="3" fill="#d97706"/>
+<circle cx="226.7" cy="507.3" r="3" fill="#d97706"/>
+<circle cx="123.7" cy="516.0" r="3" fill="#d97706"/>
 <line x1="944" y1="448" x2="964" y2="448" stroke="#d97706" stroke-width="2"/>
 <text x="970" y="452" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">stored, jump cells</text>
-<polyline fill="none" stroke="#2563eb" stroke-width="2" points="866.3,565.6 679.2,584.2 546.5,597.6 359.4,616.6 226.7,630.2 123.7,640.8"/>
-<circle cx="866.3" cy="565.6" r="3" fill="#2563eb"/>
-<circle cx="679.2" cy="584.2" r="3" fill="#2563eb"/>
-<circle cx="546.5" cy="597.6" r="3" fill="#2563eb"/>
-<circle cx="359.4" cy="616.6" r="3" fill="#2563eb"/>
-<circle cx="226.7" cy="630.2" r="3" fill="#2563eb"/>
-<circle cx="123.7" cy="640.8" r="3" fill="#2563eb"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="866.3,500.7 679.2,532.0 546.5,554.6 359.4,586.8 226.7,609.7 123.7,627.5"/>
+<circle cx="866.3" cy="500.7" r="3" fill="#2563eb"/>
+<circle cx="679.2" cy="532.0" r="3" fill="#2563eb"/>
+<circle cx="546.5" cy="554.6" r="3" fill="#2563eb"/>
+<circle cx="359.4" cy="586.8" r="3" fill="#2563eb"/>
+<circle cx="226.7" cy="609.7" r="3" fill="#2563eb"/>
+<circle cx="123.7" cy="627.5" r="3" fill="#2563eb"/>
 <line x1="944" y1="464" x2="964" y2="464" stroke="#2563eb" stroke-width="2"/>
 <text x="970" y="468" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">stored, flat cells</text>
-<polyline fill="none" stroke="#16a34a" stroke-width="2" points="866.3,537.1 679.2,546.8 546.5,555.4 359.4,563.0 226.7,569.6 123.7,574.7"/>
-<circle cx="866.3" cy="537.1" r="3" fill="#16a34a"/>
-<circle cx="679.2" cy="546.8" r="3" fill="#16a34a"/>
-<circle cx="546.5" cy="555.4" r="3" fill="#16a34a"/>
-<circle cx="359.4" cy="563.0" r="3" fill="#16a34a"/>
-<circle cx="226.7" cy="569.6" r="3" fill="#16a34a"/>
-<circle cx="123.7" cy="574.7" r="3" fill="#16a34a"/>
+<polyline fill="none" stroke="#16a34a" stroke-width="2" points="866.3,452.5 679.2,469.0 546.5,483.4 359.4,496.3 226.7,507.3 123.7,516.0"/>
+<circle cx="866.3" cy="452.5" r="3" fill="#16a34a"/>
+<circle cx="679.2" cy="469.0" r="3" fill="#16a34a"/>
+<circle cx="546.5" cy="483.4" r="3" fill="#16a34a"/>
+<circle cx="359.4" cy="496.3" r="3" fill="#16a34a"/>
+<circle cx="226.7" cy="507.3" r="3" fill="#16a34a"/>
+<circle cx="123.7" cy="516.0" r="3" fill="#16a34a"/>
 <line x1="944" y1="480" x2="964" y2="480" stroke="#16a34a" stroke-width="2"/>
 <text x="970" y="484" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">corrected, all cells</text>
 <text x="24" y="716" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">3. Forest/AMR two-point Laplacian — L-inf (no face centroid is read)</text>
 <rect x="60" y="730" width="870" height="240" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="60" y1="958.5" x2="930" y2="958.5" stroke="#e2e8f0"/>
-<text x="54" y="962.0276013202632" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<text x="54" y="962.0276013509415" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
 <line x1="60" y1="917.8" x2="930" y2="917.8" stroke="#e2e8f0"/>
-<text x="54" y="921.2571037997368" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<text x="54" y="921.2571038249419" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
 <line x1="60" y1="877.0" x2="930" y2="877.0" stroke="#e2e8f0"/>
-<text x="54" y="880.4866062792103" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
+<text x="54" y="880.4866062989422" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
 <line x1="60" y1="836.2" x2="930" y2="836.2" stroke="#e2e8f0"/>
-<text x="54" y="839.7161087586837" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<text x="54" y="839.7161087729426" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
 <line x1="60" y1="795.4" x2="930" y2="795.4" stroke="#e2e8f0"/>
-<text x="54" y="798.9456112381572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e1</text>
+<text x="54" y="798.9456112469429" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e1</text>
 <line x1="60" y1="754.7" x2="930" y2="754.7" stroke="#e2e8f0"/>
-<text x="54" y="758.1751137176308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e2</text>
+<text x="54" y="758.1751137209433" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e2</text>
 <line x1="866.3" y1="970" x2="866.3" y2="974" stroke="#334155"/>
 <text x="866.2614018540016" y="985" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/8</text>
 <line x1="679.2" y1="970" x2="679.2" y2="974" stroke="#334155"/>
@@ -158,9 +154,9 @@
 <text x="495.0" y="1000" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">nominal h = 1/nc</text>
 <text x="16" y="724" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">max |error|</text>
 <polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,741.8 930.0,775.2"/>
-<text x="926" y="771.2132588121199" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope -1</text>
+<text x="926" y="771.2132588181895" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope -1</text>
 <polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,749.2 930.0,682.4"/>
-<text x="926" y="678.382504772313" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 2</text>
+<text x="926" y="678.3825047659207" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 2</text>
 <polyline fill="none" stroke="#dc2626" stroke-width="2" points="866.3,771.1 679.2,764.9 546.5,759.6 359.4,753.0 226.7,748.2 123.7,744.3"/>
 <circle cx="866.3" cy="771.1" r="3" fill="#dc2626"/>
 <circle cx="679.2" cy="764.9" r="3" fill="#dc2626"/>
@@ -191,13 +187,13 @@
 <text x="24" y="1026" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">4. Post-hoc localisation (not gated): where the three missed bands live</text>
 <rect x="60" y="1040" width="870" height="240" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="60" y1="1237.3" x2="930" y2="1237.3" stroke="#e2e8f0"/>
-<text x="54" y="1240.781929703508" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<text x="54" y="1240.7819296892587" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
 <line x1="60" y1="1181.3" x2="930" y2="1181.3" stroke="#e2e8f0"/>
-<text x="54" y="1184.8358919289785" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<text x="54" y="1184.8358919187701" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
 <line x1="60" y1="1125.4" x2="930" y2="1125.4" stroke="#e2e8f0"/>
-<text x="54" y="1128.8898541544493" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<text x="54" y="1128.8898541482818" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
 <line x1="60" y1="1069.4" x2="930" y2="1069.4" stroke="#e2e8f0"/>
-<text x="54" y="1072.94381637992" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
+<text x="54" y="1072.9438163777932" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
 <line x1="879.0" y1="1280" x2="879.0" y2="1284" stroke="#334155"/>
 <text x="878.9780951199838" y="1295" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/8</text>
 <line x1="623.0" y1="1280" x2="623.0" y2="1284" stroke="#334155"/>
@@ -217,9 +213,9 @@
 <text x="495.0" y="1310" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">nominal h</text>
 <text x="16" y="1034" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">max |error|</text>
 <polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,1209.2 930.0,1152.0"/>
-<text x="926" y="1147.981591156998" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 1</text>
+<text x="926" y="1147.9815911489097" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 1</text>
 <polyline fill="none" stroke="#64748b" stroke-width="1" stroke-dasharray="3,3" points="60.0,1212.6 930.0,1098.1"/>
-<text x="926" y="1094.1005223644756" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 2</text>
+<text x="926" y="1094.1005223602792" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">slope 2</text>
 <polyline fill="none" stroke="#16a34a" stroke-width="2" points="879.0,1103.4 623.0,1138.1 473.3,1158.3 367.0,1172.4 217.3,1192.0 111.0,1205.9"/>
 <circle cx="879.0" cy="1103.4" r="3" fill="#16a34a"/>
 <circle cx="623.0" cy="1138.1" r="3" fill="#16a34a"/>
@@ -316,22 +312,25 @@
 <circle cx="901.2" cy="1788.1" r="4" fill="#16a34a"/>
 <text x="252" y="1791.5645161290322" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">graded/lap/stored/all/l1</text>
 <text x="1044" y="1791.5645161290322" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">+1.97  [+1.80,+2.20]</text>
-<line x1="507.8" y1="1822.9" x2="596.3" y2="1822.9" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
-<circle cx="549.6" cy="1822.9" r="4" fill="#16a34a"/>
+<line x1="853.0" y1="1822.9" x2="959.2" y2="1822.9" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+<line x1="684.8" y1="1822.9" x2="773.3" y2="1822.9" stroke="#d97706" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+<circle cx="708.5" cy="1822.9" r="4" fill="#d97706"/>
 <text x="252" y="1826.4032258064517" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">forest/div/stored/all/linf</text>
-<text x="1044" y="1826.4032258064517" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">-0.01  [-0.25,+0.25]</text>
-<line x1="596.3" y1="1857.7" x2="684.8" y2="1857.7" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
-<circle cx="640.6" cy="1857.7" r="4" fill="#16a34a"/>
+<text x="1044" y="1826.4032258064517" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="start" font-weight="normal">+0.88  [+1.70,+2.30]</text>
+<line x1="853.0" y1="1857.7" x2="959.2" y2="1857.7" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+<line x1="773.3" y1="1857.7" x2="861.8" y2="1857.7" stroke="#d97706" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+<circle cx="833.3" cy="1857.7" r="4" fill="#d97706"/>
 <text x="252" y="1861.241935483871" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">forest/div/stored/all/l2</text>
-<text x="1044" y="1861.241935483871" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">+0.50  [+0.25,+0.75]</text>
-<line x1="684.8" y1="1892.6" x2="773.3" y2="1892.6" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
-<circle cx="735.2" cy="1892.6" r="4" fill="#16a34a"/>
+<text x="1044" y="1861.241935483871" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="start" font-weight="normal">+1.59  [+1.70,+2.30]</text>
+<line x1="853.0" y1="1892.6" x2="959.2" y2="1892.6" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+<circle cx="905.6" cy="1892.6" r="4" fill="#16a34a"/>
 <text x="252" y="1896.0806451612902" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">forest/div/stored/all/l1</text>
-<text x="1044" y="1896.0806451612902" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">+1.03  [+0.75,+1.25]</text>
-<line x1="507.8" y1="1927.4" x2="596.3" y2="1927.4" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
-<circle cx="549.6" cy="1927.4" r="4" fill="#16a34a"/>
+<text x="1044" y="1896.0806451612902" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">+2.00  [+1.70,+2.30]</text>
+<line x1="853.0" y1="1927.4" x2="959.2" y2="1927.4" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+<line x1="684.8" y1="1927.4" x2="773.3" y2="1927.4" stroke="#d97706" stroke-width="5" stroke-linecap="round" opacity="0.45"/>
+<circle cx="708.5" cy="1927.4" r="4" fill="#d97706"/>
 <text x="252" y="1930.9193548387098" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">forest/div/stored/jump/linf</text>
-<text x="1044" y="1930.9193548387098" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">-0.01  [-0.25,+0.25]</text>
+<text x="1044" y="1930.9193548387098" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="start" font-weight="normal">+0.88  [+1.70,+2.30]</text>
 <line x1="853.0" y1="1962.3" x2="959.2" y2="1962.3" stroke="#64748b" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
 <circle cx="901.4" cy="1962.3" r="4" fill="#16a34a"/>
 <text x="252" y="1965.758064516129" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">forest/div/stored/flat/linf</text>
