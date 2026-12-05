@@ -201,13 +201,29 @@ on regression" bought.
 
 ### Re-measured 2026-12-05, after the `field_amr` fix
 
-Re-run on **mini-1** (Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11) through
-`~/projects/fleet/bin/mac-run`, from branch
-`auto/cfd-field-amr-face-geometry-defects`. `cargo test --release` (the
-default-member set) passes on the same host: **139 tests, exit 0**, which
-includes the three new `field_amr` tests the fix is locked down with. The whole
-sweep takes **21 s** on `mini-1` with a warm cache — it is seconds-cheap by
-design, so it can never be the arm of a goal that runs out of wall clock.
+Re-run on **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1, `build` queue),
+from branch `auto/cfd-field-amr-face-geometry-defects` rebased on `main` at
+`c74de9b`. That is the host the committed `results/*.json` and
+`plots/mesh_identities.svg` in this directory were produced on, and a fresh run
+reproduces all six JSON files and the figure **byte for byte** — which is also
+the check that nothing in the sweep is host- or run-dependent.
+
+`cargo test --release` (the default-member set) passes on the same host:
+**139 passed, 0 failed, 9 ignored, exit 0**, which includes the three new
+`field_amr` tests the fix is locked down with (`field_amr` is 9 of those 139,
+up from 6). The whole sweep is seconds-cheap by design — six processes, the
+largest four ranks — so it can never be the arm of a goal that runs out of wall
+clock.
+
+**Both Macs were unavailable** when this was measured: `mini-1` was in the
+documented wedged-launcher state (`mac-run --status` → `BAD cargo -V
+failed/hung: timeout`) and `mini-2` was at its slot limit with other agents'
+jobs for the whole window, so `mac-run` never got a slot. Per the fleet rule
+that is the case where `qsub` on `elizabeth-hpc` is the fallback, and it is
+recorded rather than papered over: **this arm has one host and one
+architecture.** The earlier, pre-fix runs of this bench were cross-checked on
+`mini-1` and `elizabeth-hpc` and agreed to the last printed digit, which is the
+basis for expecting the same here, but it is not a measurement of this tree.
 
 **The forest arm is now clean, and that is the result this bench was built to
 produce:**
@@ -247,6 +263,22 @@ What the family rows mean in detail:
   exactly `0.0`, `i3_cent_flat` and `i3_cent_jump` are now both at round-off,
   and `i4_bytedups` is `0`.
 
+**Structural counts**, all derived rather than measured and all matched exactly.
+Three of the forest rows moved with the `for_each_face` fix and are the other
+half of the regression gate — a duplicate-emission regression shows up here as
+well as in `i4_bytedups`:
+
+| count | derived | measured |
+|---|---|---|
+| `uniform`/`stretched` face records | `3·Π n + Σ_a np[a]·Π n / n[a]` | 13056 serial, 13312 on `[2,1,1]`, 13568 on `[2,2,1]` and `[1,2,2]`, 13824 on `[4,1,1]` |
+| `uniform`/`stretched` records per cell pair | 1 (a structured grid never splits a face) | `i4_pair_mult = 1` |
+| `uniform`/`stretched` physical-boundary faces | `2·Σ_a Π n / n[a]` = 1536, independent of the process grid | 1536 |
+| `forest` face records | `739` coarse/coarse `+ 4·16` coarse/fine `+ 4·1` fine/fine across the patch `+ 12·3` sibling | **843** (was 3060) |
+| `forest` physical-boundary faces | `6·36`, the base grid's own sides, one record each | **216** (was 864) |
+| `forest` records per cell pair | 1, as on the structured families: a 2:1 interface is four *distinct* faces, one per fine leaf | **`i4_pair_mult = 1`** (was 4) |
+| `forest` coarse/fine interfaces | 6 around the isolated refined cell `+ 5 + 5` around the adjacent pair | `i4cf_jump_sides = 16`, `i4cf_jump_faces = 64`, 4 sub-faces each |
+| `forest` jump-adjacent `(cell, side)` pairs | 16 coarse sides `+ 64` fine sides | `i3_jump_sides = 80` |
+
 **I4 across the ghost layer**, the part that needs more than one rank:
 `Σ_a (np[a]−1)·256` cross-rank faces — **256** at 2 ranks (`[2,1,1]`), **512** at
 `[2,2,1]` and `[1,2,2]`, **768** at the `[4,1,1]` pencil — each seen by exactly
@@ -266,6 +298,13 @@ produces **the same 20 violations with the same magnitudes**, while the five
 forest pins still *held* there. So the before/after is unambiguous: this change
 moves the forest rows from "pinned defect" to "round-off" and moves nothing
 else.
+
+That reading is corroborated independently of this branch:
+[VERIFICATION.md](../VERIFICATION.md) records the same **20** violations with
+the same two magnitudes against `main` at `d2dfa15`, measured on **`mini-2`**
+by the goal that registered this bench's `bench.toml` — a different host, a
+different tree and a different worker. Two of the eighteen runs in this
+directory are red on `main` and are still red here; nothing else is.
 
 **Root cause, diagnosed but deliberately not fixed here.** The residuals are
 exactly `1.15² − 1 = 0.3225` on a y-split and `1.15²/0.9² − 1 = 0.6327` when y
@@ -429,10 +468,12 @@ with the analytic magnitudes added. The fix landed on branch
 
 ## The follow-on rung
 
-**Deliberately not here: the operator MMS.** The next rung is to measure the
-**observed order of accuracy** of the discrete operators built on these metrics —
-a manufactured-solution convergence ladder for the face divergence and the
-Laplacian, on the same three families, with a pre-registered order band per arm.
+**Deliberately not here: the operator MMS.** That rung now exists, as
+[`examples/bench_mesh_operators/`](../bench_mesh_operators/README.md): a
+manufactured-solution convergence ladder for the face divergence and the
+two-point Laplacian, on three mesh families, with a pre-registered order band
+per arm. It is a separate directory, not a section of this one, and the rest of
+this section records why.
 
 Why it is a separate rung and not this one. The identities above are *necessary
 and not sufficient*: a mesh can get every area, every volume and every sampling
@@ -447,25 +488,37 @@ and ran out of wall clock, losing both. Splitting them means the exact half can
 never be the thing that does not finish: this whole sweep runs in seconds and is
 deterministic.
 
-The ladder is also now **better posed** because of what is above. Until this
-change the `field_amr` coarse/fine *sampling point* was wrong, so an AMR arm that
-read first order at a refinement jump had a geometric explanation already in hand
-and could not be interpreted. That confound is now removed on `field_amr`, and an
-AMR arm that still reads first order at a jump is a statement about the
-*operator*. It is **not** removed on `field_p4est`, where the same defect was
-found by the predecessor goal and is not re-measured here (see [What this bench
-does not cover](#what-this-bench-does-not-cover)).
+The ladder is also now **better posed** because of the fix above, and that is
+measured rather than argued. `bench_mesh_operators` was built while defect 1 was
+still live and pre-registered four of its thirty bands *to the defect*: FIELD's
+face divergence at a 2:1 interface read order **0** in `L∞` — an `O(1)`,
+refinement-proof error — which is the same arithmetic as `i2_rel = 0.25`, seen
+through a different instrument. With the fix in, those four bands were
+re-registered at the counterfactual arm's band and the measured order moved
+`−0.014 → +0.884`. So:
 
-Scope for that rung, as a proposed goal: `examples/bench_mesh_operators/`,
-MMS only, reusing `src/identities.rs`'s harvest and `CellBox` machinery, one
-process per resolution under a hard wall-clock cap, band pre-registered per arm.
+- an AMR divergence arm that reads a degraded order is now a statement about the
+  **operator** (a quadrature-order mismatch between the two sides of a coarse
+  cell), not about the mesh's sampling point;
+- the residual first order at the jump is what a flux correction, not a better
+  centroid, has to fix — which is a sharper conclusion than either bench could
+  have reached alone.
+
+The same confound is **not** removed on `field_p4est`, which neither bench
+measures: no p4est arm exists in either. An earlier revision of this README said
+the predecessor goal had found the same defect on a real p4est forest; that
+claim is unsupported and withdrawn — see [What this bench does not
+cover](#what-this-bench-does-not-cover).
 
 ## Who else reads these metrics
 
 FIELD's rule for anything that lands in `field` itself is "useful for me, and
-useful for someone else". This bench adds no `src/`, but the *contract* it gates
-has named second and third consumers, and that is why it is gated at the
-substrate level rather than inside `dev_field_efvm`:
+useful for someone else". The *directory* adds no `src/`; the change that fixed
+the two defects it found does, in `crates/field_amr/src/lib.rs`, and the rule is
+why that was allowable: a face centroid and a once-per-face face loop are
+generic mesh-substrate geometry with named second and third consumers, not CFD
+physics. That is also why the contract is gated at the substrate level rather
+than inside `dev_field_efvm`:
 
 - **`dev_field_fem`** — its element Jacobians and face integrals read exactly
   these metrics. A finite-element face integral is evaluated *at the face

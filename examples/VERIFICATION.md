@@ -3218,3 +3218,183 @@ architectures is worth having on the record.
   and `mac-run` ships one worktree; proving the downstream build on a Mac would
   need both trees there. It was built and gated against this branch in a scratch
   clone with a symlinked sibling layout on elizabeth-hpc instead.
+## The two `field_amr` face-geometry defects, fixed and gated
+
+Added **2026-12-05**, branch `auto/cfd-field-amr-face-geometry-defects`, on
+`main` at `c74de9b`. Tier: **exact identity** for the substrate change,
+**self-convergence against a manufactured solution** for the operator
+consequence. Every exit code below was read directly from the shell on the line
+after the command, never through a pipe.
+
+### What changed, and why it is allowed in `field` `src/`
+
+`crates/field_amr/src/lib.rs`. Two defects, both localised by
+[`bench_mesh_identities`](bench_mesh_identities/README.md) against closed form,
+both following from one missing statement:
+
+> The face between two leaves is the **shared side of the finer of them**.
+
+1. **The face centroid was the midpoint of the two cell *centres*.** That is the
+   face centre only when the two leaves are the same size. Across a 2:1 jump it
+   sits `dc/8` past the face plane along the normal and `dc/8` off centre on
+   *both* transverse axes, so `V = (1/3)∮x·n dA` recovered from the mesh's own
+   stored metrics came out exactly **25% high** in a jump-adjacent fine leaf and
+   `1/24` low in the coarse cell across the jump. No area and no volume was
+   wrong — only the sampling point.
+2. **`FvMesh::for_each_face` emitted a same-level coarse face four times.** The
+   builder walks fine *slot* interfaces and a same-level coarse/coarse interface
+   spans 2×2 slots, so it produced four byte-identical records (`i4_bytedups =
+   2217` on the bench mesh). Harmless for a pure sum; wrong for a face count, a
+   per-face limiter, a face-indexed array, an `O(n_faces)` cost model or any
+   scheme that **writes** rather than accumulates — and 4× the face work on
+   every same-level interface.
+
+FIELD's rule for `src/` is "useful for me, and useful for someone else". A face
+centroid and a once-per-face face loop are generic mesh-substrate geometry, not
+CFD physics: `dev_field_fem` evaluates its face integrals *at the face centroid*
+and would index basis-function traces by face, and `dev_field_lbm` streams
+across a 2:1 interface by interpolating from the face centroid and **writes**
+each face rather than accumulating it. Both consumers need exactly this, which
+is why it is fixed in the substrate rather than worked around in
+`dev_field_efvm`.
+
+### Measured — `field`
+
+Run through `qsub -q build` on **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1).
+`mac-run` was tried first and never got a slot: `mini-1` was `BAD cargo -V
+failed/hung: timeout` (the documented wedged-launcher state) for the whole
+session and `mini-2` sat at its 4-job slot limit with other agents' work, so
+`mac-run --host auto --wait 2400` was still queueing when this entry was
+written. **This entry is therefore one host and one architecture**, which is the
+honest weakness below.
+
+| command | exit | result |
+|---|---:|---|
+| `cargo test --release` (the default-member set), job **7482** | **0** | **139 passed, 0 failed, 9 ignored.** `field_amr` is **9** of those, up from 6: the three new tests are `divergence_theorem_volume_from_stored_face_metrics` (three configurations, one with non-dyadic bounds and a fine/fine interface), `face_centroid_is_the_face_centre_not_the_centre_midpoint`, and `every_face_is_emitted_exactly_once` (which also re-sums every leaf's six side areas, so deduplicating cannot have lost face area) |
+| `python3 tools/registry.py check`, job **7489** | **0** | `registry check OK: 10 example directories, 10 fragments, 9 gates, INDEX.md fresh` (python 3.14.4, tomllib) |
+| `python3 examples/bench_mesh_identities/sweep.py`, job **7500** | **1** | **20 violations, all of them pre-existing on `main`** — the `stretched` family's two 4-rank arms that split a graded axis (`i3_vol = 3.225000e-01` / `6.327160e-01`, `i3_cellcent = 7.942712e-03` / `1.251831e-02`, each across all five variants). The **forest arm is clean**: worst round-off residual `1.348e-16` against a `1e-14` band, worst cell-scale residual `3.553e-15` against `1e-9`, and every exact-zero count 0 including `i4_bytedups` |
+| `python3 examples/bench_mesh_operators/sweep.py --local`, job **7514** | **0** | `CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`, nothing withheld |
+| `python3 tools/registry.py gates` (all nine, with `P4EST_PREFIX` set), job **7535** | **1** | `7 passed, 2 failed, 0 skipped of 9`. The two failures are `bench_mesh_identities` (the 20 rows above) and `bench_mesh_operators` — the latter **not a numerical failure**: this run was made in a scratch copy with no `.git`, and that bench's gate shells out to `mac-run`, which refuses with `rc=64 mac-run: not inside a git worktree` for all 18 cases. Run with `--local` in a real worktree the same gate exits 0, as the row above shows. `p4est_crossrank_halo` **passes** here, which it does not without `P4EST_PREFIX` |
+
+The committed `results/*.json` (all six) and `plots/mesh_identities.svg` in
+`bench_mesh_identities/` were **reproduced byte for byte** by job 7500 — same
+host as the committed artifacts, and the check that nothing in the sweep is
+run-dependent.
+
+### Measured — the promotions this made possible
+
+Four rows in `bench_mesh_identities/sweep.py` were **pinned expected failures**
+asserting the defect was exactly its derived magnitude; a fifth gated only the
+defect's *presence*. All five are now gated against the same plain bands as
+every other row, so the gate goes **red on a regression** instead of expecting
+the defect:
+
+| former pinned row | before | after | now gated at |
+|---|---|---|---|
+| `forest i2_rel` | `2.500000e-01`, all 5 variants | `≤ 1.212806e-15` | DEFECT `1e-9` |
+| `forest i3_cent_jump` | `2.500000e-01`, all 80 jump sides | `≤ 7.889078e-16` | DEFECT `1e-9` |
+| `forest i3_cent_local` | `2.083333e-02` (= 1/48) | `≤ 1.348e-16` | ROUNDOFF `1e-14` |
+| `forest i4_bytedups` | `2217` | `0` | EXACT `0` |
+| `forest i2_cond` | `1.100191e-02 .. 5.263158e-02` | `≤ 1.347562e-16` | ROUNDOFF `1e-14` |
+| `forest faces` / `faces_boundary` / `i4_pair_mult` | `3060` / `864` / `4` | `843` / `216` / `1` | derived counts, exact |
+
+`PINS` is now empty, and the pin machinery is kept with an empty table because
+pinning a measured substrate defect to its derived magnitude is part of that
+bench's method.
+
+### Measured — the operator consequence
+
+`bench_mesh_operators` had pre-registered **four** of its thirty order bands to
+*this defect*: FIELD's face divergence at a 2:1 interface reads order `0` in
+`L∞`, `1/2` in `L2`, `1` in `L1`, which is the same arithmetic as `i2_rel =
+0.25` seen through a different instrument. Those four bands described a mesh
+that no longer exists, so they were **re-registered at the `corrected` arm's
+band** — order 2, `[1.70, 2.30]` — which is a *tightening* of all four, and the
+three of them that miss it are pinned at the same post-hoc derived orders, with
+the same derivation, as the `corrected` arm. A two-sided pin is designed to go
+red when the defect is fixed; acting on that is what the convention asks for.
+
+| arm | before the fix (mini-2, aarch64) | after (elizabeth-hpc, x86-64) |
+|---|---:|---:|
+| `forest/div/stored/all/linf` | `−0.014` | **`+0.884`** |
+| `forest/div/stored/all/l2` | `+0.500` | **`+1.589`** |
+| `forest/div/stored/all/l1` | `+1.035` | **`+1.997`** |
+| `forest/div/stored/jump/linf` | `−0.014` | **`+0.884`** |
+| `PRE … div_flat_delta` | `0`, bit-exact | `0`, bit-exact |
+
+The `stored` arm now reproduces the `corrected` arm on **all 17** forest `div`
+rows to every printed digit, which is an independent cross-check: the
+substrate's stored centroid agrees with that bench's analytic `CellBox`
+construction. Every `lap` row and both structured families are unmoved — the
+two-point flux never reads `Face::centroid`, so it is structurally immune. The
+cross-host step in that table is not load-bearing: the `corrected` arm, which
+this change does not touch, reads `+0.884` / `+1.589` / `+1.997` / `+0.884` on
+**both** architectures to every printed digit.
+
+The honest cost is that the `stored`/`corrected` pair is no longer a controlled
+experiment on anything — the two sampling rules are the same point now — only a
+cross-check. Restoring the experiment needs a deliberately-wrong third variant
+and is carried as a FOLLOWUP.
+
+### Measured — the downstream CFD tier
+
+`field_amr` is substrate `dev_field_efvm` consumes, so "field's tests pass" is
+only half the question. A scratch copy of `dev_field_efvm` at `da60f9e` with its
+`../field` path deps repointed at this branch, on **`elizabeth-hpc`** (job
+**7484**, `P4EST_PREFIX=/home/suehr/.local/p4est-validation`):
+
+```
+cargo build --release --all-targets        ->  EFVM_BUILD_EXIT=0
+cargo test --release                      ->  EFVM_TEST_EXIT=0      (root package: 9 example
+                                                                     binaries, no libtest cases)
+cargo test --release --workspace          ->  EFVM_WS_TEST_EXIT=0   41 passed, 0 failed, 1 ignored
+                                                                     (job 7551 -- the physics crates)
+validation/run.sh smoke                   ->  EFVM_SMOKE_EXIT=0  ALL VALIDATIONS PASSED (mode=smoke)
+      isentropic_vortex_is_first_order_accurate          fitted order 0.889 (design 1.0)   ok
+      isentropic_vortex_muscl_is_second_order_accurate   fitted order 2.064 (design 2.0)   ok
+      poiseuille_profile_matches_analytic_parabola       rel L2 7.610e-4 (tol 5e-3);
+                                                         negative control (wrong mu) 3.661e-1   ok
+```
+
+That scratch copy needed a `[patch]` unifying GRASS to one instance, because
+`dev_field_efvm` path-depends on `~/projects/grass` while `field` pins GRASS by
+git URL and the local `grass` checkout is on a feature branch rather than the
+pinned commit. Two GRASS instances make every shared trait mismatch. That is a
+pre-existing property of this box's checkouts, already recorded further up this
+file, and is not worked around in either repo.
+
+### Honest weaknesses
+
+- **One host, one architecture.** Both Macs were unusable for the whole session
+  (mini-1 wedged launcher, mini-2 at its slot limit), so every number above is
+  `elizabeth-hpc` / x86-64 / rustc 1.96.1. The identity residuals are a handful
+  of exactly-representable products and one division, and the committed
+  artifacts reproduce byte for byte, so an architecture difference is unlikely —
+  but it is not measured on this tree. The one cross-architecture datum is the
+  `corrected` operator arm agreeing to the printed digit on both.
+- **No MPI arm for the forest family.** `ForestMesh` is single-rank by
+  construction, so the 2:1 geometry this change fixes is gated serially. The
+  cross-rank antisymmetry `dev_field_lbm` needs is gated on the *structured*
+  families at 1, 2 and 4 ranks and not across a refinement jump.
+- **Two levels and one refinement pattern.** `ForestMesh` is two-level by
+  construction. The emit-once rule is derived from "a coarse leaf spans two
+  slots per axis and a fine leaf spans one"; a three-level hierarchy or a 4:1
+  jump would need the general statement (emit only from the lowest slot pair
+  covering the face) and neither is tested anywhere in FIELD.
+- **`field_p4est` is not re-measured.** By inspection its `make_face` is handed
+  the finer cell's `size` and `center` on both sides of a 2:1 interface and sets
+  `centroid[axis] += sign * 0.5 * size[axis]` — the corrected rule — and emits
+  one record per face. That is **code inspection, not a measurement**, and an
+  earlier claim in this file that the same defect had been *measured* on a real
+  p4est forest is withdrawn as unsupported. A real p4est arm is a FOLLOWUP.
+- **The repo's gate is still red, for an unrelated reason.** `tools/registry.py
+  gates` exits 1 because `bench_mesh_identities`' own analytic ghost-box oracle
+  (`StructuredSpec::boxes`) still extrapolates the *rank-local* end spacing,
+  which `UniformMesh` stopped doing in `629ab09`. That is this bench's code to
+  fix, it is pre-existing on `main`, and it is carried as a FOLLOWUP rather than
+  folded into a substrate fix.
+
+> **Not added to the summary table above**, per
+> `examples/ADDING-AN-EXAMPLE.md`: several agents land benchmarks the same day
+> and that table is the repo's biggest merge-conflict surface. This section is
+> self-contained.
