@@ -102,7 +102,7 @@ pub use plugin::{
 };
 pub use schedule::MeshScheduleSet;
 pub use uniform::{
-    extent_offset, DecompositionError, FaceSnap, UniformMesh, UniformMeshConfig,
+    extent_offset, DecompositionError, EdgeArrayError, FaceSnap, UniformMesh, UniformMeshConfig,
 };
 pub use verify::{
     analytic_multilinear, analytic_multilinear_box_integral, analytic_scalar, analytic_vec3,
@@ -115,9 +115,10 @@ pub use verify::{
 pub mod prelude {
     pub use crate::{
         register_field_data, try_register_field_data, AxisCellSizes, BoundarySide, Bounds3,
-        CachedGeometry, CommPlugin, Component, DecompositionError, Face, FaceSnap, FieldData,
-        FieldDefaultPlugins, FieldRegistry, FieldRegistryError, FieldRegistryPlugin, FvMesh,
-        GeometryRevision, GeometryRevisionCounter, HaloPeriodicity, HaloPlanError, HaloTopology,
+        CachedGeometry, CommPlugin, Component, DecompositionError, EdgeArrayError, Face, FaceSnap,
+        FieldData, FieldDefaultPlugins, FieldRegistry, FieldRegistryError, FieldRegistryPlugin,
+        FvMesh, GeometryRevision, GeometryRevisionCounter, HaloPeriodicity, HaloPlanError,
+        HaloTopology,
         MeshScheduleSet, PartitionDirectory, PartitionExtent, StructuredMesh, UniformMesh,
         UniformMeshConfig, UniformMeshPlugin, Vec3,
     };
