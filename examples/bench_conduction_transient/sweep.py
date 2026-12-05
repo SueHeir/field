@@ -164,13 +164,33 @@ def check() -> int:
     r = load("case_a_semi_infinite")
     if r:
         gated = [o for o in r["orders"] if o["gated"]]
+        lo, hi = r["order_band"]
         for o in gated:
-            lo, hi = r["order_band"]
             report(
-                f"case-a order at t={o['t']:.4g}",
-                lo <= o["fitted_order"] <= hi,
-                f"fitted {o['fitted_order']:.3f} (R2 {o['fit_r2']:.5f}) in [{lo}, {hi}]",
+                f"case-a spatial order at t={o['t']:.4g}",
+                lo <= o["fitted_order_spatial"] <= hi,
+                f"fitted {o['fitted_order_spatial']:.3f} "
+                f"(R2 {o['fit_r2_spatial']:.5f}) in [{lo}, {hi}] "
+                "-- from the time-Richardson field, so the O(dt) term is removed",
             )
+            report(
+                f"case-a fully discrete order at t={o['t']:.4g}",
+                lo <= o["fitted_order_fully_discrete"] <= hi,
+                f"fitted {o['fitted_order_fully_discrete']:.3f} "
+                f"(R2 {o['fit_r2_fully_discrete']:.5f}) in [{lo}, {hi}] "
+                "-- at fixed sigma = dt*alpha/h^2",
+            )
+        ratios = [
+            t["temporal_to_spatial_error_ratio"]
+            for g in r["rungs"]
+            for t in g["times"]
+        ]
+        print(
+            "NOTE case-a temporal/spatial error ratio at the stability CFL: "
+            f"{min(ratios):.2f} to {max(ratios):.2f} (reported -- this is why the "
+            "spatial order is fitted from the Richardson field and not from the "
+            "raw ladder)"
+        )
         report(
             "case-a non-contamination",
             r["non_contamination_pass"],
@@ -179,13 +199,26 @@ def check() -> int:
             f"< {r['non_contamination_band']:.0e}",
         )
 
+
     r = load("case_b_finite_slab")
     if r:
         lo, hi = r["order_band"]
         report(
-            "case-b order",
-            lo <= r["fitted_order"] <= hi,
-            f"fitted {r['fitted_order']:.3f} (R2 {r['fit_r2']:.5f}) in [{lo}, {hi}]",
+            "case-b spatial order",
+            lo <= r["fitted_order_spatial"] <= hi,
+            f"fitted {r['fitted_order_spatial']:.3f} "
+            f"(R2 {r['fit_r2_spatial']:.5f}) in [{lo}, {hi}] -- time-Richardson field",
+        )
+        report(
+            "case-b fully discrete order",
+            lo <= r["fitted_order_fully_discrete"] <= hi,
+            f"fitted {r['fitted_order_fully_discrete']:.3f} "
+            f"(R2 {r['fit_r2_fully_discrete']:.5f}) in [{lo}, {hi}] -- fixed sigma",
+        )
+        ratios = [g["temporal_to_spatial_error_ratio"] for g in r["rungs"]]
+        print(
+            "NOTE case-b temporal/spatial error ratio at the stability CFL: "
+            f"{min(ratios):.2f} to {max(ratios):.2f}"
         )
         report(
             "case-b series truncation",
@@ -193,6 +226,7 @@ def check() -> int:
             f"tail bound {r['series_tail_bound']:.3e} is {r['series_headroom_factor']:.3e}x "
             f"below the finest L2 {r['finest_l2']:.3e} (need >= 100x)",
         )
+
 
     r = load("case_c_product_3d")
     if r:
@@ -224,10 +258,17 @@ def check() -> int:
             r["gate_pass"],
             "no run at dt <= dt_limit exceeded the initial/boundary extremes",
         )
+        firsts = {
+            (row["mesh"], row["ic"]): row["first_violating_multiplier"]
+            for row in r["rows"]
+            if row.get("summary")
+        }
         report(
             "maxprinciple negative controls",
             r["negative_controls_have_teeth"],
-            "every dt > dt_limit run did violate the bounds (so the gate has teeth)",
+            "some dt > dt_limit violates the bounds in every configuration, so the "
+            f"gate has teeth; first violating multiplier per case: "
+            + ", ".join(f"{k[0]}/{k[1]}={v}" for k, v in sorted(firsts.items())),
         )
 
     r = load("enthalpy")
@@ -303,19 +344,19 @@ def plot() -> None:
         hs = [g["h"] for g in r["rungs"]]
         for o in r["orders"]:
             ax.loglog(
-                hs[: len(o["l2"])],
-                o["l2"],
+                hs[: len(o["l2_spatial_richardson"])],
+                o["l2_spatial_richardson"],
                 "o-",
-                label=f"(a) semi-infinite, t={o['t']:.4g}  p={o['fitted_order']:.2f}",
+                label=f"(a) semi-infinite, t={o['t']:.4g}  p={o['fitted_order_spatial']:.2f}",
             )
             plotted = True
     r = load("case_b_finite_slab")
     if r:
         ax.loglog(
             [g["h"] for g in r["rungs"]],
-            [g["l2"] for g in r["rungs"]],
+            [g["l2_spatial_richardson"] for g in r["rungs"]],
             "s-",
-            label=f"(b) finite slab  p={r['fitted_order']:.2f}",
+            label=f"(b) finite slab  p={r['fitted_order_spatial']:.2f}",
         )
         plotted = True
     r = load("case_c_product_3d")
@@ -338,7 +379,7 @@ def plot() -> None:
             label="slope 2 (reference)",
         )
         ax.set_xlabel("nominal cell width $h$")
-        ax.set_ylabel(r"volume-weighted $L_2$ error vs. analytic cell average")
+        ax.set_ylabel(r"volume-weighted $L_2$ spatial error vs. analytic cell average")
         ax.set_title("Transient conduction: spatial convergence")
         ax.legend(fontsize=7, loc="lower right")
         ax.grid(True, which="both", alpha=0.3)
@@ -376,7 +417,7 @@ def plot() -> None:
         fig, ax = plt.subplots(figsize=(6.0, 4.2))
         groups: dict[tuple[str, str], list[tuple[float, float]]] = {}
         for row in r["rows"]:
-            if row.get("withheld"):
+            if row.get("withheld") or row.get("summary"):
                 continue
             key = (row["mesh"], row["ic"])
             over = max(row["overshoot"], row["undershoot"])

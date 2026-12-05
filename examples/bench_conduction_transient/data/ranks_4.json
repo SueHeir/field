@@ -1,0 +1,26 @@
+{
+  "mode": "ranks",
+  "title": "decomposition invariance of a transient conduction run",
+  "tier": "decomposition invariance",
+  "ranks": 4,
+  "decomp": [
+    2,
+    2,
+    1
+  ],
+  "n": 25,
+  "stretch_amp": 5.99999999999999978e-1,
+  "halo_topology": "FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)",
+  "steps": 300,
+  "dt": 2.06106432043585737e-5,
+  "t_end": 6.18319296130757229e-3,
+  "digest_hex": "e07d11d97d487c99",
+  "total_enthalpy": 2.14891184317383604e-1,
+  "l2_vs_analytic": 2.45636252902484793e-4,
+  "interior_spacing_max_rel_dev": 1.90819582357449135e-15,
+  "ghost_spacing_max_rel_dev": 1.19019208462759103e-2,
+  "host": "elizabeth-hpc",
+  "arch": "x86_64-linux",
+  "wall_seconds": 1.00339889000000002e-1,
+  "max_secs": 3.00000000000000000e2
+}

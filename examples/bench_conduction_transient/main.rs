@@ -297,6 +297,46 @@ impl Solve {
         ((num / vol).sqrt(), linf)
     }
 
+    /// Volume-weighted L2 / L-infinity of an **interior-ordered** field (as
+    /// produced by [`Solve::snapshot`]) against a cell-box reference. Used for
+    /// the Richardson-extrapolated field, which does not live in the registry.
+    fn error_norms_of<F: Fn([f64; 3], [f64; 3]) -> f64>(
+        &self,
+        field: &[f64],
+        reference: F,
+    ) -> (f64, f64) {
+        let ng = self.mesh.n_ghost();
+        let dims = self.mesh.dims();
+        assert_eq!(field.len(), dims.iter().product::<usize>(), "field length");
+        let mut num = 0.0f64;
+        let mut vol = 0.0f64;
+        let mut linf = 0.0f64;
+        let mut p = 0usize;
+        for i in 0..dims[0] {
+            for j in 0..dims[1] {
+                for k in 0..dims[2] {
+                    let loc = [i, j, k];
+                    let mut lo = [0.0; 3];
+                    let mut hi = [0.0; 3];
+                    for a in 0..3 {
+                        let g = self.geom.global_index(a, loc[a] + ng, ng);
+                        let (l, h) = self.geom.cell_span(a, g);
+                        lo[a] = l;
+                        hi[a] = h;
+                    }
+                    let c = self.mesh.idx_raw(i + ng, j + ng, k + ng);
+                    let e = field[p] - reference(lo, hi);
+                    p += 1;
+                    let v = self.mesh.cell_volume(c);
+                    num += v * e * e;
+                    vol += v;
+                    linf = linf.max(e.abs());
+                }
+            }
+        }
+        ((num / vol).sqrt(), linf)
+    }
+
     /// A copy of the interior field in global index order.
     fn snapshot(&self) -> Vec<f64> {
         let ng = self.mesh.n_ghost();
@@ -321,6 +361,59 @@ fn pick_dt(solve: &Solve, t_end: f64, frac: f64) -> (f64, usize) {
     let dt_cap = frac / dmax;
     let n = (t_end / dt_cap).ceil().max(1.0) as usize;
     (t_end / n as f64, n)
+}
+
+/// Coefficient in the `dt <= BETA h³` rule used by the spatial ladder of case
+/// (c). Chosen so the `h³` bound, not the stability bound, is the active one on
+/// **every** rung of both the uniform and the stretched ladder — see `dt_bound`
+/// in `data/case_c_product_3d.json`, which records which bound bound.
+const TEMPORAL_BETA: f64 = 0.1;
+
+/// Choose `dt` for a *spatial* ladder so the temporal error is provably
+/// subdominant: `dt <= min(frac / max D_c, BETA h³)`.
+///
+/// **Why this is necessary, and it is not a convenience.** With `dt ∝ h²` (the
+/// stability scaling), forward Euler's temporal error is `O(h²)` — the *same*
+/// order as the spatial error — and for case (c) it has the **opposite sign**:
+/// the discrete Laplacian under-estimates the eigenvalue `λ`, while forward
+/// Euler's amplification `(1 - dtλ_h)^n` over-shoots `exp(-λ_h t)`. On a single
+/// separable mode the two cancel systematically, and the ladder reports a
+/// *fitted order of 4.53* (measured, with `dt = 0.5/max D_c`: L2 of 6.39e-5,
+/// 3.67e-6, 5.71e-7, 1.11e-7 at n = 8, 16, 24, 32). That number is real but it
+/// is not the spatial order of the stencil, and gating on it would be gating on
+/// a cancellation.
+///
+/// Pushing `dt` to `O(h³)` makes the temporal term `O(h³)`, subdominant by a
+/// factor `~0.1 h` relative to the spatial term, so what the fit measures is the
+/// spatial order. Returns `(dt, nsteps, bound_name)`.
+fn pick_dt_spatial(solve: &Solve, t_end: f64, frac: f64, h_nom: f64) -> (f64, usize, &'static str) {
+    let dmax = max_diagonal(&solve.mesh, &solve.geom, ALPHA);
+    let stab = frac / dmax;
+    let cubic = TEMPORAL_BETA * h_nom * h_nom * h_nom;
+    let (cap, which) = if cubic <= stab { (cubic, "h3") } else { (stab, "stability") };
+    let n = (t_end / cap).ceil().max(1.0) as usize;
+    (t_end / n as f64, n, which)
+}
+
+/// Richardson extrapolation in time: eliminate the `O(dt)` term of a
+/// first-order integrator from two runs of the *same* grid.
+///
+/// `T(dt) = T_sd + C dt + O(dt²)` and `T(dt/4) = T_sd + C dt/4 + O(dt²)`, so
+/// `(4 T(dt/4) − T(dt)) / 3 = T_sd + O(dt²)`, where `T_sd` is the solution of the
+/// **semi-discrete** system — i.e. the field whose error against the analytic
+/// solution is the *spatial* error alone.
+///
+/// This is why both the fully discrete order (at fixed `σ = dt α / h²`) and the
+/// isolated spatial order can be reported from one ladder, without having to
+/// push `dt` to `O(h³)` — which is affordable in 3-D at small `n` (see
+/// [`pick_dt_spatial`]) and is not affordable at `nx = 1024`.
+fn richardson_dt(at_dt: &[f64], at_quarter_dt: &[f64]) -> Vec<f64> {
+    assert_eq!(at_dt.len(), at_quarter_dt.len());
+    at_dt
+        .iter()
+        .zip(at_quarter_dt)
+        .map(|(&a, &b)| (4.0 * b - a) / 3.0)
+        .collect()
 }
 
 /// FNV-1a over the little-endian IEEE-754 bytes — the same digest
@@ -533,7 +626,7 @@ fn mode_selfcheck() -> J {
 fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
     let len = 1.0;
     let (t_init, t_surf) = (0.0, 1.0);
-    let times = [0.002, 0.004, 0.008];
+    let times = [0.002f64, 0.004, 0.008];
     // XLo holds the step; XHi holds the initial temperature; y/z insulated so the
     // problem is genuinely 1-D on a 3-D substrate.
     let bc = [
@@ -547,7 +640,11 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
 
     let mut rungs = Vec::new();
     let mut hs = Vec::new();
-    let mut l2_at: Vec<Vec<f64>> = vec![Vec::new(); times.len()];
+    // Two error ladders per sample time: the fully discrete error at fixed
+    // `σ = dt α / h²`, and the spatial error alone, from the time-Richardson
+    // field. See `richardson_dt` for why both come out of one ladder.
+    let mut l2_full: Vec<Vec<f64>> = vec![Vec::new(); times.len()];
+    let mut l2_space: Vec<Vec<f64>> = vec![Vec::new(); times.len()];
     let mut withheld = Vec::new();
     let mut reach_worst = 0.0f64;
     let mut numeric_contam_worst = 0.0f64;
@@ -562,25 +659,51 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
         let (interior_dev, ghost_dev) = spacing_deviation(&s.mesh, &s.geom);
         s.init(|_lo, _hi| t_init);
         let (dt, _) = pick_dt(&s, times[0], 0.5);
+        let dmax = max_diagonal(&s.mesh, &s.geom, ALPHA);
+
+        // The companion run at dt/4, on the same grid, for the Richardson field.
+        let mut sq = Solve::new_serial(&cfg, bc);
+        sq.init(|_lo, _hi| t_init);
+        let dtq = dt / 4.0;
+
         let comm = SerialComm;
         let mut t_now = 0.0;
         let mut per_time = Vec::new();
         for (ti, &t_end) in times.iter().enumerate() {
             let n = ((t_end - t_now) / dt).round() as usize;
             s.advance(dt, n, &comm, |_, _, _| {});
+            sq.advance(dtq, 4 * n, &comm, |_, _, _| {});
             t_now = t_end;
-            let (l2, linf) = s.error_norms(|lo, hi| {
+
+            let reference = |lo: [f64; 3], hi: [f64; 3]| {
                 analytic::semi_infinite_avg(lo[0], hi[0], t_end, ALPHA, t_init, t_surf)
-            });
-            l2_at[ti].push(l2);
+            };
+            let (l2, linf) = s.error_norms(reference);
+            let (l2q, _) = sq.error_norms(reference);
+            let ext = richardson_dt(&s.snapshot(), &sq.snapshot());
+            let (l2x, linfx) = s.error_norms_of(&ext, reference);
+            l2_full[ti].push(l2);
+            l2_space[ti].push(l2x);
+
+            // How much of the fully discrete error is temporal: with
+            // `e(dt) = e_s(1 + r)` and `e(dt/4) = e_s(1 + r/4)`, the measured
+            // ratio `q = e(dt/4)/e(dt)` gives `r = (q - 1)/(1/4 - q)`.
+            let q = l2q / l2;
+            let r_ratio = (q - 1.0) / (0.25 - q);
+
             let reach = analytic::semi_infinite_reach(len, t_end, ALPHA);
+            // Measured contamination: the far-boundary interior cell's departure
+            // from the undisturbed state, as a fraction of the step height.
+            let snap = s.snapshot();
+            let numeric = ((snap[snap.len() - 1] - t_init) / (t_surf - t_init)).abs();
+            reach_worst = reach_worst.max(reach);
+            numeric_contam_worst = numeric_contam_worst.max(numeric);
+
             // Sample the profile at fixed physical depths through
-            // `field_transfer::gather` -- the cloud-in-cell primitive a probe,
-            // an image point or a coupled wall sensor would use. This is the
-            // only path by which a *point* value is read out of the mesh, so it
-            // is gated here rather than assumed: CIC is trilinear, hence
-            // second-order, so the deviation from the analytic point value must
-            // shrink like h^2 across the ladder.
+            // `field_transfer::gather` -- the cloud-in-cell primitive a probe, an
+            // image point or a coupled wall sensor would use. This is the only
+            // path by which a *point* value is read out of the mesh, so it is
+            // measured here rather than assumed.
             let probe_x = [0.01f64, 0.05, 0.12];
             let probe_pos: Vec<[f64; 3]> = probe_x
                 .iter()
@@ -604,17 +727,16 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
                     ])
                 })
                 .collect();
-            // Measured contamination: the far-boundary interior cell's departure
-            // from the undisturbed state, as a fraction of the step height.
-            let snap = s.snapshot();
-            let numeric = ((snap[snap.len() - 1] - t_init) / (t_surf - t_init)).abs();
-            reach_worst = reach_worst.max(reach);
-            numeric_contam_worst = numeric_contam_worst.max(numeric);
+
             per_time.push(J::obj(vec![
                 ("t", J::N(t_end)),
                 ("steps_cumulative", J::I((t_end / dt).round() as i64)),
-                ("l2", J::N(l2)),
-                ("linf", J::N(linf)),
+                ("l2_fully_discrete", J::N(l2)),
+                ("linf_fully_discrete", J::N(linf)),
+                ("l2_at_quarter_dt", J::N(l2q)),
+                ("l2_spatial_richardson", J::N(l2x)),
+                ("linf_spatial_richardson", J::N(linfx)),
+                ("temporal_to_spatial_error_ratio", J::N(r_ratio)),
                 ("diffusion_length_sqrt_alpha_t", J::N((ALPHA * t_end).sqrt())),
                 ("cells_per_diffusion_length", J::N((ALPHA * t_end).sqrt() * nx as f64 / len)),
                 ("analytic_reach_at_far_face", J::N(reach)),
@@ -629,7 +751,9 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
             ("nx", J::I(nx as i64)),
             ("h", J::N(len / nx as f64)),
             ("dt", J::N(dt)),
-            ("dt_over_limit", J::N(dt * max_diagonal(&s.mesh, &s.geom, ALPHA))),
+            ("dt_quarter", J::N(dtq)),
+            ("dt_over_limit", J::N(dt * dmax)),
+            ("sigma_dt_alpha_over_h2", J::N(dt * ALPHA / ((len / nx as f64).powi(2)))),
             ("interior_spacing_max_rel_dev", J::N(interior_dev)),
             ("ghost_spacing_max_rel_dev", J::N(ghost_dev)),
             ("times", J::A(per_time)),
@@ -640,24 +764,34 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
     let mut orders = Vec::new();
     let mut order_pass = true;
     for (ti, &t_end) in times.iter().enumerate() {
-        if l2_at[ti].len() < 2 {
+        if l2_full[ti].len() < 2 {
             continue;
         }
-        let h_used = &hs[..l2_at[ti].len()];
-        let (p, r2) = fit_order(h_used, &l2_at[ti]);
-        let pw = pairwise_orders(h_used, &l2_at[ti]);
+        let h_used = &hs[..l2_full[ti].len()];
+        let (pf, r2f) = fit_order(h_used, &l2_full[ti]);
+        let (ps, r2s) = fit_order(h_used, &l2_space[ti]);
         // The order band applies to the latest time, where the diffusion length
         // is best resolved on every rung; the earlier times are reported.
         let gated = ti + 1 == times.len();
-        if gated && !(1.85..=2.15).contains(&p) {
+        if gated && (!(1.85..=2.15).contains(&ps) || !(1.85..=2.15).contains(&pf)) {
             order_pass = false;
         }
         orders.push(J::obj(vec![
             ("t", J::N(t_end)),
-            ("fitted_order", J::N(p)),
-            ("fit_r2", J::N(r2)),
-            ("pairwise_orders", J::A(pw.into_iter().map(J::N).collect())),
-            ("l2", J::A(l2_at[ti].iter().copied().map(J::N).collect())),
+            ("fitted_order_fully_discrete", J::N(pf)),
+            ("fit_r2_fully_discrete", J::N(r2f)),
+            ("fitted_order_spatial", J::N(ps)),
+            ("fit_r2_spatial", J::N(r2s)),
+            (
+                "pairwise_orders_spatial",
+                J::A(pairwise_orders(h_used, &l2_space[ti]).into_iter().map(J::N).collect()),
+            ),
+            (
+                "pairwise_orders_fully_discrete",
+                J::A(pairwise_orders(h_used, &l2_full[ti]).into_iter().map(J::N).collect()),
+            ),
+            ("l2_fully_discrete", J::A(l2_full[ti].iter().copied().map(J::N).collect())),
+            ("l2_spatial_richardson", J::A(l2_space[ti].iter().copied().map(J::N).collect())),
             ("gated", J::B(gated)),
         ]));
     }
@@ -673,6 +807,7 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
         ("length", J::N(len)),
         ("t_init", J::N(t_init)),
         ("t_surf", J::N(t_surf)),
+        ("order_definition", J::s("two orders are fitted from the same ladder: 'fully_discrete' at fixed sigma = dt*alpha/h^2, and 'spatial', from the time-Richardson field (4*T(dt/4) - T(dt))/3 which removes the O(dt) term. Both are gated at the latest sample time.")),
         ("order_band", J::A(vec![J::N(1.85), J::N(2.15)])),
         ("order_pass", J::B(order_pass)),
         ("non_contamination_band", J::N(contam_band)),
@@ -708,10 +843,14 @@ fn mode_case_b(levels: &[usize], budget: &Budget) -> J {
         Bc::Adiabatic,
         Bc::Adiabatic,
     ];
+    let reference = |lo: [f64; 3], hi: [f64; 3]| {
+        analytic::finite_slab_avg(lo[0], hi[0], t_end, ALPHA, len, t_init, t_wall, series_tol).0
+    };
 
     let mut rungs = Vec::new();
     let mut hs = Vec::new();
-    let mut l2s = Vec::new();
+    let mut l2_full = Vec::new();
+    let mut l2_space = Vec::new();
     let mut withheld = Vec::new();
     let mut series = analytic::SeriesInfo { n_max: 0, n_terms: 0, tail_bound: 0.0 };
 
@@ -725,31 +864,64 @@ fn mode_case_b(levels: &[usize], budget: &Budget) -> J {
         s.init(|_lo, _hi| t_init);
         let (dt, nsteps) = pick_dt(&s, t_end, 0.5);
         s.advance(dt, nsteps, &SerialComm, |_, _, _| {});
-        let (l2, linf) = s.error_norms(|lo, hi| {
-            analytic::finite_slab_avg(lo[0], hi[0], t_end, ALPHA, len, t_init, t_wall, series_tol).0
-        });
-        let (_, info) =
-            analytic::finite_slab_avg(0.0, len / nx as f64, t_end, ALPHA, len, t_init, t_wall, series_tol);
+        // Companion run at dt/4 on the same grid, for the time-Richardson field.
+        let mut sq = Solve::new_serial(&cfg, bc);
+        sq.init(|_lo, _hi| t_init);
+        sq.advance(dt / 4.0, 4 * nsteps, &SerialComm, |_, _, _| {});
+
+        let (l2, linf) = s.error_norms(reference);
+        let (l2q, _) = sq.error_norms(reference);
+        let ext = richardson_dt(&s.snapshot(), &sq.snapshot());
+        let (l2x, linfx) = s.error_norms_of(&ext, reference);
+        let q = l2q / l2;
+        let r_ratio = (q - 1.0) / (0.25 - q);
+
+        let (_, info) = analytic::finite_slab_avg(
+            0.0,
+            len / nx as f64,
+            t_end,
+            ALPHA,
+            len,
+            t_init,
+            t_wall,
+            series_tol,
+        );
         if info.n_max > series.n_max {
             series = info;
         }
         hs.push(len / nx as f64);
-        l2s.push(l2);
+        l2_full.push(l2);
+        l2_space.push(l2x);
         rungs.push(J::obj(vec![
             ("nx", J::I(nx as i64)),
             ("h", J::N(len / nx as f64)),
             ("dt", J::N(dt)),
             ("steps", J::I(nsteps as i64)),
-            ("l2", J::N(l2)),
-            ("linf", J::N(linf)),
+            ("sigma_dt_alpha_over_h2", J::N(dt * ALPHA / ((len / nx as f64).powi(2)))),
+            ("l2_fully_discrete", J::N(l2)),
+            ("linf_fully_discrete", J::N(linf)),
+            ("l2_at_quarter_dt", J::N(l2q)),
+            ("l2_spatial_richardson", J::N(l2x)),
+            ("linf_spatial_richardson", J::N(linfx)),
+            ("temporal_to_spatial_error_ratio", J::N(r_ratio)),
+            ("series_n_max", J::I(info.n_max as i64)),
+            ("series_tail_bound", J::N(info.tail_bound)),
         ]));
         eprintln!("case-b nx={nx} done ({:.1}s elapsed)", budget.elapsed());
     }
 
-    let (p, r2) = if l2s.len() >= 2 { fit_order(&hs, &l2s) } else { (f64::NAN, f64::NAN) };
-    let pw = if l2s.len() >= 2 { pairwise_orders(&hs, &l2s) } else { Vec::new() };
-    let order_pass = (1.85..=2.15).contains(&p);
-    let finest = l2s.last().copied().unwrap_or(f64::NAN);
+    let two = l2_full.len() >= 2;
+    let (pf, r2f) = if two { fit_order(&hs, &l2_full) } else { (f64::NAN, f64::NAN) };
+    let (ps, r2s) = if two { fit_order(&hs, &l2_space) } else { (f64::NAN, f64::NAN) };
+    let order_pass = (1.85..=2.15).contains(&pf) && (1.85..=2.15).contains(&ps);
+    // The truncation gate compares the series bound to the *smallest* error the
+    // ladder resolves -- the spatial (Richardson) error at the finest rung,
+    // which is smaller than the fully discrete one, so this is the sharper test.
+    let finest = l2_space
+        .last()
+        .copied()
+        .unwrap_or(f64::NAN)
+        .min(l2_full.last().copied().unwrap_or(f64::NAN));
     let headroom = finest / series.tail_bound.max(f64::MIN_POSITIVE);
     let series_pass = headroom >= 100.0;
 
@@ -771,9 +943,25 @@ fn mode_case_b(levels: &[usize], budget: &Budget) -> J {
         ("series_headroom_factor", J::N(headroom)),
         ("series_headroom_required", J::N(100.0)),
         ("series_pass", J::B(series_pass)),
-        ("fitted_order", J::N(p)),
-        ("fit_r2", J::N(r2)),
-        ("pairwise_orders", J::A(pw.into_iter().map(J::N).collect())),
+        ("order_definition", J::s("two orders from the same ladder: 'fully_discrete' at fixed sigma = dt*alpha/h^2, and 'spatial', from the time-Richardson field (4*T(dt/4) - T(dt))/3. Both are gated.")),
+        ("fitted_order_fully_discrete", J::N(pf)),
+        ("fit_r2_fully_discrete", J::N(r2f)),
+        ("fitted_order_spatial", J::N(ps)),
+        ("fit_r2_spatial", J::N(r2s)),
+        (
+            "pairwise_orders_spatial",
+            J::A(if two { pairwise_orders(&hs, &l2_space) } else { Vec::new() }
+                .into_iter()
+                .map(J::N)
+                .collect()),
+        ),
+        (
+            "pairwise_orders_fully_discrete",
+            J::A(if two { pairwise_orders(&hs, &l2_full) } else { Vec::new() }
+                .into_iter()
+                .map(J::N)
+                .collect()),
+        ),
         ("order_band", J::A(vec![J::N(1.85), J::N(2.15)])),
         ("order_pass", J::B(order_pass)),
         ("pass", J::B(order_pass && series_pass && withheld.is_empty())),
@@ -808,13 +996,13 @@ fn mode_case_c(levels: &[usize], budget: &Budget) -> J {
             let mut s = Solve::new_serial(&cfg, bc);
             let (interior_dev, ghost_dev) = spacing_deviation(&s.mesh, &s.geom);
             s.init(|lo, hi| analytic::product_3d_avg(lo, hi, 0.0, ALPHA, l, 1.0));
-            let (dt, nsteps) = pick_dt(&s, t_end, 0.5);
+            // Nominal h: the uniform-equivalent cell width, so the uniform and
+            // stretched ladders share one abscissa definition.
+            let h_nom = len / n as f64;
+            let (dt, nsteps, dt_bound) = pick_dt_spatial(&s, t_end, 0.5, h_nom);
             s.advance(dt, nsteps, &SerialComm, |_, _, _| {});
             let (l2, linf) =
                 s.error_norms(|lo, hi| analytic::product_3d_avg(lo, hi, t_end, ALPHA, l, 1.0));
-            // Nominal h: the cube root of the mean cell volume, so the uniform
-            // and stretched ladders share one abscissa definition.
-            let h_nom = len / n as f64;
             let (h_min, h_max) = axis_width_range(&s.geom, 1);
             hs.push(h_nom);
             l2s.push(l2);
@@ -825,6 +1013,7 @@ fn mode_case_c(levels: &[usize], budget: &Budget) -> J {
                 ("h_max_stretched_axis", J::N(h_max)),
                 ("stretch_ratio_max_over_min", J::N(h_max / h_min)),
                 ("dt", J::N(dt)),
+                ("dt_bound", J::s(dt_bound)),
                 ("steps", J::I(nsteps as i64)),
                 ("l2", J::N(l2)),
                 ("linf", J::N(linf)),
@@ -1020,7 +1209,8 @@ fn mode_maxprinciple(budget: &Budget) -> J {
             let dmax = max_diagonal(&probe.mesh, &probe.geom, ALPHA);
             drop(probe);
             let dt_limit = 1.0 / dmax;
-            for &mult in &[0.999f64, 1.0, 1.05, 1.25] {
+            let mut first_violation = f64::INFINITY;
+            for &mult in &[0.999f64, 1.0, 1.05, 1.25, 2.0, 4.0] {
                 if budget.exhausted() {
                     rows.push(J::obj(vec![
                         ("mesh", J::s(mesh_name)),
@@ -1073,8 +1263,8 @@ fn mode_maxprinciple(budget: &Budget) -> J {
                 if expect_clean && violated {
                     gate_pass = false;
                 }
-                if !expect_clean && !violated {
-                    controls_have_teeth = false;
+                if violated && mult > 1.0 {
+                    first_violation = first_violation.min(mult);
                 }
                 rows.push(J::obj(vec![
                     ("mesh", J::s(mesh_name)),
@@ -1095,6 +1285,22 @@ fn mode_maxprinciple(budget: &Budget) -> J {
                     ("expect_clean", J::B(expect_clean)),
                 ]));
             }
+            // The gate at `dt <= dt_limit` only means something if *some* larger
+            // step does break monotonicity. `1/max D_c` is a sufficient
+            // condition, not a sharp one, so which multiplier first breaks is a
+            // measurement, reported per configuration.
+            if !first_violation.is_finite() {
+                controls_have_teeth = false;
+            }
+            rows.push(J::obj(vec![
+                ("mesh", J::s(mesh_name)),
+                ("ic", J::s(ic)),
+                ("summary", J::B(true)),
+                ("first_violating_multiplier", J::N(first_violation)),
+                ("multipliers_probed", J::A(
+                    vec![0.999f64, 1.0, 1.05, 1.25, 2.0, 4.0].into_iter().map(J::N).collect(),
+                )),
+            ]));
             eprintln!("maxprinciple {mesh_name}/{ic} done ({:.1}s elapsed)", budget.elapsed());
         }
     }
@@ -1103,7 +1309,7 @@ fn mode_maxprinciple(budget: &Budget) -> J {
         ("mode", J::s("maxprinciple")),
         ("title", J::s("discrete maximum principle at the stability limit")),
         ("tier", J::s("exact identity (monotonicity of the explicit update)")),
-        ("limit_definition", J::s("dt_limit = 1 / max_c D_c, with D_c the stencil diagonal including the Dirichlet-ghost doubling; forward Euler is a convex combination exactly when dt*D_c <= 1 for all c")),
+        ("limit_definition", J::s("dt_limit = 1 / max_c D_c, with D_c the stencil diagonal including the Dirichlet-ghost doubling. dt*D_c <= 1 for all c makes the forward-Euler update a convex combination, hence monotone -- a SUFFICIENT condition, not a sharp one: beyond it a cell has a negative self-weight, which permits an overshoot without forcing one for a given initial state. The measured first-violating multiplier is reported per configuration.")),
         ("tolerance", J::N(tol)),
         ("gate_pass", J::B(gate_pass)),
         ("negative_controls_have_teeth", J::B(controls_have_teeth)),
@@ -1605,7 +1811,8 @@ options:
   --out PATH       write this mode's JSON here
   --max-secs S     wall-clock cap (default 900)
   --levels a,b,..  override the refinement ladder
-  --ranks-n N      grid size for `ranks` (default 24)
+  --ranks-n N      grid size for `ranks` (default 25; odd on purpose, see the
+                   comment on `ranks_n` in main)
   --ranks-steps N  steps for `ranks` (default 300)
   --ranks-uniform  run `ranks` on a uniform mesh instead of stretched
   --decomp a,b,c   force the process grid for `ranks`"
@@ -1622,7 +1829,13 @@ fn main() {
     let mut out: Option<String> = None;
     let mut max_secs = 900.0f64;
     let mut levels: Option<Vec<usize>> = None;
-    let mut ranks_n = 24usize;
+    // 25, not 24, and odd on purpose. The stretch map `g` is symmetric about
+    // `xi = 1/2` (`g(1-xi) = 1 - g(xi)`), so with an even `n` a two-way split
+    // lands exactly on that symmetry point, adjacent cell widths there are
+    // equal, and `ghost_spacing_max_rel_dev` collapses to round-off (measured:
+    // 1.31e-14 at n = 24) — a measurement that looks clean for the wrong reason.
+    // An odd `n` puts the split off the symmetry point.
+    let mut ranks_n = 25usize;
     let mut ranks_steps = 300usize;
     let mut ranks_amp = STRETCH_AMP;
     let mut forced: Option<[i32; 3]> = None;
@@ -1679,7 +1892,7 @@ fn main() {
         "selfcheck" => mode_selfcheck(),
         "case-a" => mode_case_a(&levels.clone().unwrap_or(vec![128, 256, 512, 1024]), &budget),
         "case-b" => mode_case_b(&levels.clone().unwrap_or(vec![64, 128, 256, 512]), &budget),
-        "case-c" => mode_case_c(&levels.clone().unwrap_or(vec![8, 16, 24, 32]), &budget),
+        "case-c" => mode_case_c(&levels.clone().unwrap_or(vec![16, 24, 32, 48]), &budget),
         "time-ladder" => mode_time_ladder(&budget),
         "maxprinciple" => mode_maxprinciple(&budget),
         "enthalpy" => mode_enthalpy(&budget),

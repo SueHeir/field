@@ -1,0 +1,153 @@
+{
+  "mode": "amr",
+  "title": "AMR restriction of a transient field",
+  "tier": "exact identity (R(P(x)) = x, cell integral) + self-convergence (per-level L2)",
+  "operator": "field_core::MeshHierarchy::restrict / ::prolong -- the geometric-multigrid transfer pair. Note: field_transfer is the particle<->mesh (CIC) primitive, not an AMR restriction; see README.",
+  "pass": true,
+  "variants": [
+    {
+      "mesh": "uniform",
+      "withheld": false,
+      "n_base": 32,
+      "levels": 4,
+      "dt": 5.42005420054200542e-5,
+      "steps": 369,
+      "rpx_worst": 1.11022302462515654e-16,
+      "rpx_band": 9.99999999999999999e-15,
+      "rpx_pass": true,
+      "integral_rel_change_worst": 1.41974833348233818e-14,
+      "integral_gated": true,
+      "integral_pass": true,
+      "rows": [
+        {
+          "fine_level": 0,
+          "fine_dims": [
+            32,
+            32,
+            32
+          ],
+          "coarse_dims": [
+            16,
+            16,
+            16
+          ],
+          "integral_fine": 1.42712406991961888e-1,
+          "integral_coarse": 1.42712406991959861e-1,
+          "integral_rel_change": 1.41974833348233818e-14,
+          "rpx_max_abs": 1.11022302462515654e-16,
+          "coarse_l2_vs_analytic": 1.10199954173510278e-7
+        },
+        {
+          "fine_level": 1,
+          "fine_dims": [
+            16,
+            16,
+            16
+          ],
+          "coarse_dims": [
+            8,
+            8,
+            8
+          ],
+          "integral_fine": 1.42712406991959861e-1,
+          "integral_coarse": 1.42712406991960361e-1,
+          "integral_rel_change": 3.50074931543595181e-15,
+          "rpx_max_abs": 1.11022302462515654e-16,
+          "coarse_l2_vs_analytic": 1.08615678744164364e-7
+        },
+        {
+          "fine_level": 2,
+          "fine_dims": [
+            8,
+            8,
+            8
+          ],
+          "coarse_dims": [
+            4,
+            4,
+            4
+          ],
+          "integral_fine": 1.42712406991960361e-1,
+          "integral_coarse": 1.42712406991960500e-1,
+          "integral_rel_change": 9.72430365398872173e-16,
+          "rpx_max_abs": 5.55111512312578270e-17,
+          "coarse_l2_vs_analytic": 1.02474153267278501e-7
+        }
+      ]
+    },
+    {
+      "mesh": "stretched_yz",
+      "withheld": false,
+      "n_base": 32,
+      "levels": 4,
+      "dt": 1.23762376237623771e-5,
+      "steps": 1616,
+      "rpx_worst": 1.11022302462515654e-16,
+      "rpx_band": 9.99999999999999999e-15,
+      "rpx_pass": true,
+      "integral_rel_change_worst": 6.42437105388588697e-2,
+      "integral_gated": false,
+      "integral_pass": true,
+      "rows": [
+        {
+          "fine_level": 0,
+          "fine_dims": [
+            32,
+            32,
+            32
+          ],
+          "coarse_dims": [
+            16,
+            16,
+            16
+          ],
+          "integral_fine": 1.42808502882727312e-1,
+          "integral_coarse": 1.42200592424983618e-1,
+          "integral_rel_change": 4.25682256639089898e-3,
+          "rpx_max_abs": 1.11022302462515654e-16,
+          "coarse_l2_vs_analytic": 7.37546117303009593e-4
+        },
+        {
+          "fine_level": 1,
+          "fine_dims": [
+            16,
+            16,
+            16
+          ],
+          "coarse_dims": [
+            8,
+            8,
+            8
+          ],
+          "integral_fine": 1.42200592424983618e-1,
+          "integral_coarse": 1.39809926503744186e-1,
+          "integral_rel_change": 1.68119265923635450e-2,
+          "rpx_max_abs": 5.55111512312578270e-17,
+          "coarse_l2_vs_analytic": 3.57135682198232718e-3
+        },
+        {
+          "fine_level": 2,
+          "fine_dims": [
+            8,
+            8,
+            8
+          ],
+          "coarse_dims": [
+            4,
+            4,
+            4
+          ],
+          "integral_fine": 1.39809926503744186e-1,
+          "integral_coarse": 1.30828018054978512e-1,
+          "integral_rel_change": 6.42437105388588697e-2,
+          "rpx_max_abs": 2.77555756156289135e-17,
+          "coarse_l2_vs_analytic": 1.30294771610263496e-2
+        }
+      ]
+    }
+  ],
+  "host": "elizabeth-hpc",
+  "arch": "x86_64-linux",
+  "wall_seconds": 1.02761061199999992e0,
+  "max_secs": 6.00000000000000000e2
+}
