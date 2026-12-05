@@ -20,6 +20,18 @@
 > This also answers the x86-64 caveat below: the `corrected` arm, untouched by
 > that fix, reads `+0.884` / `+1.589` / `+1.997` / `+0.884` on **both**
 > `aarch64-apple-darwin` and `x86_64-linux`, to every printed digit.
+>
+> **Added later the same day, by `auto/cfd-field-mesh-operators-mac-run-fallback`.**
+> The gate's dispatch carried a defect that could make it print `n/a` orders and
+> exit 1 for a harness fault; it is fixed, and the full 18-case ladder was then
+> re-run **both** ways — forced local on `elizabeth-hpc` and through `mac-run`
+> on `Elizabeths-Mac-Mini-2` — with the same verdict and the same orders to nine
+> significant figures. Nothing about the mesh, the operators, the bands or the
+> fit window changed. Start at [The ladder re-run both
+> ways](#the-ladder-re-run-both-ways--2026-12-05) for the current numbers and
+> [The harness fault this gate used to report as a numerical
+> failure](#the-harness-fault-this-gate-used-to-report-as-a-numerical-failure)
+> for the defect.
 
 **Run on 2026-12-05** on `Elizabeths-Mac-Mini-2` (Apple M6, `aarch64-apple-darwin`,
 macOS), through `~/projects/fleet/bin/mac-run --host auto`, five to six
@@ -303,7 +315,63 @@ The same copy, same command, with the fixed `sweep.py`:
            the orders it reports are real and are gated exactly as a remote run's are.
 ```
 
-PLACEHOLDER_E2E
+…and then, in the same non-worktree directory that the pre-fix gate reported as
+`n/a` / exit 1, the ladder actually ran and produced real numbers:
+
+```
+running 6 cases, 1 at a time, locally
+uniform  n=8   rc=0  host=elizabeth-hpc cells=512    faces=1728   secs=0.002
+uniform  n=16  rc=0  host=elizabeth-hpc cells=4096   faces=13056  secs=0.006
+uniform  n=24  rc=0  host=elizabeth-hpc cells=13824  faces=43200  secs=0.014
+uniform  n=32  rc=0  host=elizabeth-hpc cells=32768  faces=101376 secs=0.026
+uniform  n=48  rc=0  host=elizabeth-hpc cells=110592 faces=338688 secs=0.106
+uniform  n=64  rc=0  host=elizabeth-hpc cells=262144 faces=798720 secs=0.259
+
+--- preconditions (fixed, not fitted) ---
+  cells_nofaces    worst=0.000000e+00 (uniform n=8)   OK
+  nonorth_flat     worst=1.665335e-16 (uniform n=24)  OK
+  grade_dq         worst=0.000000e+00 (uniform n=8)   OK
+
+--- observed order, least squares over the finest 4 rungs ---
+  uniform/div/stored/all/linf                +1.984  band [+1.85,+2.15]  pred +2  OK
+  uniform/div/stored/all/l2                  +2.000  band [+1.85,+2.15]  pred +2  OK
+  uniform/div/stored/all/l1                  +2.000  band [+1.85,+2.15]  pred +2  OK
+  uniform/lap/stored/all/linf                +1.989  band [+1.85,+2.15]  pred +2  OK
+  uniform/lap/stored/all/l2                  +2.000  band [+1.85,+2.15]  pred +2  OK
+  uniform/lap/stored/all/l1                  +2.000  band [+1.85,+2.15]  pred +2  OK
+
+ALL CHECKS PASSED
+$ echo $?
+0
+```
+
+Same directory, same command, same `mac-run`: **exit 1 with six `n/a` rows
+before, exit 0 with six real orders after**, and the six orders are the ones
+this bench measures everywhere else (`+1.984` / `+2.000` / `+2.000` / `+1.989` /
+`+2.000` / `+2.000`). That is the whole fix: the gate now reports the mesh, not
+the plumbing.
+
+
+### The five ways `mac-run` can be unusable, each exercised
+
+`BENCH_MAC_RUN` points the gate at a stub, so the fallback is tested rather than
+asserted. All five shapes, run on this branch, with the reason the gate printed:
+
+| stub behaviour | gate's dispatch reason | probe rc |
+|---|---|---|
+| no such file | `no executable mac-run at <path>` | — |
+| `--status` reports `mini-1 BAD`, `mini-2 DOWN` | `no Mac reports OK (mini-1 BAD: ... cargo -V failed/hung: timeout; mini-2 DOWN: ... ssh refused)` | — |
+| healthy `--status`, job exits 64 | `probe job exited 64: usage/environment fault -- this is what mac-run exits when the working directory is not inside a git worktree...` | 64 |
+| healthy `--status`, job exits 75 | `probe job exited 75: no usable Mac: both unreachable/unhealthy, or no free slot in the 300s the probe waits` | 75 |
+| healthy `--status`, job exits 255 | `probe job exited 255: ssh connection failed or dropped [ssh: connect to host ... No route to host]` | 255 |
+
+Each one ran the ladder locally and printed the `NOTE` line distinguishing a
+harness fault from a numerical result; the 64 stub was carried all the way
+through to `ALL CHECKS PASSED` on the `uniform` family. The second row matters
+on its own: a `BAD`/`DOWN` status is caught without even attempting a job, which
+is the cheap half of the probe. The third row is why the cheap half is not
+enough — a `mac-run` whose working directory is wrong reports a **perfectly
+healthy fleet** right up until a job is tried.
 
 ### Scope: every other `examples/` gate in `field`
 
@@ -327,13 +395,181 @@ precondition on the working directory. A usability probe there would be
 belt-and-braces, not a fix, and both are outside this bench — carried as a
 FOLLOWUP rather than changed here.
 
+## The ladder re-run both ways — 2026-12-05
+
+The fix changes *which host the cases run on*, so the obligation is to show the
+gate gives the same verdict either way. The full 18-case ladder was re-run twice
+on `auto/cfd-field-mesh-operators-mac-run-fallback`, once forced local and once
+through `mac-run`, with no band, precondition or fit window touched between them.
+
+### Arm 1 — forced local
+
+```
+$ python3 examples/bench_mesh_operators/sweep.py --local
+--- dispatch ---
+  path     LOCAL (this host)
+  why      --local given on the command line
+  mac-run  /home/suehr/projects/fleet/bin/mac-run
+...
+CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)
+$ echo $?
+0
+```
+
+`elizabeth-hpc`, `x86_64-unknown-linux-gnu`, rustc 1.96.1, 18 of 18 cases
+`rc=0`, **nothing withheld**, all 11 preconditions `OK` and the `grade_dq`
+slope `+1.043` inside `(0.90, 1.10)`. Every observed order:
+
+| arm | norm | band | observed | |
+|---|---|---|---:|---|
+| `uniform div stored all` | L∞ / L2 / L1 | `[1.85, 2.15]` | **+1.984** / +2.000 / +2.000 | PASS |
+| `uniform lap stored all` | L∞ / L2 / L1 | `[1.85, 2.15]` | **+1.989** / +2.000 / +2.000 | PASS |
+| `graded div stored all` | L∞ / L2 / L1 | `[1.80, 2.20]` | **+1.981** / +2.018 / +2.015 | PASS |
+| `graded lap stored all` | L∞ / L2 | `[1.80, 2.20]` | **+1.018** / +1.552 | MISSED, pinned |
+| `graded lap stored all` | L1 | `[1.80, 2.20]` | +1.972 | PASS |
+| `forest div stored all` | L∞ / L2 | `[1.70, 2.30]` | **+0.884** / +1.589 | MISSED, pinned |
+| `forest div stored all` | L1 | `[1.70, 2.30]` | +1.997 | PASS |
+| `forest div stored jump` | L∞ | `[1.70, 2.30]` | **+0.884** | MISSED, pinned |
+| `forest div stored flat` | L∞ / L2 / L1 | `[1.70, 2.30]` | **+1.974** / +2.019 / +2.027 | PASS |
+| `forest div corrected all` | L∞ / L2 | `[1.70, 2.30]` | **+0.884** / +1.589 | MISSED, pinned |
+| `forest div corrected all` | L1 | `[1.70, 2.30]` | +1.997 | PASS |
+| `forest div corrected jump` | L∞ | `[1.70, 2.30]` | **+0.884** | MISSED, pinned |
+| `forest lap stored all` | L∞ | `[−1.25, −0.75]` | **−0.940** | PASS |
+| `forest lap stored all` | L2 | `[−0.75, −0.25]` | **−0.420** | PASS |
+| `forest lap stored all` | L1 | `[−0.25, 0.25]` | **+0.073** | PASS |
+| `forest lap stored jump` | L∞ | `[−1.25, −0.75]` | **−0.940** | PASS |
+| `forest lap stored flat` | L∞ / L2 / L1 | `[1.70, 2.30]` | **+1.982** / +2.010 / +2.010 | PASS |
+
+**This is byte-identical to the artefact committed before this branch.** `git
+diff examples/bench_mesh_operators/results/operators.json` after the run is the
+new `dispatch` block and nothing else — every residual, every fitted order,
+every precondition value unchanged. That is the strongest statement available
+that the dispatch fix did not touch the measurement.
+
+### Arm 2 — through `mac-run`, on a Mac mini
+
+```
+$ python3 examples/bench_mesh_operators/sweep.py --jobs 4
++ probe: /home/suehr/projects/fleet/bin/mac-run --host auto --wait 1500 -- true
+--- dispatch ---
+  path     REMOTE (mac-run --host auto)
+  why      probe job ran (mac-run --status: OK on mini-2)
+  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  probe rc 0
+
++ prebuild on mini-1 and mini-2 (concurrently)
+  prebuild mini-1 rc=75
+[mac-run] mini-1 unusable: BAD - cargo -V failed/hung: timeout
+...
+forest   n=40  rc=0  host=Elizabeths-Mac-Mini-2 cells=105132 faces=323718 secs=0.030
+...
+CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)
+$ echo $?
+0
+```
+
+`Elizabeths-Mac-Mini-2` (Apple M6, `aarch64-apple-darwin`), four concurrent
+`mac-run --host auto` jobs, 18 of 18 cases `rc=0`, **nothing withheld**. All 18
+landed on `mini-2`: `mini-1` was in the documented wedged-launcher state
+(`cargo -V failed/hung: timeout`) throughout, which is why its prebuild returned
+75 — and note that the per-host *prebuild* returning 75 is survivable by design,
+because each case's own command begins with `cargo build`.
+
+That mixed outcome is worth stating plainly, because it is the case the old
+existence check could not express: `mac-run` was **usable** (the probe's trivial
+job ran, exit 0) while one of the two Macs was **unusable**. The probe asks the
+question that matters — can a job run at all — rather than the question that
+cannot be answered from the filesystem.
+
+### The two arms agree
+
+Both arms: exit **0**, `22/30` pre-registered bands met, the same 8 pinned
+misses, 0 failures, 0 withheld, all 11 preconditions `OK`, `grade_dq` slope
+`+1.043`. Quantified, from `results/crosscheck_mac.json`:
+
+| compared | n | worst difference, x86-64 Linux vs aarch64 macOS |
+|---|---:|---|
+| residual values (`linf`/`l2`/`l1`, every case × every cell set) | 594 | **2.01e-9** relative, at `uniform/64 lap/stored/interior linf` |
+| gated fitted orders | 30 | **1.68e-9** absolute, at `uniform/lap/stored/all/linf` |
+| post-hoc diagnostic orders | 69 | **1.79e-9** absolute, at `uniform/lap/stored/interior/linf` |
+| gate verdicts that differ | 30 | **none** |
+
+Every band in this directory has at least seven orders of magnitude of slack
+against a 2e-9 disagreement, so the architecture is not a limitation of any
+number here. This also finally closes the x86-64 caveat the top of this file
+carried: the whole ladder — not just the `corrected` arm — now reads the same on
+both architectures, to nine significant figures in the fitted orders.
+
+**What is committed, and why.** `results/operators.json` and
+`plots/mesh_operators.svg` are **arm 1**, the forced-local run, because it is
+byte-identical to what was already committed and so its diff is the new
+`dispatch` block and nothing else — which is the evidence that the dispatch fix
+did not perturb the measurement. Arm 2's full artefact would have added 1388
+diff lines of last-bit cross-architecture churn and no information; it is
+recorded instead in **`results/crosscheck_mac.json`**, which carries arm 2's
+host, arch, dispatch, verdict, all 30 gated orders, all 69 diagnostics, its
+precondition values and the agreement table above. Regenerate either arm with
+the two commands under *Reproducing*.
+
+
+### The finding
+
+**Eight of the 30 pre-registered bands are missed, and the bands were not
+moved.** They are the eight already derived and pinned in README.md — three
+mechanisms, two of them FIELD defects and one a `UniformMesh` ghost-layer
+limitation:
+
+| missed arm | observed | pre-registered band | derived post-hoc | pin |
+|---|---:|---|---:|---|
+| `graded lap stored all` L∞ | +1.018 | `[1.80, 2.20]` | 1 | `[0.75, 1.25]` |
+| `graded lap stored all` L2 | +1.552 | `[1.80, 2.20]` | 1.5 | `[1.25, 1.75]` |
+| `forest div stored all` L∞ | +0.884 | `[1.70, 2.30]` | 1 | `[0.75, 1.25]` |
+| `forest div stored all` L2 | +1.589 | `[1.70, 2.30]` | 1.5 | `[1.25, 1.75]` |
+| `forest div stored jump` L∞ | +0.884 | `[1.70, 2.30]` | 1 | `[0.75, 1.25]` |
+| `forest div corrected all` L∞ | +0.884 | `[1.70, 2.30]` | 1 | `[0.75, 1.25]` |
+| `forest div corrected all` L2 | +1.589 | `[1.70, 2.30]` | 1.5 | `[1.25, 1.75]` |
+| `forest div corrected jump` L∞ | +0.884 | `[1.70, 2.30]` | 1 | `[0.75, 1.25]` |
+
+Every one of them lands inside its derived pin, so the gate exits 0 — but
+`CHECKS PASSED WITH 8 PINNED BAND MISSES` is not the same claim as "FIELD's
+operators are second order", and this branch did not make it one. The two
+substantive findings restated: **FIELD's face divergence is first order on the
+coarse side of a 2:1 refinement interface even with the face centroid sampled
+correctly**, and **FIELD's two-point Laplacian diverges there** (order −0.940,
+error growing 4.5× while `h` shrinks 5×). Both are unchanged by this branch,
+both are derived in closed form in README.md, and both are carried as existing
+FOLLOWUPs — the one *new* thing recorded here is that neither of them was ever
+in doubt because of where the cases ran.
+
 ## Reproducing
 
 ```sh
-python3 examples/bench_mesh_operators/sweep.py --jobs 6     # through mac-run
-python3 examples/bench_mesh_operators/sweep.py --local      # here
+python3 examples/bench_mesh_operators/sweep.py --jobs 4     # through mac-run if usable
+python3 examples/bench_mesh_operators/sweep.py --local      # here, unconditionally
 cargo run --release -p bench_mesh_operators -- forest 16    # one case
 ```
+
+The first form uses `mac-run` only if a trivial job through it exits 0, and says
+which path it took either way; see
+[README.md, *Local or remote, and how you can tell*](README.md#local-or-remote-and-how-you-can-tell).
+To exercise the fallback without breaking anything:
+
+```sh
+cat > "$TMPDIR/stub-mac-run" <<'EOF'
+#!/bin/sh
+# answers --status like a healthy fleet, then fails every real job with 64
+[ "$1" = "--status" ] && { echo "mini-1   OK    active=0/4"; exit 0; }
+echo "mac-run: not inside a git worktree" >&2
+exit 64
+EOF
+chmod +x "$TMPDIR/stub-mac-run"
+BENCH_MAC_RUN="$TMPDIR/stub-mac-run" python3 examples/bench_mesh_operators/sweep.py --only uniform
+```
+
+The stub answers `--status` like a healthy fleet, so the probe gets past host
+health and has to find out the hard way — which is the point: a `BAD` status is
+only one of the ways `mac-run` can be unusable, and the 64 case shows up as
+healthy right until a job is tried.
 
 Nothing in the binary is random, threaded or timed, so the residuals are
 reproducible bit-for-bit on the same host and toolchain. Across architectures the

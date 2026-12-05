@@ -718,6 +718,25 @@ and the commits the bands were pre-registered at.
     window was chosen in advance but is still a window. The successive-pair
     orders are in `results/operators.json` for anyone who wants to see how
     steady the convergence is rung by rung.
+12. **The `mac-run` probe costs a job and can still be wrong about the next
+    one** (added 2026-12-05 with the usability probe). It proves the remote path
+    worked *at the moment it was asked*; a Mac that wedges, or a fleet that
+    saturates, between the probe and case 14 still shows up as a failed case
+    rather than as a fallback. That is the honest residual: the probe converts
+    the **systematic** harness fault — a working directory that can never work —
+    into a fallback, and leaves a **transient** one as a case failure, which is
+    what a case failure should look like. It also costs one slot-wait and one
+    rsync before the ladder starts, and `--local` is there precisely so a run
+    that does not want to pay that does not have to.
+13. **Nothing gates the dispatch logic itself.** `BENCH_MAC_RUN` makes the five
+    unusable shapes testable, and all five were exercised by hand on the branch
+    that added them (`RESULTS.md`, *The five ways `mac-run` can be unusable*),
+    but there is no automated test asserting that a stub exiting 64 produces a
+    local run. The gate's own 30 bands are indifferent to which host they ran
+    on, which is the property this fix restored and also the reason they cannot
+    catch a regression in it. A unit test for `probe_mac_run()` belongs wherever
+    the sweep harness is shared — `tools/sweeplib.py` — rather than here, and is
+    carried as a FOLLOWUP.
 
 ## Who else reads these operators
 
