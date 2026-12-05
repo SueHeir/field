@@ -72,7 +72,11 @@ impl BrickTreeMap {
                 cell_of_tree[tree as usize] = [cx, cy, cz];
             }
         }
-        Self { trees, tree_of_cell, cell_of_tree }
+        Self {
+            trees,
+            tree_of_cell,
+            cell_of_tree,
+        }
     }
 
     /// Root trees along each axis: `[Tx, Ty, Tz]`.
@@ -88,13 +92,16 @@ impl BrickTreeMap {
     /// p4est root-tree index of brick cell `[cx, cy, cz]`, or `None` when the
     /// cell is outside `0..Tx × 0..Ty × 0..Tz`.
     pub fn tree_at_cell(&self, cell: [i32; 3]) -> Option<i32> {
-        for axis in 0..3 {
-            if cell[axis] < 0 || cell[axis] >= self.trees[axis] {
-                return None;
-            }
+        if cell
+            .iter()
+            .zip(self.trees.iter())
+            .any(|(&c, &t)| c < 0 || c >= t)
+        {
+            return None;
         }
         let lex = cell[0] as usize
-            + self.trees[0] as usize * (cell[1] as usize + self.trees[1] as usize * cell[2] as usize);
+            + self.trees[0] as usize
+                * (cell[1] as usize + self.trees[1] as usize * cell[2] as usize);
         self.tree_of_cell.get(lex).copied()
     }
 
@@ -122,6 +129,9 @@ impl BrickTreeMap {
     /// Exposed so a test can assert it is **false** on the brick it checks —
     /// a map test on a 2×2×2 brick would pass against the buggy arithmetic too.
     pub fn is_lexicographic(&self) -> bool {
-        self.tree_of_cell.iter().enumerate().all(|(lex, &t)| t as usize == lex)
+        self.tree_of_cell
+            .iter()
+            .enumerate()
+            .all(|(lex, &t)| t as usize == lex)
     }
 }

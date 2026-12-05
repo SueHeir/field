@@ -5550,3 +5550,242 @@ silently degrade into the thing it controls for).
 > `examples/ADDING-AN-EXAMPLE.md`: several agents land benchmarks the same day and
 > that table is the repo's biggest merge-conflict surface. This section is
 > self-contained.
+
+---
+
+## One brick-cell → root-tree map, built from p4est, indexed everywhere (added 2026-12-05)
+
+**What was wrong, as a class.** `p8est_connectivity_new_brick` pads
+`(Tx, Ty, Tz)` up to powers of two and numbers its root trees by walking that
+padded box in a bit-interleaved, Morton-like order. The tree index of brick cell
+`(cx, cy, cz)` is therefore **not** `cx + Tx*(cy + Ty*cz)`. On a 3×5×2 brick, 23
+of the 30 trees land on a different index under the two orders. `field_p4est`
+shipped that arithmetic in `amr_forest_owner_rank` and, from np = 4 up, routed
+**strictly interior** points to a rank that did not hold their cell (measured
+2026-12-05, recorded earlier in this file). The predecessor fix removed the
+arithmetic by asking p8est to walk its own global partition once per point — a
+correct answer that costs one callback per **root tree** per query, for a query
+whose second consumer (`dev_couple_dem_cfd`) calls it once per particle per step
+and whose third (`dev_field_mr`'s conduction tier) will call it once per surface
+sample.
+
+The defect was not a typo at one site; it was a shape. Every spatial query in
+the crate had to answer "which root tree?" for itself. So the arithmetic is now
+done **once**, at construction, against the only authority there is —
+
+> tree `t`'s lower corner, `p8est_qcoord_to_vertex(conn, t, 0, 0, 0)`, *is* `t`'s
+> integer brick cell
+
+— inverted into a table, with construction **refused** (`amr_forest_new` returns
+NULL) if the table is not a bijection onto the brick's `Tx*Ty*Tz` cells; and
+every later query is an array index into it. `BrickTreeMap` exposes both
+directions, `ForestGrid::brick_cell_at` exposes the one half-open point
+reduction the shim uses, and `ForestGrid::tree_at_point` composes them.
+
+**The audit, site by site.**
+[`crates/field_p4est/BRICK-TREE-MAP-AUDIT.md`](../crates/field_p4est/BRICK-TREE-MAP-AUDIT.md)
+lists all **50** places in `csrc/shim.c` and `src/` that could plausibly infer a
+tree index, a brick cell, or a point-containment decision from physical
+coordinates, each with a verdict: **FIXED** (17 — indexes the map, or is the
+map), **CORRECT** (18 — takes `which_tree` from p4est itself, via a callback
+argument, `ghost->tree_offsets`, or local-tree iteration, and never infers one),
+**N/A** (15 — no such decision in it). Two results worth naming here:
+
+- `amr_forest_overlapping_ranks` is **correct** for a positive-volume box
+  (p4est supplies `which_tree`, and a box genuinely spans trees), but its
+  *degenerate* path delegates to `amr_forest_owner_rank` and therefore inherits
+  the fix — which is how a point and a collapsed box keep the same half-open
+  convention.
+- `ForestPartitionDirectory::owner_rank`, the entry point a coupling tier
+  actually calls, inherits both the right tree and the O(log P) cost without a
+  line changing.
+
+**Two things fall out beyond the defect.** `owner_rank_at` is **O(log P)**
+again (one table index plus `p8est_comm_find_owner`'s binary search over the
+replicated partition markers, with a *constant* guess rather than `mpirank`, so
+the answer is not even formally a function of who asked); and `find_leaf_at` and
+`owner_rank_at` now share that reduction and compare integers, so the
+biconditional the half-open convention exists for —
+`owner_rank_at(p) == Some(r)` **iff** rank `r`'s `find_leaf_at(p)` is `Some(_)`
+— holds by construction instead of by two floating-point paths agreeing at a
+face.
+
+### Measured per-point query cost, before and after
+
+Both implementations are in the shipped binary, so this is a before/after on one
+host, one forest and one sample rather than a comparison of two builds:
+`owner_rank_at_by_partition_walk` and `find_leaf_at_by_vertex_bbox` are the
+pre-map bases, exported and sharing no line of code with the fast paths (which
+is also what makes them usable oracles).
+`cargo run --release -p field_p4est --example point_query_cost -- 50000 3`, a
+deterministic LCG scatter over the domain, every row cross-checking the two
+owner queries against each other **and** the map's tree against p4est's own
+`which_tree` for the leaf each point resolved to:
+
+| trees/axis | trees | leaves | `owner_rank_at` ns/pt | partition walk ns/pt | speedup | `find_leaf_at` ns/pt | vertex-bbox ns/pt | speedup | disagreements |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 8 | 512 | 32.8 | 180.0 | 5.5× | 284.3 | 699.2 | 2.5× | 0 |
+| 4 | 64 | 3 088 | 25.3 | 1 098.4 | 43.3× | 599.7 | 2 173.4 | 3.6× | 0 |
+| 6 | 216 | 10 072 | 22.5 | 3 337.4 | 148.4× | 1 381.2 | 5 827.1 | 4.2× | 0 |
+| 8 | 512 | 22 464 | 21.7 | 7 676.7 | 353.0× | 2 991.8 | 12 722.3 | 4.3× | 0 |
+| 10 | 1 000 | 43 000 | 20.9 | 14 313.6 | **686.5×** | 5 554.2 | 23 615.1 | 4.3× | 0 |
+
+Host: **elizabeth-hpc** (x86_64, `rustc 1.96.1`, build queue job 8139, release),
+p4est **2.8.7** via `P4EST_PREFIX=$HOME/.local/p4est-validation`, OpenMPI from
+`mpicc` on `PATH`, serial (mpisize = 1). The shapes are the claim: the map-based
+owner query is **flat** in the tree count (32.8 → 20.9 ns as the brick grows
+125×, the decrease being warm-cache effect, not an algorithmic one), while the
+partition walk is **linear** in it (180 → 14 314 ns, a factor 79.5 for a factor
+125 in trees). An independent 20 000-point run (job 8101) agrees to within
+noise on every row except `T/ax = 10`, where it reported 50.2 ns rather than
+20.9 — a short-sample artifact, which is why the longer run is quoted.
+
+The leaf-search gain is a constant ~4.3×, not an asymptotic one, and it should
+be read as such: that search always descended one tree's quadrants, so what the
+map buys it is pruning a non-target root tree in three integer compares instead
+of two `p8est_qcoord_to_vertex` calls and a bbox build.
+
+### The gate
+
+`crates/field_p4est/tests/brick_tree_map.rs`, 4 tests, on a **3×5×2** brick over
+non-dyadic, off-origin bounds (`x ∈ [-0.45, 0.45]`, `y ∈ [0.1, 1.6]`,
+`z ∈ [-0.2, 0.4]`, per-tree extent 0.3 on every axis, `min_level = 1`,
+refinement to level 3). 3×5×2 is the smallest shape that pads **asymmetrically**
+(3→4, 5→8, 2→2: two axes pad, one does not, so the Morton interleave mixes a
+padded axis with an unpadded one). `BrickTreeMap::is_lexicographic()` is
+asserted **false** first, and that at least half the trees differ from the
+lexicographic order — without that, a map test on a 2×2×2 or 4×4×1 brick would
+pass against the very arithmetic that caused the defect.
+
+| test | what it gates |
+|---|---|
+| `map_agrees_with_p4est_vertex_query_for_every_tree` | all **30** trees, both directions, against `tree_lower_corner` (= `p8est_qcoord_to_vertex(conn, t, 0, 0, 0)`); the recovered logical coordinate asserted integral to `1e-9` so a silent `round()` cannot paper over a disagreement; bijectivity onto the 30 cells; the shim's table checked directly as well as the Rust copy; out-of-range → `None` on every axis and both directions; and every brick cell's **centre** reducing to that cell |
+| `fast_owner_query_matches_the_partition_walk_it_replaced` | **810** interior probes (30 cells × 27 offsets, all off every multiple of `1/2^max_level`): the O(log P) owner query against the O(trees) partition walk it shares no code with, each resolved leaf's p4est `which_tree` against the map, the integer leaf search against the float vertex-bbox one, and the owner/leaf-search biconditional — on every rank |
+| `point_reduction_is_half_open_on_every_axis` | both domain boundaries on all three axes (lower in, upper out), `NaN`, `±∞`, out-of-domain; and that at an interior tree face the owner and the local leaf search still agree, with every rank either query can name owning a cell that touches the face |
+| `exact_leaf_face_is_a_tie_between_adjacent_cells` | the one place the two containment bases legitimately differ — a point computed as `origin + v*scale` on a non-dyadic brick is a half-ulp tie, and on this brick the level-1 `x` face at `-0.45 + 0.5*0.3` really is one. Asserts the tied leaves are face-adjacent across that axis and overlap on the other two, that `owner_rank_at` still agrees with `find_leaf_at` anyway (they share the reduction), and — on the one rank that can observe it — that the tie still occurs, so the documented claim cannot go stale silently |
+
+### What was actually run
+
+```
+# elizabeth-hpc, build queue, x86_64, rustc 1.96.1,
+# P4EST_PREFIX=$HOME/.local/p4est-validation (p4est 2.8.7)
+cargo clippy --release -p field_p4est --all-targets, RUSTFLAGS='-D warnings'
+                                          ->  CLIPPY_P4EST_EXIT=0        (job 8139)
+cargo test --release -p field_p4est       ->  P4EST_TEST_EXIT=0          (job 8139)
+     brick_tree_map            4 passed, 0 failed
+     forest_mesh               2 passed, 0 failed
+     partition_directory       2 passed, 0 failed
+     mpi_two_rank              status=PASS
+cargo test --release -p field_amr -p field_transfer -p field_derive
+                                          ->  OTHER_TEST_EXIT=0          (job 8139)
+python3 crates/field_p4est/tests/mpi_two_rank_gate.py
+                                          ->  MPI_GATE_EXIT=0            (job 8139)
+     np1_leaves=2256 np1_ghosts=0  np2_leaves=2256 np2_ghosts=296
+     np4_leaves=2256 np4_ghosts=624  checks_failed=0  ALL CHECKS PASSED
+cargo run --release -p field_p4est --example point_query_cost -- 50000 3
+                                          ->  COST_EXIT=0, 0 disagreements  (job 8139)
+RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive \
+    -p field_transfer -p field_p4est --lib   (the docs-coverage missing_docs gate)
+                                          ->  DOCS_GATE_EXIT=0           (job 8132)
+python3 tools/registry.py check           ->  REG_CHECK_EXIT=0           (job 8132)
+rustfmt --check on the three files this branch adds
+                                          ->  clean (brick.rs, brick_tree_map.rs, point_query_cost.rs)
+```
+
+**The brick-map gate under `mpirun`, at the rank counts where the defect bit.**
+The original routing defect only appeared from np = 4 up, so the `brick_tree_map`
+binary was run under `mpirun --oversubscribe` at np = **1, 2, 4 and 8** (job
+8124, elizabeth-hpc): **every one of the 15 rank-instances reports
+`test result: ok. 4 passed; 0 failed`, with 0 panics.** `mpirun` itself still
+exits **1** at every rank count, for the documented `prun:proc-exit-no-sync`
+reason any libtest harness without a matching `MPI_Finalize` gets — which is
+precisely why `tests/mpi_two_rank.rs` uses `harness = false` and why
+`mpi_two_rank_gate.py` exists.
+
+That run found a real defect **in the gate**, now fixed: the staleness guard
+`assert!(ties > 0)` in `exact_leaf_face_is_a_tie_between_adjacent_cells` is a
+rank-local observation (a tie is only visible where *both* leaf searches return
+`Some`, i.e. on the rank owning the leaf), so before the fix np = 4 and np = 8
+exited **101** with `3 passed; 1 failed` on every rank but one, while every
+invariant in the file passed. The guard is now asserted by exactly the rank that
+owns the documented tie point — rank 0 serially, where `cargo test` runs it.
+
+### Downstream: `dev_field_efvm` still builds and passes its gates
+
+A scratch `dev_field_efvm` (`git archive HEAD`, `da60f9e`) with its `../field`
+path deps repointed at this worktree and the GRASS-unifying `[patch]` this box
+needs (`~/projects/grass`, `a92f4f3`), elizabeth-hpc build queue job 8123 —
+`mac-run` ships the current worktree and cannot ship an out-of-worktree scratch
+tree:
+
+| | |
+|---|---|
+| `cargo build --release --workspace --all-targets` | `EFVM_BUILD_EXIT=0` |
+| `cargo test --release --workspace` | `EFVM_TEST_EXIT=0` |
+| `validation/run.sh smoke` | `EFVM_SMOKE_EXIT=0`, `ALL VALIDATIONS PASSED (mode=smoke)` |
+
+Fitted orders **0.889** (first-order isentropic vortex, design 1.0) and
+**2.064** (MUSCL, design 2.0) — identical to the figures recorded earlier in
+this file, which is the expected result: `dev_field_efvm`'s gated cases are
+serial and uniform on a `UniformMesh`, so nothing in this change can reach
+them. The scratch copy also needed `crates/field_core/DOWNSTREAM-x_edges.patch`
+applied — `origin/main`'s **own** documented migration for the `x_edges` field
+added in `1de1a47`; see the pre-existing red below.
+
+### Honest weaknesses
+
+- **The empty-rank step is not gated.** `p8est_comm_find_owner` can name a rank
+  whose partition range is empty when several ranks share a marker, where the
+  partition walk's `pfirst` is documented non-empty; `amr_forest_owner_rank`
+  steps forward to the first non-empty rank. The in-process tests cannot
+  produce an empty rank, because a forest at `min_level >= 1` has at least 8
+  leaves per tree.
+- **One architecture.** Every number above is x86_64/Linux on elizabeth-hpc.
+  Both Mac minis were saturated by other fleet agents for this whole sitting
+  (`mac-run --status`: `mini-1 active=5/4`, `mini-2 active=4/4` repeatedly; the
+  job waited for a slot and is recorded as WITHHELD), so there is **no aarch64
+  arm** for this entry. The cost table in particular is a single-host
+  measurement and the absolute nanosecond figures should not be compared against
+  a Mac timing.
+- **The cost comparison is serial.** `mpisize = 1`, so
+  `p8est_comm_find_owner`'s binary search is over a one-element array and the
+  `O(log P)` claim is an argument about the code, not a measurement across `P`.
+  What *is* measured is the `O(T)` → `O(1)` change in the tree count, which is
+  the part the defect class was about.
+- **`mesh::locate_in` is still a linear scan.** It is the crate's other
+  per-point query (solution transfer across a regrid). It is rank-local, it
+  infers no tree index, and it is not this defect — but it is the only query
+  left whose cost grows with the mesh. Carried as a follow-up, not changed here.
+- **The map is a brick property only.** A forest from any other
+  `p8est_connectivity_*` would need a different construction. `ForestGrid`
+  builds only bricks, and `build_brick_tree_map` refuses anything whose tree
+  count is not `Tx*Ty*Tz`.
+
+### A pre-existing red on `origin/main`, measured and not fixed here
+
+`cargo build --release --workspace --all-targets` and
+`cargo test --release --workspace` are **red on `origin/main` itself** (80dbaaf),
+before this branch's diff, which touches only `crates/field_p4est/`. The
+`x_edges` field added to `field_core::UniformMeshConfig` by `1de1a47` is a
+non-defaulted public struct field, and four struct literals in the repo were not
+migrated with it. Measured on a pristine `git archive origin/main` tree
+(elizabeth-hpc build queue, jobs 8105 and 8113, `CARGO_TARGET_DIR` in scratch):
+
+```
+cargo build --release --workspace --all-targets --keep-going  ->  101, four sites:
+    crates/field_core/src/hierarchy.rs:844        (field_core lib test)
+    crates/field_core/src/verify.rs:1117          (field_core lib test)
+    examples/bench_amr_conservation/main.rs:797
+    examples/bench_ghost_band_bc_order/src/main.rs:175
+cargo test --release -p field_core                            ->  101  (does not compile)
+cargo test --release -p field_p4est                           ->    0
+cargo test --release -p field_amr -p field_transfer -p field_derive
+                                                              ->    0
+```
+
+`tools/registry.py gates` therefore reports `FAIL bench_amr_conservation
+(exit 1)` on `origin/main` too. It is out of this goal's scope and is carried as
+a follow-up rather than fixed here; what this branch can say is that every
+crate and gate that compiles on `origin/main` still compiles and still passes
+with this change applied, and that `field_p4est`'s own suite goes from
+`0` to `0` with 4 new tests in it.
