@@ -256,19 +256,28 @@ tile the ghost-inclusive base grid to `1e-12`.
 ## Measured results
 
 **What was run, and where.** `python3 examples/bench_halo_partition/sweep.py`,
-on **2026-12-05**, on **both** hosts:
+on **2026-12-05**, on **three** hosts across **two** architectures:
 
 | host | arch | MPI | result | digest |
 |---|---|---|---|---|
-| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` |
-| elizabeth-hpc, `build` queue | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` |
+| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | exit `0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` |
+| mini-1 (Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | exit `0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` |
+| elizabeth-hpc, `build` queue | `x86_64-unknown-linux-gnu` | OpenMPI (system) | exit `0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` |
+
+`sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
+no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
+label. The mini-1 row is an independent re-run (different host, same arch) that
+reproduced every number in this file, including the committed figure byte for
+byte.
 
 All 11 decompositions agree with the single-rank run on **each** host; the two
-hosts disagree with each other, which is the `sin`/`cos` and FMA difference the
-band is explicitly scoped to exclude. Every other number below — ghost counts,
+*architectures* disagree with each other on the digest value, which is the
+`sin`/`cos` and FMA difference the band is explicitly scoped to exclude (the two
+Macs agree with each other exactly). Every other number below — ghost counts,
 `forward_max_err`, the AMR identities, the geometry deviations — is identical on
-both hosts, and `plots/halo_partition.svg` regenerates **byte-identically** on
-both (`sha256 5389ed3cc70b88c65633f9ce5971af681e02d0bec470aab8483dc8e9fcc360ac`).
+all three hosts, and `plots/halo_partition.svg` regenerates **byte-identically**
+on all three (`sha256
+5389ed3cc70b88c65633f9ce5971af681e02d0bec470aab8483dc8e9fcc360ac`).
 The figure therefore deliberately does **not** draw the digest value; it draws
 how many decompositions agree. No timing is claimed.
 

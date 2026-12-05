@@ -49,11 +49,13 @@ separately, on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
 branch `auto/cfd-field-halo-partition-invariance`:
 
 ```
-python3 examples/bench_halo_partition/sweep.py          SWEEP_EXIT=0   (mini-2)
-python3 examples/bench_halo_partition/sweep.py          SWEEP_EXIT=0   (elizabeth-hpc)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (mini-2)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (mini-1)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (elizabeth-hpc)
 ```
 
-and again on elizabeth-hpc's `build` queue, where it also exits 0. Its one
+and again on elizabeth-hpc's `build` queue, where it also exits 0. `ALL CHECKS
+PASSED` is the sweep's own last line; the exit code is the shell's. Its one
 machine-dependent number — the advection digest — is only ever compared within a
 single sweep, never across machines. The 2026-11-28 figures above were not
 re-run.
@@ -296,13 +298,14 @@ at every rank count and decomposition; AMR — all four identities `≤ 1e-13`
 relative. The sweep also fails if the ladder stops probing edge/corner ghosts at
 all (a vacuous limitation check is a failure).
 
-**Current result — measured, by running it** on **2026-12-05** on **both**
-mini-2 (`aarch64-apple-darwin`, OpenMPI 5.0.11, via `mac-run`) and elizabeth-hpc
-(`x86_64-unknown-linux-gnu`, `build` queue). `SWEEP_EXIT=0` and
-`ALL CHECKS PASSED` on both; every number below is identical on both hosts and
-`plots/halo_partition.svg` regenerates **byte-identically** on both (`sha256
-5389ed3c…`). The one host-dependent quantity is the digest value itself
-(`01fa499138cb92c0` on aarch64, `cc45a2eebc24d3f4` on x86-64) — all 11
+**Current result — measured, by running it** on **2026-12-05** on **three**
+hosts: mini-2 and mini-1 (`aarch64-apple-darwin`, OpenMPI 5.0.11, via
+`mac-run`) and elizabeth-hpc (`x86_64-unknown-linux-gnu`, `build` queue).
+Exit `0` and `ALL CHECKS PASSED` on all three; every number below is identical
+on all three hosts and `plots/halo_partition.svg` regenerates
+**byte-identically** on all three (`sha256 5389ed3c…`). The one host-dependent
+quantity is the digest value itself (`01fa499138cb92c0` on both Macs,
+`cc45a2eebc24d3f4` on x86-64) — all 11
 decompositions agree with the single-rank run on each host, which is the claim;
 the figure does not draw the digest for that reason.
 
@@ -660,7 +663,7 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
-| `bench_halo_partition` | `UniformMesh` halo exactness, partition invariance, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) | `forward_max_err == 0.0`, byte-identical gathered field, AMR identities ≤ 1e-13 | **PASS**; 138,384 face ghosts bitwise exact over 64 cases, 11 decompositions at digest `01fa499138cb92c0`, AMR worst `8.9e-16` | ran it on mini-2, `SWEEP_EXIT=0` | halo oracle shares FIELD's indexing convention; the advection stencil is face-only so it cannot see the missing diagonal ghosts; serial AMR; **not in CI**; records 3 limitations it does not gate |
+| `bench_halo_partition` | `UniformMesh` halo exactness, partition invariance, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) | `forward_max_err == 0.0`, byte-identical gathered field, AMR identities ≤ 1e-13 | **PASS**; 138,384 face ghosts bitwise exact over 64 cases, 11 decompositions at digest `01fa499138cb92c0`, AMR worst `8.9e-16` | ran it on mini-2, mini-1 and elizabeth-hpc; exit `0`, `ALL CHECKS PASSED` on each | halo oracle shares FIELD's indexing convention; the advection stencil is face-only so it cannot see the missing diagonal ghosts; serial AMR; **not in CI**; records 3 limitations it does not gate |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0` | err is exactly 0 so the band is decorative; forward only; `np = 2` only; **not in CI** |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal | API contract | exact | **PASS**; 31/31 field_core | ran it, `TEST_EXIT=0` | **serial metadata only** — no `UniformMesh` data ever crosses a rank; `halo.rs` has zero tests |
 | `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 1 tests | ran it, `TEST_EXIT=0` | the p4est directory test is written for multi-rank but `cargo test` runs it at size 1 |
