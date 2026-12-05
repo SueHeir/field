@@ -564,6 +564,203 @@ both are derived in closed form in README.md, and both are carried as existing
 FOLLOWUPs — the one *new* thing recorded here is that neither of them was ever
 in doubt because of where the cases ran.
 
+## Re-run after the operators moved into `field_core`
+
+The three operators and the non-orthogonality diagnostic were promoted out of
+`src/mms.rs` into `field_core::operators` and `field_core::verify`
+(see [README.md, "What moved into the substrate"](README.md#what-moved-into-the-substrate)).
+Everything else in this file was produced **before** that move, so the move had
+to be *shown* arithmetic-neutral rather than asserted to be. **Nothing has been
+re-baselined; no band, no pin and no committed number was touched.**
+
+### The reproduction, old against new
+
+The record this branch has to reproduce is the one committed on `main` at
+**`3f42048`** (`fleet: cfd-plugin-field-example-harness-comparators`), which is
+the base this
+branch is rebased onto: `results/operators.json` and
+`plots/mesh_operators.svg` exactly as they sit there, 18 of 18 cases, nothing
+withheld. Those artefacts were recorded on **`elizabeth-hpc`**
+(x86_64-unknown-linux-gnu, rustc 1.96.1), so the comparison runs there too — one
+host for the cases *and* the fit, which is the tightest form this bench's
+reproducibility claim can take.
+
+Two full 18-case ladders through `sweep.py --local`, the first from a pristine
+`git archive` directory copy so that it cannot inherit a stale artefact. (The
+same pair was run against `caf0e40`, the previous base, with the same three
+hashes; `main` moved twice under this branch and the comparison was redone each
+time rather than carried over.)
+
+| run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
+|---|---|---|---|
+| **old** — the committed record | `origin/main` at `3f42048`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old, re-measured** | pristine `git archive` copy of that commit | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **new** — the promotion | this worktree, in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+
+```
+sha256  results/operators.json     dcc3d6a8f3c054582adf27b2822a7a5ec740c2758021b783ef4b6c2c3de329ac
+sha256  plots/mesh_operators.svg   130c2e560cb1f0277249229e0aa0cfb07727772469a0f586d54610a46dc3cdb6
+old arm   OLD_SWEEP_EXIT=0   CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)
+new arm   NEW_SWEEP_EXIT=0   CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)
+cmp results/operators.json    old vs new -> IDENTICAL
+cmp plots/mesh_operators.svg  old vs new -> IDENTICAL
+git status --porcelain examples/bench_mesh_operators/   ->  empty
+```
+
+**No digit moved.** The same `PASS`, the same `22/30`, the same eight pins, the
+same empty `failures` and `withheld` lists, and every one of the 5 106 scalars in
+the JSON — every residual at every rung, every fitted order, every
+successive-pair order, every precondition — bit-identical. Every number in every
+table in this file and in README.md re-prints as written. The new arm overwrote
+both committed artefacts *in place* and git saw no change, which is the strongest
+single statement available here.
+
+The middle row is what makes the bottom row mean something: it shows the
+committed artefact is reproducible *at all* on this host before the promotion is
+introduced, so the bottom row's agreement is evidence about the refactor rather
+than about the environment. And because both the cases and the fit ran on one
+machine, nothing is left to a cross-host or cross-architecture explanation: the
+arithmetic moved verbatim, summation order included, which is the part a refactor
+of a face loop is most likely to disturb.
+
+Two details of the old arm worth recording, because they are the sort of thing
+that quietly invalidates a comparison. The pristine copy is **not** a git
+worktree (`git rev-parse --show-toplevel` → `fatal: not a git repository`), which
+is exactly the condition that used to make this gate dispatch to a `mac-run` that
+could not work — see *The harness fault this gate used to report as a numerical
+failure* above. Passing `--local` explicitly keeps both arms on the same dispatch
+path, and the committed record's own `dispatch` block says which one that is:
+`{"path": "local", "probe_rc": null, "reason": "--local given on the command
+line"}`. Had the arms differed there, the JSON would not have matched, because
+that block is *in* the hashed file.
+
+### The rest of the gates, at the commit under review
+
+Everything below was measured on base `3f42048`, at the branch tip, with every
+line of Rust in this branch in its final state. `main` moved **three times**
+under this branch (`caf0e40` → `80dbaaf` → `3f42048`) and the whole comparison
+was redone on each rather than carried over; the three hashes never changed on
+any of them.
+
+```
+cargo test --workspace && cargo test --release --workspace
+                                 (mini-2, aarch64-apple-darwin, via mac-run)
+  -> V5_MAC_EXIT=0; 60 suites, 386 passed, 0 failed, 20 ignored
+     (the two runs concatenated: 30 suites / 193 passed each, debug and release,
+      the same counts the x86_64 arm below reports)
+     tests/operators_closed_form.rs: 19 tests, 19 passed, in both
+     Both Macs sat at `active=5/4` / `4/4` for most of this sitting, so this arm
+     queued behind the rest of the fleet for ~25 min inside `mac-run`'s own slot
+     wait rather than being skipped; `wall=13s` once it got a slot.
+P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
+                                 (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
+  -> V4_LOCAL_WS_EXIT=0; 30 suites, 193 passed, 0 failed, 10 ignored
+     tests/operators_closed_form.rs: 19 tests, 19 passed
+python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64)
+  -> V4_SWEEP_EXIT=0; CHECKS PASSED WITH 8 PINNED BAND MISSES
+     (22/30 pre-registered bands met)
+     results/operators.json    -> dcc3d6a8…329ac   (the committed value)
+     plots/mesh_operators.svg  -> 130c2e56…cdb6   (the committed value)
+     git status --porcelain (whole worktree, after the in-place overwrite) -> empty
+cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
+  -> V4_CLIPPY_EXIT=0
+cargo fmt -p field_core -p bench_mesh_operators -- --check
+  -> exit 1, 139 sites — identical file-for-file *and* count-for-count to
+     `origin/main`'s 139; only line numbers shift. This branch adds none.
+cargo doc -p field_core --no-deps
+  -> exit 0, 4 rustdoc warnings, all four pre-existing on `origin/main`
+     (hierarchy.rs:60, invariance.rs:82, verify.rs:722, field_data.rs:317).
+     The new `operators.rs` and the added `verify.rs` docs raise none.
+python3 tools/registry.py check
+  -> V4_REGISTRY_EXIT=0; 14 example directories, 14 fragments, 13 gates, INDEX.md fresh
+```
+
+All `mac-run` exit codes were read directly from `$?` with no pipe in between.
+
+`--workspace` includes `field_p4est` and `examples/p4est_crossrank_halo`, which
+are outside the default members because they link p4est; both Macs have p4est and
+so does this box, at `~/.local/p4est-validation`. Without `P4EST_PREFIX` the
+local run exits **101** in `field_p4est`'s build script, by that crate's design,
+which is an environment statement rather than a test result.
+
+**One red of this branch's, two that are not.**
+
+- **This branch's, and fixed:** the new `tests/operators_closed_form.rs` added 12
+  `cargo fmt --check` sites to a file set that is already repo-red. Formatted, so
+  the complaint sets above are identical. `crates/field_core/src/operators.rs`
+  was rustfmt-clean from the start, and the lines added to `verify.rs` and
+  `lib.rs` add no site to either file's pre-existing count.
+- **Not this branch's, and fixed anyway because it blocked the proof
+  obligation:** `origin/main` at `3f42048` does not compile `cargo test
+  --workspace` at all. `cfd-field-x-axis-grading-retry` added a required
+  `x_edges` field to `UniformMeshConfig` and missed four call sites — two in
+  `#[cfg(test)]` modules in `field_core` (`hierarchy.rs:844`, `verify.rs:1117`)
+  that a plain `cargo build` never compiles, and two in example binaries outside
+  the default members (`bench_amr_conservation/main.rs:797`,
+  `bench_ghost_band_bc_order/src/main.rs:175`), the second of them the bench the
+  immediately preceding goal had just added. Measured in a pristine `git archive`
+  of `origin/main`: `cargo check --tests -p field_core` → **`CHECK_EXIT=101`**, so
+  it is not an artefact of this branch. `x_edges: None` restores exactly the prior
+  behaviour at all four, in **one separable commit**. It is also why the local
+  suite count is 30/193 here against 29/180 earlier in this branch's history: the
+  new bench's own tests could not be compiled before.
+- **Not this branch's, and left alone:** `cargo clippy --all-targets -- -D
+  warnings` on a Mac exits **101** on `clippy::manual_slice_fill` at
+  `crates/field_core/src/operator.rs:191` (`CellVector::fill`), a line this
+  branch does not touch, last modified by `3dac777`. The lint is new in clippy
+  1.100, which is what the Macs run; the 1.96.1 on `elizabeth-hpc` that the gates
+  are specified against does not have it. Carried as a FOLLOWUP.
+
+
+### What the closed-form unit tests add that the ladder cannot
+
+`crates/field_core/tests/operators_closed_form.rs` — 19 gates, every assertion an
+exact value derived by hand *before* it was run. The reason they exist alongside
+an 18-case MMS ladder is that a ladder cannot fail loudly on a dropped sub-face
+area, a flipped scatter sign or a skipped volume division: any of those shifts a
+fitted slope by less than the slack in any band here. An `assert_eq!` against a
+closed form does fail loudly.
+
+| gate | exact value, and why it is exact |
+|---|---|
+| `face_divergence`, uniform / stretched / 2:1 mesh | `F = [x², y², z²]` → exactly `2(x+y+z)`. `F·n` is *constant* on each side of a box, so the midpoint rule is exact; the divergence theorem makes the face sum exactly `V_c·avg_c(∇·F)`; the cell average of a linear function is its centroid value. A coarse side covered by four sub-faces is then a composite midpoint rule on a constant — still exact, which is what gates the sub-face area partition |
+| `two_point_laplacian`, uniform / stretched | `u = x²` → exactly `2`; `u` linear → exactly `0` (which gates closed-cell face closure *through* the operator) |
+| `two_point_laplacian` at a 2:1 interface | the hand-evaluated discrete values **1.75** (coarse cell) and **2.5** (jump-adjacent fine cell) against an exact `Δu = 2`, and exactly `2` one layer away. Gating the discrete value rather than a tolerance around `2` pins the arithmetic far tighter |
+| `non_orthogonality`, orthogonal mesh | exactly `0` — see the caveat below |
+| `non_orthogonality`, skewed pair | `6/8 = 0.75` and `|(0,3,4)|/8 = 0.625` by hand, and `√2/3` on all four sub-faces of a 2:1 interface |
+| the 2:1 fixture itself | the face-area vectors sum to **exactly** zero on every owned cell, the volumes tile `[0,2]×[0,1]²` to exactly `2`, and there are exactly four jump faces — so the exactness arguments above rest on measured geometry rather than on the fixture being assumed correct |
+
+Two findings came out of writing them, both recorded rather than smoothed over:
+
+1. **`non_orthogonality` is bit-exactly `0` on an orthogonal mesh only when the
+   face areas are dyadic.** `|A n̂| = sqrt(A·A)` is not bit-exactly `A` otherwise,
+   so the unit normal is off by an ulp and a relative-`O(ε)` sliver of the
+   *normal* component leaks into the transverse residual. This is why this bench
+   pre-registered `nonorth_flat ≤ 1e-15` rather than `== 0`, and measured
+   `2.098e-16`. The arithmetic is unchanged and the precondition is untouched;
+   what changed is that the docs and the two gates now say which claim is which
+   (`== 0` for `n` a power of two, `≤ 1e-15` otherwise).
+2. **A stretched *mesh sequence* at fixed per-cell ratio is not second order.**
+   `h_max` tends to a constant, so the error plateaus and a *correct* operator
+   reads a low order off it. That is now gated rather than footnoted:
+   `fixed_per_cell_ratio_is_not_a_second_order_sequence` builds the pathological
+   sequence (1.12 per cell in y, 0.9 in z, at every `n`), runs
+   `two_point_laplacian` on it over interior cells only, and requires the fitted
+   order to be **outside** `[1.80, 2.20)` and below `1.70`. It prints what it
+   measures, so the number is a run and not a recollection:
+
+   ```
+   fixed-per-cell-ratio sequence: order +1.016 from 2.331e-2 -> 1.153e-2
+                             (elizabeth-hpc, x86_64, rustc 1.96.1, n = 8 -> 16)
+   ```
+
+   The caveat was already in the stencil analysis — it is the difference between
+   this bench's `graded` family, which refines a *fixed* total expansion, and a
+   naive one — and it is now a test, because the distinction is invisible in the
+   code and anyone who gets it wrong will come looking for a bug in
+   `field_core`.
+
+
 ## Reproducing
 
 ```sh

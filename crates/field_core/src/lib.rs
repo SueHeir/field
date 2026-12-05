@@ -42,11 +42,17 @@
 //! | [`schedule`] | [`MeshScheduleSet`] — explicit-step phase ordering | no |
 //! | [`plugin`] | GRASS plugins that install the mesh and registry | — |
 //! | [`invariance`] | gather-to-root + bitwise digest: is the answer partition-independent? | no |
+//! | [`operators`] | [`face_divergence`] + [`two_point_laplacian`] — the mesh contraction a FV residual is assembled from, with the flux supplied by the caller | **yes** |
+//! | [`operator`] | [`Vector`] + [`LinearOperator`] — the matrix-free algebra a Krylov solve iterates on | no (method-agnostic) |
 //! | [`hierarchy`] | [`MeshHierarchy`] — the coarsen/refine ladder and its transfer pair | yes |
-//! | [`verify`] | verification harness: halo oracle + poison prefill + ghost classification, and interior-only volume reductions + the closed-form multilinear field | no |
+//! | [`verify`] | verification harness: halo oracle + poison prefill + ghost classification, interior-only volume reductions + the closed-form multilinear field, and [`non_orthogonality`], the two-point-stencil quality diagnostic | no |
 //!
 //! The "method-agnostic" rows are the substrate a future non-FV topology (FEM/DG)
-//! would reuse unchanged; only [`mesh`] and [`uniform`] assume finite volume.
+//! would reuse unchanged; only [`mesh`], [`uniform`] and [`operators`] assume
+//! finite volume. Note that [`operator`] and [`operators`] are deliberately
+//! different things: the singular is the *abstract* vector/operator algebra a
+//! solver iterates on, the plural is the *concrete* per-face mesh contraction a
+//! residual is built from.
 
 #![warn(missing_docs)]
 
@@ -57,6 +63,7 @@ pub mod hierarchy;
 pub mod invariance;
 pub mod mesh;
 pub mod operator;
+pub mod operators;
 pub mod partition;
 pub mod plugin;
 pub mod schedule;
@@ -82,6 +89,7 @@ pub use mesh::{
     StructuredMesh, Vec3,
 };
 pub use operator::{CellVector, LinearOperator, Vector};
+pub use operators::{face_divergence, face_divergence_pair, two_point_laplacian};
 pub use partition::{Bounds3, PartitionDirectory, PartitionExtent};
 pub use plugin::{
     resize_fields, CommPlugin, FieldDefaultPlugins, FieldRegistryPlugin, UniformMeshPlugin,
@@ -92,7 +100,7 @@ pub use uniform::{
 };
 pub use verify::{
     analytic_multilinear, analytic_multilinear_box_integral, analytic_scalar, analytic_vec3,
-    ghost_centroid_deviation, interior_max_abs, interior_spacing_deviation,
+    ghost_centroid_deviation, interior_max_abs, interior_spacing_deviation, non_orthogonality,
     prefill_interior_and_poison, tally_ghosts, volume_dot, volume_integral, CellOracle, GhostClass,
     GhostComparison, GhostTally, GhostTallyCounts, HaloGeometry, POISON,
 };
