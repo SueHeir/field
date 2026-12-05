@@ -801,8 +801,6 @@ fn main() {
                 ng: 1,
                 bounds_lo: prob.lo,
                 bounds_hi: prob.hi,
-                // Added when `UniformMeshConfig` grew an x grading axis; this
-                // leg is a uniform mesh, so `None` is what it already did.
                 x_edges: None,
                 y_edges: None,
                 z_edges: None,

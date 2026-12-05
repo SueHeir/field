@@ -174,11 +174,18 @@ impl StructuredSpec {
 
     /// Analytic boxes for every cell of this rank's partition, ghosts included.
     ///
-    /// Interior cells come from the domain geometry alone. Ghost cells come from
-    /// the documented constant-width extrapolation (`UniformMesh` repeats the
-    /// outermost interior cell's width outward), which is the only possible
-    /// definition of the truth outside the domain — see README.md, "Where this is
-    /// weak".
+    /// **Every edge comes out of the global edge array wherever that array has
+    /// one** — interior cells and in-domain ghosts alike. An in-domain ghost is a
+    /// cell some *other* rank owns, so the truth about it is the owner's own
+    /// geometry, and the owner reads that straight out of the global edges; the
+    /// global edges are therefore the independent reference, not a restated rule.
+    ///
+    /// Only the band *outside* the physical domain has no global edge to slice
+    /// and no owner anywhere. There the edge continues linearly from the
+    /// **global** end spacing, which is the documented `UniformMesh` choice and
+    /// the only possible definition of the truth out there; for that band alone
+    /// I3 is self-consistency rather than an independent check — see README.md,
+    /// "Where this is weak", item 1.
     fn boxes(&self, mesh: &UniformMesh, decomp: [i32; 3], pos: [i32; 3]) -> Vec<Option<CellBox>> {
         let (ext, off) = self.extent_offset(decomp, pos);
         let ng = self.ng;
@@ -187,20 +194,47 @@ impl StructuredSpec {
         let mut widths: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
         for d in 0..3 {
             let ge = self.edges(d);
-            let interior = &ge[off[d]..off[d] + ext[d] + 1];
-            let d_left = interior[1] - interior[0];
-            let d_right = interior[ext[d]] - interior[ext[d] - 1];
-            let mut full: Vec<f64> = Vec::with_capacity(ext[d] + 2 * ng + 1);
-            for k in 0..ng {
-                full.push(interior[0] - ((ng - k) as f64) * d_left);
-            }
-            full.extend_from_slice(interior);
-            for k in 1..=ng {
-                full.push(interior[ext[d]] + (k as f64) * d_right);
-            }
+            let n_global = self.n[d];
+            let n_g = n_global as i64;
+            let d_first = ge[1] - ge[0];
+            let d_last = ge[n_global] - ge[n_global - 1];
+            // Global edge `g`, with `g` allowed to run outside `[0, n_global]`.
+            // This is verbatim `UniformMesh`'s own rule since `629ab09` ("make
+            // stretched-mesh ghost geometry partition-invariant"): the same
+            // expression over the same two `f64`s, so an in-domain ghost's
+            // analytic box and the mesh's `cell_volume` / `cell_centroid` agree
+            // *bitwise*, stretched or not, and so do two ranks that both see it.
+            //
+            // This loop used to extrapolate the whole ghost band off the
+            // *rank-local* end spacing (`interior[0] - k·d_left`), which is the
+            // rule `field_core` abandoned in `629ab09`. On a uniform axis the
+            // two agree to within a rounding step; on a geometric one the
+            // extrapolation is linear while the grid is not, so the `k`-th
+            // ghost got the end cell's own width where the truth is that width
+            // graded `k` cells further on. The relative width error is
+            // therefore a clean power of the ratio — `r^k - 1` on the low side,
+            // `r^-k - 1` on the high side — and relative *volume* errors
+            // multiply across axes. At `ng = 2` that is the measured
+            // `1.15² − 1 = 0.3225` on the `2,2,1` grid (a y-low ghost) and
+            // `1.15²/0.9² − 1 = 0.632716` on `1,2,2` (y-low and z-high at
+            // once). 20 red `i3_vol` / `i3_cellcent` rows, and it was the
+            // *oracle* that was stale, not the substrate.
+            let edge_at = |g: i64| -> f64 {
+                if (0..=n_g).contains(&g) {
+                    // In range: slice it. The owner slices the identical f64.
+                    ge[g as usize]
+                } else if g < 0 {
+                    ge[0] + (g as f64) * d_first
+                } else {
+                    ge[n_global] + ((g - n_g) as f64) * d_last
+                }
+            };
+            let g_lo = off[d] as i64 - ng as i64;
             for j in 0..ext[d] + 2 * ng {
-                widths[d].push(full[j + 1] - full[j]);
-                centers[d].push(0.5 * (full[j] + full[j + 1]));
+                let e_lo = edge_at(g_lo + j as i64);
+                let e_hi = edge_at(g_lo + j as i64 + 1);
+                widths[d].push(e_hi - e_lo);
+                centers[d].push(0.5 * (e_lo + e_hi));
             }
         }
 

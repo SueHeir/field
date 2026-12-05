@@ -4,12 +4,16 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Worked matrix-free LinearOperator example on FIELD's mesh/vector seam."
+description = "Matrix-free negative-Laplacian operators on FIELD's LinearOperator seam (uniform 7-point and the stretched-capable finite-volume form), plus the worked hand-computed case."
 publish = false
+
+[lib]
+name = "matrixfree_laplacian"
+path = "src/lib.rs"
 
 [[bin]]
 name = "matrixfree_laplacian"
-path = "main.rs"
+path = "src/main.rs"
 
 [dependencies]
 field_core = { path = "../../crates/field_core" }

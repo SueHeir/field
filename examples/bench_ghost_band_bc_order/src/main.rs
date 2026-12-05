@@ -179,9 +179,6 @@ fn main() {
         ng: NG,
         bounds_lo: [0.0; 3],
         bounds_hi: [1.0; 3],
-        // Added when `UniformMeshConfig` grew an x grading axis; this bench
-        // grades **y** and that is the axis under test, so x stays uniform as
-        // it already was.
         x_edges: None,
         y_edges: Some(edges.clone()),
         z_edges: None,
