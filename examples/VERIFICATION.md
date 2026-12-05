@@ -4680,19 +4680,38 @@ And on **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, `build` queue job 7854,
 | `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — the same counts as on mini-2 |
 | `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 binaries, **156 passed, 0 failed, 10 ignored** |
 | `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`; **all nine gate figures identical to the aarch64 run and to the committed entry**, `analytic_domain_integral=9.35836611328124901e-1`, `child_vol_spread=1.000000e0` on every uniform rung |
+| `cargo build --release -p bench_conduction_transient` (job 7883) | `0` | the `[[bin]]` job 7854 had not built — see below |
+| `python3 examples/bench_conduction_transient/sweep.py --run --max-secs 300` (job 7883) | `0` | all 8 serial cases + the 1/2/4/8 rank ladder, re-run on x86-64 |
 | `python3 examples/bench_conduction_transient/sweep.py --check` | `0` | `CHECKS PASSED`, all 20 bands, x86-64 rank digest `e07d11d97d487c99` (the committed Linux value; aarch64 gives `2edc5cc3492cacd6`, which is the per-architecture split `RESULTS.md` already records) |
+| byte diff of the re-run x86-64 `data/` against the committed x86-64 record | — | **16 changed lines in 13 files, all of them `wall_seconds`** (see below) |
 
 **One thing that job got wrong, recorded rather than quietly dropped.** Its
 `sweep.py --run` step exited `1` with `missing target/release/bench_conduction_transient`:
 `cargo test --release --workspace` builds *test* binaries, not the `[[bin]]`
-target the sweep shells out to. So the x86-64 `data/` was **never regenerated**,
-and the `git diff` that step printed (`added=0 removed=0`) is **vacuous** — it
-compared the committed record against itself. The byte-level bit-identity claim
-in (3) above therefore rests on the **aarch64** re-run alone; the x86-64 arm
-confirms the bands and the gate figures, not the committed JSON byte for byte. A
-corrected Linux job (build the bin first, then `--run`, then diff, then
-`git checkout -- data/`) is queued as job 7883 and had not reached the head of
-the `build` queue at the time of writing.
+target the sweep shells out to. So the x86-64 `data/` was not regenerated in
+that job, and the `git diff` it printed (`added=0 removed=0`) was **vacuous** —
+it compared the committed record against itself. It is recorded because a reader
+who saw only that line would have drawn a conclusion from nothing.
+
+A corrected job (**7883**: build the `[[bin]]` first, then `--run`, then diff,
+then `git checkout -- data/` to put the record back) then did the x86-64 arm
+properly:
+
+```
+LINUX2_RESULT build=0 cond_run=0 cond_check=0
+CONDDATA_DIFF added=16 removed=16    # 13 files
+```
+
+Those 16 changed lines are **every `wall_seconds` field in `data/` and nothing
+else** — which is checkable rather than asserted: `grep -c '"wall_seconds"'`
+over the committed `data/` gives exactly 16 across exactly those 13 files (4 of
+them inside `rank_ladder.json`, one each elsewhere), and every hunk in the
+printed diff is a `wall_seconds` line. `wall_seconds` is in `sweep.py`'s own
+`VOLATILE_FIELDS` by design. So the regenerated x86-64 record is **byte-identical
+to the committed one except for wall-clock timings**, and `--check` re-asserted
+all 20 bands from it with the x86-64 digest `e07d11d97d487c99` at all four rank
+counts. The refactor is neutral on both architectures, by two independent
+comparisons (field-by-field on aarch64, byte-level on x86-64).
 
 #### The downstream CFD tier
 
@@ -4766,16 +4785,14 @@ only forwards to `grass_mpi/mpi_backend`, which the gates already get through
 - **`child_volume_spread` is `O(cells)` and recomputed per call.** Harmless for
   a gate, but a solver tier that reads it per V-cycle (one of the stated
   motivations) will want it cached. Nothing stops that misuse.
-- **No second Mac, and the x86-64 arm is weaker than the aarch64 one.**
-  `mini-1` was wedged all sitting. On x86-64 the test suites, the
-  `bench_hierarchy_restrict` gate and `bench_conduction_transient`'s band checks
-  all ran and all agree, but the one claim that is *only* aarch64 is the
-  field-by-field bit-identity of `bench_conduction_transient`'s regenerated
-  `data/` — because that job's `--run` step never built the binary (see above).
-  The x86-64 figures that are independently confirmed are the nine
-  `bench_hierarchy_restrict` gates and the `RESTRICT` differential line, the
-  latter reproduced bit-identically in a local x86-64 debug `cargo test` and
-  recorded in this file from an x86-64 run before this branch existed.
+- **No second Mac.** `mini-1` was wedged all sitting, so there is no
+  Mac-to-Mac arm. Both architectures are covered (mini-2 and elizabeth-hpc) but
+  each by one machine.
+- **The two record comparisons are not the same comparison.** aarch64 is
+  field-by-field over numeric leaves with `wall_seconds`/`host`/`arch` excluded;
+  x86-64 is a byte diff of the JSON with the `wall_seconds` exclusion argued from
+  a `grep -c`. They agree, but a reader should not read "bit-identical" as one
+  uniform measurement.
 - **`validation/run.sh smoke` is a scratch-copy run, not `dev_field_efvm`'s own
   CI.** It proves this `field_core` is a drop-in for that tier under the
   one-GRASS-instance resolution described above. A defect that only appears with
