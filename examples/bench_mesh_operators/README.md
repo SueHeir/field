@@ -569,6 +569,53 @@ A single case, by hand:
 cargo run --release -p bench_mesh_operators -- forest 16
 ```
 
+### Local or remote, and how you can tell
+
+`mac-run` is used only when it is **usable**, and every run says which path it
+took:
+
+```
++ probe: ~/projects/fleet/bin/mac-run --host auto --wait 300 -- true
+--- dispatch ---
+  path     REMOTE (mac-run --host auto)
+  why      probe job ran (mac-run --status: OK on mini-2)
+  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  probe rc 0
+```
+
+Usability is three questions, and the answer to any one of them is final:
+
+1. is there an executable `mac-run` at all;
+2. does `mac-run --status` report at least one Mac `OK` — every Mac `BAD`
+   (the documented wedged-launcher state, `cargo -V failed/hung`) or `DOWN`
+   means no remote host can start a binary, and `--status` exits **0** whatever
+   it finds, so this has to be read out of the text;
+3. does a **trivial job actually run** — `mac-run -- true` exercises the whole
+   path the 18 cases use (the git-worktree check, host selection, the rsync,
+   the ssh, the remote shell) for the cost of one `true`.
+
+Anything other than exit 0 from that probe is a *harness* fault and the ladder
+runs locally instead, with the reason printed, stored in
+`results/operators.json` under `dispatch`, and drawn on the committed SVG.
+`mac-run`'s own codes are called out by name: **64** usage/environment — which
+is what it exits when the working directory is not inside a git worktree, the
+one it must ship; **75** no usable Mac or no free slot; **255** ssh failed.
+`--local` skips the probe entirely. `BENCH_MAC_RUN` overrides the path to
+`mac-run` (point it at a stub that exits 64 and the gate must fall back);
+`BENCH_MAC_RUN_PROBE_WAIT` is how long the probe may queue for a slot, 300 s by
+default.
+
+**Why this is worth a probe rather than an `os.access` check.** Until
+2026-12-05 this gate dispatched to `mac-run` whenever the file merely existed.
+Run from a directory that is not inside a git worktree — a staging copy, an
+unpacked tarball, a checkout with no `.git` — every one of the 18 cases died in
+`mac-run` with `not inside a git worktree` before any Rust ran, and the gate
+printed `n/a` orders and `observed order undefined` for all 30 bands and exited
+1. That is indistinguishable from a real loss of convergence, which is exactly
+the confusion this directory's standard exists to prevent. The reproduction and
+the fix's evidence are in [`RESULTS.md`](RESULTS.md), *The harness fault this
+gate used to report as a numerical failure*.
+
 ## Results
 
 **22 of 30 pre-registered order bands met; four arms missed and explained after
@@ -671,6 +718,25 @@ and the commits the bands were pre-registered at.
     window was chosen in advance but is still a window. The successive-pair
     orders are in `results/operators.json` for anyone who wants to see how
     steady the convergence is rung by rung.
+12. **The `mac-run` probe costs a job and can still be wrong about the next
+    one** (added 2026-12-05 with the usability probe). It proves the remote path
+    worked *at the moment it was asked*; a Mac that wedges, or a fleet that
+    saturates, between the probe and case 14 still shows up as a failed case
+    rather than as a fallback. That is the honest residual: the probe converts
+    the **systematic** harness fault — a working directory that can never work —
+    into a fallback, and leaves a **transient** one as a case failure, which is
+    what a case failure should look like. It also costs one slot-wait and one
+    rsync before the ladder starts, and `--local` is there precisely so a run
+    that does not want to pay that does not have to.
+13. **Nothing gates the dispatch logic itself.** `BENCH_MAC_RUN` makes the five
+    unusable shapes testable, and all five were exercised by hand on the branch
+    that added them (`RESULTS.md`, *The five ways `mac-run` can be unusable*),
+    but there is no automated test asserting that a stub exiting 64 produces a
+    local run. The gate's own 30 bands are indifferent to which host they ran
+    on, which is the property this fix restored and also the reason they cannot
+    catch a regression in it. A unit test for `probe_mac_run()` belongs wherever
+    the sweep harness is shared — `tools/sweeplib.py` — rather than here, and is
+    carried as a FOLLOWUP.
 
 ## Who else reads these operators
 

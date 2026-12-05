@@ -3,6 +3,7 @@
 <text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">FIELD mesh operators — observed order of accuracy by MMS</text>
 <text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
 <text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">face divergence and two-point Laplacian; three mesh families, 6 rungs each, one process per rung; 22/30 pre-registered bands met, 8 missed and pinned at a derived post-hoc order (amber); host(s) elizabeth-hpc (x86_64)</text>
+<text x="24" y="72" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#d97706" text-anchor="start" font-weight="normal">dispatch: ran LOCALLY on this host — --local given on the command line</text>
 <text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">1. Structured families, L-inf error (expect slope 2 on all four)</text>
 <rect x="60" y="110" width="870" height="240" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="60" y1="331.3" x2="930" y2="331.3" stroke="#e2e8f0"/>
@@ -391,5 +392,5 @@
 <text x="252" y="2418.6612903225805" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">forest/lap/stored/flat/l1</text>
 <text x="1044" y="2418.6612903225805" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">+2.01  [+1.70,+2.30]</text>
 <text x="645.0" y="2479" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">observed order (least squares, finest 4 rungs)</text>
-<text x="24" y="2660" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Bands pre-registered from a stencil analysis before the first production run (see README.md and RESULTS.md); dashed lines are reference slopes, not fits. Regenerate with examples/bench_mesh_operators/sweep.py.</text>
+<text x="24" y="2660" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Bands pre-registered from a stencil analysis before the first production run (see README.md and RESULTS.md); dashed lines are reference slopes, not fits. Regenerate with examples/bench_mesh_operators/sweep.py. The dispatch line under the title says whether the cases ran on a Mac or here, and why.</text>
 </svg>
