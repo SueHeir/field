@@ -140,7 +140,7 @@ impl MeshHierarchy {
     /// ```
     ///
     /// On a uniform grid every child has the same volume and this is the plain
-    /// mean; on a stretched grid (`y_edges` / `z_edges`) the children of one coarse
+    /// mean; on a stretched grid (`x_edges` / `y_edges` / `z_edges`) the children of one coarse
     /// cell do *not*, and the plain mean is not the finite-volume restriction. It
     /// loses the cell integral `Σ_C V_C u_C = Σ_f V_f u_f` and it is not the
     /// adjoint of [`prolong`](Self::prolong) under the volume-weighted inner
@@ -256,15 +256,17 @@ fn coarsen_config(cfg: &UniformMeshConfig) -> UniformMeshConfig {
     let decimate = |edges: &Option<Vec<f64>>, nc: usize| -> Option<Vec<f64>> {
         edges.as_ref().map(|e| (0..=nc).map(|i| e[2 * i]).collect())
     };
+    let nx = halve(cfg.nx, 'x');
     let ny = halve(cfg.ny, 'y');
     let nz = halve(cfg.nz, 'z');
     UniformMeshConfig {
-        nx: halve(cfg.nx, 'x'),
+        nx,
         ny,
         nz,
         ng: cfg.ng,
         bounds_lo: cfg.bounds_lo,
         bounds_hi: cfg.bounds_hi,
+        x_edges: decimate(&cfg.x_edges, nx),
         y_edges: decimate(&cfg.y_edges, ny),
         z_edges: decimate(&cfg.z_edges, nz),
     }
@@ -283,6 +285,7 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0, 1.0, 1.0],
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         }
@@ -399,6 +402,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
+            x_edges: None,
             y_edges: Some(vec![0.0, 0.25, 1.0]),
             z_edges: None,
         };
@@ -581,6 +585,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
+            x_edges: None,
             y_edges: Some(UniformMeshConfig::geometric_edges(16, 0.0, 0.75, 1.12)),
             z_edges: None,
         };
@@ -622,6 +627,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         }
@@ -691,6 +697,63 @@ mod tests {
                 integral_rel < 1e-13 && adjoint_rel < 1e-13,
                 "level {l}: cell integral off by {integral_rel:e}, adjointness \
                  by {adjoint_rel:e}"
+            );
+        }
+    }
+
+    /// The same ladder graded on **x** instead of y — the case `coarsen_config`
+    /// could not express before `x_edges` existed.
+    fn x_graded_ladder(levels: usize) -> MeshHierarchy {
+        let cfg = UniformMeshConfig {
+            nx: 32,
+            ny: 8,
+            nz: 4,
+            ng: 1,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [0.05, 0.4, 0.3],
+            x_edges: Some(UniformMeshConfig::geometric_edges(32, 0.0, 0.05, 1.12)),
+            y_edges: None,
+            z_edges: None,
+        };
+        MeshHierarchy::from_base(&cfg, levels)
+    }
+
+    #[test]
+    fn coarsening_decimates_x_edges_so_coarse_x_faces_are_a_subset_of_fine_ones() {
+        let h = x_graded_ladder(3);
+        // Every coarse x face must coincide *bitwise* with a fine one: the
+        // decimation keeps nodes 0, 2, 4, ..., so coarse face i is fine face 2i.
+        // Compare through the meshes' own geometry, not the config, so a bug in
+        // the x half of the geometry build would show up here.
+        for l in 0..h.n_levels() - 1 {
+            let (f, c) = (h.level(l), h.level(l + 1));
+            assert_eq!(c.dims()[0] * 2, f.dims()[0]);
+            for i in 0..c.dims()[0] {
+                // Coarse cell i spans fine cells 2i and 2i+1, so its width is
+                // their sum and its centre their volume-free midpoint.
+                let want = f.spacing(0, 2 * i) + f.spacing(0, 2 * i + 1);
+                let got = c.spacing(0, i);
+                assert!(
+                    (got - want).abs() <= 1e-18 + 4e-16 * want,
+                    "level {l}->{}: coarse x cell {i} width {got:e} != {want:e}",
+                    l + 1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_transfer_pair_is_conservative_and_adjoint_on_an_x_graded_ladder() {
+        // Band, stated before running: cell-integral loss and adjointness error
+        // both below 1e-14 relative, and R(P(x)) = x exactly. This is the y-graded
+        // gate transposed onto x; before `x_edges` the mesh could not be built.
+        let h = x_graded_ladder(3);
+        for l in 0..h.n_levels() - 1 {
+            let (int_rel, adj_rel) = identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
+            println!("XGRADED level={l} integral_rel={int_rel:e} adjoint_rel={adj_rel:e}");
+            assert!(
+                int_rel < 1.0e-14 && adj_rel < 1.0e-14,
+                "level {l}: integral {int_rel:e}, adjointness {adj_rel:e}"
             );
         }
     }
