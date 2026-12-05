@@ -258,8 +258,8 @@ the normal **and** `dc/8` on both transverse axes, which makes a jump-adjacent
 fine cell's volume — recovered from its own stored metrics by the divergence
 theorem — exactly **25% high** (`+1/4`: each of the 3 jump faces of such a leaf
 contributes an excess of `h_f³/12`; signed, the mesh shows `+1/4`, `+1/6` and
-`−1/24`, and `i2_rel` reports the `0.25` maximum of absolute values). Separately, `for_each_face` is documented to
-"visit every face exactly once" but emits a same-level coarse interface as its
+`−1/24`, and `i2_rel` reports the `0.25` maximum of absolute values).
+Separately, `for_each_face` is documented to "visit every face exactly once" but emits a same-level coarse interface as its
 four fine sub-slots, which are byte-identical because the record's centroid and
 area-normal are both functions of the cell pair alone; that count is exactly 3
 per same-level coarse interface and this mesh has 739 of them.
