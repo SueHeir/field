@@ -267,6 +267,16 @@ it is a change to this bench's code, which the registry goal was explicitly not
 scoped to make; it is carried as a FOLLOWUP, and the bench README now records the
 failure and the derivation under *Measured results* and *Where this is weak*.
 
+**The consequence, stated plainly.** CI's *Validation gates* step is
+`python3 tools/registry.py gates`, which discovers its gate list from the
+fragments — so registering this one turns that step **red** until
+`StructuredSpec::boxes` is corrected. That is the intended trade. The gate was
+already failing against `main`; the only thing the fragment changed is whether
+anybody finds out. Withholding the `[gate]` block to keep the step green would
+have hidden a live, measured disagreement between a bench's oracle and the
+substrate it gates, which is the one thing this repo's validation standard does
+not permit.
+
 **Added 2026-12-05.** The `bench_halo_partition` entry below was measured
 separately, on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
 `aarch64-apple-darwin`, OpenMPI 5.0.11) via `~/projects/fleet/bin/mac-run`, from

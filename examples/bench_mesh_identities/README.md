@@ -38,9 +38,9 @@ caught up to it.
 The two structured families satisfy **every** identity to round-off (most of them
 to *exactly* zero), including bitwise-exact normal antisymmetry across the ghost
 layer on four ranks — with the one exception dated at the top of
-[Measured results](#measured-results), where a `629ab09`-era change to
-`UniformMesh`'s ghost edges left *this bench's* analytic boxes behind and the
-stretched family's two 4-rank arms now fail. `field_amr`'s `ForestMesh` satisfies every **area** and
+[Measured results](#measured-results), where `629ab09`'s change to `UniformMesh`'s
+ghost edges left *this bench's* analytic boxes behind and the stretched family's
+two 4-rank arms now fail. `field_amr`'s `ForestMesh` satisfies every **area** and
 **volume** identity exactly — the 2:1 sub-faces telescope perfectly — and **fails
 the two identities that read a face centroid**, by exactly the derived magnitude.
 That failure is recorded here and fixed elsewhere: this change is examples-only.
@@ -456,7 +456,7 @@ substrate level rather than inside `dev_field_efvm`:
 
 ## Where this is weak
 
-1. ***Self-consistent* outside the domain; a **stale oracle** inside it.** The
+1. ***Self-consistent* outside the domain; a stale oracle inside it.** The
    caveat this item used to carry has split in two, and only one half survives.
 
    **Outside** the physical domain no rank owns the cell, so there is still no
@@ -494,6 +494,7 @@ substrate level rather than inside `dev_field_efvm`:
    dated in the note at the top of *Measured results*. Correcting it means
    changing this bench's code, which the revision that found it was not scoped to
    do. Interior owned cells have no such caveat in any case.
+
 2. ***Self-consistent*, the reflux cross-check.** `i4cf_reflux_*` compares
    `for_each_face`'s jump faces against `AdaptiveMesh::for_each_coarse_fine_face`.
    Both lists are built in the same loop in `ForestMesh::from_config`, so
