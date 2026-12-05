@@ -1,0 +1,22 @@
+# Per-example registry fragment. Everything the repo-level machinery needs to
+# know about this example lives here, in this example's own directory, so that
+# adding it is a change to one directory and never an edit to a shared registry
+# file. See `examples/ADDING-AN-EXAMPLE.md`.
+
+[bench]
+name    = "bench_hierarchy_restrict"
+summary = "`MeshHierarchy` restriction/prolongation on a four-level stretched ladder: cell-integral conservation, adjointness, and exactness against the closed-form cell average of a multilinear field."
+# Pure Rust on `field_core` alone: no MPI launch, no p4est, so it builds and
+# runs in a bare clone and is a workspace default member.
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### `MeshHierarchy` volume-weighted restriction on a stretched ladder (`bench_hierarchy_restrict`)"
+
+[gate]
+script = "sweep.py"
+# Serial, 5 cases x 3 transfers x 2 operators x 2 fields on a 8192-cell finest
+# level. The release build dominates; the run itself is well under a second.
+timeout_minutes = 10
+needs_p4est = false

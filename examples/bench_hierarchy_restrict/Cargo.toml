@@ -1,0 +1,19 @@
+[package]
+name = "bench_hierarchy_restrict"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Conservation, adjointness and analytic exactness of field_core's MeshHierarchy restriction/prolongation pair over a four-level stretched ladder."
+publish = false
+
+# `field_core` only: no MPI, no p4est, no C library beyond what field_core
+# itself pulls in. The hierarchy is built on one rank's local subdomain by
+# construction (see hierarchy.rs, "Scope"), so there is nothing here for a
+# second rank to do and this is deliberately a serial benchmark.
+[[bin]]
+name = "bench_hierarchy_restrict"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
