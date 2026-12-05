@@ -454,32 +454,74 @@ static int partition_overlap_cb(p8est_t *p8est,
   return 1;
 }
 
-int amr_forest_owner_rank(const AmrForest *f, double x, double y, double z) {
-  const double p[3] = {x, y, z};
-  int tree_coord[3];
-  p4est_qcoord_t qcoord[3];
+/* Point-ownership search context. `owner` stays -1 until a branch of the
+ * global partition that contains the point turns out to have a single owner. */
+typedef struct {
+  const AmrForest *forest;
+  double           p[3];
+  int              owner;
+} point_owner_ctx_t;
+
+/* Owner of one point, as a `p8est_search_partition` point callback.
+ *
+ * Containment uses the SAME half-open rule as `search_point_qf` above --
+ * `[qlo, qhi)` on every axis -- which is what makes `amr_forest_owner_rank`
+ * and `amr_forest_search_point` answer about the same cell. Written as
+ * `!(lo <= p && p < hi)` rather than `p < lo || p >= hi` so a NaN coordinate
+ * is *rejected* (both comparisons false) instead of descending to a bogus
+ * owner.
+ *
+ * Returning 0 prunes this point from the branch; returning 1 descends.
+ * p8est only recurses into branches split across several ranks, so the first
+ * containing branch with `pfirst == plast` is the answer. */
+static int partition_point_owner_cb(p8est_t *p8est,
+                                    p4est_topidx_t which_tree,
+                                    p8est_quadrant_t *q,
+                                    int pfirst, int plast, void *point) {
+  (void) p8est;
+  point_owner_ctx_t *ctx = (point_owner_ctx_t *) point;
+  if (ctx->owner >= 0) return 0;              /* already decided */
+  double qlo[3], qhi[3];
+  partition_bounds(ctx->forest, which_tree, q, qlo, qhi);
   for (int d = 0; d < 3; ++d) {
-    const double global_hi = f->origin[d] + f->scale[d] * f->trees[d];
-    if (!isfinite(p[d]) || p[d] < f->origin[d] || p[d] > global_hi) return -1;
-    double logical = (p[d] - f->origin[d]) / f->scale[d];
-    if (logical >= f->trees[d]) {
-      tree_coord[d] = f->trees[d] - 1;
-      qcoord[d] = P8EST_ROOT_LEN - 1;
-      continue;
-    }
-    tree_coord[d] = (int) logical;
-    double within = logical - tree_coord[d];
-    p4est_qcoord_t c = (p4est_qcoord_t) (within * (double) P8EST_ROOT_LEN);
-    if (c >= P8EST_ROOT_LEN) c = P8EST_ROOT_LEN - 1;
-    qcoord[d] = c;
+    if (!(ctx->p[d] >= qlo[d] && ctx->p[d] < qhi[d])) return 0;
   }
-  const p4est_topidx_t tree = tree_coord[0]
-    + f->trees[0] * (tree_coord[1] + f->trees[1] * tree_coord[2]);
-  p8est_quadrant_t q;
-  memset(&q, 0, sizeof(q));
-  q.x = qcoord[0]; q.y = qcoord[1]; q.z = qcoord[2];
-  q.level = P8EST_MAXLEVEL;
-  return p8est_comm_find_owner(f->p8est, tree, &q, f->p8est->mpirank);
+  if (pfirst == plast) {
+    ctx->owner = pfirst;
+    return 0;
+  }
+  return 1;
+}
+
+/* Owner rank of a physical point, or -1 when no cell contains it.
+ *
+ * This asks p8est to walk its own global partition rather than computing a
+ * tree index arithmetically. Two defects that cost us, both measured on
+ * 2026-12-05 and both structural rather than incidental:
+ *
+ *  1. `p8est_connectivity_new_brick` numbers trees in a bit-interleaved
+ *     (Morton-like) order, NOT the lexicographic `tx + Tx*(ty + Ty*tz)` this
+ *     function used to assume. On the 4x4x1 brick, 8 of the 16 trees have a
+ *     different index under the two orders, so from np = 4 up this function
+ *     named the wrong rank for *strictly interior* points -- e.g. the face
+ *     centre [0.5, 0.0, 0.125] answered 0 while the leaf containing it lives
+ *     on rank 1. Letting p8est supply `which_tree` removes the assumption.
+ *  2. The old code passed `f->p8est->mpirank` as `p8est_comm_find_owner`'s
+ *     initial guess, making the answer formally a function of *who asked*.
+ *     The search here reads only `global_first_position`, which is replicated
+ *     bit-identically on every rank, so rank agreement now holds by
+ *     construction rather than by the binary search happening to be
+ *     guess-independent on a given p4est build.
+ *
+ * Cost: one `point_fn` call per root tree (each returns 0 immediately unless
+ * it contains the point) plus a descent of the one split branch that does.
+ * No communication, and independent of the leaf count. */
+int amr_forest_owner_rank(const AmrForest *f, double x, double y, double z) {
+  point_owner_ctx_t ctx = { .forest = f, .p = {x, y, z}, .owner = -1 };
+  sc_array_t points;
+  sc_array_init_data(&points, &ctx, sizeof(ctx), 1);
+  p8est_search_partition(f->p8est, 0, NULL, partition_point_owner_cb, &points);
+  return ctx.owner;
 }
 
 int amr_forest_overlapping_ranks(const AmrForest *f,

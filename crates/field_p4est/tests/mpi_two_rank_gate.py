@@ -19,7 +19,15 @@ gates three separate things:
      line per rank; all of them must say `PASS`, and there must be exactly one
      per rank. A silent rank is a failure, not a pass -- which is what reading
      only `mpirun`'s exit code would make it.
-  3. **The rank-summed, partition-invariant quantities.** Local leaf volumes
+  3. **Cross-rank agreement on the ownership directory.** Each rank prints the
+     owner it computed for all eight domain corners and all six face centres as
+     `boundary_owners=`; the lists must be **identical** on every rank. Each
+     rank already checks its own answers against p4est's rank-local leaf search
+     inside the binary, but only a comparison *between* processes can show that
+     two ranks never claim the same point -- which is the failure mode that
+     would route one coupled sample to two fluid ranks. There is no MPI binding
+     in that test binary, so this is where it has to happen.
+  4. **The rank-summed, partition-invariant quantities.** Local leaf volumes
      must sum to the domain volume, local leaf counts to p4est's own global
      leaf count, and the global leaf count must be *identical* at np = 1 and
      np = 2: the same forest, however it is cut up. The halo plan's recv/send
@@ -52,7 +60,16 @@ TEST_TARGET = "mpi_two_rank"
 DOMAIN_VOLUME = 0.25
 VOLUME_TOL = 1e-9
 CLOSURE_TOL = 1e-9
-RANK_COUNTS = (1, 2)
+# np = 4 is in the ladder for a measured reason, not for symmetry: it is the
+# lowest rank count on this 4x4x1 brick at which p4est's bit-interleaved tree
+# numbering puts a brick cell's Morton tree index on a different rank from the
+# lexicographic one. `owner_rank_at` used to assume the lexicographic order and
+# named the wrong rank for *strictly interior* points from here up (measured
+# 2026-12-05; see examples/VERIFICATION.md). np = 1 and np = 2 cannot see it.
+RANK_COUNTS = (1, 2, 4)
+# Eight domain corners + six face centres, matching `BOUNDARY_PROBES` in
+# tests/mpi_two_rank.rs.
+BOUNDARY_PROBES = 14
 
 failures: list[str] = []
 
@@ -128,11 +145,57 @@ def run_at(exe: str, nranks: int) -> list[dict]:
                 f"np={nranks}: rank {r['rank']} worst per-cell closure "
                 f"{r['worst_closure']} >= {CLOSURE_TOL:g}"
             )
+    gate_boundary_owners(nranks, rows)
     return rows
 
 
+def gate_boundary_owners(nranks: int, rows: list[dict]) -> None:
+    """(3) every rank must answer the same owner for every boundary probe.
+
+    `boundary_owners` is a comma-separated list, one entry per probe, in the
+    order the test binary declares: the eight domain corners first, then the six
+    face centres. `x` means "no owner", which is what the half-open convention
+    gives for a point on the domain's *upper* boundary.
+    """
+    if any("boundary_owners" not in r for r in rows):
+        fail(f"np={nranks}: a rank printed no boundary_owners field")
+        return
+    lists = {r["rank"]: r["boundary_owners"].split(",") for r in rows}
+    widths = {len(v) for v in lists.values()}
+    if widths != {BOUNDARY_PROBES}:
+        fail(
+            f"np={nranks}: boundary_owners has {sorted(widths)} entries, "
+            f"expected {BOUNDARY_PROBES}"
+        )
+        return
+    distinct = {tuple(v) for v in lists.values()}
+    if len(distinct) != 1:
+        for probe in range(BOUNDARY_PROBES):
+            answers = {rk: v[probe] for rk, v in lists.items()}
+            if len(set(answers.values())) != 1:
+                fail(
+                    f"np={nranks}: ranks disagree on the owner of boundary probe "
+                    f"{probe}: {answers}"
+                )
+        return
+    owners = sorted(distinct)[0]
+    # Every named owner must be a real rank, and at least one probe must be
+    # owned -- an all-`x` list would make the agreement check vacuous.
+    for probe, value in enumerate(owners):
+        if value == "x":
+            continue
+        if not value.lstrip("-").isdigit() or not 0 <= int(value) < nranks:
+            fail(f"np={nranks}: boundary probe {probe} names owner {value!r}")
+    if all(v == "x" for v in owners):
+        fail(f"np={nranks}: no boundary probe has an owner; the check is vacuous")
+    print(
+        f"  np={nranks}: boundary_owners identical on all {nranks} rank(s): "
+        f"{','.join(owners)}"
+    )
+
+
 def gate_sums(nranks: int, rows: list[dict]) -> dict:
-    """(3) the rank-summed quantities. Returns the per-np summary."""
+    """(4) the rank-summed quantities. Returns the per-np summary."""
     def total(key, cast=int):
         return sum(cast(r[key]) for r in rows)
 
@@ -200,11 +263,26 @@ def gate_sums(nranks: int, rows: list[dict]) -> dict:
 def main() -> int:
     exe = build_test_binary()
     summaries = []
+    owned_patterns: dict[int, str] = {}
     for nranks in RANK_COUNTS:
         print(f"\n--- mpirun -np {nranks} ---")
         rows = run_at(exe, nranks)
+        if rows and all("boundary_owners" in r for r in rows):
+            owners = rows[0]["boundary_owners"].split(",")
+            owned_patterns[nranks] = "".join(
+                "." if v == "x" else "o" for v in owners
+            )
         if len(rows) == nranks:
             summaries.append(gate_sums(nranks, rows))
+
+    # Which probes have an owner at all is a property of the half-open
+    # convention, not of the cut, so it must not move with the rank count.
+    # *Which* rank owns them of course does.
+    if len(owned_patterns) == len(RANK_COUNTS) and len(set(owned_patterns.values())) != 1:
+        fail(
+            "the set of boundary probes with an owner depends on the rank count: "
+            + ", ".join(f"np={n}→{p}" for n, p in sorted(owned_patterns.items()))
+        )
 
     # Partition invariance: the same forest, cut up differently.
     if len(summaries) == len(RANK_COUNTS):
@@ -222,20 +300,26 @@ def main() -> int:
         # of its ranks and would be counted twice. That is exactly what
         # `cross_rank_refinement_faces == 0` says, so the check is made
         # conditional on it rather than assumed.
-        if all(s["cross_rank_refinement_faces"] == 0 for s in summaries):
-            cf = {s["coarse_fine_faces"] for s in summaries}
+        # Compared across exactly those rank counts whose cut straddles no
+        # coarse/fine face -- a rank count that does straddle one is excluded
+        # rather than disabling the comparison for the others.
+        clean = [s for s in summaries if s["cross_rank_refinement_faces"] == 0]
+        if len(clean) >= 2:
+            cf = {s["coarse_fine_faces"] for s in clean}
             if len(cf) != 1:
                 fail(
                     "coarse/fine face total depends on the rank count with no "
                     "seam-straddling coarse/fine face: "
                     + ", ".join(
-                        f"np={s['nranks']}→{s['coarse_fine_faces']}" for s in summaries
+                        f"np={s['nranks']}→{s['coarse_fine_faces']}" for s in clean
                     )
                 )
-        else:
+        excluded = [s["nranks"] for s in summaries if s["cross_rank_refinement_faces"]]
+        if excluded:
             print(
-                "  note: a coarse/fine face straddles a rank seam, so the "
-                "coarse/fine face total is not compared across rank counts"
+                "  note: a coarse/fine face straddles a rank seam at "
+                f"np={excluded}, so those rank counts are left out of the "
+                "coarse/fine face comparison"
             )
 
     print()

@@ -198,17 +198,21 @@ fn main() {
 
     // ── the ownership directory, cross-checked against p4est's own search ───
     //
-    // Strictly-interior probes only, and not for want of ambition: a point on
-    // the *closed* upper boundary is not rank-consistent today.
-    // `owner_rank_at([1.0, 1.0, 0.25])` answers `Some(rank)` on whichever rank
-    // asks — measured `Some(0)` on rank 0 and `Some(1)` on rank 1 under
-    // `mpirun -np 2` on mini-2, 2026-12-05 — while `find_leaf_at` on the same
-    // point answers `None` everywhere, because leaves are half-open. That is a
-    // pre-existing disagreement in `field_p4est`'s own directory, not something
-    // this gate introduced, and fixing it is not this gate's job; the existing
-    // `tests/partition_directory.rs` avoids it the same way, by cross-checking
-    // only its interior probes. Gating it here would make this file fail on a
-    // defect it does not own. It is reported as a follow-up instead.
+    // Strictly-interior probes first, then the eight domain corners and six
+    // face centres. `owner_rank_at` is half-open (`[lo, hi)` on every axis,
+    // like `find_leaf_at`), so a point on the domain's *upper* boundary belongs
+    // to no cell and must answer `None` on every rank; the lower boundary is
+    // included. Both groups are gated the same way, by the one invariant the
+    // convention exists for:
+    //
+    //     owner_rank_at(p) == Some(r)  <=>  rank r's find_leaf_at(p) is Some(_)
+    //
+    // Checked independently on every rank, that biconditional also forces rank
+    // *agreement*: a rank naming an owner its peers did not name is the rank
+    // whose own leaf search contradicts it. The owners are additionally printed
+    // below as `boundary_owners=` and compared between processes by
+    // `tests/mpi_two_rank_gate.py`, which is the only place a cross-rank
+    // comparison can happen in a binary with no MPI binding of its own.
     const INTERIOR_PROBES: [[f64; 3]; 5] = [
         [0.125, 0.125, 0.0625],
         [0.375, 0.625, 0.1875],
@@ -216,6 +220,29 @@ fn main() {
         [0.875, 0.375, 0.0625],
         [0.9375, 0.9375, 0.1875],
     ];
+    // Eight corners of [0,1]×[0,1]×[0,0.25], then the six face centres.
+    const BOUNDARY_PROBES: [[f64; 3]; 14] = [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.25],
+        [0.0, 1.0, 0.0],
+        [0.0, 1.0, 0.25],
+        [1.0, 0.0, 0.0],
+        [1.0, 0.0, 0.25],
+        [1.0, 1.0, 0.0],
+        [1.0, 1.0, 0.25],
+        [0.0, 0.5, 0.125],
+        [1.0, 0.5, 0.125],
+        [0.5, 0.0, 0.125],
+        [0.5, 1.0, 0.125],
+        [0.5, 0.5, 0.0],
+        [0.5, 0.5, 0.25],
+    ];
+    /// `true` when any coordinate is on the domain's upper boundary.
+    fn on_upper_boundary(point: [f64; 3]) -> bool {
+        const HI: [f64; 3] = [1.0, 1.0, 0.25];
+        (0..3).any(|axis| point[axis] == HI[axis])
+    }
+
     for point in INTERIOR_PROBES {
         let owner = match grid.owner_rank_at(point) {
             Some(o) => o,
@@ -234,6 +261,68 @@ fn main() {
             ));
         }
     }
+
+    // A quarter of the finest cell: clears float wobble at the boundary without
+    // leaving the cell that abuts it.
+    let eps = 0.25 * grid.cell_size_at_level(3);
+    if !eps.is_finite() || eps <= 0.0 {
+        bad.push(format!("finest cell size {eps} is not positive"));
+    }
+    let mut boundary_owners: Vec<String> = Vec::with_capacity(BOUNDARY_PROBES.len());
+    for point in BOUNDARY_PROBES {
+        let owner = grid.owner_rank_at(point);
+        boundary_owners.push(match owner {
+            Some(o) => o.to_string(),
+            None => "x".to_string(),
+        });
+        let found_locally = grid.find_leaf_at(point[0], point[1], point[2]).is_some();
+        if found_locally != (owner == Some(rank as i32)) {
+            bad.push(format!(
+                "boundary point {point:?}: owner {owner:?} disagrees with local leaf search ({found_locally}) on rank {rank}"
+            ));
+        }
+        if on_upper_boundary(point) {
+            if owner.is_some() {
+                bad.push(format!(
+                    "upper-boundary point {point:?} claims owner {owner:?}; half-open cells contain no such point"
+                ));
+            }
+        } else {
+            match owner {
+                Some(o) if (0..size as i32).contains(&o) => {}
+                Some(o) => bad.push(format!("owner {o} of {point:?} outside 0..{size}")),
+                None => bad.push(format!(
+                    "{point:?} is inside the half-open domain but has no owner"
+                )),
+            }
+        }
+        // The cell abutting the boundary is owned, and by the rank whose leaf
+        // search finds it -- so the `None` above is a convention, not a hole.
+        let mut inside = point;
+        for axis in 0..3 {
+            if inside[axis] == [1.0, 1.0, 0.25][axis] {
+                inside[axis] -= eps;
+            }
+        }
+        match grid.owner_rank_at(inside) {
+            Some(o) => {
+                if !(0..size as i32).contains(&o) {
+                    bad.push(format!("owner {o} of nudged point {inside:?} outside 0..{size}"));
+                }
+                let found = grid.find_leaf_at(inside[0], inside[1], inside[2]).is_some();
+                if found != (o == rank as i32) {
+                    bad.push(format!(
+                        "nudged point {inside:?} (from {point:?}): owner {o} disagrees with local leaf search ({found}) on rank {rank}"
+                    ));
+                }
+            }
+            None => bad.push(format!(
+                "nudged-inward point {inside:?} (from {point:?}) has no owner"
+            )),
+        }
+    }
+    let boundary_owners = boundary_owners.join(",");
+
     // Outside the domain is `None` on every rank, which *is* rank-consistent.
     for point in [[-0.01, 0.5, 0.125], [0.5, 1.01, 0.125], [0.5, 0.5, -0.01]] {
         if let Some(o) = grid.owner_rank_at(point) {
@@ -349,7 +438,7 @@ fn main() {
          local_volume={local_volume:.17e} ghosts={} mirrors={} links={} recv_total={recv_total} \
          send_total={send_total} coarse={coarse} fine={fine} coarse_fine_faces={n_cf} \
          cross_rank_refinement_faces={cross_rank_faces} worst_closure={worst_closure:.3e} \
-         status={status}",
+         boundary_owners={boundary_owners} status={status}",
         ghosts.len(),
         send_locals.len(),
         plan.links.len(),
