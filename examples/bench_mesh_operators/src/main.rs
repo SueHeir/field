@@ -238,6 +238,9 @@ fn build_structured(n: usize, graded: bool) -> Built {
         ng: NG,
         bounds_lo: LO,
         bounds_hi: HI,
+        // Compile-only addition for field_core's new x grading axis (this bench
+        // grades y/z); x grading is gated in examples/bench_graded_x_axis.
+        x_edges: None,
         y_edges,
         z_edges,
     };

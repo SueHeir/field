@@ -61,6 +61,7 @@ fn base_cfg(ng: usize, stretch: bool) -> UniformMeshConfig {
         ng,
         bounds_lo: [-0.3, 0.0, 0.1],
         bounds_hi: [1.7, 1.0, 0.8],
+        x_edges: None,
         y_edges: None,
         z_edges: None,
     };

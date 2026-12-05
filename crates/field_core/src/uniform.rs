@@ -10,9 +10,17 @@
 //!    so generic FVM physics runs on it, and structured-stencil physics can take
 //!    the `(i,j,k)` fast path.
 //!
-//! X is uniform (spacing `dx`); Y and Z support per-index spacing arrays for
-//! stretching. Indices are ghost-offset: interior cell `(0,0,0)` is at flat index
+//! **All three axes** support per-index spacing arrays for stretching
+//! (`x_edges` / `y_edges` / `z_edges`); an axis with no explicit edge array is
+//! uniform. Indices are ghost-offset: interior cell `(0,0,0)` is at flat index
 //! `idx(0,0,0) = (ng, ng, ng)` raw.
+//!
+//! x was uniform-only until 2026-12-05, which made a wall-normal-in-x problem
+//! inexpressible: a plume impinging normal to a surface grades in x, and every
+//! such case had to be set up transposed. `StructuredMesh::spacing(0, i)` is now
+//! per-index like the other two axes. A non-graded x axis keeps the historical
+//! closed-form arithmetic `lo + (g + 1/2)·dx` *bitwise*, so no existing result
+//! moved — see `build_local_arrays` and `dx_uniform` below.
 //!
 //! The geometry is **partition-invariant**, stretched or not: a rank's ghost-band
 //! cell edges are sliced out of the same global edge array its owner slices, so a
@@ -50,7 +58,14 @@ pub struct UniformMeshConfig {
     pub bounds_lo: Vec3,
     /// Upper corner of the domain bounding box.
     pub bounds_hi: Vec3,
-    /// Optional explicit cell edges (length `ny+1` / `nz+1`) for stretching.
+    /// Optional explicit x cell edges (length `nx+1`) for stretching.
+    ///
+    /// x is the axis a wall-normal problem grades on when the wall faces the
+    /// flow — a plume impinging normal to a surface, a 1-D through-thickness
+    /// conduction stack. It is the newest of the three (2026-12-05); before it
+    /// existed such a case had to be transposed onto y or z.
+    pub x_edges: Option<Vec<f64>>,
+    /// Optional explicit y cell edges (length `ny+1`) for stretching.
     pub y_edges: Option<Vec<f64>>,
     /// Optional explicit z cell edges (length `nz+1`) for stretching.
     pub z_edges: Option<Vec<f64>>,
@@ -65,6 +80,7 @@ impl Default for UniformMeshConfig {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         }
@@ -164,6 +180,34 @@ impl UniformMeshConfig {
         e
     }
 
+    /// `self` with [`x_edges`](Self::x_edges) set to a geometric grading of
+    /// common ratio `ratio` over this config's own `nx` and x bounds — the
+    /// per-axis form of [`geometric_edges`](Self::geometric_edges), so a caller
+    /// cannot pass an `n` or a bound that disagrees with the mesh it is building.
+    ///
+    /// This is the wall-normal-in-x grading: `ratio > 1` clusters cells at
+    /// `bounds_lo[0]`, which is where the impingement surface of a normal plume
+    /// sits.
+    ///
+    /// # Panics
+    ///
+    /// Same conditions as [`geometric_edges`](Self::geometric_edges).
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// let cfg = UniformMeshConfig { nx: 32, bounds_hi: [0.05, 1.0, 1.0], ..Default::default() }
+    ///     .geometric_x_edges(1.12);
+    /// let e = cfg.x_edges.as_ref().unwrap();
+    /// assert_eq!(e.len(), 33);
+    /// assert_eq!(e[32], 0.05);
+    /// ```
+    #[must_use]
+    pub fn geometric_x_edges(mut self, ratio: f64) -> Self {
+        self.x_edges =
+            Some(Self::geometric_edges(self.nx, self.bounds_lo[0], self.bounds_hi[0], ratio));
+        self
+    }
+
     /// `self` with [`y_edges`](Self::y_edges) set to a geometric grading of
     /// common ratio `ratio` over this config's own `ny` and y bounds — the
     /// per-axis form of [`geometric_edges`](Self::geometric_edges), so a caller
@@ -203,9 +247,9 @@ impl UniformMeshConfig {
     }
 
     /// Cell edges along `axis` (`0 = x`, `1 = y`, `2 = z`) exactly as the mesh
-    /// will build them: the explicit [`y_edges`](Self::y_edges) /
-    /// [`z_edges`](Self::z_edges) when given, otherwise the uniform split of the
-    /// bounding box. `n + 1` entries.
+    /// will build them: the explicit [`x_edges`](Self::x_edges) /
+    /// [`y_edges`](Self::y_edges) / [`z_edges`](Self::z_edges) when given,
+    /// otherwise the uniform split of the bounding box. `n + 1` entries.
     ///
     /// # Panics
     ///
@@ -218,9 +262,10 @@ impl UniformMeshConfig {
         let n = [self.nx, self.ny, self.nz][axis];
         assert!(n >= 1, "axis {axis} has zero cells; it has no edges");
         let user = match axis {
+            0 => self.x_edges.as_ref(),
             1 => self.y_edges.as_ref(),
             2 => self.z_edges.as_ref(),
-            _ => None,
+            _ => unreachable!("axis < 3 asserted above"),
         };
         if let Some(e) = user {
             assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
@@ -309,16 +354,31 @@ pub struct UniformMesh {
     nk: usize,
     /// Ghost layers per side.
     ng: usize,
-    /// Uniform x spacing.
-    dx: f64,
-    /// Per-raw-index spacings (length `*_total`). Ghost entries are sliced from
-    /// the global edge array wherever the ghost has an owner, and extrapolated
-    /// from the global end spacing only outside the physical domain.
+    /// Per-raw-index spacings (length `*_total`), one array per axis. Ghost
+    /// entries are sliced from the global edge array wherever the ghost has an
+    /// owner, and extrapolated from the global end spacing only outside the
+    /// physical domain.
+    ///
+    /// x used to be a scalar `dx`. It is an array now so a wall-normal-in-x
+    /// problem is expressible at all; on a non-graded x axis every entry is that
+    /// same scalar, *bitwise*, so nothing a solver derives from it moved.
+    dx_arr: Vec<f64>,
     dy_arr: Vec<f64>,
     dz_arr: Vec<f64>,
-    /// Per-raw-index cell-center coords for y, z (length `*_total`).
+    /// Per-raw-index cell-center coords (length `*_total`), one array per axis.
+    x_arr: Vec<f64>,
     y_arr: Vec<f64>,
     z_arr: Vec<f64>,
+    /// `Some(dx)` when x carries **no** explicit `x_edges`, i.e. the axis is
+    /// uniform; `None` when it is graded.
+    ///
+    /// Used by [`StructuredMesh::locate`] only, and only to keep the uniform-x
+    /// interpolation weight the closed-form `(x - x0)/dx - 1/2` it has always
+    /// been. Bracketing `x_arr` instead would give the same cell and a weight
+    /// that differs in the last bits, which is a change to every
+    /// `field_transfer` deposit/interpolate result on a uniform mesh for no
+    /// gain. A graded axis has no closed form and does bracket the array.
+    dx_uniform: Option<f64>,
     /// Global domain lower bound.
     origin: Vec3,
     /// Local sub-domain cell offset for this rank.
@@ -515,6 +575,7 @@ impl UniformMesh {
                         .collect()
                 }
             };
+        let x_edges_global = build_global_edges(cfg.nx, lo[0], hi[0], &cfg.x_edges);
         let y_edges_global = build_global_edges(cfg.ny, lo[1], hi[1], &cfg.y_edges);
         let z_edges_global = build_global_edges(cfg.nz, lo[2], hi[2], &cfg.z_edges);
 
@@ -605,6 +666,30 @@ impl UniformMesh {
             }
             (d_arr, c_arr)
         };
+        // x, when it is *not* graded, keeps the closed form it has always used —
+        // `lo + g·dx + 0.5·dx` on the global index `g` — rather than the edge
+        // midpoint `0.5·(e_g + e_{g+1})`. The two are algebraically equal and
+        // *not* bitwise equal in general (`fl(g·d) + fl(d/2)` versus
+        // `0.5·(fl(g·d) + fl((g+1)·d))`), and every result FIELD and
+        // `dev_field_efvm` have ever recorded is pinned to the first. A graded x
+        // axis has no closed form, so it goes through the same global-edge slice
+        // y and z use — which is what makes the ghost band partition-invariant.
+        let (dx_arr, x_arr) = if cfg.x_edges.is_some() {
+            build_local_arrays(&x_edges_global, local_n[0], offset[0], ng, periodicity.axis(0))
+        } else {
+            let n_total = local_n[0] + 2 * ng;
+            let g_lo = offset[0] as i64 - ng as i64;
+            let mut d_arr = vec![dx; n_total];
+            d_arr.shrink_to_fit();
+            let c_arr = (0..n_total)
+                .map(|i| {
+                    #[allow(clippy::cast_precision_loss)]
+                    let g = (g_lo + i as i64) as f64;
+                    lo[0] + g * dx + 0.5 * dx
+                })
+                .collect();
+            (d_arr, c_arr)
+        };
         let (dy_arr, y_arr) =
             build_local_arrays(&y_edges_global, local_n[1], offset[1], ng, periodicity.axis(1));
         let (dz_arr, z_arr) =
@@ -639,11 +724,13 @@ impl UniformMesh {
             nj: local_n[1],
             nk: local_n[2],
             ng,
-            dx,
+            dx_arr,
             dy_arr,
             dz_arr,
+            x_arr,
             y_arr,
             z_arr,
+            dx_uniform: if cfg.x_edges.is_some() { None } else { Some(dx) },
             origin: lo,
             offset,
             ni_total: local_n[0] + 2 * ng,
@@ -933,12 +1020,6 @@ impl UniformMesh {
         }
     }
 
-    /// x cell-center coordinate for a raw i index (handles ghosts via signed offset).
-    #[inline]
-    fn x_center_raw(&self, ir: usize) -> f64 {
-        let i_int = ir as i64 - self.ng as i64; // may be negative in the ghost band
-        self.origin[0] + (self.offset[0] as i64 + i_int) as f64 * self.dx + 0.5 * self.dx
-    }
 }
 
 impl FvMesh for UniformMesh {
@@ -962,13 +1043,13 @@ impl FvMesh for UniformMesh {
     }
 
     fn cell_volume(&self, c: usize) -> f64 {
-        let (_, jr, kr) = self.raw_ijk(c);
-        self.dx * self.dy_arr[jr] * self.dz_arr[kr]
+        let (ir, jr, kr) = self.raw_ijk(c);
+        self.dx_arr[ir] * self.dy_arr[jr] * self.dz_arr[kr]
     }
 
     fn cell_centroid(&self, c: usize) -> Vec3 {
         let (ir, jr, kr) = self.raw_ijk(c);
-        [self.x_center_raw(ir), self.y_arr[jr], self.z_arr[kr]]
+        [self.x_arr[ir], self.y_arr[jr], self.z_arr[kr]]
     }
 
     fn for_each_face(&self, f: &mut dyn FnMut(&Face)) {
@@ -981,9 +1062,9 @@ impl FvMesh for UniformMesh {
             for j in 0..self.nj {
                 for k in 0..self.nk {
                     let owner = self.raw_idx(i + ng, j + ng, k + ng);
+                    let dx = self.dx_arr[i + ng];
                     let dy = self.dy_arr[j + ng];
                     let dz = self.dz_arr[k + ng];
-                    let dx = self.dx;
                     let cc = self.cell_centroid(owner);
 
                     // +x
@@ -1121,7 +1202,7 @@ impl StructuredMesh for UniformMesh {
 
     fn spacing(&self, axis: usize, n: usize) -> f64 {
         match axis {
-            0 => self.dx,
+            0 => self.dx_arr[n + self.ng],
             1 => self.dy_arr[n + self.ng],
             2 => self.dz_arr[n + self.ng],
             _ => panic!("axis must be 0, 1, or 2"),
@@ -1129,16 +1210,21 @@ impl StructuredMesh for UniformMesh {
     }
 
     fn locate(&self, point: Vec3) -> Option<([usize; 3], [f64; 3])> {
-        // Uniform x: raw cell ir covers interior i = ir-ng, center at
-        // origin + (offset + i + 0.5)*dx.
-        let pf = (point[0] - self.origin[0]) / self.dx - 0.5 - self.offset[0] as f64
-            + self.ng as f64;
-        let lo_i = pf.floor();
-        if lo_i < 0.0 || lo_i >= (self.ni_total as f64) - 1.0 {
-            return None;
-        }
-        let i_lo = lo_i as usize;
-        let tx = (pf - lo_i).clamp(0.0, 1.0);
+        // Uniform x keeps the closed-form weight (see `dx_uniform`): raw cell ir
+        // covers interior i = ir-ng, center at origin + (offset + i + 0.5)*dx.
+        // A graded x axis brackets `x_arr`, exactly as y and z do.
+        let (i_lo, tx) = if let Some(dx) = self.dx_uniform {
+            let pf = (point[0] - self.origin[0]) / dx - 0.5 - self.offset[0] as f64
+                + self.ng as f64;
+            let lo_i = pf.floor();
+            if lo_i < 0.0 || lo_i >= (self.ni_total as f64) - 1.0 {
+                return None;
+            }
+            #[allow(clippy::cast_sign_loss, clippy::cast_possible_truncation)]
+            (lo_i as usize, (pf - lo_i).clamp(0.0, 1.0))
+        } else {
+            bracket_centers(point[0], &self.x_arr)?
+        };
 
         // Stretched y / z: bracket against the raw cell-center arrays.
         let (j_lo, ty) = bracket_centers(point[1], &self.y_arr)?;
@@ -1492,6 +1578,7 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         }
@@ -2355,6 +2442,7 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
+            x_edges: None,
             y_edges: Some(UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12)),
             z_edges: Some(UniformMeshConfig::geometric_edges(NZ, 0.0, 1.0, 0.88)),
         };
@@ -2467,6 +2555,7 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
+            x_edges: None,
             y_edges: Some(edges.clone()),
             z_edges: None,
         };
@@ -2614,6 +2703,7 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
+            x_edges: None,
             y_edges: Some(edges.clone()),
             z_edges: None,
         };
@@ -2924,5 +3014,241 @@ mod tests {
                 }
             }
         }
+    }
+
+    // ───────────────── x grading (added 2026-12-05) ─────────────────
+    //
+    // x was uniform-only; a wall-normal-in-x problem could not be expressed and
+    // a bug confined to the x index arithmetic in the geometry or the ghost band
+    // was invisible. These are the y/z tests transposed onto x, plus the one
+    // check that matters most for the change: *nothing moved* when x is not
+    // graded.
+
+    #[test]
+    fn a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed() {
+        // The historical closed form, copied from the pre-change source:
+        //     origin[0] + (offset[0] + (ir - ng)) as f64 * dx + 0.5 * dx
+        // and   cell_volume = dx * dy_arr[jr] * dz_arr[kr]
+        // Every result FIELD and dev_field_efvm have recorded is pinned to these
+        // exact expressions, so the test is `==`, not a tolerance.
+        for &(nx, ny, nz, ng) in &[(10usize, 10usize, 10usize, 2usize), (11, 7, 9, 3), (26, 15, 9, 1)]
+        {
+            let c = UniformMeshConfig {
+                nx,
+                ny,
+                nz,
+                ng,
+                bounds_lo: [0.0, 0.0, 0.0],
+                bounds_hi: [1.3, 0.75, 0.45],
+                x_edges: None,
+                y_edges: Some(UniformMeshConfig::geometric_edges(ny, 0.0, 0.75, 1.12)),
+                z_edges: None,
+            };
+            for &decomp in &[[1i32, 1, 1], [2, 1, 1], [4, 1, 1], [2, 2, 1]] {
+                if decomp[0] as usize > nx || decomp[1] as usize > ny {
+                    continue;
+                }
+                for px in 0..decomp[0] {
+                    for py in 0..decomp[1] {
+                        let pos = [px, py, 0];
+                        let Ok(m) = UniformMesh::try_from_config_decomposed(&c, decomp, pos) else {
+                            continue;
+                        };
+                        let dx = (c.bounds_hi[0] - c.bounds_lo[0]) / nx as f64;
+                        let (_, off) = extent_offset([nx, ny, nz], decomp, pos);
+                        let [it, jt, kt] = m.total_dims();
+                        for ir in 0..it {
+                            let i_int = ir as i64 - ng as i64;
+                            let want_x =
+                                c.bounds_lo[0] + (off[0] as i64 + i_int) as f64 * dx + 0.5 * dx;
+                            for (jr, kr) in [(0usize, 0usize), (jt / 2, kt / 2), (jt - 1, kt - 1)] {
+                                let cell = m.idx_raw(ir, jr, kr);
+                                assert_eq!(
+                                    m.cell_centroid(cell)[0], want_x,
+                                    "x centroid moved at ir={ir} on {decomp:?}/{pos:?}"
+                                );
+                                assert_eq!(
+                                    m.cell_volume(cell),
+                                    dx * m.dy_arr[jr] * m.dz_arr[kr],
+                                    "cell volume moved at ({ir},{jr},{kr}) on {decomp:?}/{pos:?}"
+                                );
+                            }
+                        }
+                        for i in 0..m.dims()[0] {
+                            assert_eq!(m.spacing(0, i), dx, "spacing(0, {i}) moved");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_graded_x_axis_reproduces_the_closed_form_grading_law() {
+        // Geometric grading: widths w_i = w_0 · r^i, normalised to the extent, so
+        // w_i / w_{i-1} = r exactly for every interior pair, and Σ w_i = hi - lo.
+        const NX: usize = 24;
+        const R: f64 = 1.15;
+        let c = UniformMeshConfig { nx: NX, bounds_hi: [0.05, 1.0, 1.0], ..cfg() }
+            .geometric_x_edges(R);
+        let m = UniformMesh::from_config(&c);
+        let mut total = 0.0;
+        for i in 0..NX {
+            total += m.spacing(0, i);
+        }
+        assert!((total - 0.05).abs() < 1e-15, "x widths sum to {total}, not 0.05");
+        for i in 1..NX - 1 {
+            let r = m.spacing(0, i) / m.spacing(0, i - 1);
+            assert!((r - R).abs() < 1e-12, "width ratio at i={i} is {r}, not {R}");
+        }
+        // The first width is the closed form w_0 = L·(r - 1)/(r^n - 1).
+        let w0 = 0.05 * (R - 1.0) / (R.powi(NX as i32) - 1.0);
+        assert!((m.spacing(0, 0) - w0).abs() < 1e-16, "{} vs {w0}", m.spacing(0, 0));
+    }
+
+    #[test]
+    fn a_graded_x_cells_volume_and_faces_close_against_the_edge_array() {
+        const NX: usize = 16;
+        let c = UniformMeshConfig {
+            nx: NX,
+            ny: 5,
+            nz: 3,
+            bounds_hi: [0.02, 0.4, 0.3],
+            ..cfg()
+        }
+        .geometric_x_edges(1.2)
+        .geometric_y_edges(1.1);
+        let e = c.axis_edges(0);
+        let m = UniformMesh::from_config(&c);
+        // Per-cell volume equals the product of the three edge-array widths, and
+        // the centroid is the edge midpoint.
+        for i in 0..NX {
+            for j in 0..5 {
+                for k in 0..3 {
+                    let cell = m.idx(i, j, k);
+                    let want_v = (e[i + 1] - e[i]) * m.spacing(1, j) * m.spacing(2, k);
+                    assert!(
+                        (m.cell_volume(cell) - want_v).abs() <= 1e-18 + 1e-14 * want_v.abs(),
+                        "volume at ({i},{j},{k})"
+                    );
+                    assert!(
+                        (m.cell_centroid(cell)[0] - 0.5 * (e[i] + e[i + 1])).abs() < 1e-17,
+                        "x centroid at i={i}"
+                    );
+                }
+            }
+        }
+        // Σ V over the interior is the box volume.
+        let mut sum = 0.0;
+        for i in 0..NX {
+            for j in 0..5 {
+                for k in 0..3 {
+                    sum += m.cell_volume(m.idx(i, j, k));
+                }
+            }
+        }
+        let want = 0.02 * 0.4 * 0.3;
+        assert!((sum / want - 1.0).abs() < 1e-14, "Σ V = {sum}, box = {want}");
+    }
+
+    #[test]
+    fn an_x_graded_ghost_band_is_bitwise_the_owners_geometry() {
+        // The y/z partition-invariance property, transposed onto x. A ghost whose
+        // global edge index is inside [0, nx] must be sliced out of the same
+        // global edge array its owner slices, so the two agree *bitwise*.
+        const NX: usize = 24;
+        let c = UniformMeshConfig { nx: NX, ny: 6, nz: 4, ng: 3, bounds_hi: [0.05, 0.4, 0.3], ..cfg() }
+            .geometric_x_edges(1.12);
+        for &decomp in &[[2i32, 1, 1], [3, 1, 1], [4, 1, 1], [6, 1, 1], [2, 2, 1]] {
+            let serial = UniformMesh::from_config(&c);
+            for px in 0..decomp[0] {
+                for py in 0..decomp[1] {
+                    let pos = [px, py, 0];
+                    let m = UniformMesh::try_from_config_decomposed(&c, decomp, pos)
+                        .expect("buildable");
+                    let (_, off) = extent_offset([NX, 6, 4], decomp, pos);
+                    let [it, _, _] = m.total_dims();
+                    for ir in 0..it {
+                        let g = off[0] as i64 + ir as i64 - c.ng as i64;
+                        if g < 0 || g >= NX as i64 {
+                            continue; // outside the domain: extrapolated, no owner
+                        }
+                        #[allow(clippy::cast_sign_loss)]
+                        let gi = g as usize;
+                        let ghost = m.cell_centroid(m.idx_raw(ir, 0, 0))[0];
+                        let owner = serial.cell_centroid(serial.idx(gi, 0, 0))[0];
+                        assert_eq!(
+                            ghost, owner,
+                            "x centroid of global cell {gi} differs on {decomp:?}/{pos:?}"
+                        );
+                        assert_eq!(
+                            m.dx_arr[ir],
+                            serial.spacing(0, gi),
+                            "x spacing of global cell {gi} differs on {decomp:?}/{pos:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn locate_brackets_a_graded_x_axis() {
+        const NX: usize = 12;
+        let c = UniformMeshConfig { nx: NX, ny: 4, nz: 4, bounds_hi: [0.05, 1.0, 1.0], ..cfg() }
+            .geometric_x_edges(1.3);
+        let m = UniformMesh::from_config(&c);
+        // The centre of raw cell ir must bracket as (ir, t = 0).
+        let [it, _, _] = m.total_dims();
+        for ir in 0..it - 1 {
+            let p = m.cell_centroid(m.idx_raw(ir, 2 + c.ng, 2 + c.ng));
+            let (idx, t) = m.locate(p).expect("an interior centre must bracket");
+            assert_eq!(idx[0], ir, "cell centre of ir={ir} bracketed into {}", idx[0]);
+            assert!(t[0] < 1e-12, "weight at a cell centre should be 0, got {}", t[0]);
+        }
+        // Halfway between two centres gives t ~ 0.5.
+        let a = m.cell_centroid(m.idx(3, 2, 2))[0];
+        let b = m.cell_centroid(m.idx(4, 2, 2))[0];
+        let p = [0.5 * (a + b), m.cell_centroid(m.idx(3, 2, 2))[1], m.cell_centroid(m.idx(3, 2, 2))[2]];
+        let (idx, t) = m.locate(p).expect("brackets");
+        assert_eq!(idx[0], 3 + c.ng);
+        assert!((t[0] - 0.5).abs() < 1e-12, "{}", t[0]);
+    }
+
+    #[test]
+    fn a_ratio_one_x_grading_matches_the_uniform_axis_to_round_off() {
+        // `geometric_edges(.., 1.0)` is bitwise the uniform *edge* array, so the
+        // graded path and the closed-form path can only differ by the one
+        // rounding step between `0.5·(e_i + e_{i+1})` and `i·dx + 0.5·dx`.
+        const NX: usize = 13;
+        let base = UniformMeshConfig { nx: NX, bounds_hi: [1.3, 1.0, 1.0], ..cfg() };
+        let graded = base.clone().geometric_x_edges(1.0);
+        let mu = UniformMesh::from_config(&base);
+        let mg = UniformMesh::from_config(&graded);
+        //
+        // Band, stated before running: centroids within 1e-15 absolute on an
+        // O(1) coordinate, spacings within 4e-15 *relative*. The spacing band is
+        // the looser of the two on purpose — `geometric_edges` pins the far edge
+        // exactly to `hi`, so the last cell absorbs the accumulated rounding of
+        // the normalised width sum, and `e[i+1] - e[i]` is then a few ULP off
+        // `(hi - lo)/n` there. Measured here: 2.22e-16 and 1.39e-15.
+        for i in 0..NX {
+            let (a, b) = (mu.cell_centroid(mu.idx(i, 0, 0))[0], mg.cell_centroid(mg.idx(i, 0, 0))[0]);
+            assert!((a - b).abs() < 1e-15, "centroid i={i}: {a} vs {b}");
+            let (su, sg) = (mu.spacing(0, i), mg.spacing(0, i));
+            assert!((su - sg).abs() < 4e-15 * su, "spacing i={i}: {su} vs {sg}");
+        }
+    }
+
+    #[test]
+    fn the_x_grader_uses_the_configs_own_count_and_bounds() {
+        let base = UniformMeshConfig { nx: 18, bounds_lo: [-0.3, 0.0, 0.0], bounds_hi: [0.9, 1.0, 1.0], ..cfg() };
+        let c = base.geometric_x_edges(1.07);
+        let x = c.x_edges.as_ref().expect("x_edges set");
+        assert_eq!(x.len(), 19);
+        assert_eq!((x[0], x[18]), (-0.3, 0.9));
+        assert_eq!(*x, UniformMeshConfig::geometric_edges(18, -0.3, 0.9, 1.07));
+        assert_eq!(c.axis_edges(0), *x);
+        let _ = UniformMesh::from_config(&c);
     }
 }
