@@ -12,6 +12,18 @@ resolver = "2"
 members = [
     "crates/*",
     "examples/*",
+    "crates/field_core",
+    "crates/field_derive",
+    "crates/field_amr",
+    "crates/field_p4est",
+    "crates/field_transfer",
+    "examples/bench_conduction_transient",
+    "examples/bench_halo_partition",
+    "examples/fem_poisson",
+    "examples/lbm_poiseuille",
+    "examples/matrixfree_laplacian",
+    "examples/mpm_elastic_bar",
+    "examples/p4est_crossrank_halo",
 ]
 
 # What a bare `cargo build` / `cargo test` in a fresh clone compiles.
@@ -47,6 +59,8 @@ default-members = [
     "crates/field_amr",
     "crates/field_transfer",
     "examples/bench_*",
+    "examples/bench_conduction_transient",
+    "examples/bench_halo_partition",
     "examples/fem_poisson",
     "examples/lbm_poiseuille",
     "examples/matrixfree_laplacian",

@@ -1,0 +1,112 @@
+{
+  "mode": "time-ladder",
+  "title": "temporal order at fixed grid",
+  "tier": "self-convergence (reference is the same grid at dt/128)",
+  "scheme": "forward Euler, expected first order",
+  "t_end": 2.00000000000000004e-2,
+  "pass": true,
+  "variants": [
+    {
+      "variant": "uniform",
+      "withheld": false,
+      "n": 16,
+      "reference_steps": 6656,
+      "reference_dt": 3.00480769230769231e-6,
+      "fitted_order": 1.02930142684473025e0,
+      "fit_r2": 9.99947822068895431e-1,
+      "pairwise_orders": [
+        1.01568105041474954e0,
+        1.02521530954578033e0,
+        1.04836995967331248e0
+      ],
+      "order_band": [
+        9.00000000000000022e-1,
+        1.14999999999999991e0
+      ],
+      "order_pass": true,
+      "rungs": [
+        {
+          "dt": 3.84615384615384615e-4,
+          "steps": 52,
+          "dt_over_limit": 8.86153846153846181e-1,
+          "l2_vs_reference": 6.52030724037464806e-4,
+          "linf_vs_reference": 1.81770817506787807e-3
+        },
+        {
+          "dt": 1.92307692307692308e-4,
+          "steps": 104,
+          "dt_over_limit": 4.43076923076923090e-1,
+          "l2_vs_reference": 3.22490999439005986e-4,
+          "linf_vs_reference": 8.99028994272410564e-4
+        },
+        {
+          "dt": 9.61538461538461538e-5,
+          "steps": 208,
+          "dt_over_limit": 2.21538461538461545e-1,
+          "l2_vs_reference": 1.58451749252439081e-4,
+          "linf_vs_reference": 4.41726178463608399e-4
+        },
+        {
+          "dt": 4.80769230769230769e-5,
+          "steps": 416,
+          "dt_over_limit": 1.10769230769230773e-1,
+          "l2_vs_reference": 7.66136641594105668e-5,
+          "linf_vs_reference": 2.13580861346707174e-4
+        }
+      ]
+    },
+    {
+      "variant": "stretched_yz",
+      "withheld": false,
+      "n": 16,
+      "reference_steps": 26752,
+      "reference_dt": 7.47607655502392366e-7,
+      "fitted_order": 1.02745285442666567e0,
+      "fit_r2": 9.99940065348771001e-1,
+      "pairwise_orders": [
+        1.01245956155248273e0,
+        1.02361062299263783e0,
+        1.04756912254621937e0
+      ],
+      "order_band": [
+        9.00000000000000022e-1,
+        1.14999999999999991e0
+      ],
+      "order_pass": true,
+      "rungs": [
+        {
+          "dt": 9.56937799043062229e-5,
+          "steps": 209,
+          "dt_over_limit": 8.98203572956942975e-1,
+          "l2_vs_reference": 1.15070950177196887e-4,
+          "linf_vs_reference": 4.34490688653976775e-4
+        },
+        {
+          "dt": 4.78468899521531114e-5,
+          "steps": 418,
+          "dt_over_limit": 4.49101786478471487e-1,
+          "l2_vs_reference": 5.70407203945572224e-5,
+          "linf_vs_reference": 2.15377847153863655e-4
+        },
+        {
+          "dt": 2.39234449760765557e-5,
+          "steps": 836,
+          "dt_over_limit": 2.24550893239235744e-1,
+          "l2_vs_reference": 2.80574049536277553e-5,
+          "linf_vs_reference": 1.05941022516264916e-4
+        },
+        {
+          "dt": 1.19617224880382779e-5,
+          "steps": 1672,
+          "dt_over_limit": 1.12275446619617872e-1,
+          "l2_vs_reference": 1.35736851727703190e-5,
+          "linf_vs_reference": 5.12524638034417279e-5
+        }
+      ]
+    }
+  ],
+  "host": "elizabeth-hpc",
+  "arch": "x86_64-linux",
+  "wall_seconds": 1.22114000299999992e0,
+  "max_secs": 3.00000000000000000e2
+}
