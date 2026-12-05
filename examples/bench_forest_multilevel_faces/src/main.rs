@@ -760,12 +760,25 @@ fn run(case: &Case) -> Report {
     r.max("volume_tiling", rel(got_v - dom, dom));
 
     // ── I4, coarse/fine: antisymmetry, telescoping, sub-face count ──
+    //
+    // Every jump record counts here, including the ones whose coarse side is a
+    // boundary ghost. That is deliberate and it is what makes the comparison
+    // against `for_each_coarse_fine_face` below meaningful: that iterator
+    // reports a jump wherever the two levels differ, ghost or not, so filtering
+    // boundary records out of only one of the two populations would compare two
+    // different sets and call the difference a defect. On a mesh whose refined
+    // cells all sit in the interior the two filters agree by accident; on
+    // `two_level` (a `4×4×1` base grid, so every refined cell abuts the z ghost
+    // layer) the 32 fine/ghost-coarse records are exactly the discrepancy.
+    // Telescoping and the sub-face count hold on a ghost coarse side too — a
+    // ghost base cell has the same extents as an interior one — so including
+    // them strengthens those gates rather than weakening them.
     type Key = (usize, usize, bool);
     let mut groups: HashMap<Key, ([f64; 3], [f64; 3], usize, usize)> = HashMap::new();
     let mut from_faces: HashMap<(usize, usize), usize> = HashMap::new();
     let mut n_jump_faces = 0usize;
     for f in &recs {
-        if f.patch.is_some() || m.cell_level(f.owner) == m.cell_level(f.other) {
+        if m.cell_level(f.owner) == m.cell_level(f.other) {
             continue;
         }
         n_jump_faces += 1;
@@ -788,13 +801,30 @@ fn run(case: &Case) -> Report {
     }
     let mut cf_antisym = 0usize;
     let mut telescope = Acc::default();
+    let mut antisym_oracle = Acc::default();
     let mut subf_min = usize::MAX;
     let mut subf_max = 0usize;
     let mut ratio_bad = 0usize;
     let mut ratios: BTreeSet<usize> = BTreeSet::new();
-    for (&(coarse, axis, _hi), &(cv, fv, nrec, fine)) in &groups {
+    for (&(coarse, axis, hi), &(cv, fv, nrec, fine)) in &groups {
         if (0..3).any(|d| cv[d] + fv[d] != 0.0) {
             cf_antisym += 1;
+        }
+        // The *measured* antisymmetry: `cv` is the sum of this side's fine
+        // sub-face area-normals, accumulated with the sign that points out of
+        // the coarse leaf. The statement a streaming or refluxing consumer needs
+        // is that this vector is the exact negation of the inward normal the
+        // coarse leaf itself would compute — i.e. it equals `+A·ê_out` with `A`
+        // and `ê_out` taken from the coarse leaf's ANALYTIC box, not from the
+        // mesh. Sign, axis and magnitude in one residual, against an
+        // independent instrument; `cf_antisym` above only re-states that one
+        // record serves both sides, which is true by construction.
+        if let Some(wl) = want_leaves.get(coarse) {
+            let a_exact = wl.size[(axis + 1) % 3] * wl.size[(axis + 2) % 3];
+            let mut want = [0.0f64; 3];
+            want[axis] = if hi { a_exact } else { -a_exact };
+            let d = [cv[0] - want[0], cv[1] - want[1], cv[2] - want[2]];
+            antisym_oracle.add(rel(norm3(d), a_exact));
         }
         let sc = m.cell_size_at(coarse);
         let exact = sc[(axis + 1) % 3] * sc[(axis + 2) % 3];
@@ -810,6 +840,19 @@ fn run(case: &Case) -> Report {
     }
     // Within-rank pair antisymmetry, aggregated over every record of an
     // unordered pair: exact negation makes the sum 0.0 bit for bit.
+    //
+    // Be clear about what this does and does not prove. `ForestMesh` stores ONE
+    // record per physical face and a consumer reads it from both sides with
+    // opposite signs, so "the other side's view is the negation" is `-x` — true
+    // by construction in IEEE, for any value whatsoever. This key is therefore a
+    // regression guard on that *contract* (one record per pair, read two-sided),
+    // not a measurement of the geometry: it would go red only if the mesh began
+    // emitting both orientations with values that are not exact negations. The
+    // measured antisymmetry content is in `cf_antisym_oracle` (sign and
+    // magnitude of a jump side against the analytic coarse box), `i1_closure`
+    // (`Σ ± A n̂ = 0` around each closed leaf, which is where the two signs
+    // actually have to cancel against *different* records) and
+    // `orientation_bad` (the stored sign points owner→other).
     let mut pair_sum: HashMap<(usize, usize), ([f64; 3], [f64; 3])> = HashMap::new();
     for f in &recs {
         let lo = f.owner.min(f.other);
@@ -856,6 +899,7 @@ fn run(case: &Case) -> Report {
     r.count("cf_ratio_max", ratios.iter().copied().max().unwrap_or(0));
     r.count("cf_ratio_bad", ratio_bad);
     r.count("cf_antisym", cf_antisym);
+    r.max("cf_antisym_oracle", antisym_oracle.max);
     r.max("cf_telescope", telescope.max);
     r.count("pair_antisym", pair_antisym);
     r.count("cf_reflux_faces", from_reflux.values().sum::<usize>());
