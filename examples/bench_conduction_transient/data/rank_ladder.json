@@ -40,7 +40,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "elizabeth-hpc",
       "arch": "x86_64-linux",
-      "wall_seconds": 0.097888291,
+      "wall_seconds": 0.094231236,
       "max_secs": 300.0
     },
     {
@@ -66,7 +66,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "elizabeth-hpc",
       "arch": "x86_64-linux",
-      "wall_seconds": 0.086257672,
+      "wall_seconds": 0.128930968,
       "max_secs": 300.0
     },
     {
@@ -92,7 +92,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "elizabeth-hpc",
       "arch": "x86_64-linux",
-      "wall_seconds": 0.09070787,
+      "wall_seconds": 0.092315053,
       "max_secs": 300.0
     },
     {
@@ -118,7 +118,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "elizabeth-hpc",
       "arch": "x86_64-linux",
-      "wall_seconds": 0.144781505,
+      "wall_seconds": 0.098191091,
       "max_secs": 300.0
     }
   ]
