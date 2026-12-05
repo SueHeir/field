@@ -1,0 +1,3 @@
+# Raw sweep transcripts: regenerable by run_sweeps.sh, and bench_periodic_halo's
+# alone is 5 700 lines of interleaved OpenMPI stderr. README.md holds the result.
+*.log
