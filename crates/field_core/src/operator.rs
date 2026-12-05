@@ -236,6 +236,7 @@ mod tests {
             ng,
             bounds_lo: [0.0; 3],
             bounds_hi: [nx as f64, ny as f64, nz as f64], // unit spacing on every axis
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         })

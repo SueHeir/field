@@ -1,0 +1,19 @@
+[bench]
+name    = "bench_ghost_band_bc_order"
+summary = "Which out-of-domain ghost-band continuation rule keeps a boundary condition second order on a strongly graded axis: measured orders for linear (today's FIELD rule), geometric and mirrored continuation, Dirichlet and Neumann, against the uniform-mesh control."
+# Pure Rust (field_core only, no MPI, no p4est), so a bare `cargo build`
+# includes it and every case runs on the Macs.
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Ghost-band continuation rule and boundary-condition order on a graded axis (`bench_ghost_band_bc_order`)"
+
+[gate]
+script = "sweep.py"
+# 41 single-process cases, each a handful of tridiagonal solves. The gate
+# defaults to `--local` when `mac-run` is not on PATH (CI), where the whole
+# ladder is seconds of arithmetic; the per-case `--max-secs` cap keeps a
+# pathological rung from eating the budget.
+timeout_minutes = 30
+needs_p4est = false

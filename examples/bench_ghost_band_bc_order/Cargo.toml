@@ -1,0 +1,21 @@
+[package]
+name = "bench_ghost_band_bc_order"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Which out-of-domain ghost-band continuation rule keeps a boundary condition second order on a strongly graded axis: measured orders for linear (today's FIELD rule), geometric and mirrored continuation, Dirichlet and Neumann, against the uniform-mesh control."
+publish = false
+
+# Pure Rust: `field_core` only, no MPI, no p4est. The geometry under test is
+# read out of a real `UniformMesh`; the three candidate rules are rebuilt in
+# this bench and one of them is proved bitwise equal to the mesh's own, which
+# is what makes a conclusion here a conclusion about FIELD. One process per
+# (family, ratio, n) case is the parallelism (see sweep.py), so there is
+# nothing for a communicator to do.
+[[bin]]
+name = "bench_ghost_band_bc_order"
+path = "src/main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }

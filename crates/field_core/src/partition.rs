@@ -79,7 +79,9 @@ impl PartitionDirectory {
             "decomposition cannot create zero-cell partitions"
         );
         let edges = [
-            uniform_edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0]),
+            cfg.x_edges
+                .clone()
+                .unwrap_or_else(|| uniform_edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0])),
             cfg.y_edges
                 .clone()
                 .unwrap_or_else(|| uniform_edges(cfg.ny, cfg.bounds_lo[1], cfg.bounds_hi[1])),
@@ -87,6 +89,7 @@ impl PartitionDirectory {
                 .clone()
                 .unwrap_or_else(|| uniform_edges(cfg.nz, cfg.bounds_lo[2], cfg.bounds_hi[2])),
         ];
+        assert_eq!(edges[0].len(), cfg.nx + 1, "x_edges must have length nx+1");
         assert_eq!(edges[1].len(), cfg.ny + 1, "y_edges must have length ny+1");
         assert_eq!(edges[2].len(), cfg.nz + 1, "z_edges must have length nz+1");
 
@@ -200,6 +203,7 @@ mod tests {
                 ng: 1,
                 bounds_lo: [0.0, 0.0, 0.0],
                 bounds_hi: [1.0, 1.0, 1.0],
+                x_edges: None,
                 y_edges: None,
                 z_edges: None,
             },
@@ -240,6 +244,7 @@ mod tests {
                 ng: 1,
                 bounds_lo: [0.0; 3],
                 bounds_hi: [1.0; 3],
+                x_edges: None,
                 y_edges: None,
                 z_edges: None,
             },

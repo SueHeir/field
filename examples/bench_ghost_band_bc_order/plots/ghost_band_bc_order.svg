@@ -1,0 +1,203 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1180" viewBox="0 0 1180 1180">
+<rect width="1180" height="1180" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">Ghost-band continuation rule vs boundary-condition order (graded axis)</text>
+<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">41 cases on Elizabeths-Mac-Mini-2.local, Elizabeths-Mac-Mini.local; fit = LSQ slope over the finest 4 of 5 rungs; bands pre-registered in README.md</text>
+<text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">A. prescribed ghost, truncation error at the coarse-end boundary cell (tau_linf, bdry_hi) - ratio 1.35</text>
+<rect x="60" y="110" width="870" height="190" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="298.2" x2="930" y2="298.2" stroke="#e2e8f0"/>
+<text x="54" y="301.7165224780317" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="237.1" x2="930" y2="237.1" stroke="#e2e8f0"/>
+<text x="54" y="240.61909885553186" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="176.0" x2="930" y2="176.0" stroke="#e2e8f0"/>
+<text x="54" y="179.52167523303197" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
+<line x1="60" y1="114.9" x2="930" y2="114.9" stroke="#e2e8f0"/>
+<text x="54" y="118.42425161053211" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<line x1="890.6" y1="300" x2="890.6" y2="304" stroke="#334155"/>
+<text x="890.577590638503" y="315" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/10</text>
+<line x1="692.8" y1="300" x2="692.8" y2="304" stroke="#334155"/>
+<text x="692.7887953192514" y="315" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/20</text>
+<line x1="495.0" y1="300" x2="495.0" y2="304" stroke="#334155"/>
+<text x="495.0" y="315" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/40</text>
+<line x1="297.2" y1="300" x2="297.2" y2="304" stroke="#334155"/>
+<text x="297.2112046807484" y="315" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/80</text>
+<line x1="99.4" y1="300" x2="99.4" y2="304" stroke="#334155"/>
+<text x="99.4224093614969" y="315" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/160</text>
+<text x="495.0" y="330" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">h = 1/n</text>
+<text x="16" y="104" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">tau_linf</text>
+<polyline fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="4 3" points="60.0,226.8 930.0,145.9"/>
+<text x="926" y="141.934827100215" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="end" font-weight="normal">h^1</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="1" stroke-dasharray="4 3" points="60.0,230.5 930.0,68.7"/>
+<text x="926" y="64.7003530102188" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="end" font-weight="normal">h^2</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="99.4,223.2 297.2,202.1 495.0,179.5 692.8,155.4 890.6,131.4"/>
+<circle cx="99.4" cy="223.2" r="3" fill="#2563eb"/>
+<circle cx="297.2" cy="202.1" r="3" fill="#2563eb"/>
+<circle cx="495.0" cy="179.5" r="3" fill="#2563eb"/>
+<circle cx="692.8" cy="155.4" r="3" fill="#2563eb"/>
+<circle cx="890.6" cy="131.4" r="3" fill="#2563eb"/>
+<line x1="944" y1="120" x2="964" y2="120" stroke="#2563eb" stroke-width="2"/>
+<text x="970" y="124" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">linear  p=+1.229</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="99.4,278.6 297.2,242.4 495.0,206.8 692.8,172.4 890.6,140.3"/>
+<circle cx="99.4" cy="278.6" r="3" fill="#dc2626"/>
+<circle cx="297.2" cy="242.4" r="3" fill="#dc2626"/>
+<circle cx="495.0" cy="206.8" r="3" fill="#dc2626"/>
+<circle cx="692.8" cy="172.4" r="3" fill="#dc2626"/>
+<circle cx="890.6" cy="140.3" r="3" fill="#dc2626"/>
+<line x1="944" y1="136" x2="964" y2="136" stroke="#dc2626" stroke-width="2"/>
+<text x="970" y="140" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">geometric  p=+1.926</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="99.4,223.2 297.2,202.1 495.0,179.5 692.8,155.4 890.6,131.4"/>
+<circle cx="99.4" cy="223.2" r="3" fill="#7c3aed"/>
+<circle cx="297.2" cy="202.1" r="3" fill="#7c3aed"/>
+<circle cx="495.0" cy="179.5" r="3" fill="#7c3aed"/>
+<circle cx="692.8" cy="155.4" r="3" fill="#7c3aed"/>
+<circle cx="890.6" cy="131.4" r="3" fill="#7c3aed"/>
+<line x1="944" y1="152" x2="964" y2="152" stroke="#7c3aed" stroke-width="2"/>
+<text x="970" y="156" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">mirrored  p=+1.229</text>
+<text x="24" y="354" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">B. Neumann through the band with a geometry-free fill, solution error (err_linf, all) - ratio 1.35</text>
+<rect x="60" y="368" width="870" height="190" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="557.4" x2="930" y2="557.4" stroke="#e2e8f0"/>
+<text x="54" y="560.8689503827602" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="508.2" x2="930" y2="508.2" stroke="#e2e8f0"/>
+<text x="54" y="511.6848038977181" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="459.0" x2="930" y2="459.0" stroke="#e2e8f0"/>
+<text x="54" y="462.500657412676" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="409.8" x2="930" y2="409.8" stroke="#e2e8f0"/>
+<text x="54" y="413.3165109276339" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
+<line x1="890.6" y1="558" x2="890.6" y2="562" stroke="#334155"/>
+<text x="890.577590638503" y="573" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/10</text>
+<line x1="692.8" y1="558" x2="692.8" y2="562" stroke="#334155"/>
+<text x="692.7887953192514" y="573" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/20</text>
+<line x1="495.0" y1="558" x2="495.0" y2="562" stroke="#334155"/>
+<text x="495.0" y="573" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/40</text>
+<line x1="297.2" y1="558" x2="297.2" y2="562" stroke="#334155"/>
+<text x="297.2112046807484" y="573" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/80</text>
+<line x1="99.4" y1="558" x2="99.4" y2="562" stroke="#334155"/>
+<text x="99.4224093614969" y="573" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/160</text>
+<text x="495.0" y="588" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">h = 1/n</text>
+<text x="16" y="362" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">err_linf</text>
+<polyline fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="4 3" points="60.0,543.7 930.0,478.6"/>
+<text x="926" y="474.6108863286174" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="end" font-weight="normal">h^1</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="1" stroke-dasharray="4 3" points="60.0,546.7 930.0,416.4"/>
+<text x="926" y="412.43622392699956" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="end" font-weight="normal">h^2</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="99.4,540.8 297.2,511.2 495.0,481.6 692.8,452.1 890.6,423.4"/>
+<circle cx="99.4" cy="540.8" r="3" fill="#2563eb"/>
+<circle cx="297.2" cy="511.2" r="3" fill="#2563eb"/>
+<circle cx="495.0" cy="481.6" r="3" fill="#2563eb"/>
+<circle cx="692.8" cy="452.1" r="3" fill="#2563eb"/>
+<circle cx="890.6" cy="423.4" r="3" fill="#2563eb"/>
+<line x1="944" y1="378" x2="964" y2="378" stroke="#2563eb" stroke-width="2"/>
+<text x="970" y="382" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">linear  p=+1.996</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="99.4,445.0 297.2,430.2 495.0,415.3 692.8,400.3 890.6,385.2"/>
+<circle cx="99.4" cy="445.0" r="3" fill="#dc2626"/>
+<circle cx="297.2" cy="430.2" r="3" fill="#dc2626"/>
+<circle cx="495.0" cy="415.3" r="3" fill="#dc2626"/>
+<circle cx="692.8" cy="400.3" r="3" fill="#dc2626"/>
+<circle cx="890.6" cy="385.2" r="3" fill="#dc2626"/>
+<line x1="944" y1="394" x2="964" y2="394" stroke="#dc2626" stroke-width="2"/>
+<text x="970" y="398" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">geometric  p=+1.006</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="99.4,540.8 297.2,511.2 495.0,481.6 692.8,452.1 890.6,423.4"/>
+<circle cx="99.4" cy="540.8" r="3" fill="#7c3aed"/>
+<circle cx="297.2" cy="511.2" r="3" fill="#7c3aed"/>
+<circle cx="495.0" cy="481.6" r="3" fill="#7c3aed"/>
+<circle cx="692.8" cy="452.1" r="3" fill="#7c3aed"/>
+<circle cx="890.6" cy="423.4" r="3" fill="#7c3aed"/>
+<line x1="944" y1="410" x2="964" y2="410" stroke="#7c3aed" stroke-width="2"/>
+<text x="970" y="414" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">mirrored  p=+1.996</text>
+<text x="24" y="612" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">C. Dirichlet through the band, geometry-aware fill, solution error (err_linf, all) - ratio 1.35</text>
+<rect x="60" y="626" width="870" height="190" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="806.9" x2="930" y2="806.9" stroke="#e2e8f0"/>
+<text x="54" y="810.4464902881308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="745.7" x2="930" y2="745.7" stroke="#e2e8f0"/>
+<text x="54" y="749.2123327331674" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="684.5" x2="930" y2="684.5" stroke="#e2e8f0"/>
+<text x="54" y="687.9781751782039" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="890.6" y1="816" x2="890.6" y2="820" stroke="#334155"/>
+<text x="890.577590638503" y="831" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/10</text>
+<line x1="692.8" y1="816" x2="692.8" y2="820" stroke="#334155"/>
+<text x="692.7887953192514" y="831" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/20</text>
+<line x1="495.0" y1="816" x2="495.0" y2="820" stroke="#334155"/>
+<text x="495.0" y="831" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/40</text>
+<line x1="297.2" y1="816" x2="297.2" y2="820" stroke="#334155"/>
+<text x="297.2112046807484" y="831" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/80</text>
+<line x1="99.4" y1="816" x2="99.4" y2="820" stroke="#334155"/>
+<text x="99.4224093614969" y="831" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/160</text>
+<text x="495.0" y="846" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">h = 1/n</text>
+<text x="16" y="620" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">err_linf</text>
+<polyline fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="4 3" points="60.0,798.2 930.0,717.2"/>
+<text x="926" y="713.1607226694322" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="end" font-weight="normal">h^1</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="1" stroke-dasharray="4 3" points="60.0,801.9 930.0,639.8"/>
+<text x="926" y="635.7534004831016" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="end" font-weight="normal">h^2</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="99.4,794.6 297.2,757.7 495.0,720.8 692.8,683.8 890.6,647.4"/>
+<circle cx="99.4" cy="794.6" r="3" fill="#2563eb"/>
+<circle cx="297.2" cy="757.7" r="3" fill="#2563eb"/>
+<circle cx="495.0" cy="720.8" r="3" fill="#2563eb"/>
+<circle cx="692.8" cy="683.8" r="3" fill="#2563eb"/>
+<circle cx="890.6" cy="647.4" r="3" fill="#2563eb"/>
+<line x1="944" y1="636" x2="964" y2="636" stroke="#2563eb" stroke-width="2"/>
+<text x="970" y="640" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">linear  p=+2.003</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="99.4,794.6 297.2,757.7 495.0,720.8 692.8,683.8 890.6,647.4"/>
+<circle cx="99.4" cy="794.6" r="3" fill="#dc2626"/>
+<circle cx="297.2" cy="757.7" r="3" fill="#dc2626"/>
+<circle cx="495.0" cy="720.8" r="3" fill="#dc2626"/>
+<circle cx="692.8" cy="683.8" r="3" fill="#dc2626"/>
+<circle cx="890.6" cy="647.4" r="3" fill="#dc2626"/>
+<line x1="944" y1="652" x2="964" y2="652" stroke="#dc2626" stroke-width="2"/>
+<text x="970" y="656" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">geometric  p=+2.003</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="99.4,794.6 297.2,757.7 495.0,720.8 692.8,683.8 890.6,647.4"/>
+<circle cx="99.4" cy="794.6" r="3" fill="#7c3aed"/>
+<circle cx="297.2" cy="757.7" r="3" fill="#7c3aed"/>
+<circle cx="495.0" cy="720.8" r="3" fill="#7c3aed"/>
+<circle cx="692.8" cy="683.8" r="3" fill="#7c3aed"/>
+<circle cx="890.6" cy="647.4" r="3" fill="#7c3aed"/>
+<line x1="944" y1="668" x2="964" y2="668" stroke="#7c3aed" stroke-width="2"/>
+<text x="970" y="672" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">mirrored  p=+2.003</text>
+<text x="24" y="870" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">D. the same as A on the uniform control - ratio 1.0 (all three rules coincide, bitwise)</text>
+<rect x="60" y="884" width="870" height="190" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="1030.6" x2="930" y2="1030.6" stroke="#e2e8f0"/>
+<text x="54" y="1034.1422465211067" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="971.0" x2="930" y2="971.0" stroke="#e2e8f0"/>
+<text x="54" y="974.5108534751718" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="911.4" x2="930" y2="911.4" stroke="#e2e8f0"/>
+<text x="54" y="914.8794604292367" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="890.6" y1="1074" x2="890.6" y2="1078" stroke="#334155"/>
+<text x="890.577590638503" y="1089" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/10</text>
+<line x1="692.8" y1="1074" x2="692.8" y2="1078" stroke="#334155"/>
+<text x="692.7887953192514" y="1089" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/20</text>
+<line x1="495.0" y1="1074" x2="495.0" y2="1078" stroke="#334155"/>
+<text x="495.0" y="1089" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/40</text>
+<line x1="297.2" y1="1074" x2="297.2" y2="1078" stroke="#334155"/>
+<text x="297.2112046807484" y="1089" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/80</text>
+<line x1="99.4" y1="1074" x2="99.4" y2="1078" stroke="#334155"/>
+<text x="99.4224093614969" y="1089" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">1/160</text>
+<text x="495.0" y="1104" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">h = 1/n</text>
+<text x="16" y="878" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">tau_linf</text>
+<polyline fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="4 3" points="60.0,1056.7 930.0,977.7"/>
+<text x="926" y="973.7477768909467" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#d97706" text-anchor="end" font-weight="normal">h^1</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="1" stroke-dasharray="4 3" points="60.0,1060.3 930.0,902.4"/>
+<text x="926" y="898.3665413479708" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="end" font-weight="normal">h^2</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="99.4,1053.1 297.2,1016.9 495.0,980.3 692.8,943.1 890.6,904.9"/>
+<circle cx="99.4" cy="1053.1" r="3" fill="#2563eb"/>
+<circle cx="297.2" cy="1016.9" r="3" fill="#2563eb"/>
+<circle cx="495.0" cy="980.3" r="3" fill="#2563eb"/>
+<circle cx="692.8" cy="943.1" r="3" fill="#2563eb"/>
+<circle cx="890.6" cy="904.9" r="3" fill="#2563eb"/>
+<line x1="944" y1="894" x2="964" y2="894" stroke="#2563eb" stroke-width="2"/>
+<text x="970" y="898" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">linear  p=+2.043</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="99.4,1053.1 297.2,1016.9 495.0,980.3 692.8,943.1 890.6,904.9"/>
+<circle cx="99.4" cy="1053.1" r="3" fill="#dc2626"/>
+<circle cx="297.2" cy="1016.9" r="3" fill="#dc2626"/>
+<circle cx="495.0" cy="980.3" r="3" fill="#dc2626"/>
+<circle cx="692.8" cy="943.1" r="3" fill="#dc2626"/>
+<circle cx="890.6" cy="904.9" r="3" fill="#dc2626"/>
+<line x1="944" y1="910" x2="964" y2="910" stroke="#dc2626" stroke-width="2"/>
+<text x="970" y="914" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">geometric  p=+2.043</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="99.4,1053.1 297.2,1016.9 495.0,980.3 692.8,943.1 890.6,904.9"/>
+<circle cx="99.4" cy="1053.1" r="3" fill="#7c3aed"/>
+<circle cx="297.2" cy="1016.9" r="3" fill="#7c3aed"/>
+<circle cx="495.0" cy="980.3" r="3" fill="#7c3aed"/>
+<circle cx="692.8" cy="943.1" r="3" fill="#7c3aed"/>
+<circle cx="890.6" cy="904.9" r="3" fill="#7c3aed"/>
+<line x1="944" y1="926" x2="964" y2="926" stroke="#7c3aed" stroke-width="2"/>
+<text x="970" y="930" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">mirrored  p=+2.043</text>
+<text x="24" y="1170" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Pre-registered bands in README.md. `mirrored` is bitwise identical to `linear` at the first ghost layer for every ratio, so a two-point operator cannot separate them and its curve lies exactly under `linear`'s - that is a limitation, not a measured tie.</text>
+</svg>

@@ -324,6 +324,7 @@ fn base_config(geometry: &str, n: usize, stretch: f64) -> UniformMeshConfig {
         ng: 1,
         bounds_lo: [0.0; 3],
         bounds_hi: [1.0, 1.0, 1.0],
+        x_edges: None,
         y_edges,
         z_edges: None,
     }

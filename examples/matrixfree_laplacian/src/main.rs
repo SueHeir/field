@@ -18,6 +18,7 @@ fn main() {
         ng: 1,
         bounds_lo: [0.0; 3],
         bounds_hi: [3.0, 1.0, 1.0],
+        x_edges: None,
         y_edges: None,
         z_edges: None,
     });

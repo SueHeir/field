@@ -4800,7 +4800,139 @@ only forwards to `grass_mpi/mpi_backend`, which the gates already get through
   show up here — but that configuration does not build today either, so there is
   nothing being hidden.
 
+## Ghost-band continuation rule (added 2026-12-05)
+
+### Ghost-band continuation rule and boundary-condition order on a graded axis (`bench_ghost_band_bc_order`)
+
+**Evidence tier: verification (MMS, exact cell averages in closed form).** The
+independent reference is an analytic derivation of the face-gradient error,
+written down and committed **before the first production run** (commit
+`99d4b6a`); the bands in `examples/bench_ghost_band_bc_order/sweep.py` are a
+transcription of the table in that bench's `README.md` as of that commit.
+
+**The open question this closes.** On a non-periodic axis a ghost cell outside
+the physical domain has no owner, so unlike every other ghost its edges cannot
+be sliced out of the global edge array. `UniformMesh` continues the **end
+spacing linearly**, so every out-of-domain ghost gets the outermost interior
+cell's width — which on a graded axis is not the stretching map's own
+continuation. `bench_stretched_ghost_geometry` measured that this disagrees with
+a geometric continuation by up to `5.122e-01` of the axis extent at
+`ratio = 1.35`, `ng = 3`, and deliberately **refused to gate any of the three
+candidate rules**, recording that "whether a boundary condition imposed through
+that band is still second-order on a strongly graded mesh is a convergence study
+with a known solution, which this is not". This is that study: `−u'' = f` with
+`u = sin(2.3 y + 0.37)`, five fills, seven arms, three rules, four grading
+ratios, five rungs (`n = 10…160`), two measurements (operator truncation and
+solved-field error), 41 single-process cases.
+
+| what | result | band | verdict |
+|---|---|---|---|
+| this bench's `linear` rule vs `UniformMesh`'s own centroids, widths and `spacing()`, ghost band included | **bitwise equal**, 225 of 225 checks over 41 cases | exactly `0.0` | **PASS** |
+| `mirrored` vs `linear` at ghost **layer 1**, both ends | **bitwise equal**, every case | exactly `0.0` | **PASS** (and it is why a two-point operator *cannot* separate those two rules) |
+| `bench_stretched_ghost_geometry`'s `5.122e-01`, reproduced from independent code | **`5.121576e-01`** at `ny = 11`, `ratio = 1.35`, `ng = 3` — the **centre** of the **third** ghost at the **coarse** end, `1.9025·d_{n−1}/L` | `± 5e-4` | **PASS** |
+| Dirichlet through the band (`dir_aware`, `dir_alg`), solution order, all four ratios, all three rules | **`+2.000`** throughout | `[1.80, 2.20]` | **PASS** — the ghost rule is *immaterial* to a two-point Dirichlet; the coordinate cancels algebraically |
+| Neumann through the band with a **geometry-aware** fill, solution order | **`+1.997 … +2.000`**, all rules, all ratios | `[1.80, 2.20]` | **PASS** |
+| Neumann through the band with a **geometry-free** fill (`U_ghost = U_own − s·spacing()`), solution order, ratios 1.1/1.2/1.35 | `linear`, `mirrored`: **`+1.997 … +2.002`**. `geometric`: **`+0.997 … +1.012`** | `[1.80, 2.20]` / `[0.80, 1.20]` | **PASS** — the geometric continuation **loses one order**, from `ratio = 1.1` on |
+| **prescribed** ghost (a known external field), truncation order at the boundary cell, ratios 1.1/1.2/1.35 | `linear`, `mirrored`: **`+1.057 … +1.229`**. `geometric`: **`+1.926 … +2.019`**. Uniform control: `+2.043`/`+2.056` for all three | `[0.80, 1.20]` / `[1.80, 2.20]` | **PASS** (one row pinned) — today's `linear` rule **is first order** here and the geometric continuation restores second |
+| mesh-family precondition: `grade_dq` fit slope vs `h` on the `map` family | **`+1.016 / +1.030 / +1.050`** at ratio 1.1/1.2/1.35 | `[0.90, 1.10]` | **PASS** — the ladder is one smooth stretching map refined, not a different mesh at every rung |
+| mesh-family precondition: `max h / min h` against the closed form `R^((n−1)/n)` | **`≤ 3.50e-14`** relative at every rung of every ratio | `≤ 1e-12` | **PASS** (amended; see below) |
+| family `fixed` (per-cell ratio held fixed — the literal reading of the ratios) | every arm, rule and ratio > 1 fits **`+0.005 … +0.162`** | — | **NOT-AN-ORDER**, by construction: the coarsest cell holds `(q−1)/q ≈ 0.26` of the axis at *every* rung, so the coarse end never refines. 3 of its 20 rungs additionally **WITHHELD** for mesh spread above `1e8` |
+
+**The recommendation, backed by the measured orders.** Change FIELD's
+out-of-domain band to the **geometric continuation**, *and* document that a
+boundary-condition fill must write its condition against the ghost **centroid
+distance** rather than against `StructuredMesh::spacing()`. Both halves are
+required: the geometric continuation alone trades the first-order
+prescribed-ghost arm for a first-order geometry-free-Neumann arm, and the fill
+contract alone leaves the prescribed-ghost arm first order with no fix available
+from outside `field_core`. The band rule is the half that *cannot* be fixed in a
+consumer; the fill convention is the half that can. The change is one branch in
+`build_local_arrays`' `edge_at`, needs no new configuration field and no API
+change, recovers the ratio from the global edge array itself, and is bit-for-bit
+the present rule on a uniform axis — carried as a FOLLOWUP, not made here,
+because this is an examples-and-docs benchmark.
+
+**Cross-check against an already-landed result.** The `prescribed` arm seeds the
+ghost with exactly the content `bench_mesh_operators` seeds. That bench measured
+`graded lap bdry = +1.018` and `uniform lap bdry = +1.987`; this one measures
+`+1.057`/`+1.084` and `+2.043`/`+2.056` for the same ghost content, from
+independently written code. Two benches, two code bases, the same order, and the
+same diagnosis — which is what `bench_mesh_operators` named as the cause and
+carried as a FOLLOWUP. This entry supplies the quantified alternative.
+
+**Honest read — four weaknesses, in full in that bench's README.md.**
+
+- **`mirrored` cannot be separated from `linear` here, by an exact identity.**
+  The low-side mirror of cell 0 has width `d₀`, which is exactly what the linear
+  continuation gives, and likewise at the high end — so the two rules are the
+  *same cell* at ghost layer 1, for every ratio, measured bitwise. A two-point
+  operator reads only that layer, so every `mirrored` number in this entry is
+  identical to `linear` **by construction**, not by measurement. Separating them
+  needs a wide-stencil consumer (a MUSCL slope, `dev_field_fem`'s element
+  Jacobians). What is on the record is how far apart they get: `1.305e-01` of the
+  axis extent at layer 3, `ratio = 1.35`, `n = 11`, against `5.122e-01` for
+  `geometric`. That is a large unmeasured quantity and the biggest hole in the
+  recommendation.
+- **One manufactured solution family, one axis.** A single-mode sine at one
+  wavenumber; and only y (and z) can be graded in `UniformMesh` at all — there
+  is no `x_edges` — so a *multi-axis* band, where two graded continuations meet
+  in a corner ghost, is not measured.
+- **Sixteen of the 204 gated rows missed their pre-registered band and are
+  pinned, not re-banded**, two-sided at their measured value ± 0.25, with a
+  post-hoc cause. Ten are **NOT-A-POWER-LAW**: `τ` at the coarse-end Neumann
+  cell is a sum of two terms of opposite sign whose crossover falls inside the
+  ladder, so its pairwise orders go negative (`−0.123` at ratio 1.1, `−1.238` at
+  1.2) and a least-squares exponent through it measures nothing. Six are
+  **TRANSIENT-ABOVE-ASYMPTOTE**: the pairwise orders descend monotonically toward
+  the predicted value and the finest pair is inside the band while the four-rung
+  fit is not. **No pinned row is one of the rows that separates the three
+  rules** — every rule-separating row passed its pre-registered band.
+- **Three preconditions were amended after the run**, in every case because the
+  pre-registration arithmetic was wrong and in every case to something stricter
+  in substance: `dir_aware ≡ dir_alg` is an algebraic identity evaluated through
+  two different f64 expression trees, not a bitwise one (worst `1.42e-12`
+  relative); `grade_dq` at `ratio = 1.0` is `O(n·eps)`, not a literal zero; and
+  `max h / min h` on the `map` family is `R^((n−1)/n)`, not constant. No order
+  band was touched.
+
+**Run provenance.** All 41 cases on the Mac minis (Apple M6, aarch64), six at a
+time through `mac-run --host auto`, split across both hosts: 23 on
+`Elizabeths-Mac-Mini.local` and 18 on `Elizabeths-Mac-Mini-2.local`. No case ran
+on elizabeth-hpc. The full matrix was **re-run from a clean gate invocation**
+after an earlier single-host sitting (`mini-1` wedged, `mac-run` exit 75); the
+regenerated results JSON is **byte-identical to the single-host run except for
+the `hosts` array**, and the x86_64 reproduction on elizabeth-hpc agrees to
+`≤ 1.30e-07` in every one of 1680 fitted exponents. Three host assignments, one
+set of numbers.
+
+**One correction to the earlier record.** A previous revision of that bench's
+`RESULTS.md` stated that `cargo clippy --release -p bench_ghost_band_bc_order --
+-D warnings` is clean. Against a cold `target/` it **fails** (rc 101), on a
+single pre-existing `manual_slice_fill` violation in
+`crates/field_core/src/operator.rs` — FIELD `src/`, outside this branch's diff,
+code that predates the lint. The earlier result was a warm-cache false green:
+`-D warnings` only applies to units clippy recompiles. The benchmark itself is
+clippy-clean — that one lint is the *only* diagnostic in the build, and with it
+allowed the gate exits 0. `cargo test --release -p field_core` passes (6 passed,
+0 failed, 8 ignored). The `operator.rs` fix is carried as a FOLLOWUP, not made
+here.
+Every per-rung value, every successive-pair order, every mesh statistic and
+every gate verdict is in
+`examples/bench_ghost_band_bc_order/results/ghost_band_bc_order.json`; the figure
+is `plots/ghost_band_bc_order.svg`. Full write-up, derivation and
+pre-registration provenance:
+[`bench_ghost_band_bc_order/README.md`](bench_ghost_band_bc_order/README.md) and
+[`bench_ghost_band_bc_order/RESULTS.md`](bench_ghost_band_bc_order/RESULTS.md).
+
+> **Not added to the summary table above.** The summary table and the main
+> section list are the repo's biggest concurrent-merge surface and several agents
+> are landing benchmarks the same day; `examples/ADDING-AN-EXAMPLE.md` says to
+> keep the edit to one's own appended block. This section is self-contained and
+> the generated [`INDEX.md`](INDEX.md) row points at it.
+
 ---
+
+## Multigrid V-cycle on `MeshHierarchy` (added 2026-12-05)
 
 ### Multigrid V-cycle convergence factor and rank invariance (`bench_multigrid_vcycle`)
 

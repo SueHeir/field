@@ -121,11 +121,13 @@ pub const POISON: f64 = -1.234_567_890_123_45e30;
 /// Cell centres from **global** integer indices, matching
 /// [`UniformMesh`](crate::UniformMesh)'s own interior arithmetic bit for bit.
 ///
-/// Build it from the same [`UniformMeshConfig`] the mesh was built from. The x
-/// term reproduces the uniform-axis expression `lo + i*dx + 0.5*dx`; the y and z
-/// terms take the midpoint of the two global edges the mesh slices for an
-/// interior cell, so a stretched axis (explicit `y_edges` / `z_edges`) is exact
-/// too.
+/// Build it from the same [`UniformMeshConfig`] the mesh was built from. Each
+/// axis term takes the midpoint of the two global edges the mesh slices for an
+/// interior cell, so a stretched axis (explicit `x_edges` / `y_edges` /
+/// `z_edges`) is exact too. The one exception is a **non-graded x** axis, which
+/// reproduces the closed-form expression `lo + i*dx + 0.5*dx` the mesh itself
+/// still uses there — the two are algebraically equal but not bitwise equal, and
+/// this oracle's whole value is that it matches the mesh bit for bit.
 ///
 /// What it is *for*: an owner's [`cell_centroid`](crate::FvMesh::cell_centroid)
 /// must equal `centre(global_index_of_that_cell)` exactly, so filling the
@@ -135,6 +137,8 @@ pub const POISON: f64 = -1.234_567_890_123_45e30;
 pub struct CellOracle {
     origin: Vec3,
     dx: f64,
+    /// `Some` only when the config graded x; `None` keeps the closed-form x term.
+    x_edges: Option<Vec<f64>>,
     y_edges: Vec<f64>,
     z_edges: Vec<f64>,
 }
@@ -144,8 +148,9 @@ impl CellOracle {
     ///
     /// # Panics
     ///
-    /// Panics if `cfg.y_edges` / `cfg.z_edges` is `Some` with a length other
-    /// than `ny + 1` / `nz + 1` — the same contract the mesh builder asserts.
+    /// Panics if `cfg.x_edges` / `cfg.y_edges` / `cfg.z_edges` is `Some` with a
+    /// length other than `nx + 1` / `ny + 1` / `nz + 1` — the same contract the
+    /// mesh builder asserts.
     #[must_use]
     pub fn new(cfg: &UniformMeshConfig) -> Self {
         let edges = |n: usize, lo: f64, hi: f64, user: &Option<Vec<f64>>| -> Vec<f64> {
@@ -164,6 +169,10 @@ impl CellOracle {
         Self {
             origin: cfg.bounds_lo,
             dx,
+            x_edges: cfg
+                .x_edges
+                .as_ref()
+                .map(|_| edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0], &cfg.x_edges)),
             y_edges: edges(cfg.ny, cfg.bounds_lo[1], cfg.bounds_hi[1], &cfg.y_edges),
             z_edges: edges(cfg.nz, cfg.bounds_lo[2], cfg.bounds_hi[2], &cfg.z_edges),
         }
@@ -173,13 +182,19 @@ impl CellOracle {
     ///
     /// # Panics
     ///
-    /// Panics if `g[1]`/`g[2]` is outside the global grid — an out-of-range
-    /// global index is a bug in the caller's partition arithmetic, not a value
-    /// to extrapolate.
+    /// Panics if `g[0]`/`g[1]`/`g[2]` is outside the global grid — an
+    /// out-of-range global index is a bug in the caller's partition arithmetic,
+    /// not a value to extrapolate.
     #[must_use]
     pub fn centre(&self, g: [usize; 3]) -> Vec3 {
-        #[allow(clippy::cast_precision_loss)]
-        let x = self.origin[0] + (g[0] as f64) * self.dx + 0.5 * self.dx;
+        let x = match &self.x_edges {
+            Some(e) => 0.5 * (e[g[0]] + e[g[0] + 1]),
+            None => {
+                #[allow(clippy::cast_precision_loss)]
+                let gx = g[0] as f64;
+                self.origin[0] + gx * self.dx + 0.5 * self.dx
+            }
+        };
         [
             x,
             0.5 * (self.y_edges[g[1]] + self.y_edges[g[1] + 1]),
@@ -207,7 +222,10 @@ impl CellOracle {
     #[must_use]
     pub fn spacing(&self, axis: usize, i: usize) -> f64 {
         match axis {
-            0 => self.dx,
+            0 => match &self.x_edges {
+                Some(e) => e[i + 1] - e[i],
+                None => self.dx,
+            },
             1 => self.y_edges[i + 1] - self.y_edges[i],
             2 => self.z_edges[i + 1] - self.z_edges[i],
             _ => panic!("axis {axis} is not 0, 1 or 2"),
