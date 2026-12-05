@@ -104,17 +104,85 @@ The unit tests were later also run on **mini-2** (`cargo test --release -p field
 because `field_p4est`'s build script needs a p4est install the Macs do not have,
 so the 68-test workspace number below is from elizabeth-hpc.
 
+**Extended 2026-12-05** (branch `auto/cfd-field-stretched-ghost-and-restriction-retry`).
+The two remaining defects `bench_halo_partition` had *recorded but not fixed* —
+the extrapolated ghost band on a stretched mesh and the unweighted
+`MeshHierarchy::restrict` — were fixed in `field_core` and are now covered by 8
+new unit tests, so both are gated by `cargo test` alone and no longer depend on
+an MPI sweep. What was run, exit codes captured directly from each process with
+no pipe:
+
+```
+# mini-1 (Apple M6, aarch64-apple-darwin), via mac-run
+cargo test --release                    (default members)  mac-run exit 0   (51/51 field_core lib)
+cargo test --release -p field_core --lib -- --nocapture    mac-run exit 0   (printed the two
+                                                                             before/after lines below)
+
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run, concurrently
+cargo test --release                    (default members)  mac-run exit 0   (51/51 field_core lib)
+
+# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
+# TMPDIR on disk (the default /tmp tmpfs was full and broke the mpi-sys cc build)
+cargo test --release --workspace                           TEST_WS_EXIT=0   (job 6539, 76 passed)
+cargo test --release -p field_core --lib -- --nocapture    NOCAP_EXIT=0     (job 6539)
+RUSTFLAGS=-D warnings cargo build -p field_core \
+   -p field_amr -p field_derive -p field_transfer \
+   -p field_p4est --lib         (docs-coverage gate)       DOCS_BUILD_EXIT=0 (job 6533)
+```
+
+`cargo test --release --workspace` sums to **76 passed, 0 failed** over 20 test
+targets, of which `field_core`'s lib is 51 (43 before this change plus the 8 new
+tests). The Macs cannot run `--workspace` at all (`field_p4est` needs a p4est
+install neither mini has), so the 76 is from elizabeth-hpc and the 51 is
+reproduced on all three hosts.
+
+The `sweep.py` gates were **not** re-run for this change (see the honest read in
+the section below). Instead `bench_halo_partition`'s own binary — measurement
+code written before the fix, which this change did not touch — was re-run
+directly on elizabeth-hpc (job 6540) as the independent confirmation: its serial
+`amr` mode, and its `halo` mode under `mpirun --oversubscribe` at 2, 4 and 8
+ranks with `--stretch-y` and both halo topologies, **30 cases** in all (5 per
+invocation: ng = 1, 2, 3, the widest legal band, and the over-wide refusal
+probe), every one `status=PASS`, every `HALO_EXIT=0`, and
+`ghost_geom_max_dev=0.000000e0` in every single case — the quantity that was
+`4.037e-02` before. `amr` prints
+`AMR case=hierarchy_stretch_1.12 restrict_integral_rel=6.025517e-16
+prolong_integral_rel=3.611703e-16 rpx_max_abs=1.776357e-15
+adjoint_rel=7.556895e-16`, agreeing with the unit test to every digit.
+
+`dev_field_efvm` was gated against this branch and, as a control, against
+unmodified `origin/main`, by reproducing its CI layout on elizabeth-hpc —
+sibling `dev_field_efvm` (its `HEAD`), `field` (this branch / `origin/main`) and
+`grass` (`main`, `becbc61`) in a throwaway tree, with a `.cargo/config.toml`
+`[patch]` pointing the GRASS **git** URL that FIELD's crates declare at the same
+sibling path `dev_field_efvm` uses, because otherwise the two GRASS sources are
+distinct crates and the graph does not typecheck:
+
+```
+                                              this branch (6537)   origin/main (6538)
+cargo build -p cfd_{state,eos,riemann,solver,boundary,ibm,output} --all-targets
+                                              EFVM_BUILD_EXIT=0    EFVM_BUILD_EXIT=0
+cargo test  -p cfd_{...}                      EFVM_TEST_EXIT=0     EFVM_TEST_EXIT=0
+validation/run.sh smoke                       EFVM_SMOKE_EXIT=0    EFVM_SMOKE_EXIT=0
+```
+
+Both print `ALL VALIDATIONS PASSED (mode=smoke)` with identical fitted orders
+(first-order isentropic vortex 0.889, MUSCL 2.064) — expected, because
+`dev_field_efvm`'s gated cases are serial and uniform, so neither fix can reach
+them.
+
 ## Test inventory, as measured
 
-`cargo test --workspace` reports **68 passed, 0 failed, 0 ignored** across 14 test
-binaries (56 before 2026-12-05; `crates/field_core/src/halo.rs` no longer has
-zero tests), plus **6 ignored doctests** (they are `no_run`/illustrative snippets in
+`cargo test --workspace` reports **76 passed, 0 failed, 0 ignored** across 14 test
+binaries (56 before 2026-12-05, then 68; `crates/field_core/src/halo.rs` no longer
+has zero tests, and the stretched-mesh ghost band and volume-weighted restriction
+added 8 more), plus **6 ignored doctests** (they are `no_run`/illustrative snippets in
 `field_core::component`, `field_core::field_data` ×2, `field_core::plugin`,
 `field_derive`, and `field_p4est`; none is a gate):
 
 | Crate / target | Tests | What they cover |
 |---|---:|---|
-| `field_core` lib | 43 | `UniformMesh` geometry + decomposition (14), the halo plan's topology and ghost-width refusal (**11, added 2026-12-05** — 6 in `uniform`, 5 in `halo`, which previously had none), `FieldData`/registry (5), `MeshHierarchy` (4), `Component` round-trips (3), `PartitionDirectory` (3), `CellVector`/`LinearOperator` (2) |
+| `field_core` lib | 51 | `UniformMesh` geometry + decomposition (14), the halo plan's topology and ghost-width refusal (**11, added 2026-12-05** — 6 in `uniform`, 5 in `halo`, which previously had none), stretched-mesh ghost-band geometry and its partition invariance (**4, added 2026-12-05**), `FieldData`/registry (5), `MeshHierarchy` restriction/prolongation, including volume weighting on unequal children (8; **4 added 2026-12-05**), `Component` round-trips (3), `PartitionDirectory` (3), `CellVector`/`LinearOperator` (2) |
 | `field_core` `tests/derive.rs` | 6 | `#[derive(FieldData)]` forward/reverse/zero contracts |
 | `field_core` `tests/solve_primitives.rs` | 1 | hand-computed matrix-free Laplacian `apply` |
 | `field_amr` lib | 6 | two-level AMR leaf counts, volumes, face closure, flux-scatter conservation, coarse/fine detection, prolong/restrict |
@@ -264,7 +332,8 @@ other order with a band of `max < 2.2e-02`, `rms < 1.3e-02`.
 
 **Current result — measured, by running it:** all pass (`TEST_EXIT=0`).
 
-**Measured defect (`bench_halo_partition`, 2026-12-05).** `MeshHierarchy`'s
+**Measured defect (`bench_halo_partition`, 2026-12-05) — closed the same day; see
+the next paragraph and the new section below.** `MeshHierarchy`'s
 restriction is documented in `hierarchy.rs` as "the finite-volume / cell-centered
 full-weighting restriction (a volume-weighted mean; with equal child volumes it
 is the plain mean)", but it is implemented as the plain arithmetic mean
@@ -278,6 +347,13 @@ across a real refinement jump. No test in this repo covered the unequal-child
 case before. Filed as a follow-up; nothing in the stack currently runs multigrid
 on a stretched grid, so it is latent.
 
+**Fixed 2026-12-05** (branch `auto/cfd-field-stretched-ghost-and-restriction-retry`).
+`restrict` now divides by the summed child volume instead of the child count, the
+rule `field_amr::ForestMesh::restrict_to_base` already used. On the identical
+ladder the cell-integral loss goes `2.09e-04 → 6.03e-16` and the adjointness
+error `4.36e-04 → 7.56e-16`, with `R(P(x)) = x` unchanged at `1.78e-15`. See
+[the new section below](#stretched-mesh-ghost-geometry-and-volume-weighted-restriction-added-2026-12-05).
+
 **Honest read.** `R(P(x)) = x` to `1e-14` and the odd-axis rejection are clean
 contract checks. The `P(R(u))` band is the weakest number in either document:
 the test comment says the error is "bounded by the field gradient times the
@@ -288,6 +364,121 @@ of this ladder** — `MeshHierarchy` is seams only, so no convergence-rate claim
 exists. `grass`'s `matrix_free_poisson_cg` is the nearest thing in the stack to
 an actual iterative solve (observed order gated `> 1.95` on a manufactured
 solution at 15/31/63 points per side).
+
+---
+
+### Stretched-mesh ghost geometry and volume-weighted restriction (added 2026-12-05)
+
+**Tier:** exact identity (bitwise) for the ghost geometry; exact identity (to
+round-off) for the two restriction identities. Both are **self-consistent** in
+the narrow sense that the reference is FIELD's own global edge array and FIELD's
+own cell volumes — they establish internal consistency and partition
+invariance, not agreement with anything outside FIELD.
+
+Two defects that `bench_halo_partition` measured on 2026-12-05 and recorded
+rather than fixed are fixed here, in `crates/field_core/`, and gated by unit
+tests so neither needs an MPI launcher to catch a regression.
+
+**(1) `UniformMesh` ghost-band geometry on a stretched axis.**
+`try_from_config_decomposed_with` built the ghost band's cell edges by
+extrapolating the rank-local end spacing (`interior_edges[0] - k·d_left`) instead
+of slicing the global edge array. On a uniform axis that is right to within a
+rounding step; on a geometrically stretched one the extrapolation is linear while
+the grid is geometric, so a ghost cell sits at materially the wrong place and its
+own `FvMesh::cell_centroid` / `cell_volume` disagree with what the cell's *owner*
+computes — which makes any quantity a solver derives from ghost geometry
+decomposition-dependent. It now slices the global array wherever the ghost's
+global edge index is in range, which is exactly the case where the ghost has an
+owner. Only the band outside the physical domain, which has no owner, is still
+extrapolated, and now from the *global* end spacing.
+
+| cell edges | metric | before | after | pass band |
+|---|---|---:|---:|---|
+| y stretched, ratio 1.12 | ghost centroid vs owner's, max abs | `4.037015e-02` (≈ 0.81 of the nominal `0.05` cell) | **`0.0`** | bitwise equal |
+| uniform | ghost centroid vs the global edge array, max abs | `2.220e-16` | **`0.0`** | bitwise equal |
+| any | interior spacing deviation | `0.0` | `0.0` | bitwise equal (unchanged) |
+
+The stretched `4.037015e-02` is this unit test's own grid at `ng = 3`, not the
+worst case: the defect grows with the band width, and
+`examples/bench_halo_partition/README.md` records it reaching **`1.643e-01`**
+(≈ 3.3 nominal cells) over its widest-band ladder, `ng` up to 13. Every one of
+those cases is now `0.0` as well (job 6540, below).
+
+A **serial** mesh is bit-for-bit unchanged: with one rank the local block *is* the
+global array, so the old local end spacing was already the global one. Only a
+decomposed mesh's ghost band moves — on a uniform grid by one ulp of the domain
+(it becomes exact), on a stretched grid by the `4.0e-02`–`1.6e-01` above.
+
+**(2) `MeshHierarchy::restrict` was not volume-weighted.** `hierarchy.rs`
+documented "a volume-weighted mean; with equal child volumes it is the plain
+mean" and implemented `acc / count` unconditionally. It now accumulates
+`Σ V_f u_f` and divides by `Σ V_f`, the same rule
+`field_amr::ForestMesh::restrict_to_base` uses. The summed child volume, not the
+coarse cell's own volume, is the denominator, so conservation does not depend on
+the coarse geometry being an exact union of its children.
+
+Measured on `bench_halo_partition`'s own stretched ladder (24×16×8 base over
+`[1.3, 0.75, 0.45]`, three levels, y on geometric edges of ratio 1.12, so each
+coarse cell's two y children differ in volume by the stretch ratio):
+
+| identity | before (`acc / count`) | after (volume-weighted) | pass band | `field_amr` on a real jump |
+|---|---:|---:|---|---:|
+| cell integral, `\|Σ_C V_C u_C − Σ_f V_f u_f\| / \|Σ_f V_f u_f\|` | `2.093420e-04` | **`6.025517e-16`** | `< 1e-14` | `0.0` |
+| adjointness, `\|⟨P x, y⟩_f − ⟨x, R y⟩_C\| / max(\|·\|)` | `4.355878e-04` | **`7.556895e-16`** | `< 1e-14` | `0.0` |
+| `R(P(x)) = x`, max abs | `1.776357e-15` | `1.776357e-15` | `< 1e-14` | `8.88e-16` |
+| prolongation integral | `3.611703e-16` | `3.611703e-16` | `< 1e-14` | `0.0` |
+| uniform ladder, same four | `≤ 2.03e-15` | `≤ 2.03e-15` | `< 1e-14` | — |
+
+**How measured.** Two independent routes, which agree to every printed digit:
+
+1. **`cargo test`** — 8 new tests in `crates/field_core/src/{uniform,hierarchy}.rs`.
+   Four of them are *differential*: they reimplement the old rule in test code and
+   report both numbers, so the before column above is reproducible from
+   `cargo test -p field_core --lib -- --nocapture` with no MPI and no sweep
+   (`GHOST_GEOM extrapolated_max_dev=4.037015066310512e-2 sliced_max_dev=0e0`,
+   `RESTRICT unweighted_integral_rel=2.0934201879897404e-4
+   unweighted_adjoint_rel=4.3558783621590737e-4
+   weighted_integral_rel=6.02551717099546e-16
+   weighted_adjoint_rel=7.556895240195036e-16`). Those four figures are
+   **bit-identical on x86-64 Linux and on both aarch64 Macs**, which is not
+   guaranteed in general and is simply what was observed. The other four tests
+   assert the contract:
+   a ghost's centroid *and* volume are bitwise its owner's across 4 process grids
+   including remainder-carrying ones; a one-coarse-cell / two-unequal-children
+   case returns `1.75` where the plain mean returns `2.50`; and a uniform ladder
+   still restricts to the plain mean.
+2. **`bench_halo_partition`'s own binary** (job 6540 on elizabeth-hpc) — code
+   written to *record* these defects, untouched by this change.
+   `ghost_geom_max_dev = 0.000000e0` in all 30 stretched `halo` cases (2/4/8
+   ranks × `face_only`/`full26` × ng = 1, 2, 3, the widest legal band and the
+   over-wide refusal probe), where it
+   was `4.037e-02`; and `AMR case=hierarchy_stretch_1.12
+   restrict_integral_rel=6.025517e-16 adjoint_rel=7.556895e-16`. Every exchanged
+   *value* stays bitwise exact (`forward_max_err = 0`, `reverse_mismatch = 0`,
+   `spacing_max_dev = 0`), so the fix did not perturb the halo path.
+
+**Honest read.** Three real weaknesses.
+
+- **The references are FIELD's own.** The ghost test's oracle is the global edge
+  array `UniformMesh` itself builds, and the restriction test's volumes are
+  `FvMesh::cell_volume`. These are decomposition-invariance and
+  conservation-identity checks, not evidence against an external code. The one
+  genuinely cross-code comparison is weak in the other direction:
+  `field_amr::ForestMesh::restrict_to_base` is in this same repo.
+- **The committed `sweep.py` plots were not regenerated.** The numbers in
+  `examples/bench_halo_partition/README.md` and its
+  `plots/halo_partition.svg` still show the pre-fix `4.037e-02` /
+  `2.09e-04` / `4.36e-04`; the bench's sweep was deliberately left for whoever
+  owns that benchmark, and the sweep itself does not fail on the change (it
+  prints `RECORDED DEFECT CHANGED` and asks for this document to be updated).
+  Only the bench's binary was re-run here, not its `sweep.py` gate.
+- **No solver exercises either path.** Nothing in `field` or `dev_field_efvm`
+  currently runs a stretched mesh under MPI or a geometric multigrid V-cycle, so
+  both fixes are correctness of a substrate primitive that no shipped result
+  depends on *yet*. `z_edges` stretching is now covered by the ghost test but
+  still by no solver. The second consumer that motivates them is `dev_field_fem`
+  (element Jacobians read ghost geometry; its multigrid needs a conservative
+  restriction).
 
 ---
 
@@ -940,6 +1131,7 @@ the build fails before the probe is ever reached.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
+| Stretched ghost geometry + volume-weighted restriction (added 2026-12-05) | a ghost cell's geometry is bitwise its owner's on a stretched mesh; `MeshHierarchy::restrict` conserves `Σ V u` and is the adjoint of `prolong` | exact identity (bitwise / to round-off), self-consistent | ghost centroid and volume bitwise equal to the owner's; both restriction identities `< 1e-14` | **PASS**; ghost deviation `4.037e-02 → 0.0` (stretched) and `2.220e-16 → 0.0` (uniform); cell integral `2.09e-04 → 6.03e-16`; adjointness `4.36e-04 → 7.56e-16` | 8 new unit tests, `TEST_WS_EXIT=0` (job 6539, 76 passed) and `mac-run` exit 0 on mini-1 and mini-2; independently re-confirmed by `bench_halo_partition`'s own binary, 30 stretched `halo` cases at 2/4/8 ranks plus serial `amr` (job 6540) | references are FIELD's own edge array and cell volumes; `bench_halo_partition`'s committed README numbers and plot still show the pre-fix values (its `sweep.py` was not re-run); no solver runs a stretched MPI mesh or a V-cycle |
 | `bench_halo_partition` | `UniformMesh` halo exactness at both halo topologies, partition invariance for an axis-only and a 27-point stencil, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) + API contract | `forward_max_err == 0.0`, every owned ghost the topology promises bitwise exact, byte-identical gathered field, refusals exactly where required, AMR identities ≤ 1e-13 | **PASS** | ran it on elizabeth-hpc and in CI; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; neither invariance stencil is real physics; refusal matrix is serial; the CI rungs above 4 ranks are over-subscribed on a 4-core runner |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal, halo topology, ghost-width refusal | API contract | exact | **PASS**; 43/43 field_core | ran it, `cargo test --release --workspace` exit 0, 68 passed | **serial metadata only** — no `UniformMesh` data ever crosses a rank in `cargo test`; multi-rank coverage is `bench_halo_partition` |
@@ -972,9 +1164,12 @@ the build fails before the probe is ever reached.
   in `crates/field_p4est/csrc/shim.c`; no test checks that a p4est corner ghost is
   actually filled. `p4est_crossrank_halo` does not classify its ghosts by face /
   edge / corner.
-- **Ghost-band geometry on a stretched grid.** Measured as wrong by up to
-  `4.04e-02` (≈0.8 cell) because the ghost edges are extrapolated rather than
-  sliced from the global edge array.
+- ~~**Ghost-band geometry on a stretched grid.**~~ **Verified 2026-12-05.** The
+  ghost edges are now sliced from the global edge array, so a ghost cell's
+  geometry is *bitwise* its owner's (`4.037e-02 → 0.0` stretched,
+  `2.220e-16 → 0.0` uniform). What remains unverified is narrower: no *solver*
+  in this repo runs on a stretched mesh at all, so the fix is gated by unit
+  tests and `bench_halo_partition`'s binary and by nothing with physics in it.
 - **Halo *exchange* in `cargo test`.** `crates/field_core/src/halo.rs` now has
   5 unit tests, but they cover the plan's topology predicate, the refusal
   message and the diagonal-coverage guard — not the exchange routines, whose
@@ -985,10 +1180,10 @@ the build fails before the probe is ever reached.
   exists to restart from.
 - **AMR refluxing.** The feature that justifies `AdaptiveMesh` has no gate.
 - **Stretched / non-uniform meshes, beyond the ghost band.** `y_edges` and
-  per-index `spacing` are now exercised multi-rank by `bench_halo_partition`
-  (interior spacing exact; ghost geometry wrong, see above), but no *solver* in
-  this repo runs on a stretched mesh, and `z_edges` stretching is still
-  unexercised.
+  per-index `spacing` are exercised multi-rank by `bench_halo_partition`
+  (interior spacing exact; ghost geometry now exact too, see above), and
+  `z_edges` stretching is exercised by the 2026-12-05 ghost-geometry unit test,
+  but no *solver* in this repo runs on a stretched mesh.
 - **Struct `Component` columns.** The README's motivating case (a 5-wide
   `ConsVar` as one column) is only exercised downstream in `dev_field_efvm`.
 - **`field_p4est`'s public documentation.** Exempt from the `missing_docs` gate

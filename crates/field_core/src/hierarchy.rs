@@ -28,12 +28,21 @@
 //! - **Prolongation** `P` (coarse → fine): each fine child copies its coarse
 //!   parent's value (piecewise-constant injection).
 //!
-//! These are transposes up to a diagonal scaling, and they satisfy the exact
-//! algebraic identity **`R(P(x)) = x`** for any coarse field `x`: prolonging fills
-//! every child of a coarse cell with the same value, and averaging equal values
-//! returns it unchanged. That identity is the correctness contract a multigrid
-//! transfer pair must meet, and it is what [`crate::hierarchy`]'s test checks on a
-//! manufactured field.
+//! The pair satisfies three identities, which together are the correctness
+//! contract a conservative multigrid transfer must meet, and which
+//! [`crate::hierarchy`]'s tests check on manufactured fields:
+//!
+//! 1. **`R(P(x)) = x`** for any coarse field `x` — prolonging fills every child of
+//!    a coarse cell with the same value, and a weighted mean of equal values
+//!    returns that value.
+//! 2. **Conservation of the cell integral**, `Σ_C V_C u_C = Σ_f V_f u_f`, so a
+//!    coarse-grid correction neither creates nor destroys the conserved quantity.
+//! 3. **Adjointness**: `R` is the transpose of `P` under the volume-weighted inner
+//!    products, `⟨P x, y⟩_fine = ⟨x, R y⟩_coarse` with `⟨a, b⟩ = Σ V a b`.
+//!
+//! (2) and (3) are what the *volume* weighting buys. An unweighted mean satisfies
+//! (1) but breaks both of the others the moment a coarse cell's children have
+//! unequal volumes — i.e. on any stretched grid.
 //!
 //! # Scope
 //!
@@ -122,8 +131,22 @@ impl MeshHierarchy {
         r
     }
 
-    /// **Restriction** — average each coarse cell from its fine children, mapping a
-    /// field on fine level `fine_level` down onto coarse level `fine_level + 1`.
+    /// **Restriction** — set each coarse cell to the **volume-weighted** mean of
+    /// its fine children, mapping a field on fine level `fine_level` down onto
+    /// coarse level `fine_level + 1`:
+    ///
+    /// ```text
+    /// u_C = ( Σ_{f ∈ C} V_f · u_f ) / ( Σ_{f ∈ C} V_f )
+    /// ```
+    ///
+    /// On a uniform grid every child has the same volume and this is the plain
+    /// mean; on a stretched grid (`y_edges` / `z_edges`) the children of one coarse
+    /// cell do *not*, and the plain mean is not the finite-volume restriction. It
+    /// loses the cell integral `Σ_C V_C u_C = Σ_f V_f u_f` and it is not the
+    /// adjoint of [`prolong`](Self::prolong) under the volume-weighted inner
+    /// product — both of which a conservative multigrid cycle relies on. The
+    /// weighted form satisfies both to round-off, and still satisfies
+    /// `R(P(x)) = x`.
     ///
     /// `fine` must be sized to `self.level(fine_level).n_cells_total()` and
     /// `coarse` to `self.level(fine_level + 1).n_cells_total()`; only interior
@@ -144,20 +167,30 @@ impl MeshHierarchy {
         );
 
         let cd = cmesh.dims();
-        let count = (r[0] * r[1] * r[2]) as f64;
         for ci in 0..cd[0] {
             for cj in 0..cd[1] {
                 for ck in 0..cd[2] {
+                    // Volume-weighted mean over the children, with the summed
+                    // child volume as the denominator — not the child *count*,
+                    // and not the coarse cell's own volume. Summing the children
+                    // is what makes `Σ_C V_C u_C = Σ_f V_f u_f` and the adjoint
+                    // identity hold to round-off even when the coarse geometry is
+                    // only nested to round-off itself, and it is the same rule
+                    // `field_amr::ForestMesh::restrict_to_base` uses.
                     let mut acc = 0.0;
+                    let mut vol = 0.0;
                     for di in 0..r[0] {
                         for dj in 0..r[1] {
                             for dk in 0..r[2] {
                                 let f = fmesh.idx(r[0] * ci + di, r[1] * cj + dj, r[2] * ck + dk);
-                                acc += fine[f];
+                                let v = fmesh.cell_volume(f);
+                                acc += fine[f] * v;
+                                vol += v;
                             }
                         }
                     }
-                    coarse[cmesh.idx(ci, cj, ck)] = acc / count;
+                    debug_assert!(vol > 0.0, "a coarse cell with no child volume");
+                    coarse[cmesh.idx(ci, cj, ck)] = acc / vol;
                 }
             }
         }
@@ -340,5 +373,265 @@ mod tests {
     fn odd_axis_is_rejected() {
         // A 6→3→? ladder can't reach three levels: 3 is odd.
         MeshHierarchy::from_base(&base(6, 6, 1), 3);
+    }
+
+    // ── volume weighting: the unequal-child case ──
+
+    /// Geometrically stretched cell edges over `[lo, hi]` with ratio `q`, far edge
+    /// pinned exactly. Same construction `examples/bench_halo_partition` uses.
+    fn stretched_edges(n: usize, lo: f64, hi: f64, q: f64) -> Vec<f64> {
+        let mut w = Vec::with_capacity(n);
+        let (mut s, mut tot) = (1.0f64, 0.0f64);
+        for _ in 0..n {
+            w.push(s);
+            tot += s;
+            s *= q;
+        }
+        let mut e = Vec::with_capacity(n + 1);
+        let mut x = lo;
+        e.push(x);
+        for wi in &w {
+            x += (hi - lo) * wi / tot;
+            e.push(x);
+        }
+        let last = e.len() - 1;
+        e[last] = hi;
+        e
+    }
+
+    /// A deterministic, non-symmetric smooth field, so neither identity can be
+    /// satisfied by a cancellation that symmetry hands it for free.
+    fn manufactured(c: [f64; 3], phase: f64) -> f64 {
+        0.531 + 1.9 * c[0] - 2.7 * c[1]
+            + 1.1 * c[2]
+            + 3.3 * c[0] * c[1]
+            + (1.7 * c[0] + 0.9 * c[1] - 1.3 * c[2] + phase).sin()
+    }
+
+    #[test]
+    fn a_coarse_cell_is_the_volume_weighted_mean_of_unequal_children() {
+        // The smallest case that tells the two rules apart: one coarse cell, two
+        // children of volume 0.25 and 0.75 holding 4.0 and 1.0.
+        //   volume-weighted: (0.25·4 + 0.75·1) / 1.0 = 1.75
+        //   plain mean:      (4 + 1) / 2           = 2.50
+        let cfg = UniformMeshConfig {
+            nx: 1,
+            ny: 2,
+            nz: 1,
+            ng: 1,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.0; 3],
+            y_edges: Some(vec![0.0, 0.25, 1.0]),
+            z_edges: None,
+        };
+        let h = MeshHierarchy::from_base(&cfg, 2);
+        let fine = h.level(0);
+        let coarse = h.level(1);
+        assert_eq!(fine.dims(), [1, 2, 1]);
+        assert_eq!(coarse.dims(), [1, 1, 1]);
+        let (lo, hi) = (fine.idx(0, 0, 0), fine.idx(0, 1, 0));
+        assert!(
+            (fine.cell_volume(lo) - 0.25).abs() < 1e-16
+                && (fine.cell_volume(hi) - 0.75).abs() < 1e-16,
+            "the two children must have unequal volumes for this to test anything"
+        );
+
+        let mut uf = vec![0.0; fine.n_cells_total()];
+        uf[lo] = 4.0;
+        uf[hi] = 1.0;
+        let mut uc = vec![0.0; coarse.n_cells_total()];
+        h.restrict(0, &uf, &mut uc);
+        let got = uc[coarse.idx(0, 0, 0)];
+        assert!(
+            (got - 1.75).abs() < 1e-15,
+            "restriction must be volume-weighted: got {got}, want 1.75 \
+             (the unweighted mean would be 2.5)"
+        );
+    }
+
+    #[test]
+    fn restriction_conserves_the_cell_integral_and_is_the_adjoint_of_prolongation() {
+        // The two identities volume weighting buys, on every level of a ladder
+        // whose coarse cells have unequal children, plus R(P(x)) = x, which the
+        // weighting must not cost.
+        let h = bench_stretched_ladder();
+        for l in 0..h.n_levels() - 1 {
+            let (integral_rel, adjoint_rel) =
+                identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
+            assert!(
+                integral_rel < 1e-14,
+                "level {l}: restriction lost the cell integral by {integral_rel:e} relative"
+            );
+            assert!(
+                adjoint_rel < 1e-14,
+                "level {l}: R is not the adjoint of P, off by {adjoint_rel:e} relative"
+            );
+
+            let (fine, coarse) = (h.level(l), h.level(l + 1));
+            let (nf, nc) = (fine.n_cells_total(), coarse.n_cells_total());
+            let x: Vec<f64> = (0..nc)
+                .map(|c| 0.41 + (c as f64) * 0.013 - (c as f64 * 0.0027).cos())
+                .collect();
+            let mut px = vec![0.0; nf];
+            h.prolong(l, &x, &mut px);
+            let mut rpx = vec![0.0; nc];
+            h.restrict(l, &px, &mut rpx);
+            let rpx_max: f64 = (0..nc)
+                .filter(|&c| coarse.is_local_cell(c))
+                .map(|c| (rpx[c] - x[c]).abs())
+                .fold(0.0, f64::max);
+            assert!(rpx_max < 1e-14, "level {l}: R(P(x)) deviated by {rpx_max:e}");
+        }
+    }
+
+    #[test]
+    fn a_uniform_ladder_still_restricts_to_the_plain_mean() {
+        // Volume weighting must not move the uniform-grid answer: with equal child
+        // volumes the weighted mean is the plain mean, to round-off.
+        let h = MeshHierarchy::from_base(&base(8, 8, 4), 2);
+        let fine = h.level(0);
+        let coarse = h.level(1);
+        let uf: Vec<f64> = (0..fine.n_cells_total())
+            .map(|c| manufactured(fine.cell_centroid(c), 0.4))
+            .collect();
+        let mut uc = vec![0.0; coarse.n_cells_total()];
+        h.restrict(0, &uf, &mut uc);
+        let cd = coarse.dims();
+        let mut worst = 0.0f64;
+        for ci in 0..cd[0] {
+            for cj in 0..cd[1] {
+                for ck in 0..cd[2] {
+                    let mut acc = 0.0;
+                    for di in 0..2 {
+                        for dj in 0..2 {
+                            for dk in 0..2 {
+                                acc += uf[fine.idx(2 * ci + di, 2 * cj + dj, 2 * ck + dk)];
+                            }
+                        }
+                    }
+                    worst = worst.max((uc[coarse.idx(ci, cj, ck)] - acc / 8.0).abs());
+                }
+            }
+        }
+        assert!(worst < 1e-15, "uniform restriction moved by {worst:e}");
+    }
+
+    /// The unconditional `acc / count` restriction this module used before — kept
+    /// in the tests only, so the before/after numbers below stay reproducible.
+    fn restrict_unweighted(h: &MeshHierarchy, l: usize, fine: &[f64], coarse: &mut [f64]) {
+        let r = h.ratio(l);
+        let fmesh = h.level(l);
+        let cmesh = h.level(l + 1);
+        let cd = cmesh.dims();
+        let count = (r[0] * r[1] * r[2]) as f64;
+        for ci in 0..cd[0] {
+            for cj in 0..cd[1] {
+                for ck in 0..cd[2] {
+                    let mut acc = 0.0;
+                    for di in 0..r[0] {
+                        for dj in 0..r[1] {
+                            for dk in 0..r[2] {
+                                acc += fine
+                                    [fmesh.idx(r[0] * ci + di, r[1] * cj + dj, r[2] * ck + dk)];
+                            }
+                        }
+                    }
+                    coarse[cmesh.idx(ci, cj, ck)] = acc / count;
+                }
+            }
+        }
+    }
+
+    /// Both identities for one restriction operator on one level: `(cell-integral
+    /// relative loss, relative adjointness error)`.
+    fn identities(
+        h: &MeshHierarchy,
+        l: usize,
+        restrict: &dyn Fn(&MeshHierarchy, usize, &[f64], &mut [f64]),
+    ) -> (f64, f64) {
+        let fine = h.level(l);
+        let coarse = h.level(l + 1);
+        let (nf, nc) = (fine.n_cells_total(), coarse.n_cells_total());
+
+        let uf: Vec<f64> = (0..nf)
+            .map(|c| manufactured(fine.cell_centroid(c), 0.0))
+            .collect();
+        let mut uc = vec![0.0; nc];
+        restrict(h, l, &uf, &mut uc);
+        let int_fine: f64 = (0..nf)
+            .filter(|&c| fine.is_local_cell(c))
+            .map(|c| uf[c] * fine.cell_volume(c))
+            .sum();
+        let int_coarse: f64 = (0..nc)
+            .filter(|&c| coarse.is_local_cell(c))
+            .map(|c| uc[c] * coarse.cell_volume(c))
+            .sum();
+        let integral_rel = (int_coarse - int_fine).abs() / int_fine.abs();
+
+        let x: Vec<f64> = (0..nc)
+            .map(|c| 0.41 + (c as f64) * 0.013 - (c as f64 * 0.0027).cos())
+            .collect();
+        let mut px = vec![0.0; nf];
+        h.prolong(l, &x, &mut px);
+        let y: Vec<f64> = (0..nf)
+            .map(|c| manufactured(fine.cell_centroid(c), 1.7))
+            .collect();
+        let mut ry = vec![0.0; nc];
+        restrict(h, l, &y, &mut ry);
+        let lhs: f64 = (0..nf)
+            .filter(|&c| fine.is_local_cell(c))
+            .map(|c| px[c] * y[c] * fine.cell_volume(c))
+            .sum();
+        let rhs: f64 = (0..nc)
+            .filter(|&c| coarse.is_local_cell(c))
+            .map(|c| x[c] * ry[c] * coarse.cell_volume(c))
+            .sum();
+        let adjoint_rel = (lhs - rhs).abs() / lhs.abs().max(rhs.abs());
+        (integral_rel, adjoint_rel)
+    }
+
+    /// `examples/bench_halo_partition`'s stretched hierarchy case: a 24x16x8 base
+    /// over [1.3, 0.75, 0.45], three levels, y on geometric edges of ratio 1.12.
+    /// `coarsen_config` decimates those edges, so each coarse cell's two y
+    /// children differ in volume by the stretch ratio.
+    fn bench_stretched_ladder() -> MeshHierarchy {
+        let cfg = UniformMeshConfig {
+            nx: 24,
+            ny: 16,
+            nz: 8,
+            ng: 1,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.3, 0.75, 0.45],
+            y_edges: Some(stretched_edges(16, 0.0, 0.75, 1.12)),
+            z_edges: None,
+        };
+        MeshHierarchy::from_base(&cfg, 3)
+    }
+
+    #[test]
+    fn the_unweighted_mean_is_what_volume_weighting_replaced() {
+        // The recorded defect, measured in place so the before/after numbers stay
+        // reproducible from `cargo test` alone. `examples/bench_halo_partition`
+        // recorded 2.09e-04 and 4.36e-04 for `acc / count` on the level-0 -> 1
+        // transfer of this exact ladder; the weighted operator must be at
+        // round-off on both.
+        let h = bench_stretched_ladder();
+        let (old_int, old_adj) = identities(&h, 0, &|h, l, f, c| restrict_unweighted(h, l, f, c));
+        let (new_int, new_adj) = identities(&h, 0, &|h, l, f, c| h.restrict(l, f, c));
+        println!(
+            "RESTRICT unweighted_integral_rel={old_int:e} unweighted_adjoint_rel={old_adj:e} \
+             weighted_integral_rel={new_int:e} weighted_adjoint_rel={new_adj:e}"
+        );
+        assert!(
+            old_int > 1.0e-5 && old_adj > 1.0e-5,
+            "the unweighted mean should be visibly non-conservative here; \
+             got integral {old_int:e}, adjointness {old_adj:e}"
+        );
+        assert!(
+            new_int < 1.0e-14 && new_adj < 1.0e-14,
+            "volume-weighted restriction: cell-integral loss {new_int:e} and \
+             adjointness error {new_adj:e} (unweighted, same ladder: \
+             {old_int:e} and {old_adj:e})"
+        );
     }
 }
