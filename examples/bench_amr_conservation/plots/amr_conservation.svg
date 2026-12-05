@@ -131,13 +131,13 @@
 <text x="832" y="258" font-size="9" fill="#555">worst 9.175e-19 (uniform_n32)</text>
 <text x="798" y="271" font-size="10" fill="#1a7f37" font-weight="bold">PASS</text>
 <text x="832" y="271" font-size="10">G div_resid &lt;= 1e-11</text>
-<text x="832" y="286" font-size="9" fill="#555">worst 2.569e-16 (ref_interior_n16)</text>
+<text x="832" y="286" font-size="9" fill="#555">worst 2.570e-16 (ref_interior_n16)</text>
 <text x="798" y="299" font-size="10" fill="#1a7f37" font-weight="bold">PASS</text>
 <text x="832" y="299" font-size="10">G wall_mass_leak &lt;= 1e-12</text>
-<text x="832" y="314" font-size="9" fill="#555">worst 3.776e-19 (ref_interior_n16)</text>
+<text x="832" y="314" font-size="9" fill="#555">worst 4.807e-19 (noref_n16)</text>
 <text x="798" y="327" font-size="10" fill="#1a7f37" font-weight="bold">PASS</text>
 <text x="832" y="327" font-size="10">G wall_energy_leak &lt;= 1e-12</text>
-<text x="832" y="342" font-size="9" fill="#555">worst 6.846e-18 (ref_interior_n16)</text>
+<text x="832" y="342" font-size="9" fill="#555">worst 7.434e-18 (ref_interior_n16)</text>
 <text x="798" y="355" font-size="10" fill="#1a7f37" font-weight="bold">PASS</text>
 <text x="832" y="355" font-size="10">G ghost aliasing == 0</text>
 <text x="832" y="370" font-size="9" fill="#555">worst (0, 0)</text>
@@ -146,7 +146,7 @@
 <text x="832" y="398" font-size="9" fill="#555">worst 4.337e-19 (ref_interior_n16)</text>
 <text x="798" y="411" font-size="10" fill="#1a7f37" font-weight="bold">PASS</text>
 <text x="832" y="411" font-size="10">G audit_telescope &lt;= 1e-12</text>
-<text x="832" y="426" font-size="9" fill="#555">worst 1.028e-15 (ref_interior_n64)</text>
+<text x="832" y="426" font-size="9" fill="#555">worst 2.878e-15 (noref_n64)</text>
 <text x="798" y="439" font-size="10" fill="#1a7f37" font-weight="bold">PASS</text>
 <text x="832" y="439" font-size="10">G audit_restrict_integral_rel &lt;= 1e-13</text>
 <text x="832" y="454" font-size="9" fill="#555">worst 0.000e+00 (ref_interior_n16)</text>

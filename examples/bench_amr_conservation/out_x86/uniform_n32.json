@@ -15,7 +15,7 @@
   "t_final": 8.000000000000e-1,
   "steps": 330,
   "timed_out": false,
-  "wall_seconds": 9.653286959000e0,
+  "wall_seconds": 9.101245293000e0,
   "n_cells_total": 78408,
   "n_cells_local": 65536,
   "n_leaves_coarse": 78408,

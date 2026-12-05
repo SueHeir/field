@@ -308,18 +308,32 @@ cost storage and nothing else.
 
 Gated three ways: `audit_aliased_ghosts == 0` here (G7), the new
 `field_amr` unit test `every_boundary_ghost_serves_exactly_one_owner`, and the
-`leaf_counts_and_volumes` test's base-grid tiling assertion.
+`leaf_counts_and_volumes` test's base-grid tiling assertion (mirroring must not
+change the interior tiling, which the transfer operators depend on).
 
-**A second defect found in the same face walk and fixed with it:**
-`Face::centroid` was the midpoint of the two cell centres. That is not the face
-centroid whenever the two cells differ in size, or the face is one of several
-sub-faces of a larger cell face — i.e. at **every** coarse/fine interface, and at
-every same-level interface, where it collapsed all 2 or 4 emitted sub-faces onto
-one coincident point. It is now computed from the fine-slot geometry and gated by
-`face_centroid_is_the_subface_centroid`. Nothing in *this* benchmark reads
-`Face::centroid`, so this benchmark does not gate its physical consequences; a
-position-dependent boundary condition, a cut-cell geometry query or a
-distance-weighted reconstruction would.
+**A second defect in the same face walk, found independently and not claimed
+here.** `Face::centroid` was the midpoint of the two cell centres, which is not
+the face centroid whenever the two leaves differ in size. This branch first
+carried its own fix for that, but the concurrent goal
+`cfd-field-amr-face-geometry-defects` landed a more complete one on `main`
+first — it also deduplicates same-level interfaces, which were being emitted as
+4 byte-identical records — and **that** version is what survives here: the merge
+resolution took `main`'s formulation wholesale and dropped this branch's. See
+its own VERIFICATION entry, *The two `field_amr` face-geometry defects, fixed
+and gated*, and `examples/bench_mesh_identities`, which is the benchmark that
+localised it against closed form.
+
+The interaction matters and is checked: once the ghost band mirrors refinement,
+a boundary face between a refined interior leaf and its mirrored ghost is a
+*same-level* (level-1/level-1) interface, so `main`'s "emit a same-level face
+only from the lowest slot" rule applies to it. It still emits one face per fine
+boundary leaf, each with its own ghost, because each fine leaf occupies a single
+slot. Both crates' unit tests pass together — `every_face_is_emitted_exactly_once`
+and `every_boundary_ghost_serves_exactly_one_owner` in the same run of 11.
+
+Nothing in *this* benchmark reads `Face::centroid`, so it does not gate the
+centroid's physical consequences; a position-dependent boundary condition, a
+cut-cell geometry query or a distance-weighted reconstruction would.
 
 ### Why this is a FIELD change and not a `dev_field_efvm` change
 
