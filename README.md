@@ -60,10 +60,47 @@ which one it used and, if none match, names every location it tried. Point
 set `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` for a source build in a private
 directory.
 
+`brew` is looked for by absolute path (`$HOMEBREW_PREFIX/bin/brew`,
+`/opt/homebrew/bin/brew`, `/usr/local/bin/brew`, then `PATH`), because a
+Homebrew that is installed but not on `PATH` is common in non-login shells and
+used to be indistinguishable from no Homebrew at all.
+
+It also discovers MPI, which `csrc/shim.c` needs for `<mpi.h>`. In order:
+`mpicc --showme:incdirs` / `--showme:libdirs`, then `MPI_HOME` or `MPICC` read
+as a prefix, then `mpicc -show`, then `pkg-config ompi`, then
+`/opt/homebrew/Cellar/open-mpi/5.0.9`. A candidate is accepted only if `mpi.h`
+is really reachable through the include directories it reports. Nothing needs
+to be set when `mpicc` is on `PATH`; for an MPI in a private directory set
+`MPI_HOME=<prefix>` or `MPICC=<prefix>/bin/mpicc`.
+
 They are still full workspace members sharing the one `Cargo.lock`, and CI
 builds and tests them with `--workspace`. (`ci.yml` also sets an explicit
 `P4EST_PREFIX=/usr`, which exercises the override branch; the
 `docs-coverage.yml` job sets nothing and so gates the search itself.)
+
+#### `P4EST_PREFIX=/usr` is a CI-only value
+
+`.github/workflows/ci.yml` sets `P4EST_PREFIX=/usr` because it has just run
+`apt-get install -y libp4est-dev` on `ubuntu-24.04`, which puts the headers in
+`/usr/include`. **Do not copy that into a local or cluster build.** On
+`elizabeth-hpc` there is no `libp4est-dev`, so `P4EST_PREFIX=/usr` fails, by
+design, with
+
+```
+P4EST_PREFIX is set to /usr but that is not a usable p4est install:
+no /usr/include/p8est_bits.h.
+```
+
+(measured 2026-12-05, `cargo build -p field_p4est`, exit status 101). The
+usable prefix on that box is a source build at `$HOME/.local/p4est-validation`:
+
+```sh
+P4EST_PREFIX=$HOME/.local/p4est-validation cargo test --workspace
+```
+
+Neither Mac mini has p4est at all yet, so `field_p4est` cannot be built there
+regardless of `P4EST_PREFIX`; its MPI discovery does succeed there, from
+`mpicc --showme:*` under `~/compute/opt/openmpi-5.0.11`.
 
 ### Developing against a local GRASS checkout
 
