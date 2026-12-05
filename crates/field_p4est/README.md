@@ -166,7 +166,7 @@ coordinates, each with a verdict — is
 
 ## Tests, and the multi-rank one
 
-`cargo test -p field_p4est` runs nine libtest tests (1 lib + 4 in
+`cargo test -p field_p4est` runs ten libtest tests (1 lib + 5 in
 `tests/brick_tree_map.rs` + 2 in `tests/forest_mesh.rs` + 2 in
 `tests/partition_directory.rs`) and one custom-harness target,
 `tests/mpi_two_rank.rs`, which libtest does not count.
