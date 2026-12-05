@@ -791,6 +791,14 @@ fn main() {
     s.push_str("{\n");
     s.push_str(&format!("  \"leg\": \"{}\",\n", leg.label()));
     s.push_str(&format!("  \"mesh\": \"{mesh_name}\",\n"));
+    let host = std::process::Command::new("hostname")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|h| h.trim().to_string())
+        .unwrap_or_else(|| "unknown".to_string());
+    s.push_str(&format!("  \"host\": \"{host}\",\n"));
+    s.push_str(&format!("  \"arch\": \"{}\",\n", std::env::consts::ARCH));
     s.push_str(&format!("  \"n_coarse_base\": {n},\n"));
     s.push_str(&format!("  \"h_fine\": {},\n", f(h_fine)));
     s.push_str(&format!("  \"gamma\": {},\n", f(GAMMA)));
