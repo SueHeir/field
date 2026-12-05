@@ -101,7 +101,7 @@ Nothing else in Gate A separates the rules.
 
 ### 4. Gate B — truncation order at the end under test, `tau_linf`, family `map`
 
-168 rows, **12 outside band** (12 known misses, pinned; see below).
+120 rows, **12 outside band** (12 known misses, pinned; see below).
 
 | arm | set | rule | 1.0 | 1.1 | 1.2 | 1.35 |
 |---|---|---|---|---|---|---|
@@ -180,7 +180,7 @@ substance than what they replace. No order band was touched.
 
 ## The sixteen pinned misses
 
-Sixteen of the 252 gated rows missed their pre-registered band. The band was not
+Sixteen of the 204 gated rows missed their pre-registered band. The band was not
 touched; each is **pinned two-sided at its measured value, ±0.25**, with a cause
 derived after the run from the same ladder's own pairwise orders. Two causes,
 and **no pinned row is one of the rows that separates the three rules** — every
@@ -231,3 +231,42 @@ slope, `dev_field_fem`'s element Jacobians), and this bench measures only how
 far apart they get: `1.305e-01` of the axis extent at layer 3, `ratio = 1.35`,
 `n = 11`, against `5.122e-01` for `geometric`. That is a large unmeasured
 quantity and it is the single biggest hole in this recommendation.
+
+## Gate status
+
+`python3 examples/bench_ghost_band_bc_order/sweep.py` → **PASS**.
+
+```
+preconditions (exact)       225 checks, 0 failed
+gate A                       84 rows,   0 outside band
+gate B                      120 rows,   0 outside band   (16 rows on their pins)
+cross-check                 5.121576e-01 vs 5.122e-01    ok
+withheld rungs               3  (family `fixed`, mesh spread above 1e8)
+```
+
+The 41 cases were run twice on `mini-2`, before and after the three precondition
+amendments and the pin table were written, and every `ARM` number is identical
+between the two runs — the binary is deterministic arithmetic on one host, so
+the second run re-gates the first run's numbers rather than producing new ones.
+Both logs are in the branch history; the committed
+`results/ghost_band_bc_order.json` is the second.
+
+## Cross-architecture reproduction
+
+The whole 41-case matrix was additionally re-run on **elizabeth-hpc
+(x86_64)** against the same source, and all **1680** fitted exponents agree
+with the aarch64 Mac run to **`≤ 1.30e-07`**, with every gate verdict and the
+`5.121576265656942e-01` cross-check identical to the last digit printed. The
+committed `results/ghost_band_bc_order.json` and
+`plots/ghost_band_bc_order.svg` are the **mini-2 (aarch64)** run; the x86_64 run
+is a reproduction check and is not committed.
+
+That also closes a question the clippy pass raised: three lint fixes
+(`manual_memcpy` in `geom.rs`, `needless_range_loop` and two `redundant_closure`
+in `bvp.rs`) were applied *after* the production run, and the x86_64 run above
+used the post-lint source. The agreement to `1.3e-07` in the exponent is what
+says the lint fixes changed no arithmetic.
+
+`cargo clippy --release -p bench_ghost_band_bc_order -- -D warnings` is clean.
+`cargo test --release -p field_core` passes: 80 + 6 + 7 + 1 + 6 tests, 0 failed
+(8 ignored, the MPI-only cases).

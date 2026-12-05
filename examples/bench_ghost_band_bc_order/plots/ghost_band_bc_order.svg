@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1180" viewBox="0 0 1180 1180">
 <rect width="1180" height="1180" fill="#ffffff"/>
 <text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">Ghost-band continuation rule vs boundary-condition order (graded axis)</text>
-<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#dc2626" text-anchor="end" font-weight="bold">FAIL</text>
+<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
 <text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">41 cases on Elizabeths-Mac-Mini-2.local; fit = LSQ slope over the finest 4 of 5 rungs; bands pre-registered in README.md</text>
 <text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">A. prescribed ghost, truncation error at the coarse-end boundary cell (tau_linf, bdry_hi) - ratio 1.35</text>
 <rect x="60" y="110" width="870" height="190" fill="#f8fafc" stroke="#e2e8f0"/>

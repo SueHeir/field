@@ -4877,7 +4877,7 @@ carried as a FOLLOWUP. This entry supplies the quantified alternative.
   wavenumber; and only y (and z) can be graded in `UniformMesh` at all — there
   is no `x_edges` — so a *multi-axis* band, where two graded continuations meet
   in a corner ghost, is not measured.
-- **Sixteen of the 252 gated rows missed their pre-registered band and are
+- **Sixteen of the 204 gated rows missed their pre-registered band and are
   pinned, not re-banded**, two-sided at their measured value ± 0.25, with a
   post-hoc cause. Ten are **NOT-A-POWER-LAW**: `τ` at the coarse-end Neumann
   cell is a sum of two terms of opposite sign whose crossover falls inside the

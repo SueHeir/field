@@ -179,14 +179,14 @@ fn norms(g: &AxisGeom, x: &[f64], keep: impl Fn(usize) -> bool) -> Norms {
     let mut s1 = 0.0;
     let mut s2 = 0.0;
     let mut w = 0.0;
-    for j in 0..g.n {
+    for (j, &xj) in x.iter().enumerate().take(g.n) {
         if !keep(j) {
             continue;
         }
         let h = g.dd(j);
-        linf = linf.max(x[j].abs());
-        s1 += h * x[j].abs();
-        s2 += h * x[j] * x[j];
+        linf = linf.max(xj.abs());
+        s1 += h * xj.abs();
+        s2 += h * xj * xj;
         w += h;
     }
     if w == 0.0 {
@@ -329,8 +329,8 @@ pub fn run_arm(g: &AxisGeom, arm: &Arm) -> ArmResult {
     let mut tau = [Norms::default(); 5];
     let mut err = [Norms::default(); 5];
     for (i, keep) in sets.iter().enumerate() {
-        tau[i] = norms(g, &tau_v, |j| keep(j));
-        err[i] = norms(g, &err_v, |j| keep(j));
+        tau[i] = norms(g, &tau_v, &**keep);
+        err[i] = norms(g, &err_v, &**keep);
     }
 
     ArmResult {

@@ -90,9 +90,7 @@ impl AxisGeom {
 
         // Extended edge array, index `g + ng` for g in -ng ..= n + ng.
         let mut e = vec![0.0f64; n + 1 + 2 * ng];
-        for g in 0..=n {
-            e[g + ng] = edges[g];
-        }
+        e[ng..ng + n + 1].copy_from_slice(&edges[..n + 1]);
         for k in 1..=ng {
             let (lo, hi) = match rule {
                 Rule::Linear => (
