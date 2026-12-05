@@ -5343,11 +5343,8 @@ about the refactor rather than about the environment.
 cargo test --workspace && cargo test --release --workspace
                                        (mini-2, aarch64-apple-darwin, mac-run)
   -> 0; 60 suites, 386 passed, 0 failed, 20 ignored — the two runs concatenated,
-       30 suites / 193 passed each, debug and release.
-       Measured on base `80dbaaf`, one base behind the rest of this block: both
-       Macs were saturated afterwards. `3f42048` touches nothing under `crates/`
-       and nothing in `bench_mesh_operators`, and the x86_64 arm below was
-       re-run on it with the same counts.
+       30 suites / 193 passed each, debug and release, on base `3f42048` like
+       every other line here. `tests/operators_closed_form.rs`: 19/19 in both.
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                        (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
   -> 0; 30 suites, 193 passed, 0 failed, 10 ignored

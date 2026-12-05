@@ -636,27 +636,22 @@ that block is *in* the hashed file.
 
 ### The rest of the gates, at the commit under review
 
-Everything below was measured at the branch tip after every edit in this branch.
-`main` moved **three times** under this branch (`caf0e40` → `80dbaaf` →
-`3f42048`) and the comparison was redone on each, rather than carried over; the
-three hashes never changed. Each line says which base it was measured on,
-because one of them was not re-run on the last one.
+Everything below was measured on base `3f42048`, at the branch tip, with every
+line of Rust in this branch in its final state. `main` moved **three times**
+under this branch (`caf0e40` → `80dbaaf` → `3f42048`) and the whole comparison
+was redone on each rather than carried over; the three hashes never changed on
+any of them.
 
 ```
 cargo test --workspace && cargo test --release --workspace
                                  (mini-2, aarch64-apple-darwin, via mac-run)
-  -> V4_MAC_EXIT=0; 60 suites, 386 passed, 0 failed, 20 ignored
+  -> V5_MAC_EXIT=0; 60 suites, 386 passed, 0 failed, 20 ignored
      (the two runs concatenated: 30 suites / 193 passed each, debug and release,
       the same counts the x86_64 arm below reports)
      tests/operators_closed_form.rs: 19 tests, 19 passed, in both
-     *Measured on base `80dbaaf`, not `3f42048`: both Macs were saturated
-     (`active=5/4` and `4/4`) for the rest of this sitting. `3f42048` changes
-     nothing under `crates/` and nothing in this bench — its diff against
-     `80dbaaf` is other benches' `sweep.py`, `tools/benchcompare.py` and a new
-     `proof/` directory — and the x86_64 `--workspace` arm below *was* re-run on
-     `3f42048` and reports the same 30/193/0/10. That is the honest state: the
-     aarch64 arm is one base behind, and nothing in between touches the code it
-     compiles.*
+     Both Macs sat at `active=5/4` / `4/4` for most of this sitting, so this arm
+     queued behind the rest of the fleet for ~25 min inside `mac-run`'s own slot
+     wait rather than being skipped; `wall=13s` once it got a slot.
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                  (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
   -> V4_LOCAL_WS_EXIT=0; 30 suites, 193 passed, 0 failed, 10 ignored
