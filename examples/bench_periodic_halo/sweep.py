@@ -63,11 +63,23 @@ from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
     write_svg,
 )
 import sweeplib  # noqa: E402
+import benchcompare  # noqa: E402
 
+BENCH = "bench_periodic_halo"
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "periodic_halo.svg")
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
 OUT_DIR = os.path.join(SCRIPT_DIR, "out")
+# The committed record of every gated row, and the recorded baseline every
+# re-run is diffed against. See `tools/benchcompare.py`.
+RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
+# A second architecture's copy of the same records: reported, never gated.
+# results/ is x86-64 Linux (the CI platform); this is aarch64 Darwin.
+ARCH_DIR = os.path.join(SCRIPT_DIR, "results_arm64")
+# Outside results/, which is loaded wholesale as the record set.
+CROSSCHECK = os.path.join(SCRIPT_DIR, "crosscheck.json")
+# What a record pair must agree on before its numbers are worth diffing.
+TARGET_KEYS = ("bench", "gate", "rungs")
 
 # (ranks, forced decomposition or None, label)
 #
@@ -113,7 +125,7 @@ EXACT = 0.0
 def build():
     """This example's release binary. `sweeplib.build_release` echoes the cargo
     line and refuses to continue if the binary is not there afterwards."""
-    return build_release("bench_periodic_halo")
+    return build_release(BENCH)
 
 
 def mpirun(nranks, argv):
@@ -537,6 +549,37 @@ def main():
     halo_rows = run_halo_gate(exe, failures, notes)
     relax_rows = run_invariance_gate(exe, failures, notes)
     control = run_control_gate(exe, relax_rows, failures, notes)
+
+    # ── record comparators (tools/benchcompare.py) ──────────────────────────
+    # Until now this sweep gated its rows and threw them away, so "the numbers
+    # did not move" was a claim about a figure and a console line, not about
+    # anything committed. The rows are now persisted exactly as the gates read
+    # them -- no re-derivation, so the gate output above is untouched by
+    # construction -- and the committed copy is the recorded baseline each
+    # re-run is diffed against, field by field.
+    #
+    # `numify` because the rows are parsed from the binary's `k=v` stdout, so
+    # every field arrives as a string and only the numeric path can tell a
+    # last-bit difference from a real one. `rungs` is a target key, not a
+    # result: a ladder silently shortened is a different measurement, not a
+    # smaller one.
+    #
+    # A *refusal* joins `failures`: a comparison that could not be performed
+    # must never be quieter than one that ran and passed.
+    records = {
+        "halo": {"bench": BENCH, "gate": "halo", "rungs": len(LADDER),
+                 "rows": halo_rows},
+        "relax": {"bench": BENCH, "gate": "relax", "rungs": len(LADDER),
+                  "rows": relax_rows},
+        "control": {"bench": BENCH, "gate": "control", "rungs": len(LADDER),
+                    "rows": [control] if control else []},
+    }
+    failures += benchcompare.compare_and_report(
+        records, RESULTS_DIR, target_keys=TARGET_KEYS, repo_root=REPO_ROOT,
+        arch_dir=ARCH_DIR, crosscheck=CROSSCHECK, set_target=BENCH,
+        transform=benchcompare.numify,
+    )
+
     write_plot(halo_rows, relax_rows, control, bool(failures))
 
     print()

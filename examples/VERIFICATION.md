@@ -4930,6 +4930,292 @@ pre-registration provenance:
 > keep the edit to one's own appended block. This section is self-contained and
 > the generated [`INDEX.md`](INDEX.md) row points at it.
 
+## The two record comparators promoted into `tools/benchcompare.py` (added 2026-12-05)
+
+Branch `auto/cfd-plugin-field-example-harness-comparators`, base `80dbaaf`
+(rebased from `caf0e40`; the re-measurement on the newer base is the last
+section of this entry).
+
+**Evidence tier: software verification (refactor-neutrality + unit tests).** No
+new physics, no new band, no band widened. The claim is narrow and checkable:
+two comparators that were being rewritten per benchmark are now one module with
+unit tests, three benchmarks use it, and every number those three benchmarks
+printed before they used it they still print.
+
+### What was promoted, and from where
+
+`examples/bench_amr_conservation/sweep.py` carried a `PROMOTE:` note on its own
+cross-architecture comparator saying it was the second copy of the idea in this
+repo and naming the first. Both are harvested into `tools/benchcompare.py`:
+
+| Comparator | Harvested from | Behaviour |
+|---|---|---|
+| `compare_arch()` | `bench_amr_conservation` (`out/` vs `out_x86/`) | walks every scalar leaf of nested JSON, ignores only `host`/`arch`/`wall_seconds`, reports "bit-identical" or the worst-differing field **with both values** |
+| `compare_arch(gate=True)` | `bench_conduction_transient` (`data/` vs `data_mac/`, `--cross-host`) | the same walk, but a difference fails the sweep |
+| `compare_baseline()` | both, plus the defects below | a run against a committed "before", which **refuses** rather than reports when the two sides are not comparable |
+| `cite_comparison()` | new | refuses to quote a committed comparison unless the run identity stamped on it is the run writing the document |
+
+The two harvested copies had drifted *in kind*, not in wording: one reports and
+never fails, the other can fail the sweep. That is a real disagreement about
+whether a last-bit FMA difference is a red build, and it was being settled per
+file. It is now the `gate=` argument — decided once, visibly, at each call site.
+
+### Four defects the harvested copies carried
+
+Each is fixed and each is covered by a test that fails when the defect is put
+back. Measured by reverting the fix in place and re-running the suite:
+
+| Defect | Why it mattered | Tests that fail when reverted |
+|---|---|---|
+| The walk iterated the *first* record's keys only | a field present in `out_x86/` and absent from `out/` — a record written by a **newer** binary — compared clean | 4 |
+| Descending into a list reused the parent path | "the worst-differing field" named `samples`, not which sample | 8 |
+| The worst numeric difference printed its path, not its values | a relative difference with no numbers beside it cannot be judged last-bit or real | (covered by the 8 above) |
+| `compare_baseline` compared the intersection | deleting a case from a baseline made the check **easier** | 2 |
+| `cite_comparison` did not exist | — | 2 (mutation of the stamp check) |
+
+`compare_baseline` now refuses on: any case-key-set disagreement; any field-key
+disagreement at any nesting depth; a case pair whose declared target differs
+(a 4-rank record against a 1-rank one yields a number that means nothing); a
+record that declares no target at all; and either side being empty. A refusal
+joins the sweep's `failures` — a check that could not be performed must never be
+quieter than one that ran and passed.
+
+### Unit tests
+
+`python3 -I -m unittest discover -s tools -p 'test_benchcompare.py'` — **66
+tests, OK**, stdlib `unittest` only (the CI gates install no python packages).
+The six fixtures the module was commissioned against each have their own test
+class: identical records, one changed value, an added field, a dropped field, a
+cross-target pair, a stale baseline.
+
+> **Corrected 2026-12-05**, same branch. This paragraph said **65 tests** while
+> the committed suite had 66: the commit that added
+> `test_the_header_falls_back_to_host_then_says_unrecorded` did not re-count the
+> line above it. A stale number in a verification document, carried by the very
+> branch whose subject is stale numbers, found by re-running the command rather
+> than by trusting the row. Re-measured on the rebased tree: 66 tests, OK.
+
+### Refactor neutrality of the three switched benchmarks
+
+Job **7979** and job **7989** on elizabeth-hpc (x86_64 Linux). One job per pass
+built the three binaries **once**, then ran each benchmark's sweep **twice
+against those same binaries**: once from `git show caf0e40:examples/<b>/sweep.py`
+and once from this branch. Same build, same host, same job — so every difference
+between the two transcripts is this branch's and nothing else's.
+
+Normalising only OpenMPI's per-run TCP-interface complaint (which
+`bench_periodic_halo` passes through verbatim on purpose, and which carries a
+fresh job id and interleaves at a different point each run) and cargo's
+"Finished in 0.03s" — `proof/normalize.sh` — the **complete** old-vs-new
+difference is:
+
+| Benchmark | lines added | lines changed | old exit | new exit |
+|---|---|---|---|---|
+| `bench_mesh_identities` | 5 | **0** | 1 | 1 |
+| `bench_periodic_halo` | 3→5 | **0** | 0 | 0 |
+| `bench_stretched_ghost_geometry` | 3→5 | **0** | 0 | 0 |
+
+Every pre-existing line is byte-identical: every residual, every PASS, every
+FAIL, every note. No digit moved. The added lines are the comparator's own
+report and nothing else.
+
+### What the comparator measured on the second pass
+
+Pass A ran before the new records were committed, so the recorded-baseline arm
+correctly reported that there was no committed "before" yet for the two
+benchmarks that had never persisted records. Pass B, with those records
+committed, is the real measurement — the comparator against committed evidence
+rather than against a fixture:
+
+| Benchmark | cases | fields compared | result |
+|---|---|---|---|
+| `bench_mesh_identities` | 6 | 3 980 | identical to the recorded baseline |
+| `bench_periodic_halo` | 3 | 9 727 | identical to the recorded baseline |
+| `bench_stretched_ghost_geometry` | 1 | 14 256 | identical to the recorded baseline |
+
+**27 963 fields**, every one reproduced exactly by a second run of the same
+binaries on the same host.
+
+### The cross-architecture arm, measured
+
+Job **8008** on elizabeth-hpc after `results_arm64/` was produced on **mini-1**
+(aarch64 Darwin, `mac-run --host auto`) by running the same three sweeps there
+and copying each `results/` aside. `results/` is x86-64 Linux, the platform CI
+gates on, so the second architecture is aarch64 Darwin and the directory is
+`results_arm64/` rather than the `out_x86/` the goal named.
+
+| Benchmark | fields | result |
+|---|---|---|
+| `bench_mesh_identities` | 4 343 | **bit-identical**, 6/6 cases |
+| `bench_stretched_ghost_geometry` | 14 259 | **bit-identical**, 1/1 case |
+| `bench_periodic_halo` | 9 736 | **28 differ, all 28 digests**; 9 708 bit-identical |
+
+The `bench_periodic_halo` differences are `relax/rows[*]/digest` and the
+control's `nowrap_digest` / `periodic_digest` — hashes of the relaxed field, so a
+last-bit difference changes them completely. `bench_conduction_transient`'s own
+cross-host check records the same expectation. The property that benchmark gates
+is that the digest is identical *across the whole rank ladder within one
+architecture*, and that still holds on both sides: x86-64 gives one digest for
+ladder rows 0–12 and another for 13–25, and aarch64 gives one digest for each of
+the same two groups. The digests are deliberately **not** added to the ignored
+set, because that would also hide a digest regression within one architecture —
+which is what the recorded-baseline arm catches.
+
+Every residual, count, area and volume in all three benchmarks is bit-identical
+across the two architectures.
+
+### Where this is weak
+
+- **It is a self-consistency check, not a correctness check.** "Identical to the
+  recorded baseline" says a re-run of the same binaries on the same host
+  reproduces the committed numbers. It is evidence about reproducibility and
+  about the comparator; it is no evidence at all that the numbers are right.
+  Those claims live in each benchmark's own entry.
+- **27 963 fields is a count of leaves, not of independent quantities.** Many of
+  those fields are labels, counts and decomposition strings that could not move,
+  and the per-row residuals within one benchmark are far from independent. The
+  number measures the *walk's* coverage, not the evidence's breadth.
+- **Two of the three benchmarks had nothing to delete.** The goal this branch
+  came from assumed every FIELD benchmark reimplements both comparators.
+  Measured: exactly **two** have a cross-architecture comparator at all —
+  `bench_amr_conservation` and `bench_conduction_transient` — and both were
+  off-limits to this branch (one is owned by a concurrent goal, the other by
+  two). So no duplicate implementation is deleted here. What the three switched
+  benchmarks gained is a comparator they did not have; the de-duplication this
+  module exists for still has to happen, in the two branches that own those
+  files, and is carried as a FOLLOWUP.
+- **The cross-architecture arm is one machine per architecture.** mini-1 and
+  elizabeth-hpc. A defect that depends on a *particular* host rather than on an
+  architecture would not show up, and mini-2 was not used.
+- **x86-64 only for the recorded-baseline arm, for a measured reason.** The
+  `mac-run` copy of a worktree is **not a git repository** (`fatal: not a git
+  repository`, measured on mini-1), and the recorded baseline is read with
+  `git show`. So the git-backed arm cannot run on the Macs at all, and the
+  numbers above are elizabeth-hpc's. That is a limitation of where the
+  comparison can run, not of the comparator.
+- **`bench_mesh_identities` exits 1, and did before this branch.** 20 gate
+  violations on the `mpi-r4-122` stretched cases (`i3_vol = 6.327160e-01`,
+  `i3_cellcent = 1.251831e-02`, both against a 1e-14 band). The base `sweep.py`
+  on `caf0e40` exits 1 with the identical 20 violations in the same job, so this
+  is pre-existing and untouched here. It does mean the refactor-neutrality proof
+  for that benchmark is "the same FAIL, bit for bit", not "the same PASS".
+  Carried as a FOLLOWUP.
+- **The citation check is only as strong as its callers.** `cite_comparison`
+  refuses a stale record when it is *asked*. Nothing in this repo yet walks the
+  committed documents and asks for every number they quote, so the stale-record
+  class of defect is now *preventable* in a sweep, not yet *prevented*
+  repository-wide. That is the next step and is carried as a FOLLOWUP.
+
+### The defect `cite_comparison` exists for, measured in the sibling repo
+
+The stale-record refusal is not hypothetical, and the evidence for it is not in
+this repo. `dev_field_efvm`'s own `examples/VALIDATION.md` row for
+`bench_stokes_first` records the defect having already happened and having cost
+a whole sweep (read from `origin/HEAD` of `~/projects/dev_field_efvm`; the local
+working tree there is a stale `da60f9e` checkout, so this is quoted from the
+remote ref, not from disk):
+
+> the superseded records differ from all three by up to 53 % on the round-off
+> floor — because they were **stale**, not because of the target. A binary
+> rebuilt at the predecessor's own commit `8bce9f5` reproduces them bit-for-bit
+> (0 of 192 profile cells differ) on a different target with a different
+> toolchain: `crates/cfd_solver` was reworked on main (`eabf27d`/`f8f318e`, the
+> conservative viscous energy flux) after that sweep ran and before its branch
+> merged, and `out/json/` was never regenerated. **no guard detects such drift —
+> FOLLOWUP.**
+
+`cite_comparison()` is that guard, in the narrow form a sweep can enforce: a
+committed comparison carries the run identity that produced it, and quoting it
+requires passing the identity of the run writing the document. The
+`bench_stokes_first` failure mode — a document whose numbers outlived the run
+behind them because the substrate moved underneath — is refused rather than
+printed. What is *not* yet built is the repository-wide sweep over committed
+documents; see the FOLLOWUP.
+
+### The same two comparators in `dev_field_efvm`
+
+Measured, so the FOLLOWUP naming them is grounded rather than asserted. Three
+independent Python implementations of these two comparators exist in the sibling
+repo, all found by `git ls-tree` over its refs:
+
+| File | Ref | Which comparator | Volatile set |
+|---|---|---|---|
+| `examples/bench_low_mach/rerun_compare.py` | `origin/auto/cfd-efvm-low-mach-asymptotic-only` | recorded-baseline, field by field | `wall_s`, `host`, `arch` |
+| `examples/bench_riemann_suite/compare_results.py` | `origin/HEAD` | recorded-baseline, case by case | `host`, `wall_seconds` |
+| `examples/bench_stokes_first/x86_compare.py` | `origin/HEAD` | cross-architecture | — |
+
+`rerun_compare.py` declares the *same three* volatile keys this module declares
+and refuses a cross-target comparison for the same stated reason ("across
+targets exact equality is the wrong test"), arrived at independently. Its own
+docstring says why it was written: "This benchmark's entry rests on a claim that
+has been made seven times — 'the base moved and the physics did not' — and until
+this script existed that claim was produced by an ad-hoc comparison each time
+and written up as a sentence. A sentence is not a check." That is the same
+conclusion this module reaches, five files later, in a different repository. A
+shared convention across the two repos is the next step and is a FOLLOWUP; this
+branch does not touch `dev_field_efvm`.
+- **The module lives in `tools/`, not `examples/_harness/` as commissioned.**
+  The root `Cargo.toml` globs workspace members as `examples/*` and cargo's
+  member globs error on a matched directory with no `Cargo.toml`. Measured, not
+  assumed: with an `examples/_harness/` directory present,
+  `cargo metadata --no-deps` exits **101** with `failed to load manifest for
+  workspace member .../examples/_harness referenced via 'examples/*'`. That
+  would break `tools/registry.py check` and the whole workspace.
+  `examples/ADDING-AN-EXAMPLE.md` states the rule and points at `tools/`;
+  `tools/sweeplib.py` is already there for the same reason.
+
+### Re-measured on a base 12 commits newer, including a 501-line `uniform.rs`
+
+The proof above was measured on `caf0e40`. `origin/main` then advanced by 12
+commits, and the rebase is onto `80dbaaf`. That base is **not** a no-op for
+these three benchmarks: it carries `field_core: let x be graded too (x_edges)`,
+which is `+501/−52` lines in `crates/field_core/src/uniform.rs` plus changes to
+`hierarchy.rs`, `partition.rs` and `verify.rs` — the very mesh geometry all
+three benchmarks measure — and three added lines in
+`examples/bench_mesh_identities/src/main.rs`. None of the three `sweep.py`
+files was touched on main, so the rebase conflicted only in this document, where
+both sides had appended a section at the end; both are kept, main's first.
+
+Job **8063** on elizabeth-hpc (x86_64 Linux), `BASE_REV=origin/main`, the same
+`proof/run_sweeps.sh` harness: one build of the three binaries
+(`cargo build --release`, rc **0**), then each benchmark's sweep run twice
+against those same binaries — once from `git show origin/main:examples/<b>/sweep.py`,
+once from this branch.
+
+| Benchmark | old exit | new exit | lines changed | lines added |
+|---|---|---|---|---|
+| `bench_mesh_identities` | 1 | 1 | **0** | 6 |
+| `bench_periodic_halo` | 0 | 0 | **0** | 6 |
+| `bench_stretched_ghost_geometry` | 0 | 0 | **0** | 6 |
+
+The complete normalized diff is **character-identical** to the one in
+`proof/README.md` measured on `caf0e40`, including every field count. So the
+refactor neutrality is unchanged by the newer base, and separately:
+
+| Benchmark | cases | fields | against the committed baseline |
+|---|---|---|---|
+| `bench_mesh_identities` | 6 | 3 980 | identical |
+| `bench_periodic_halo` | 3 | 9 727 | identical |
+| `bench_stretched_ghost_geometry` | 1 | 14 256 | identical |
+
+**27 963 fields, every one still bit-identical to records committed before the
+rebase** — so the `x_edges` work landed on main without moving a digit of these
+three benchmarks' recorded output. That is a result about `80dbaaf`, measured
+here only because this branch happened to be holding the baseline. No digit
+moved anywhere, so there is no finding to report under the proof obligation.
+
+`python3 -I -m unittest discover -s tools -p 'test_benchcompare.py'` on the
+rebased tree: **66 tests, OK**. `python3 -I tools/registry.py check`: **rc 0**,
+`14 example directories, 14 fragments, 13 gates, INDEX.md fresh`.
+
+The one thing the re-run *did* change is the three `crosscheck.json` files, and
+only their `run_id` field — `elizabeth-hpc/x86_64/9708381d8529` →
+`elizabeth-hpc/x86_64/1195e29049e4`, because the rebase moved the commit. Every
+`summary`, `fields` and `target` in them is byte-identical. That is the
+stale-record mechanism working in the direction it is built for: the numbers did
+not move, the run behind them did, and the record says so rather than letting a
+document keep citing the older run's identity.
+
 ---
 
 ## Multigrid V-cycle on `MeshHierarchy` (added 2026-12-05)
