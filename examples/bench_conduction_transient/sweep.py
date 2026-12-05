@@ -305,8 +305,7 @@ def check() -> int:
             else:
                 print(
                     f"NOTE amr {v['mesh']} cell integral: worst relative change "
-                    f"{v['integral_rel_change_worst']:.3e} (reported, not gated -- "
-                    "MeshHierarchy::restrict is an unweighted child mean)"
+                    f"{v['integral_rel_change_worst']:.3e} (reported, not gated)"
                 )
 
     r = load("rank_ladder")

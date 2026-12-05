@@ -1427,10 +1427,12 @@ fn mode_enthalpy(budget: &Budget) -> J {
 ///    error;
 /// 3. the cell integral `Σ V_c T_c` before and after restriction.
 ///
-/// (3) is where the honest finding lives: `MeshHierarchy::restrict` is an
-/// **unweighted** mean of the eight children, which is conservative on a uniform
-/// mesh and is not on a stretched one. That is measured here rather than
-/// asserted either way.
+/// (3) is gated on both meshes. It used to be the bench's honest finding:
+/// `MeshHierarchy::restrict` was an **unweighted** mean of the eight children,
+/// so it conserved `Σ V_c T_c` on a uniform mesh and not on a stretched one
+/// (measured here at 6.4e-02 relative). `origin/main` 629ab09 made the operator
+/// volume-weighted and the same measurement now reads 2.3e-14, so the finding is
+/// closed and this is a live gate rather than a reported number.
 fn mode_amr(budget: &Budget) -> J {
     let len = 1.0;
     let n = 32;
@@ -1522,7 +1524,13 @@ fn mode_amr(budget: &Budget) -> J {
             }
         }
         let rpx_pass = rpx_worst < 1.0e-14;
-        let integral_pass = amp != 0.0 || integral_worst < 1.0e-13;
+        // Gated on BOTH meshes. Until `origin/main` 629ab09 made
+        // `MeshHierarchy::restrict` volume-weighted, the stretched variant was
+        // reported-but-ungated because an unweighted child mean cannot conserve
+        // `Σ V_c T_c` across unequal-volume children (measured then at 6.4e-02).
+        // It now conserves to 2.3e-14, so this is a real gate and a regression
+        // in that operator would turn this bench red.
+        let integral_pass = integral_worst < 1.0e-13;
         pass &= rpx_pass && integral_pass;
         variants.push(J::obj(vec![
             ("mesh", J::s(name)),
@@ -1535,7 +1543,7 @@ fn mode_amr(budget: &Budget) -> J {
             ("rpx_band", J::N(1.0e-14)),
             ("rpx_pass", J::B(rpx_pass)),
             ("integral_rel_change_worst", J::N(integral_worst)),
-            ("integral_gated", J::B(amp == 0.0)),
+            ("integral_gated", J::B(true)),
             ("integral_pass", J::B(integral_pass)),
             ("rows", J::A(rows)),
         ]));

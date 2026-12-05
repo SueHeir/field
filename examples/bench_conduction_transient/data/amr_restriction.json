@@ -86,7 +86,7 @@
       "rpx_band": 9.99999999999999999e-15,
       "rpx_pass": true,
       "integral_rel_change_worst": 2.29339139934387082e-14,
-      "integral_gated": false,
+      "integral_gated": true,
       "integral_pass": true,
       "rows": [
         {
@@ -105,7 +105,7 @@
           "integral_coarse": 1.42808502882724037e-1,
           "integral_rel_change": 2.29339139934387082e-14,
           "rpx_max_abs": 1.11022302462515654e-16,
-          "coarse_l2_vs_analytic": 2.58292097890162474e-4
+          "coarse_l2_vs_analytic": 2.58292097890167624e-4
         },
         {
           "fine_level": 1,
@@ -123,7 +123,7 @@
           "integral_coarse": 1.42808502882724064e-1,
           "integral_rel_change": 1.94355203334230779e-16,
           "rpx_max_abs": 1.66533453693773481e-16,
-          "coarse_l2_vs_analytic": 2.47350385424703731e-4
+          "coarse_l2_vs_analytic": 2.47350385424702321e-4
         },
         {
           "fine_level": 2,
@@ -141,13 +141,13 @@
           "integral_coarse": 1.42808502882724425e-1,
           "integral_rel_change": 2.52661764334499985e-15,
           "rpx_max_abs": 1.11022302462515654e-16,
-          "coarse_l2_vs_analytic": 1.89753846636569714e-4
+          "coarse_l2_vs_analytic": 1.89753846636569768e-4
         }
       ]
     }
   ],
-  "host": "Elizabeths-Mac-Mini-2",
-  "arch": "aarch64-macos",
-  "wall_seconds": 2.80144166999999999e-1,
+  "host": "elizabeth-hpc",
+  "arch": "x86_64-linux",
+  "wall_seconds": 8.17167383999999997e-1,
   "max_secs": 3.00000000000000000e2
 }
