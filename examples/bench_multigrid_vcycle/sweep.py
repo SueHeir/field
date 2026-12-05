@@ -97,6 +97,26 @@ PROLONGS = ("injection", "bilinear")
 # that is where `decomp = [2,2,1]` still leaves 8 local cells per axis on the
 # coarsest level, so the ladder is genuinely split on every level rather than
 # degenerating to one cell; V(1,1) because it is the schedule the goal names.
+# ───────── the Jacobi weight: the one band input the text leaves open ─────────
+#
+# Briggs derives omega = 2/3 on p. 21 -- for the **one-dimensional** model
+# problem. His Chapter 4 Exercise 8(c), p. 70, redoes the calculation in **two**
+# dimensions for the same scheme and gets omega = 4/5 (smoothing factor 0.6).
+# Model problem (4.8) is two-dimensional, and the text never says which weight
+# the Jacobi rows of Table 4.2 were run at.
+#
+# So the Jacobi band has an input this benchmark cannot pin down from the source.
+# It is not resolved by choosing: the whole Jacobi matrix is run at **both**
+# weights and the spread is reported. If 4/5 reaches the band where 2/3 missed,
+# the miss was the weight; if both miss, the weight is excluded as an explanation
+# and the transfer-pair conclusion is stronger. Either way it is measured.
+#
+# RBGS has no weight, so the omega arm is Jacobi-only: 2 geometries x 3 levels
+# x 2 schedules x 2 prolongations = 24 extra cases.
+OMEGA_DEFAULT = "2_3"
+OMEGA_ALT = "4_5"
+OMEGA_SMOOTHERS = ("jacobi",)
+
 RANK_LEVELS = 4
 RANK_SCHEDULE = "1_1"
 RANKS = (1, 2, 4)
@@ -107,6 +127,45 @@ RANKS = (1, 2, 4)
 # changes the *summation order* of the gathered field, so exact equality is not
 # the right requirement for this gate even when it happens to hold.
 RANK_RTOL = 1.0e-11
+
+# ───────── the omega = 4/5 arm: what met the band, and what did not ─────────
+#
+# **Six of the 24 cases MET their pre-registered band at omega = 4/5** -- every
+# uniform + bilinear case, at both schedules and all three level counts. They are
+# not in this dict because they pass outright; they are the first arm of this
+# benchmark to reach a published convergence factor, and they are what says the
+# 2-3% miss of the same cases at omega = 2/3 was the *weight* and not FIELD.
+#
+# The other 18 missed, and are pinned here on the same two-sided +/- PIN_RTOL
+# convention as KNOWN_MISSES, with the same caveat: a number taken from the run
+# that produced it is weaker evidence than one registered in advance. What
+# matters about them is the *shape*: injection still misses at every level count
+# on both geometries and still degrades monotonically as levels are added, so the
+# weight is excluded as the explanation for the injection miss.
+#
+# Recorded 2026-12-05 from the elizabeth-hpc / x86_64 run (see RESULTS.md).
+#
+# (geometry, levels, schedule, smoother, prolongation) -> (rho_asym, rho_table)
+OMEGA_MISSES = {
+    ("uniform", 3, "V(1,1)", "jacobi", "injection"): (0.7840, 0.4653),
+    ("uniform", 4, "V(1,1)", "jacobi", "injection"): (1.1374, 0.6632),
+    ("uniform", 5, "V(1,1)", "jacobi", "injection"): (1.4457, 0.8199),
+    ("uniform", 3, "V(2,1)", "jacobi", "injection"): (0.4554, 0.2775),
+    ("uniform", 4, "V(2,1)", "jacobi", "injection"): (0.5974, 0.3521),
+    ("uniform", 5, "V(2,1)", "jacobi", "injection"): (0.6964, 0.3967),
+    ("stretched", 3, "V(1,1)", "jacobi", "bilinear"): (0.6469, 0.4127),
+    ("stretched", 4, "V(1,1)", "jacobi", "bilinear"): (0.6468, 0.4135),
+    ("stretched", 5, "V(1,1)", "jacobi", "bilinear"): (0.6468, 0.4135),
+    ("stretched", 3, "V(2,1)", "jacobi", "bilinear"): (0.5272, 0.3492),
+    ("stretched", 4, "V(2,1)", "jacobi", "bilinear"): (0.5271, 0.3495),
+    ("stretched", 5, "V(2,1)", "jacobi", "bilinear"): (0.5271, 0.3495),
+    ("stretched", 3, "V(1,1)", "jacobi", "injection"): (1.4674, 0.7392),
+    ("stretched", 4, "V(1,1)", "jacobi", "injection"): (2.2507, 1.1287),
+    ("stretched", 5, "V(1,1)", "jacobi", "injection"): (2.6153, 1.3874),
+    ("stretched", 3, "V(2,1)", "jacobi", "injection"): (1.0973, 0.5770),
+    ("stretched", 4, "V(2,1)", "jacobi", "injection"): (1.5478, 0.7860),
+    ("stretched", 5, "V(2,1)", "jacobi", "injection"): (1.7435, 0.9111),
+}
 
 # ───────── the arms that missed their pre-registered band, pinned ─────────
 #
@@ -198,10 +257,15 @@ CROSS_HOST_EXEMPT = ("host", "arch", "wall_secs")
 CROSS_HOST_RTOL = 0.0
 
 
-def case_name(kind, geometry, levels, schedule, smoother, prolong, ranks):
-    return (
+def case_name(kind, geometry, levels, schedule, smoother, prolong, ranks,
+              omega=OMEGA_DEFAULT):
+    """The JSON stem. The omega tag is **omitted** at the default weight, so the
+    48 factor and 24 rank case names are byte-identical to the ones already
+    committed and the omega arm cannot silently rename the main matrix."""
+    stem = (
         f"{kind}-{geometry}-n{NX}-l{levels}-V{schedule}-{smoother}-{prolong}-r{ranks}"
     )
+    return stem if omega == OMEGA_DEFAULT else f"{stem}-w{omega}"
 
 
 def factor_cases():
@@ -220,6 +284,35 @@ def factor_cases():
                                 smoother=smoother,
                                 prolong=prolong,
                                 ranks=1,
+                                omega=OMEGA_DEFAULT,
+                            )
+                        )
+    return out
+
+
+def omega_cases():
+    """The Jacobi matrix again at Briggs' *two-dimensional* weight, 4/5.
+
+    Same geometries, level counts, schedules and prolongations as
+    `factor_cases()`; only the relaxation weight differs, so a row-by-row
+    comparison isolates the weight.
+    """
+    out = []
+    for geometry in GEOMETRIES:
+        for levels in LEVELS:
+            for schedule in SCHEDULES:
+                for smoother in OMEGA_SMOOTHERS:
+                    for prolong in PROLONGS:
+                        out.append(
+                            dict(
+                                kind="omega",
+                                geometry=geometry,
+                                levels=levels,
+                                schedule=schedule,
+                                smoother=smoother,
+                                prolong=prolong,
+                                ranks=1,
+                                omega=OMEGA_ALT,
                             )
                         )
     return out
@@ -240,6 +333,7 @@ def rank_cases():
                             smoother=smoother,
                             prolong=prolong,
                             ranks=ranks,
+                            omega=OMEGA_DEFAULT,
                         )
                     )
     return out
@@ -257,6 +351,7 @@ def argv_for(exe, c, out_path):
         "--max-cycles", str(MAX_CYCLES),
         "--max-secs", str(MAX_SECS),
         "--family", c["kind"],
+        "--omega", c.get("omega", OMEGA_DEFAULT),
         "--out", out_path,
     ]
 
@@ -286,7 +381,7 @@ def run_case(exe, c, reuse):
 
 # ───────────────────────────── the gates ─────────────────────────────
 
-def gate_factors(results):
+def gate_factors(results, pin_table=None, label="factor"):
     """One row per (geometry, levels, schedule, smoother, prolong).
 
     Returns (rows, failures, pins). Each row's band verdict comes from the
@@ -294,6 +389,8 @@ def gate_factors(results):
     applies the two-sided `KNOWN_MISSES` pin to decide whether a miss is the
     *recorded* miss (a pin, not a gate failure) or a new number (a failure).
     """
+    if pin_table is None:
+        pin_table = KNOWN_MISSES
     rows, failures, pins = [], [], []
     for c, r in results:
         if r is None:
@@ -328,7 +425,7 @@ def gate_factors(results):
             )
         key = (r["geometry"], r["levels"], r["schedule"], r["smoother"],
                r["prolongation"])
-        pin = KNOWN_MISSES.get(key)
+        pin = pin_table.get(key)
         row["pin"] = pin
         row["pinned"] = False
         if r["verdict"] == "FAIL":
@@ -702,6 +799,124 @@ def fig_history(results, failed, path):
     print(f"  wrote {os.path.relpath(path, REPO_ROOT)}")
 
 
+def fig_omega(omega_rows, factor_rows, failed, path):
+    """The Jacobi weight sensitivity: every Jacobi case at Briggs' 1-D weight
+    (2/3, p. 21) and at his 2-D one (4/5, Exercise 8(c) p. 70), against the same
+    unwidened band. The point of the figure is which side of the band line the
+    pair straddles -- it is the evidence that the weight the text leaves open is
+    load-bearing for the Jacobi band and is *not* what explains the injection
+    miss."""
+    import math
+    W, H = 1180, 620
+    n_met = len([r for r in omega_rows if r["verdict"] == "PASS"])
+    parts = sweeplib.document(
+        W, H,
+        "The Jacobi weight the text does not pin down: omega = 2/3 vs 4/5",
+        "Briggs/Henson/McCormick p. 21 derives omega = 2/3 for the ONE-"
+        "dimensional model problem; his Exercise 8(c) p. 70 gets omega = 4/5 in "
+        "TWO dimensions, which is what problem (4.8) is. The text never says "
+        "which Table 4.2's Jacobi rows used. Same band, unwidened, both weights.",
+        failed,
+    )
+    parts.append(txt(W - 28, 54,
+                     f"{n_met} of {len(omega_rows)} met the band at 4/5",
+                     size=17, color=GREEN if n_met else AMBER, anchor="end",
+                     weight="bold"))
+
+    y0, y1 = 150, 470
+    x0, _, x1, _ = sweeplib.panel_box(W, y0, y1)
+    parts += sweeplib.panel(x0, y0, x1, y1,
+                            "asymptotic convergence factor rho_asym (log); "
+                            "dashed red = the band ceiling for that schedule")
+    LO, HI = 0.1, 3.0
+
+    def ypix(v):
+        v = max(min(v, HI), LO)
+        f = (math.log10(v) - math.log10(LO)) / (math.log10(HI) - math.log10(LO))
+        return y1 - f * (y1 - y0)
+
+    for dec in (0.1, 0.2, 0.3, 0.5, 1.0, 2.0, 3.0):
+        yy = ypix(dec)
+        parts.append(f'<line x1="{x0}" y1="{yy:.1f}" x2="{x1}" y2="{yy:.1f}" '
+                     f'stroke="{GRID}"/>')
+        parts.append(txt(x0 - 8, yy + 4, f"{dec:g}", size=9, color=MUTED,
+                         anchor="end"))
+    # rho = 1 is divergence; mark it, because several injection arms cross it.
+    yy = ypix(1.0)
+    parts.append(f'<line x1="{x0}" y1="{yy:.1f}" x2="{x1}" y2="{yy:.1f}" '
+                 f'stroke="{INK}" stroke-width="1.5"/>')
+    parts.append(txt(x1 - 6, yy - 6, "rho = 1: the cycle diverges above here",
+                     size=9, color=INK, anchor="end"))
+
+    # One group per (schedule, prolongation); a group holds 6 cases
+    # (2 geometries x 3 level counts), each drawn as a 2/3 -> 4/5 pair.
+    base = {(r["geometry"], r["levels"], r["schedule"], r["prolong"]): r
+            for r in factor_rows if r["smoother"] == "jacobi"}
+    groups = []
+    for sched in ("V(1,1)", "V(2,1)"):
+        for prolong in ("bilinear", "injection"):
+            sel = [r for r in omega_rows
+                   if r["schedule"] == sched and r["prolong"] == prolong]
+            if sel:
+                groups.append(((sched, prolong), sel))
+    if not groups:
+        return
+    gw = (x1 - x0) / len(groups)
+    for gi, ((sched, prolong), sel) in enumerate(groups):
+        gx = x0 + gi * gw
+        if gi:
+            parts.append(f'<line x1="{gx:.1f}" y1="{y0}" x2="{gx:.1f}" '
+                         f'y2="{y1}" stroke="{GRID}"/>')
+        bandv = sel[0]["band_asym"]
+        if bandv is not None:
+            yy = ypix(bandv)
+            parts.append(f'<line x1="{gx + 6:.1f}" y1="{yy:.1f}" '
+                         f'x2="{gx + gw - 6:.1f}" y2="{yy:.1f}" stroke="{RED}" '
+                         f'stroke-width="2" stroke-dasharray="6 3"/>')
+            parts.append(txt(gx + gw - 8, yy - 5, f"band {bandv:.3f}", size=9,
+                             color=RED, anchor="end"))
+        parts.append(txt(gx + gw / 2, y1 + 18, f"{sched}  {prolong}", size=11,
+                         color=INK, anchor="middle", weight="bold"))
+        sel = sorted(sel, key=lambda r: (r["geometry"], r["levels"]))
+        sw = gw / (len(sel) + 1)
+        for si, r in enumerate(sel, 1):
+            cx = gx + si * sw
+            col = BLUE if r["geometry"] == "uniform" else AMBER
+            b = base.get((r["geometry"], r["levels"], r["schedule"],
+                          r["prolong"]))
+            if b is not None:
+                ya, yb = ypix(b["rho_asym"]), ypix(r["rho_asym"])
+                parts.append(f'<line x1="{cx:.1f}" y1="{ya:.1f}" '
+                             f'x2="{cx:.1f}" y2="{yb:.1f}" stroke="{col}" '
+                             f'stroke-width="1.5" opacity="0.55"/>')
+                # omega = 2/3: hollow ring.
+                parts.append(f'<circle cx="{cx:.1f}" cy="{ya:.1f}" r="4.5" '
+                             f'fill="white" stroke="{col}" stroke-width="2"/>')
+            # omega = 4/5: filled, ringed green when it met the band.
+            yb = ypix(r["rho_asym"])
+            parts.append(f'<circle cx="{cx:.1f}" cy="{yb:.1f}" r="4.5" '
+                         f'fill="{col}" stroke="{col}"/>')
+            if r["verdict"] == "PASS":
+                parts.append(f'<circle cx="{cx:.1f}" cy="{yb:.1f}" r="8" '
+                             f'fill="none" stroke="{GREEN}" '
+                             f'stroke-width="2"/>')
+            parts.append(txt(cx, y1 + 33, str(r["levels"]), size=9,
+                             color=MUTED, anchor="middle"))
+
+    ly = y1 + 56
+    parts.append(txt(x0, ly, "hollow = omega 2/3 (p. 21, 1-D)   filled = omega "
+                             "4/5 (Ex. 8(c) p. 70, 2-D)   green ring = met the "
+                             "band   blue = uniform, amber = stretched   "
+                             "number under a pair = level count",
+                     size=10, color=MUTED))
+    parts += sweeplib.footer(
+        H, "Every pair shares a geometry, level count, schedule and "
+           "prolongation; only the relaxation weight differs, so the segment "
+           "length is the band's sensitivity to the one input the primary "
+           "source leaves ambiguous.")
+    sweeplib.write_svg(path, parts, cwd=REPO_ROOT)
+
+
 def fig_ranks(rows, failed, path):
     """How far the 2- and 4-rank iterate histories sit from the serial one."""
     import math
@@ -775,7 +990,7 @@ def main():
     ap.add_argument("--reuse", action="store_true",
                     help="consume existing results/*.json instead of rerunning")
     ap.add_argument("--no-build", action="store_true")
-    ap.add_argument("--only", choices=("factor", "rank"), default=None)
+    ap.add_argument("--only", choices=("factor", "rank", "omega"), default=None)
     args = ap.parse_args()
 
     os.makedirs(RESULTS, exist_ok=True)
@@ -790,6 +1005,8 @@ def main():
     cases = []
     if args.only in (None, "factor"):
         cases += factor_cases()
+    if args.only in (None, "omega"):
+        cases += omega_cases()
     if args.only in (None, "rank"):
         cases += rank_cases()
 
@@ -801,6 +1018,9 @@ def main():
 
     factor_rows, factor_fail, factor_pins = gate_factors(
         [(c, r) for c, r in results if c["kind"] == "factor"])
+    omega_rows, omega_fail, omega_pins = gate_factors(
+        [(c, r) for c, r in results if c["kind"] == "omega"],
+        pin_table=OMEGA_MISSES, label="omega")
     rank_rows, rank_fail = gate_ranks(
         [(c, r) for c, r in results if c["kind"] == "rank"])
 
@@ -831,6 +1051,41 @@ def main():
               f"  {r['verdict']} (t:{r['v_table'][0]} a:{r['v_asym'][0]})"
               f"{'  MISSED (pinned)' if r['pinned'] else ''}")
 
+    if omega_rows:
+        print("\n" + "=" * 72)
+        print("JACOBI WEIGHT SENSITIVITY  (Briggs p. 21 omega=2/3, the 1-D"
+              " optimum, vs his")
+        print("Exercise 8(c) p. 70 omega=4/5, the 2-D one. The text does not say"
+              " which")
+        print("Table 4.2's Jacobi rows used, so both are run against the same"
+              " unwidened band.)")
+        print("=" * 72)
+        by_key = {(r["geometry"], r["levels"], r["schedule"], r["prolong"]): r
+                  for r in factor_rows if r["smoother"] == "jacobi"}
+        hdr = (f"{'geom':<10}{'lv':>3}{'sched':>8}{'prolong':>11}"
+               f"{'rho_a(2/3)':>12}{'rho_a(4/5)':>12}{'band':>8}"
+               f"{'better':>8}{'ratio':>8}  verdict(4/5)")
+        print(hdr)
+        print("-" * len(hdr))
+        for r in sorted(omega_rows, key=lambda r: (r["schedule"], r["prolong"],
+                                                   r["geometry"], r["levels"])):
+            base = by_key.get((r["geometry"], r["levels"], r["schedule"],
+                               r["prolong"]))
+            b23 = base["rho_asym"] if base else float("nan")
+            ratio = r["rho_asym"] / b23 if b23 else float("nan")
+            better = "4/5" if r["rho_asym"] < b23 else "2/3"
+            ba = "n/a" if r["band_asym"] is None else f"{r['band_asym']:.3f}"
+            print(f"{r['geometry']:<10}{r['levels']:>3}{r['schedule']:>8}"
+                  f"{r['prolong']:>11}{b23:>12.4f}{r['rho_asym']:>12.4f}"
+                  f"{ba:>8}{better:>8}{ratio:>8.3f}"
+                  f"  {r['verdict']}"
+                  f"{'  MISSED (pinned)' if r['pinned'] else ''}")
+        n_omega_met = len([r for r in omega_rows if r["verdict"] == "PASS"])
+        print(f"\n  at omega = 4/5: {n_omega_met} of {len(omega_rows)} Jacobi"
+              f" cases met the band (at omega = 2/3: "
+              f"{len([r for r in factor_rows if r['smoother'] == 'jacobi' and r['verdict'] == 'PASS'])}"
+              f" of {len(by_key)}).")
+
     print("\n" + "=" * 72)
     print("RANK INVARIANCE  (vs the 1-rank run)")
     print("=" * 72)
@@ -848,19 +1103,27 @@ def main():
                   f"{a['worst_rel_sum']:>12.3e}{a['worst_rel_res']:>12.3e}"
                   f"{str(a['bitwise']):>9}  {'PASS' if a['ok'] else 'FAIL'}")
 
-    failures = factor_fail + rank_fail + cross_fail
+    failures = factor_fail + omega_fail + rank_fail + cross_fail
     os.makedirs(PLOTS, exist_ok=True)
     if factor_rows:
         fig_factors(factor_rows, bool(factor_fail),
                     os.path.join(PLOTS, "convergence_factor.svg"))
         fig_history([(c, r) for c, r in results if c["kind"] == "factor"],
                     bool(factor_fail), os.path.join(PLOTS, "residual_history.svg"))
+    if omega_rows:
+        fig_omega(omega_rows, factor_rows, bool(omega_fail),
+                  os.path.join(PLOTS, "omega_sensitivity.svg"))
     if rank_rows:
         fig_ranks(rank_rows, bool(rank_fail),
                   os.path.join(PLOTS, "rank_invariance.svg"))
 
     print("\n" + "=" * 72)
     n_met = len([r for r in factor_rows if r["verdict"] == "PASS"])
+    if omega_pins:
+        print(f"*** the omega = 4/5 sensitivity arm also missed the band on "
+              f"{len(omega_pins)} of {len(omega_rows)} cases, so the Jacobi "
+              f"weight the text leaves open is NOT the explanation for the "
+              f"Jacobi miss. ***")
     if factor_pins:
         print(f"*** {len(factor_pins)} of {len(factor_rows)} PRE-REGISTERED "
               f"BANDS WERE MISSED ({n_met} met). No band was widened to admit an "
@@ -872,9 +1135,11 @@ def main():
         for f in failures:
             print("  - " + f)
         sys.exit(1)
-    if factor_pins:
-        print(f"CHECKS PASSED WITH {len(factor_pins)} PINNED BAND MISSES: "
-              f"{len(factor_rows)} factor cases, {len(rank_rows)} rank arms, "
+    all_pins = factor_pins + omega_pins
+    if all_pins:
+        print(f"CHECKS PASSED WITH {len(all_pins)} PINNED BAND MISSES: "
+              f"{len(factor_rows)} factor cases, {len(omega_rows)} omega-arm "
+              f"cases, {len(rank_rows)} rank arms, "
               f"{len(cross_rows)} cross-host comparisons")
     else:
         print(f"ALL CHECKS PASSED: {len(factor_rows)} factor cases, "

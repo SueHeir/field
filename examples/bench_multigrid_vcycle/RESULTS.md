@@ -5,8 +5,23 @@ The design, the citation chain and the honest weaknesses are in
 came out.
 
 **Verdict in one line: the rank-invariance gate PASSES bitwise; the convergence
-factor MISSES its pre-registered band on all 48 cases, and the shape of the miss
-identifies `MeshHierarchy::prolong` as the cause.**
+factor MISSES its pre-registered band on all 48 cases of the main matrix, but
+MEETS it on 6 of the 24 cases of the Jacobi-weight arm — every uniform + bilinear
+case at Briggs' own two-dimensional weight — and the shape of what passes and what
+does not identifies `MeshHierarchy::prolong` as the cause.**
+
+The two sentences that matter:
+
+1. **FIELD's V-cycle machinery can reach a published convergence factor.** With
+   the control prolongation and Briggs' two-dimensional Jacobi weight (`ω = 4/5`,
+   his Exercise 8(c), p. 70), the uniform ladder meets Table 4.2 outright:
+   `rho_table = 0.3087` against a band of `0.35` at V(1,1) and `0.1844` against
+   `0.24` at V(2,1), at **all three level counts**. So the cycle, the
+   restriction, the halo exchange, the coarse solve and the recursion are right.
+2. **`MeshHierarchy::prolong` is the limit, and the relaxation weight is not the
+   excuse.** With the substrate's piecewise-constant prolongation the same cycle
+   misses at *both* of the text's weights, diverges with damped Jacobi, and keeps
+   degrading with every level added at both weights.
 
 No band was widened. The Briggs bands in `src/main.rs` are exactly the four
 numbers transcribed from Table 4.2 (p. 67) and the asymptotic ceiling is exactly
@@ -22,15 +37,16 @@ regression *and* on a fix rather than being permanently red.
 | hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and `Elizabeths-Mac-Mini-2` (aarch64, macOS, via `mac-run`) |
 | toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on elizabeth-hpc; current stable on mini-2 |
 | date | 2026-12-05 |
-| branch | `auto/cfd-field-multigrid-vcycle-gate`, rebased on `origin/main` `2d9e56c` |
+| branch | `auto/cfd-field-multigrid-vcycle-gate`, merged with `origin/main` `caf0e40` |
 | command | `bash examples/bench_multigrid_vcycle/run_all.sh` → `LINUX_EXIT=0` |
 | resolution | 64 × 64 × 1, `ng = 1`, `HaloTopology::Full26`, `HaloPeriodicity::NONE` |
 | stretched ladder | y axis geometric, fixed total `h_max/h_min = 4` |
 | coarse solve | 200 relaxation sweeps (fixed, not residual-triggered) |
 | cycle cap | 40 V-cycles, 120 s wall clock; **no case hit either** |
-| cases | 48 factor + 24 rank (8 arms × 1/2/4 ranks), one JSON each in `results/` (x86-64) and `results_aarch64/` (aarch64) |
+| cases | 48 factor + 24 Jacobi-weight + 24 rank (8 arms × 1/2/4 ranks), one JSON each in `results/` (x86-64) and `results_aarch64/` (aarch64) |
+| Jacobi weight | `ω = 2/3` (Briggs p. 21, the 1-D optimum) over the main matrix; `ω = 4/5` (his Exercise 8(c), p. 70, the 2-D optimum) over the Jacobi part of it |
 
-Unit tests, same run: `bench_multigrid_vcycle` **10 passed, 0 failed**;
+Unit tests, same run: `bench_multigrid_vcycle` **11 passed, 0 failed**;
 `matrixfree_laplacian` **4 passed, 0 failed**.
 
 ### Second host
@@ -211,16 +227,24 @@ grows monotonically with every level added (uniform RBGS V(1,1): 0.284 → 0.360
 halo exchange, the smoothers, the coarse solve and the recursion are doing their
 job, and the coarse-grid correction is being destroyed on the way back up.
 
-**The bilinear arm still misses, and that part is ambiguous.** Jacobi misses
-`rho_table` by 2–3% (0.3590–0.3597 against 0.35; 0.2470–0.2474 against 0.24) and
-*passes* the asymptotic ceiling. RBGS misses by ~40% on the uniform ladder
-(0.1428–0.1471 against 0.1050) and more on the stretched one. The irreducible
-reason is in README weakness 5: Briggs' operators are **vertex-centred** and
-`MeshHierarchy` is **cell-centred**, so the Full-Weighting + Linear column is the
-nearest reference and not an exact one. This benchmark cannot separate "FIELD's
-cycle is worse than the book's" from "a cell-centred discretisation of the same
-scheme is worse than a vertex-centred one"; closing that needs a published
-cell-centred factor and is a FOLLOWUP.
+**The bilinear arm's Jacobi near-miss was the relaxation weight, and §2b
+settles it.** At `ω = 2/3` the uniform bilinear Jacobi cases miss `rho_table` by
+2–3% (0.3590–0.3597 against 0.35; 0.2470–0.2474 against 0.24) while *passing* the
+asymptotic ceiling. That 2–3% is exactly the size of gap a wrong smoothing weight
+would open, and it is: at `ω = 4/5` — Briggs' own two-dimensional optimum — the
+same six cases come in at 0.3087–0.3088 and 0.1844, **inside** the band. See §2b.
+
+**The RBGS bilinear miss is still ambiguous, and that part does not have a
+weight to blame.** RBGS has no relaxation parameter, and it misses by ~40% on the
+uniform ladder (0.1428–0.1471 against 0.1050) and more on the stretched one. The
+irreducible reason is in README weakness 5: Briggs' operators are
+**vertex-centred** and `MeshHierarchy` is **cell-centred**, so the Full-Weighting
++ Linear column is the nearest reference and not an exact one. This benchmark
+cannot separate "FIELD's cycle is worse than the book's" from "a cell-centred
+discretisation of the same scheme is worse than a vertex-centred one"; closing
+that needs a published cell-centred factor and is a FOLLOWUP. The Jacobi result
+above makes the second reading more likely — a cell-centred cycle that reaches a
+vertex-centred Jacobi band is not a broken cycle — but it does not prove it.
 
 **The operator and the boundary condition are solving the right problem.** On
 every arm that converges, the model-problem discrete L2 error is
@@ -231,6 +255,80 @@ Table 4.1 reaches `6.44e−06` at n = 64; the factor ≈ 4 between that and
 `2.565e−05` is consistent with the cell-centred-versus-vertex-centred
 discretisation difference, and is *not* gated here because no like-for-like
 published cell-centred number was available to gate it against.
+
+## 2b. The Jacobi weight the text leaves open — 6 of 24 MEET the band
+
+Briggs derives `ω = 2/3` on p. 21, for the **one-dimensional** model problem. His
+Chapter 4 **Exercise 8(c), p. 70** redoes the same calculation in **two**
+dimensions and gets `ω = 4/5` (*"the optimal smoothing factor is obtained with
+ω = 4/5 and ... its value is μ = |G(±π, ±π)| = 0.6"*). Model problem (4.8) is
+two-dimensional, and **the text never says which weight Table 4.2's Jacobi rows
+used** — the only ω named near that experiment is the 2/3 of the 1-D illustration
+on p. 61.
+
+That is an input to the Jacobi band this benchmark cannot resolve from the
+primary source, so it does not choose: the whole Jacobi matrix is run at both of
+the text's own weights, against the same band, unwidened.
+
+#### `--prolong bilinear`, damped Jacobi, both of the text's weights
+
+| geometry | levels | schedule | `rho_table` ω=2/3 | `rho_table` ω=4/5 | band | `rho_asym` ω=2/3 | `rho_asym` ω=4/5 | band | ω=4/5 verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| stretched | 3 | V(1,1) | 0.5038 | **0.4127** | 0.35 | 0.6957 | **0.6469** | 0.6125 | MISS |
+| stretched | 4 | V(1,1) | 0.5047 | **0.4135** | 0.35 | 0.6956 | **0.6468** | 0.6125 | MISS |
+| stretched | 5 | V(1,1) | 0.5047 | **0.4135** | 0.35 | 0.6956 | **0.6468** | 0.6125 | MISS |
+| uniform | 3 | V(1,1) | 0.3590 | **0.3087** | 0.35 | 0.4269 | **0.3449** | 0.6125 | **PASS** |
+| uniform | 4 | V(1,1) | 0.3597 | **0.3088** | 0.35 | 0.4272 | **0.3450** | 0.6125 | **PASS** |
+| uniform | 5 | V(1,1) | 0.3597 | **0.3088** | 0.35 | 0.4275 | **0.3451** | 0.6125 | **PASS** |
+| stretched | 3 | V(2,1) | 0.4363 | **0.3492** | 0.24 | 0.5890 | **0.5272** | 0.4200 | MISS |
+| stretched | 4 | V(2,1) | 0.4369 | **0.3495** | 0.24 | 0.5889 | **0.5271** | 0.4200 | MISS |
+| stretched | 5 | V(2,1) | 0.4369 | **0.3495** | 0.24 | 0.5889 | **0.5271** | 0.4200 | MISS |
+| uniform | 3 | V(2,1) | 0.2470 | **0.1844** | 0.24 | 0.2825 | **0.2054** | 0.4200 | **PASS** |
+| uniform | 4 | V(2,1) | 0.2474 | **0.1844** | 0.24 | 0.2836 | **0.2070** | 0.4200 | **PASS** |
+| uniform | 5 | V(2,1) | 0.2474 | **0.1844** | 0.24 | 0.2848 | **0.2072** | 0.4200 | **PASS** |
+
+#### `--prolong injection`, damped Jacobi, both of the text's weights
+
+| geometry | levels | schedule | `rho_table` ω=2/3 | `rho_table` ω=4/5 | band | `rho_asym` ω=2/3 | `rho_asym` ω=4/5 | band | ω=4/5 verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| stretched | 3 | V(1,1) | 0.9208 | **0.7392** | 0.35 | 1.6331 | **1.4674** | 0.6125 | MISS |
+| stretched | 4 | V(1,1) | 1.4534 | **1.1287** | 0.35 | 2.6291 | **2.2507** | 0.6125 | MISS |
+| stretched | 5 | V(1,1) | 1.8507 | **1.3874** | 0.35 | 3.1443 | **2.6153** | 0.6125 | MISS |
+| uniform | 3 | V(1,1) | 0.6929 | **0.4653** | 0.35 | 1.0209 | **0.7840** | 0.6125 | MISS |
+| uniform | 4 | V(1,1) | 1.0613 | **0.6632** | 0.35 | 1.5883 | **1.1374** | 0.6125 | MISS |
+| uniform | 5 | V(1,1) | 1.4150 | **0.8199** | 0.35 | 2.1582 | **1.4457** | 0.6125 | MISS |
+| stretched | 3 | V(2,1) | 0.7398 | **0.5770** | 0.24 | 1.2891 | **1.0973** | 0.4200 | MISS |
+| stretched | 4 | V(2,1) | 1.0702 | **0.7860** | 0.24 | 1.9019 | **1.5478** | 0.4200 | MISS |
+| stretched | 5 | V(2,1) | 1.2832 | **0.9111** | 0.24 | 2.1794 | **1.7435** | 0.4200 | MISS |
+| uniform | 3 | V(2,1) | 0.4401 | **0.2775** | 0.24 | 0.6468 | **0.4554** | 0.4200 | MISS |
+| uniform | 4 | V(2,1) | 0.5990 | **0.3521** | 0.24 | 0.9061 | **0.5974** | 0.4200 | MISS |
+| uniform | 5 | V(2,1) | 0.7135 | **0.3967** | 0.24 | 1.1116 | **0.6964** | 0.4200 | MISS |
+
+### What the weight arm says
+
+* **The uniform + bilinear Jacobi cases MEET the band at `ω = 4/5`, 6 of 6** —
+  both schedules, all three level counts, both verdicts (`rho_table` *and*
+  `rho_asym`). This is the first arm of this benchmark to reach a published
+  convergence factor, and it is the evidence that the 2–3% miss of those same
+  cases at `ω = 2/3` was the weight rather than FIELD.
+* **`ω = 4/5` is better on every one of the 24 cases**, with no exception —
+  ratios 0.63 to 0.93 of the `ω = 2/3` factor. That is what the 2-D derivation
+  predicts, so the arm is also a consistency check on the smoother itself.
+* **The injection arm misses at both weights**, and misses by more as levels are
+  added at both: uniform V(1,1), 3/4/5 levels, goes 0.784 → 1.137 → 1.446 at
+  `ω = 4/5` just as it goes 1.021 → 1.588 → 2.158 at `ω = 2/3`. The weight moves
+  the whole curve down and does not change its slope, so **the relaxation weight
+  is excluded as the explanation for the injection miss.** The transfer pair is
+  the cause either way.
+* **The stretched ladder still misses with bilinear at `ω = 4/5`** — 0.6469
+  against 0.6125 at V(1,1) (a 5.6% miss) and 0.5272 against 0.4200 at V(2,1)
+  (26%). Recorded, not explained: there is no published factor for a
+  cell-centred V-cycle on a graded mesh, which is README weakness 4.
+
+The 18 misses in this arm are pinned exactly like the 48 in the main matrix
+(`OMEGA_MISSES`, two-sided, ±20%), with the same caveat that a pin taken from the
+run that produced it is weaker evidence than a pre-registered band. The 6 passes
+are **not** pinned; they pass the pre-registered band on its own terms.
 
 ## 3. The measurement itself was gated too
 
@@ -276,6 +374,7 @@ alongside `host` and `arch` for the same reason.
 |---|---|
 | `plots/convergence_factor.svg` | every case against its band, log axis, grouped by (smoother, schedule); amber ring = missed and pinned |
 | `plots/residual_history.svg` | the 4-level V(1,1) residual histories with the measured window shaded — the evidence that the factor is a plateau and not a transient |
+| `plots/omega_sensitivity.svg` | every Jacobi case at both of the text's weights, paired, against the same band — hollow = ω 2/3, filled = ω 4/5, green ring = met the band |
 | `plots/rank_invariance.svg` | the 2- and 4-rank deviation from serial against the `1e-11` tolerance |
 
 Regenerate with `python3 examples/bench_multigrid_vcycle/sweep.py` (or

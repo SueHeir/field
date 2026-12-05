@@ -9,6 +9,13 @@ was measured on, and the PASS/FAIL per ladder. This file is the design: what is
 claimed, what it is judged against, how the factor is measured, and where the
 test is weak.
 
+**In one line:** the cycle is bitwise rank-invariant at 1, 2 and 4 ranks; with a
+proper prolongation and Briggs' two-dimensional Jacobi weight it **meets** his
+Table 4.2 factor on the uniform ladder at 3, 4 and 5 levels; and with the
+substrate's own `MeshHierarchy::prolong` it **misses on every case and diverges
+with damped Jacobi**, which is a result about FIELD's prolongation and is
+recorded as one.
+
 ---
 
 ## The gap this closes
@@ -107,6 +114,44 @@ the exact solution, about 5e−03. So the initial guess here is pseudo-random to
 splitmix64 keyed on the **global** cell index, so it is a function of the index
 and nothing else and the rank-invariance arm is comparing the same problem.
 
+### The Jacobi weight is the one number the text does not pin down
+
+This matters enough to be a separate arm of the benchmark, because it turned out
+to decide whether the Jacobi band is reachable at all.
+
+Briggs derives `ω = 2/3` on **p. 21**, and the derivation is for the
+**one-dimensional** model problem of Chapter 2. His Chapter 4 **Exercise 8(c),
+p. 70** redoes exactly that calculation in **two** dimensions for the same
+weighted Jacobi scheme and gets a different answer: *"Show that the optimal
+smoothing factor is obtained with ω = 4/5 and that its value is
+μ = |G(±π, ±π)| = 0.6."*
+
+Model problem (4.8) **is** two-dimensional. And the text never states which
+weight the Jacobi rows of Table 4.2 were run at — the only ω named anywhere near
+that experiment is the `2/3` of the one-dimensional illustration on p. 61. So the
+Jacobi band has an input this benchmark cannot resolve from the primary source,
+and both candidate values are the source's own.
+
+**It is not resolved by choosing.** The whole Jacobi matrix is run at both
+weights, against the same band, unwidened:
+
+```sh
+--omega 2_3    # Briggs p. 21, the 1-D optimum        (the default; the 48-case matrix)
+--omega 4_5    # Briggs Exercise 8(c) p. 70, the 2-D optimum   (24 extra cases)
+```
+
+`--omega` takes only those two tags, not a free float, deliberately: a tunable
+weight would make the band's citation a fiction. The flag is a choice between two
+transcribed numbers.
+
+That arm is what resolved the two closest misses in this benchmark — see
+[`RESULTS.md`](RESULTS.md) §2. At `ω = 2/3` the uniform bilinear Jacobi cases
+missed `rho_table` by 2–3% (0.359 against 0.35); at `ω = 4/5` they **meet the
+band** (0.309 against 0.35), on both schedules and at all three level counts. The
+near-miss was the weight. The injection arm, by contrast, misses at **both**
+weights and keeps degrading with every level added at both, which is what
+excludes the weight as the explanation for *that* miss.
+
 ## Measuring a factor over a window that is actually asymptotic
 
 `rho_asym` is **not** the first cycles, and not the whole history. A ratio index
@@ -194,6 +239,14 @@ bilinear hits, the limit is the substrate's prolongation; if both miss, the cycl
 or the operator is wrong. Which of the two it is changes what a consumer should
 do, so the benchmark measures it instead of arguing it.
 
+**Measured outcome: injection misses, bilinear hits.** With the control
+prolongation, damped Jacobi on the uniform ladder reaches
+`rho_table = 0.309 / 0.184` against bands of `0.35 / 0.24` at V(1,1) / V(2,1) —
+inside the band, at all three level counts, at Briggs' two-dimensional weight.
+With the substrate's injection the same cycle diverges. The cycle, the
+restriction, the halo exchange, the coarse solve and the recursion are therefore
+not the limit; `MeshHierarchy::prolong` is.
+
 ## The matrix
 
 `nx = ny = 64`, `nz = 1` (a genuinely two-dimensional problem: an axis whose
@@ -204,11 +257,12 @@ global cell count is 1 is inactive in the operator), `ng = 1`, `HaloTopology::Fu
 | geometry | `uniform`, `stretched` |
 | levels | 3, 4, 5 |
 | schedule | V(1,1), V(2,1) |
-| smoother | damped Jacobi (ω = 2/3), red-black Gauss–Seidel |
+| smoother | damped Jacobi, red-black Gauss–Seidel |
+| Jacobi weight | ω = 2/3 (p. 21, 1-D optimum) over the whole matrix; ω = 4/5 (Ex. 8(c) p. 70, 2-D optimum) over the Jacobi part of it |
 | prolongation | `injection` (substrate), `bilinear` (control) |
 | ranks (invariance arm) | 1, 2, 4 |
 
-48 factor cases plus 24 rank-arm cases. 64 is the smallest resolution that
+48 factor cases, 24 Jacobi-weight sensitivity cases and 24 rank-arm cases. 64 is the smallest resolution that
 divides by `decomp[axis]·2^(levels−1)` for every pair in the matrix:
 5 levels over a 2×2 grid leaves 2 local cells per axis on the coarsest level,
 which is `ng = 1` plus one interior cell. `try_from_base_decomposed` refuses a
@@ -285,15 +339,23 @@ example.
 
 Stated before the numbers, and not softened by them.
 
-0. **Every one of the 48 factor cases misses its band.** That is the headline
-   result, not a caveat, and it is written up in [`RESULTS.md`](RESULTS.md): the
-   substrate's piecewise-constant prolongation is too weak to carry a V-cycle on
-   this operator, and with damped Jacobi it makes the cycle *diverge*. The bands
-   were not touched; each miss is held at a two-sided post-hoc pin so the gate
-   catches both a regression and a fix. A post-hoc pin is weaker evidence than a
-   pre-registered band, and re-deriving the expected cell-centred factors from a
-   local Fourier analysis — which would turn the pins back into predictions — is
-   a FOLLOWUP.
+0. **Every one of the 48 main-matrix cases misses its band; 6 of the 24
+   weight-arm cases meet it.** That is the headline result, not a caveat, and it
+   is written up in [`RESULTS.md`](RESULTS.md). The substrate's
+   piecewise-constant prolongation is too weak to carry a V-cycle on this
+   operator, and with damped Jacobi it makes the cycle *diverge*; the arm that
+   does reach a published factor is the **control** prolongation at Briggs'
+   two-dimensional Jacobi weight, on the **uniform** ladder only. The bands were
+   not touched anywhere; each miss is held at a two-sided post-hoc pin so the
+   gate catches both a regression and a fix. A post-hoc pin is weaker evidence
+   than a pre-registered band, and re-deriving the expected cell-centred factors
+   from a local Fourier analysis — which would turn the pins back into
+   predictions — is a FOLLOWUP.
+
+   Read the 6 passes narrowly. They say the *cycle* is right and that the Jacobi
+   band is reachable on this ladder. They do **not** say FIELD has a working
+   multigrid solver: the prolongation that passes is implemented in this example,
+   not in the substrate, and the cases that pass are one geometry out of two.
 1. **One operator.** A constant-coefficient negative Laplacian, and nothing else.
    Briggs' bands are for that operator, so the comparison is fair — but a
    convergence factor is a property of the operator *and* the cycle, and nothing
@@ -313,7 +375,12 @@ Stated before the numbers, and not softened by them.
    with these transfer operators, so the stretched arm is gated against the
    *same* band as the uniform one and whatever it does is recorded. A number
    outside the band on the stretched ladder is a real result about FIELD, not a
-   band to widen — see `RESULTS.md`.
+   band to widen — see `RESULTS.md`. It does miss, at both Jacobi weights and
+   with the control prolongation (0.647 against 0.613 at V(1,1), 0.527 against
+   0.420 at V(2,1), at ω = 4/5), and **nothing here says how much of that gap is
+   legitimate.** A graded mesh *should* cost a point smoother something; how much
+   is exactly what is not predicted. Do not read the stretched miss as a defect
+   on the strength of this benchmark alone.
 5. **Cell-centred against vertex-centred.** This is the sharpest mismatch, and it
    is not fixable from here. Briggs' model problem is discretised
    **vertex-centred** (n points per direction, (n−1)² interior unknowns, `u = 0`
@@ -328,29 +395,49 @@ Stated before the numbers, and not softened by them.
    the book's" and "a cell-centred discretisation of the same scheme is worse than
    a vertex-centred one". The `bilinear` control narrows that but does not close
    it; closing it needs a published cell-centred factor, which is a FOLLOWUP.
-6. **The 1.75 asymptotic-to-average ratio is one data point.** Derived from the
+
+   There is a second, smaller mismatch inside the control itself: the restriction
+   stays `MeshHierarchy::restrict` (the volume-weighted child mean, which is
+   `1/4` of the transpose of piecewise-constant injection in 2-D) while the
+   prolongation becomes bilinear, so the control's transfer pair is **not**
+   adjoint and its coarse-grid correction is not variational. Briggs' pair is.
+   That is enough for a cycle whose factor does not grow with the level count —
+   and the measurement confirms it does not — but it is another reason the
+   control's factor need not equal the book's, and it is not separated here
+   either.
+6. **The Jacobi weight is a two-valued ambiguity in the source, not a settled
+   number.** Briggs gives `ω = 2/3` for the 1-D problem (p. 21) and `ω = 4/5` for
+   the 2-D one (Exercise 8(c), p. 70), and never says which Table 4.2's Jacobi
+   rows used. The benchmark runs both rather than guessing, which is the honest
+   response — but it means the Jacobi band is being compared against with an
+   input the primary source leaves open, and the arm that passes is the one at the
+   weight the benchmark *infers* is right from the fact that (4.8) is
+   two-dimensional. That inference is sound and it is still an inference. A
+   published cell-centred factor with its weight stated would remove it;
+   FOLLOWUP. RBGS has no weight and is unaffected.
+7. **The 1.75 asymptotic-to-average ratio is one data point.** Derived from the
    text's own two numbers for RBGS V(2,1) and applied uniformly to all four
    cells. It is the only such pair the book gives. A smoother whose transient is
    shaped differently would want a different ratio, and `rho_table` — gated
    against the table with no widening at all — is the arm that does not depend
    on it.
-7. **One resolution.** 64². The whole point of multigrid is an *h*-independent
+8. **One resolution.** 64². The whole point of multigrid is an *h*-independent
    factor, and **that independence is not tested here** — only *level-count*
    independence is, which is a different and weaker statement. A resolution
    ladder was cut to fit the level/schedule/rank matrix into the session's time
    budget. Briggs tests it (Table 4.1, n = 16…128). FOLLOWUP.
-8. **The coarsest level is relaxed, not solved.** A fixed number of relaxation
+9. **The coarsest level is relaxed, not solved.** A fixed number of relaxation
    sweeps stands in for an exact coarse solve, fixed rather than
    residual-triggered on purpose: a data-dependent sweep count would make the
    cycle's arithmetic depend on a global reduction, and the rank-invariance gate
    would then be measuring the reduction rather than the cycle. On a 4×4 coarsest
    grid 200 sweeps is far past convergence, but it is not an exact solve and a
    coarse-grid solve that is too weak inflates the factor.
-9. **No cross-rank coarsening.** Every level is split by the same process grid,
+10. **No cross-rank coarsening.** Every level is split by the same process grid,
    and `try_from_base_decomposed` asserts that each rank's block nests 2:1
    exactly. Real deep ladders agglomerate onto fewer ranks near the coarse limit;
    FIELD cannot, and this benchmark therefore cannot test it.
-10. **Rank invariance is checked at one level count and one schedule.** 4 levels,
+11. **Rank invariance is checked at one level count and one schedule.** 4 levels,
     V(1,1), across both geometries, both smoothers and both prolongations. The
     halo code is the same at 3 and 5 levels, but "the same code" is an argument,
     not a measurement.

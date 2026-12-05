@@ -14,11 +14,11 @@ heading = "### Multigrid V-cycle convergence factor and rank invariance (`bench_
 
 [gate]
 script = "sweep.py"
-# 48 serial factor cases plus 24 rank-arm cases (8 arms x 1/2/4 ranks) after a
-# release build. Every case is a 64x64 two-dimensional solve of at most 40
-# V-cycles, so the arithmetic is seconds; the budget is the build and the
-# mpirun startup cost of 24 launches.
-timeout_minutes = 25
+# 48 serial factor cases, 24 Jacobi-weight sensitivity cases and 24 rank-arm
+# cases (8 arms x 1/2/4 ranks) after a release build. Every case is a 64x64
+# two-dimensional solve of at most 40 V-cycles, so the arithmetic is seconds;
+# the budget is the build and the mpirun startup cost of 96 launches.
+timeout_minutes = 30
 needs_p4est = false
 
 # Same reason as bench_halo_partition, bench_periodic_halo and

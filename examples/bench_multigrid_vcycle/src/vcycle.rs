@@ -47,7 +47,30 @@ use matrixfree_laplacian::{Boundary, FvNegativeLaplacian};
 /// oscillatory modes ... is called the smoothing factor of the scheme." So both
 /// the weight 2/3 and the smoothing factor 1/3 are read off p. 21; neither is
 /// tuned here, and neither came from memory.
+///
+/// # This is the *one-dimensional* optimum, and the book has a second number
+///
+/// The derivation above is Chapter 2's, on the **one-dimensional** model problem.
+/// Briggs' own Chapter 4 **Exercise 8(c), p. 70** redoes it in two dimensions for
+/// the same weighted Jacobi scheme and lands somewhere else: *"Show that the
+/// optimal smoothing factor is obtained with omega = 4/5 and that its value is
+/// mu = |G(+-pi, +-pi)| = 0.6."* The text **never states which omega the Jacobi
+/// rows of Table 4.2 were run at** -- the only omega it names anywhere near that
+/// experiment is the 2/3 of the one-dimensional illustration on p. 61.
+///
+/// So the weight is the one genuinely under-determined input to this benchmark's
+/// band. It is not resolved by assumption: `--omega` runs the Jacobi arms at
+/// either value and the sweep reports both, so the band's sensitivity to the
+/// ambiguity is **measured**. See `README.md`, "The Jacobi weight is the one
+/// number the text does not pin down".
 pub const JACOBI_OMEGA: f64 = 2.0 / 3.0;
+
+/// Briggs/Henson/McCormick, Chapter 4 **Exercise 8(c), p. 70**: for the
+/// *two-dimensional* weighted Jacobi scheme, "the optimal smoothing factor is
+/// obtained with omega = 4/5 and ... its value is mu = |G(+-pi, +-pi)| = 0.6".
+/// Model problem (4.8) is two-dimensional, so this is the other candidate for
+/// what Table 4.2's Jacobi rows used. Transcribed, not recalled.
+pub const JACOBI_OMEGA_2D: f64 = 4.0 / 5.0;
 
 /// Which coarse-to-fine transfer the cycle uses. The *point* of the benchmark is
 /// that this choice is what decides whether the textbook band is reachable.
@@ -175,6 +198,10 @@ pub struct VCycle<'h> {
     pub schedule: (usize, usize),
     /// Relaxation sweeps used as the coarsest-level solve.
     pub coarse_sweeps: usize,
+    /// Weight for damped Jacobi. [`JACOBI_OMEGA`] (Briggs p. 21, the 1-D
+    /// optimum) by default; [`JACOBI_OMEGA_2D`] (his Exercise 8(c) p. 70, the 2-D
+    /// optimum) is the other value the text supports. Ignored by RBGS.
+    pub jacobi_omega: f64,
 }
 
 impl<'h> VCycle<'h> {
@@ -222,6 +249,7 @@ impl<'h> VCycle<'h> {
             prolongation,
             schedule,
             coarse_sweeps,
+            jacobi_omega: JACOBI_OMEGA,
         }
     }
 
@@ -408,12 +436,13 @@ impl<'h> VCycle<'h> {
 
     fn jacobi_sweep(&mut self, l: usize, comm: &dyn CommBackend) {
         self.exchange(l, comm);
+        let omega = self.jacobi_omega;
         let lv = &mut self.levels[l];
         {
             let u = lv.u.as_slice();
             for (n, &c) in lv.cells.idx.iter().enumerate() {
                 let au = lv.op.row(u, lv.cells.raw[n], lv.cells.loc[n], u[c]);
-                lv.jacobi[c] = u[c] + JACOBI_OMEGA * (lv.f[c] - au) / lv.cells.diag[n];
+                lv.jacobi[c] = u[c] + omega * (lv.f[c] - au) / lv.cells.diag[n];
             }
         }
         let u = lv.u.as_mut_slice();

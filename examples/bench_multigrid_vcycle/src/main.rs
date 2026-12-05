@@ -26,7 +26,7 @@ use field_core::{
     UniformMeshConfig,
 };
 use grass_mpi::{finalize_mpi, get_mpi_world, CommBackend, MpiCommBackend};
-use vcycle::{Prolongation, Smoother, VCycle, JACOBI_OMEGA};
+use vcycle::{Prolongation, Smoother, VCycle, JACOBI_OMEGA, JACOBI_OMEGA_2D};
 
 // ──────────────────────────── the band, stated up front ──────────────────────
 //
@@ -124,6 +124,22 @@ use vcycle::{Prolongation, Smoother, VCycle, JACOBI_OMEGA};
 //    "|lambda_k| < 1/3 for all n/2 <= k <= n - 1 ... This damping factor for the
 //    oscillatory modes ... is called the smoothing factor of the scheme." So the
 //    smoothing factor is 1/3 and the weight is 2/3, both from p. 21.
+//
+//    **But that derivation is one-dimensional, and the book has a second
+//    number.** Chapter 2's model problem is 1-D. Briggs' Chapter 4 **Exercise
+//    8(c), p. 70** redoes the same calculation in two dimensions: "Show that the
+//    optimal smoothing factor is obtained with omega = 4/5 and that its value is
+//    mu = |G(+-pi, +-pi)| = 0.6." Model problem (4.8) *is* two-dimensional. The
+//    text never states which weight the Jacobi rows of Table 4.2 were run at --
+//    the only omega named anywhere near that experiment is the 2/3 of the
+//    one-dimensional illustration on p. 61.
+//
+//    This is the one input to the Jacobi band that the primary source leaves
+//    under-determined, and it is **not** resolved by picking one. `--omega 2_3`
+//    and `--omega 4_5` are both runnable, the sweep runs the Jacobi arms at both,
+//    and the spread between them is reported as the band's provenance
+//    uncertainty rather than hidden in a constant. Neither value is tuned: both
+//    are transcribed, with the page.
 //  * **The `GS` row is unusable here.** Lexicographic Gauss-Seidel under a
 //    decomposition is not the serial operator, so it cannot satisfy this
 //    benchmark's rank-invariance gate; see `vcycle.rs`. Only the Jacobi and RBGS
@@ -210,6 +226,9 @@ struct Args {
     max_secs: f64,
     out: String,
     family: String,
+    /// Damped-Jacobi weight. Briggs gives two defensible values and never says
+    /// which Table 4.2 used, so it is a flag and the sweep measures both.
+    omega: f64,
 }
 
 fn parse_args() -> Args {
@@ -226,6 +245,7 @@ fn parse_args() -> Args {
         max_secs: 300.0,
         out: "results/case.json".into(),
         family: "matrix".into(),
+        omega: JACOBI_OMEGA,
     };
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -253,6 +273,19 @@ fn parse_args() -> Args {
             "--max-secs" => a.max_secs = val().parse().expect("--max-secs"),
             "--out" => a.out = val(),
             "--family" => a.family = val(),
+            // `2_3` and `4_5` rather than a free float: the two values are the
+            // text's, and a bare `--omega 0.71` would make the band's citation a
+            // fiction. An unrecognised tag is a hard error for the same reason.
+            "--omega" => {
+                a.omega = match val().as_str() {
+                    "2_3" => JACOBI_OMEGA,
+                    "4_5" => JACOBI_OMEGA_2D,
+                    other => panic!(
+                        "--omega is 2_3 (Briggs p. 21, 1-D optimum) or 4_5 \
+                         (his Exercise 8(c) p. 70, 2-D optimum), not {other}"
+                    ),
+                }
+            }
             other => panic!("unknown flag {other}"),
         }
         i += 2;
@@ -489,6 +522,7 @@ fn run(args: &Args, comm: &MpiCommBackend) {
         args.schedule,
         args.coarse_sweeps,
     );
+    solver.jacobi_omega = args.omega;
 
     // ── phase 1: the asymptotic factor, measured on A u = 0 ──
     //
@@ -877,7 +911,7 @@ fn render_json(
         smoother = args.smoother.tag(),
         prolong = args.prolong.tag(),
         omega = if args.smoother == Smoother::DampedJacobi {
-            JACOBI_OMEGA
+            args.omega
         } else {
             f64::NAN
         },
@@ -973,6 +1007,22 @@ mod tests {
         let f = measure_factor(&res);
         assert!(f.settled);
         assert!((f.rho - 0.3).abs() < 1e-9, "rho = {}", f.rho);
+    }
+
+    /// Both Jacobi weights are the text's, to the exact rational, and they are
+    /// *different* -- which is the point: a reader who sees only one of them in
+    /// the code would think the weight was pinned down when it is not.
+    #[test]
+    fn both_jacobi_weights_are_the_texts_own_rationals() {
+        // p. 21: "the optimal value omega = 2/3" (1-D model problem).
+        assert_eq!(JACOBI_OMEGA, 2.0 / 3.0);
+        // Exercise 8(c), p. 70: "optimal smoothing factor is obtained with
+        // omega = 4/5" (2-D, which is what model problem (4.8) is).
+        assert_eq!(JACOBI_OMEGA_2D, 4.0 / 5.0);
+        assert_ne!(
+            JACOBI_OMEGA, JACOBI_OMEGA_2D,
+            "if these ever coincide the sensitivity arm is measuring nothing"
+        );
     }
 
     #[test]
