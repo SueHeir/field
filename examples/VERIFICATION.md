@@ -5890,9 +5890,10 @@ owns the documented tie point — rank 0 serially, where `cargo test` runs it.
 
 A scratch `dev_field_efvm` (`git archive HEAD`, `da60f9e`) with its `../field`
 path deps repointed at this worktree and the GRASS-unifying `[patch]` this box
-needs (`~/projects/grass`, `a92f4f3`), elizabeth-hpc build queue job 8123 —
-`mac-run` ships the current worktree and cannot ship an out-of-worktree scratch
-tree:
+needs (`~/projects/grass`, `a92f4f3`), elizabeth-hpc build queue jobs 8123 and
+— re-run after the rebase onto `3f42048`, against `FIELD_HEAD=6695f05` — **8287**
+(`mac-run` ships the current worktree and cannot ship an out-of-worktree scratch
+tree, so this leg is x86_64 only). Both runs agree line for line:
 
 | | |
 |---|---|
