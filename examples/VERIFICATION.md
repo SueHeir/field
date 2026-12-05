@@ -2731,8 +2731,34 @@ elizabeth-hpc (x86-64 Linux, rustc 1.96.1 (31fca3adb 2026-06-26))
     lbm_poiseuille, mpm_elastic_bar, p4est_crossrank_halo
   python3 tools/registry.py check                 job 7336, CHECK_EXIT=1
     pre-existing and unrelated — see the first note at the end of this entry
+  RUSTFLAGS=-D warnings cargo clippy --release --all-targets
+    -p field_core -p bench_stretched_ghost_geometry
+                                                  job 7381, CLIPPY_EXIT=0
   dev_field_efvm two-arm control                  job 7371, all four exits 0
+
+mini-2 (Apple M6, aarch64-apple-darwin), via mac-run — WITHHELD this sitting
+  Requested with `mac-run --host mini-2` and left queued for 1 h 45 min; it
+  never got a slot. `mac-run --status` the whole time: mini-1 `BAD cargo -V
+  failed/hung: timeout` (the known wedged-launcher mode, needs a local login
+  by Liz), mini-2 `OK active=4/4` — saturated by other fleet workers. The
+  job was killed rather than left to start unattended.
 ```
+
+**What the missing Mac arm does and does not cost.** The *previous* sitting,
+whose tree carried byte-identical Rust, did run both arms on mini-2:
+`python3 examples/bench_stretched_ghost_geometry/sweep.py` `MAC_SWEEP_EXIT=0`
+with the same `RESULT:` line to every digit (414 live rows, worst centre
+deviation `5.921e-16`, worst volume/area deviation `3.857e-14`) and
+`plots/stretched_ghost_geometry.svg` byte-for-byte the committed figure
+(`sha256 c63b25af…`), and `cargo test --release` `MAC_TEST_EXIT=0`. The six
+files that decide those numbers —
+`crates/field_core/src/{uniform,verify}.rs` and the bench's `main.rs`,
+`sweep.py`, `config.toml` and committed plot — are **sha256-identical** between
+that tree and this one, so the cross-architecture agreement is a property of
+the same source. What is *not* re-measured on aarch64 is this tree's
+surroundings: `main`'s new `bench_mesh_operators` gate and the regenerated
+`Cargo.lock`. Both are green on x86-64 here. Stated as a gap rather than
+quietly inherited; a FOLLOWUP asks for the aarch64 re-run once a mini is free.
 
 **The `dev_field_efvm` control is the point of that last line.** Both arms are
 `dev_field_efvm` at its own `main` (`f567d54`, from the Gitea remote, which uses
@@ -2793,11 +2819,13 @@ reports the *maximum* over all ghosts, which the period dominates. What changed
 is the ghost *widths* on the graded axis underneath that maximum, which that
 bench never gated and this one does.
 
-Every figure in the tables above is **bit-identical on x86-64 Linux and on
-aarch64 macOS** — the two sweeps printed the same digits and
-`plots/stretched_ghost_geometry.svg` came out byte-for-byte identical on both
-(`sha256 c63b25af…`). That is not guaranteed in general; it is what was observed,
-and it is what makes the committed figure reproducible rather than host-specific.
+Every figure in the tables above was **bit-identical on x86-64 Linux and on
+aarch64 macOS** when both were measured — the two sweeps printed the same digits
+and `plots/stretched_ghost_geometry.svg` came out byte-for-byte identical on both
+(`sha256 c63b25af…`). That is not guaranteed in general; it is what was observed.
+On *this* tree only the x86-64 half was re-run (the Macs were unavailable, see
+above), and it still reproduces that same sha256, which is what makes the
+committed figure reproducible rather than host-specific.
 
 **Static checks, stated as they came out.** `RUSTFLAGS=-D warnings cargo clippy
 --release --all-targets -p field_core -p bench_stretched_ghost_geometry` is
