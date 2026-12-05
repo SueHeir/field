@@ -4895,10 +4895,27 @@ carried as a FOLLOWUP. This entry supplies the quantified alternative.
   `max h / min h` on the `map` family is `R^((n−1)/n)`, not constant. No order
   band was touched.
 
-**Run provenance.** All 41 cases on `Elizabeths-Mac-Mini-2.local` (Apple M6,
-aarch64), six at a time through `mac-run --host auto`. `mini-1` was in the
-wedged-launcher state for the whole sitting (`mac-run` exit 75, `cargo -V
-failed/hung: timeout`), so no case ran there and none ran on elizabeth-hpc.
+**Run provenance.** All 41 cases on the Mac minis (Apple M6, aarch64), six at a
+time through `mac-run --host auto`, split across both hosts: 23 on
+`Elizabeths-Mac-Mini.local` and 18 on `Elizabeths-Mac-Mini-2.local`. No case ran
+on elizabeth-hpc. The full matrix was **re-run from a clean gate invocation**
+after an earlier single-host sitting (`mini-1` wedged, `mac-run` exit 75); the
+regenerated results JSON is **byte-identical to the single-host run except for
+the `hosts` array**, and the x86_64 reproduction on elizabeth-hpc agrees to
+`≤ 1.30e-07` in every one of 1680 fitted exponents. Three host assignments, one
+set of numbers.
+
+**One correction to the earlier record.** A previous revision of that bench's
+`RESULTS.md` stated that `cargo clippy --release -p bench_ghost_band_bc_order --
+-D warnings` is clean. Against a cold `target/` it **fails** (rc 101), on a
+single pre-existing `manual_slice_fill` violation in
+`crates/field_core/src/operator.rs` — FIELD `src/`, outside this branch's diff,
+code that predates the lint. The earlier result was a warm-cache false green:
+`-D warnings` only applies to units clippy recompiles. The benchmark itself is
+clippy-clean — that one lint is the *only* diagnostic in the build, and with it
+allowed the gate exits 0. `cargo test --release -p field_core` passes (6 passed,
+0 failed, 8 ignored). The `operator.rs` fix is carried as a FOLLOWUP, not made
+here.
 Every per-rung value, every successive-pair order, every mesh statistic and
 every gate verdict is in
 `examples/bench_ghost_band_bc_order/results/ghost_band_bc_order.json`; the figure

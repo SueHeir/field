@@ -52924,7 +52924,8 @@
   }
  ],
  "hosts": [
-  "Elizabeths-Mac-Mini-2.local"
+  "Elizabeths-Mac-Mini-2.local",
+  "Elizabeths-Mac-Mini.local"
  ],
  "ladder": [
   10,

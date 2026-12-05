@@ -1,10 +1,17 @@
 # `bench_ghost_band_bc_order` — results
 
-**Run:** 41/41 cases, every one on **`Elizabeths-Mac-Mini-2.local`** (Apple M6,
-aarch64). `mini-1` was in the wedged-launcher state for the whole sitting
-(`mac-run` exit 75, `cargo -V failed/hung: timeout`), so both the prebuild and
-every case landed on `mini-2`, six at a time, through
-`mac-run --host auto`. No case ran on elizabeth-hpc.
+**Run:** 41/41 cases, six at a time through `mac-run --host auto`, split across
+**both** Mac minis — 23 cases on `Elizabeths-Mac-Mini.local` (`mini-1`) and 18
+on `Elizabeths-Mac-Mini-2.local` (`mini-2`), both Apple M6, aarch64. No case ran
+on elizabeth-hpc.
+
+The committed `results/ghost_band_bc_order.json` and
+`plots/ghost_band_bc_order.svg` are from that two-host run. An earlier sitting
+had `mini-1` in the wedged-launcher state throughout (`mac-run` exit 75,
+`cargo -V failed/hung: timeout`) and so landed all 41 cases on `mini-2` alone;
+re-running the full matrix once `mini-1` recovered reproduced that run
+**byte-for-byte except for the `hosts` list** — see "Host-to-host
+reproduction" below.
 
 **Pre-registration commit:** `99d4b6a` — "bench_ghost_band_bc_order:
 pre-register the bands before the first run". Every band in `gate_a` / `gate_b`
@@ -251,6 +258,24 @@ the second run re-gates the first run's numbers rather than producing new ones.
 Both logs are in the branch history; the committed
 `results/ghost_band_bc_order.json` is the second.
 
+## Host-to-host reproduction
+
+The full 41-case matrix was re-run from a clean gate invocation once `mini-1`
+came back, with the work distributed across both Macs (23 cases on `mini-1`, 18
+on `mini-2`) instead of pinned to one. The regenerated
+`results/ghost_band_bc_order.json` differs from the single-host run in **exactly
+one field** — the `hosts` array, which gained `Elizabeths-Mac-Mini.local`. Every
+per-rung error norm, every successive-pair order, every fitted exponent, every
+mesh statistic, every withheld rung and every gate verdict is **byte-identical**,
+and the gate reported `PASS` with gate A at 84 rows / 0 outside band and gate B
+at 120 rows / 0 outside band, the same 16 pins and the same 3 withheld rungs.
+
+That is a stronger statement than "it passed twice": the two runs scheduled
+different cases onto different physical machines, so the agreement says the
+result does not depend on which Mac a case landed on, and that the bench carries
+no host-dependent state. Combined with the x86_64 check below, every number in
+this directory has now been produced on three distinct host assignments.
+
 ## Cross-architecture reproduction
 
 The whole 41-case matrix was additionally re-run on **elizabeth-hpc
@@ -267,6 +292,42 @@ in `bvp.rs`) were applied *after* the production run, and the x86_64 run above
 used the post-lint source. The agreement to `1.3e-07` in the exponent is what
 says the lint fixes changed no arithmetic.
 
-`cargo clippy --release -p bench_ghost_band_bc_order -- -D warnings` is clean.
-`cargo test --release -p field_core` passes: 80 + 6 + 7 + 1 + 6 tests, 0 failed
-(8 ignored, the MPI-only cases).
+### Lint and test status, stated precisely
+
+`cargo test --release -p field_core` passes, re-confirmed on `mini-1`: 6 passed,
+0 failed, 8 ignored (the MPI-only doctests).
+
+On clippy the record needs a correction. An earlier revision of this file
+claimed `cargo clippy --release -p bench_ghost_band_bc_order -- -D warnings` is
+clean. Re-run against a cold `target/` on both Macs (clippy 0.1.100 / rustc
+1.100.1, identical on `mini-1` and `mini-2`) that command **fails**, rc 101:
+
+```
+error: manually filling a slice
+   --> crates/field_core/src/operator.rs:191:9
+    = note: `-D clippy::manual-slice-fill` implied by `-D warnings`
+error: could not compile `field_core` (lib) due to 1 previous error
+```
+
+The earlier "clean" was a **warm-cache false green**: `-D warnings` only applies
+to units clippy actually recompiles, so a `field_core` clippy unit left fresh by
+a prior run without `-D warnings` is never re-linted and its violation never
+re-emitted. That is worth naming, because it is a mistake any benchmark in this
+repo can make.
+
+What is true, and what matters for this directory:
+
+- The violation is in **`crates/field_core/src/operator.rs`**, which is
+  **pre-existing FIELD `src/` and not in this branch's diff**. `manual_slice_fill`
+  is a newer clippy lint; the code predates it.
+- It is the **only** clippy diagnostic in the entire build. Attributing every
+  diagnostic by file over `--all-targets` yields exactly one, in that file.
+- **This bench is clippy-clean.** With that one pre-existing lint allowed,
+  `cargo clippy --release -p bench_ghost_band_bc_order --all-targets -- -D
+  warnings -A clippy::manual_slice_fill` exits **0**. No diagnostic anywhere
+  points at `src/main.rs`, `src/geom.rs`, `src/bvp.rs`, `src/mms.rs` or the
+  bench's `Cargo.toml`.
+
+The one-line fix in `operator.rs` is *not* made here: it is FIELD `src/`, it is
+unrelated to the ghost band, and concurrent goals are editing that tree. It is
+carried as a FOLLOWUP.
