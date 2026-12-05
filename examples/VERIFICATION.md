@@ -2593,3 +2593,324 @@ worth recording because the partition itself is p4est's choice, not this gate's.
   `amfid`/`syspolicyd`), which needs a local login or reboot and cannot be fixed
   by an agent. The aarch64 half of this entry is therefore **mini-2 only**, not
   both minis, and the goal's "verify on both minis" is only half met.
+
+---
+
+## Stretched-mesh ghost geometry, the periodic half (added 2026-12-05)
+
+### Stretched-mesh ghost geometry — centre, volume and face-area closure (`bench_stretched_ghost_geometry`)
+
+**Tier:** exact geometric identity. Two kinds, stated separately because they
+carry different weight:
+
+- **Bitwise identities** — a per-cell face-area closure, and an in-domain
+  ghost's centroid and volume against the values its *owner* computed and sent
+  through the halo. These are gated at exactly `0.0`.
+- **Round-off identities against an independently evaluated reference** — every
+  ghost centre and volume against the **closed form** of the continued
+  stretching law, `E(k) = lo + (hi − lo)·(r^k − 1)/(r^n − 1)`. `field_core`
+  builds the same grading by accumulating unit widths `r^i`, dividing by their
+  sum and pinning the far edge; the benchmark evaluates the partial-sum identity
+  directly. Algebraically identical, numerically independent — so this is a
+  weaker reference than an external code but a materially stronger one than the
+  entry above it, whose oracle was FIELD's own edge array.
+
+Nothing here is compared against an experiment or a published solution. This is
+verification, not validation.
+
+**What was still wrong.** The entry *Stretched-mesh ghost geometry and
+volume-weighted restriction* (above) fixed the band that an **adjacent rank**
+owns: it is now sliced from the global edge array instead of extrapolated off
+the rank-local end spacing, and a ghost's centroid is bitwise its owner's. It
+explicitly left the band *outside* the global edge array extrapolated. That is
+right at a physical boundary, where nothing owns a cell out there — and **wrong
+on a periodic axis, where something does**. The cell one layer past the high end
+of a wrapped axis *is* the cell at the low end, displaced by one period;
+`try_from_config_decomposed_periodic`'s own doc comment said so. The builder
+instead continued the band linearly off the *opposite* end's spacing, which on a
+uniform axis coincides with the image and on a graded axis is wrong by the whole
+first-to-last cell ratio. So every wrapped ghost on a graded mesh had the wrong
+width, the wrong volume and the wrong centre, and any gradient taken across a
+periodic boundary of a graded mesh read them.
+
+`crates/field_core/src/uniform.rs` now takes the periodic image from the global
+edge array — `E(g mod n)` displaced by `⌊g/n⌋` periods — on an axis the caller
+declared periodic, and keeps the linear continuation on one it did not.
+
+| ghost band | metric | before (pre-fix rule) | after | pass band |
+|---|---|---:|---:|---|
+| wrapped, y graded ratio 1.35 over 17 cells | centre vs the closed-form image, rel. to the axis extent | `6.451e-01` | **`5.921e-16`** | `< 1e-14` |
+| wrapped, same | cell volume vs the closed-form image, relative | **`2446 x`** (2.4e+05 %) | **`3.857e-14`** | `< 1e-12` |
+| wrapped, y graded ratio 1.12 | centre, rel. to the axis extent | `5.248e-02` | `≤ 5.921e-16` | `< 1e-14` |
+| wrapped, y graded ratio 1.12 | cell volume, relative | `18.04 x` | `≤ 3.857e-14` | `< 1e-12` |
+| wrapped, **uniform** axis | centre, absolute | `3.846e-02`*(see note)* / round-off | round-off | `< 8 ε·period` |
+| in-domain (adjacent rank) | centroid and volume vs the owner's, after a halo exchange | — | **`0.0`** | bitwise |
+| any interior cell | centroid and volume vs the closed form | — | `≤ 5.921e-16` / `≤ 3.857e-14` | `< 1e-14` / `< 1e-12` |
+| every interior cell | signed face-area closure `Σ n·A` | — | **`0.0`** | bitwise exactly 0 |
+| every interior cell | `Σ\|A\|` vs `2(dx·dy + dy·dz + dz·dx)` | — | `≤ 3.857e-14` | `< 1e-12` |
+| out-of-domain (physical boundary) | centre and volume vs the **documented** linear continuation | unchanged | `≤ 5.921e-16` / `≤ 3.857e-14` | `< 1e-14` / `< 1e-12` |
+
+*Note on the uniform row.* On a uniform axis the two rules agree to round-off,
+so the fix is not a behaviour change on the uniform grids every existing
+periodic result uses — `a_wrapped_ghost_on_a_uniform_axis_keeps_its_owners_width_to_round_off`
+pins that at `< 1e-15`. The `3.846e-02` figure is what that differential test
+printed while its own before-column arithmetic was wrong (it compared an edge
+against a centre, half a cell apart); it is quoted here only because the first
+run of this gate caught it, and the committed test prints round-off.
+
+**The non-periodic band is unchanged, and that is gated too.**
+`the_non_periodic_out_of_domain_band_is_untouched_by_the_wrap_fix` asserts, bit
+for bit, that the boundary band of a graded axis is what it was before —
+including on a mesh that is periodic on a *different* axis. Without that, a
+periodic fix could quietly have moved the boundary-condition ghost geometry
+every existing FIELD result depends on.
+
+**How measured.** Two independent routes, which agree to every printed digit.
+
+1. **`cargo test`**, no MPI launcher: three new tests in
+   `crates/field_core/src/uniform.rs`. The first is *differential* — it
+   reimplements the pre-fix rule in test code and asserts both that the new
+   value is the analytic image and that the old one was visibly wrong, so the
+   before column above is reproducible from
+   `cargo test --release -p field_core --lib -- --nocapture a_wrapped_ghost`
+   alone. It runs on a deliberately non-zero lower bound (`y ∈ [0.3, 1.3]`),
+   because with `lo = 0` several of the floating-point identities hold for a
+   trivial reason.
+2. **`examples/bench_stretched_ghost_geometry`**, under a real communicator:
+   8 decompositions × 3 periodicity cases × 2 halo topologies × 3 ghost widths
+   × 3 stretch ratios, at 1, 2 and 4 ranks. 414 live rows and 18 refused by
+   name (the `4 z-pencil` rung cuts `nz = 11` into 3/3/3/2, which at `ng = 3` is
+   refused on the last rank — the refusal path is in the ladder rather than
+   skipped). 184 of the live rows reach a stretched wrapped ghost, and
+   `sweep.py` **fails the whole run if none of them does**: a gate that silently
+   stopped building the cells it is about would otherwise stay green.
+
+**Runs, with exit codes captured from the process and no pipes.** Everything
+below was re-run on the tree this branch finally lands. That tree is the **second**
+rebase of this work: the change was reviewed and approved on `origin/main`
+`bf2cc65`, but could not be rebased automatically because all three shared
+registry files it touches — `Cargo.lock`, `examples/INDEX.md`,
+`examples/VERIFICATION.md` — had also been appended to on `main` in the meantime
+(15 commits, adding `bench_mesh_operators`, `tools/minitoml.py`, the Python-3.9
+registry reader and the `field_p4est` MPI-discovery fix). It was reconstructed
+onto `origin/main` `ae5cec4` rather than merged, so the diff is exactly `main`
+plus this goal: `crates/field_core/src/{uniform,verify}.rs` and
+`examples/bench_stretched_ghost_geometry/` verbatim from the approved tree, the
+entry below re-appended *after* `main`'s `bench_mesh_operators` entry,
+`examples/INDEX.md` regenerated by `tools/registry.py index`, and `Cargo.lock`
+regenerated by cargo so it carries both benches. Job ids from the two earlier
+attempts are deliberately not quoted: they measured different trees.
+
+```
+elizabeth-hpc (x86-64 Linux, rustc 1.96.1 (31fca3adb 2026-06-26))
+  cargo test --release --workspace                job 7336, WS_TEST_EXIT=101
+    *** p4est not installed on this box — see the second pre-existing red
+        below. Proven pre-existing: the same build of `field_p4est` on a
+        pristine `git archive origin/main` tree with no `P4EST_PREFIX` dies
+        with the identical panic, job 7372, MAIN_NOPREFIX_BUILD_EXIT=101
+  cargo test --release --workspace (P4EST_PREFIX=~/.local/p4est-validation)
+                                                  job 7359, WS_TEST_EXIT=0
+    every test binary `ok`; field_core 83 / 0 failed, field_transfer 21 / 0,
+    periodic_halo_ladder 7 / 0, 9 ignored in bench_conduction_transient's
+    long cases
+  cargo test --release -p field_core a_wrapped_ghost -- --nocapture
+                                                  job 7336, WRAP_TEST_EXIT=0
+    2 passed (the differential test that reimplements the pre-fix rule)
+  python3 examples/bench_stretched_ghost_geometry/sweep.py
+                                                  job 7336, SWEEP_EXIT=0
+    48 mpirun invocations at np = 1, 2 and 4; RESULT line reproduced in full
+    in the result section above
+    plots/stretched_ghost_geometry.svg  sha256 c63b25af69ef0082be186b77c825
+      8d47af3c8514daf9579c066674bb8feb31ce — byte-identical to the committed
+      figure, so `git status --short` printed nothing after the sweep
+  python3 tools/registry.py gates (P4EST_PREFIX set)
+                                                  job 7359, GATES_EXIT=0
+    === 9 passed, 0 failed, 0 skipped of 9 ===
+    bench_conduction_transient, bench_halo_partition, bench_mesh_operators,
+    bench_periodic_halo, bench_stretched_ghost_geometry, fem_poisson,
+    lbm_poiseuille, mpm_elastic_bar, p4est_crossrank_halo
+  python3 tools/registry.py check                 job 7336, CHECK_EXIT=1
+    pre-existing and unrelated — see the first note at the end of this entry
+  RUSTFLAGS=-D warnings cargo clippy --release --all-targets
+    -p field_core -p bench_stretched_ghost_geometry
+                                                  job 7381, CLIPPY_EXIT=0
+  dev_field_efvm two-arm control                  job 7371, all four exits 0
+
+mini-2 (Apple M6, aarch64-apple-darwin), via mac-run — WITHHELD this sitting
+  Requested with `mac-run --host mini-2` and left queued for 1 h 45 min; it
+  never got a slot. `mac-run --status` the whole time: mini-1 `BAD cargo -V
+  failed/hung: timeout` (the known wedged-launcher mode, needs a local login
+  by Liz), mini-2 `OK active=4/4` — saturated by other fleet workers. The
+  job was killed rather than left to start unattended.
+```
+
+**What the missing Mac arm does and does not cost.** The *previous* sitting,
+whose tree carried byte-identical Rust, did run both arms on mini-2:
+`python3 examples/bench_stretched_ghost_geometry/sweep.py` `MAC_SWEEP_EXIT=0`
+with the same `RESULT:` line to every digit (414 live rows, worst centre
+deviation `5.921e-16`, worst volume/area deviation `3.857e-14`) and
+`plots/stretched_ghost_geometry.svg` byte-for-byte the committed figure
+(`sha256 c63b25af…`), and `cargo test --release` `MAC_TEST_EXIT=0`. The six
+files that decide those numbers —
+`crates/field_core/src/{uniform,verify}.rs` and the bench's `main.rs`,
+`sweep.py`, `config.toml` and committed plot — are **sha256-identical** between
+that tree and this one, so the cross-architecture agreement is a property of
+the same source. What is *not* re-measured on aarch64 is this tree's
+surroundings: `main`'s new `bench_mesh_operators` gate and the regenerated
+`Cargo.lock`. Both are green on x86-64 here. Stated as a gap rather than
+quietly inherited; a FOLLOWUP asks for the aarch64 re-run once a mini is free.
+
+**The `dev_field_efvm` control is the point of that last line.** Both arms are
+`dev_field_efvm` at its own `main` (`f567d54`, from the Gitea remote, which uses
+git dependencies), with `field` supplied by a `[patch]` on the git source — this
+branch in one arm, `origin/main` (`ae5cec4`) in the other — and `grass` from the
+same git revision in both, so the only difference between the two runs is this
+change. `cargo build --release -p cfd_solver` (`mine_BUILD_EXIT=0`,
+`base_BUILD_EXIT=0`) and `./validation/run.sh` (`mine_VAL_EXIT=0`,
+`base_VAL_EXIT=0`) exit 0 in **both** arms and agree on every printed digit:
+
+| | arm = this branch | arm = `origin/main` |
+|---|---|---|
+| `isentropic_vortex` fitted order | 0.889 (design 1.0) | 0.889 |
+| MUSCL path fitted order | 2.064 (design 2.0) | 2.064 |
+| Poiseuille relative L2, true μ=10 | 7.610e-4 (tol 5e-3) | 7.610e-4 |
+| negative control, wrong μ=15 | 3.661e-1 | 3.661e-1 |
+| `validation/run.sh` | `ALL VALIDATIONS PASSED (mode=smoke)` | same |
+
+Indistinguishable is the **expected** result and the reason the control is worth
+running: a periodic ghost's geometry is not on any path `dev_field_efvm` takes
+today, so a difference here would have meant the change reached further than it
+was supposed to.
+
+*One environment trap, recorded so the next worker does not repeat it.*
+`~/projects/dev_field_efvm` is a stale checkout (`da60f9e`) whose `Cargo.toml`
+still uses `path = "../field"` / `path = "../grass"` sibling dependencies.
+Building *that* tree while `field` pulls `grass` from git yields two
+`grass_scheduler` instances and a wall of `MeshScheduleSet: ScheduleSet`
+trait-bound errors — identically in both arms, so it is not a signal about
+either. That trap was walked into again this sitting (job 7358, both arms
+`*_BUILD_EXIT=101` with the same 15 errors); job 7371 is the re-run against a
+`git archive f567d54` of the Gitea `main` instead, and is the one quoted above.
+
+**Sibling gates re-run under this change**, because it touches `field_core`.
+These are not separate invocations: `tools/registry.py gates` in job 7359 runs
+every registered gate, and all 9 passed — including `bench_mesh_operators`,
+which landed on `main` after this work was written and fits observed orders of
+accuracy by MMS on the stretched mesh family, so it is the gate that would have
+moved had this change perturbed owned-cell geometry. It did not. The two that
+are most sensitive to ghost geometry:
+
+```
+bench_halo_partition   ALL CHECKS PASSED: 196 halo cases (40 refused, 40 at the
+    widest legal band, deepest ng=13), 50488 diagonal ghosts bitwise exact on
+    full26 and 0 filled on face_only, 22 decomposition/stencil runs bitwise
+    identical to serial (digests upwind cc45a2eebc24d3f4,
+    box27 43036fef2c5774f6), negative control differs in 3510 cells,
+    492 refusal-matrix combinations, 3 + 6 AMR transfer cases, 4 plugin-parity
+    rank counts
+bench_periodic_halo    CHECKS PASSED: 288 halo rows bitwise exact, 39 relaxation
+    runs partition-invariant, controls hold
+```
+
+`bench_periodic_halo`'s own reported measurement — "a periodic ghost's own
+centroid differs from its owner's by up to 2.000e+00, the domain period on the
+longest wrapped axis" — is unchanged by this fix, and for the right reason: it
+reports the *maximum* over all ghosts, which the period dominates. What changed
+is the ghost *widths* on the graded axis underneath that maximum, which that
+bench never gated and this one does.
+
+Every figure in the tables above was **bit-identical on x86-64 Linux and on
+aarch64 macOS** when both were measured — the two sweeps printed the same digits
+and `plots/stretched_ghost_geometry.svg` came out byte-for-byte identical on both
+(`sha256 c63b25af…`). That is not guaranteed in general; it is what was observed.
+On *this* tree only the x86-64 half was re-run (the Macs were unavailable, see
+above), and it still reproduces that same sha256, which is what makes the
+committed figure reproducible rather than host-specific.
+
+**Static checks, stated as they came out.** `RUSTFLAGS=-D warnings cargo clippy
+--release --all-targets -p field_core -p bench_stretched_ghost_geometry` is
+green on the tree that lands (job 7381, `CLIPPY_EXIT=0`) — it is worth
+mentioning only because an earlier run of the same command caught two
+`needless_range_loop`s in the new binary, which are fixed. `cargo fmt --check` is **red, and not
+because of this branch**: on elizabeth-hpc's rustfmt 1.9.0-stable (job 7381,
+`FMT_TOUCHED_EXIT=1`) the first diffs it reports are in
+`crates/field_core/src/field_data.rs` — a file this branch does not touch — and
+`rustfmt --check` on a pristine `git archive origin/main` tree is red on the same
+files. The repo is formatted with the newer rustfmt the Macs' toolchain carries;
+that component is not installed on either Mac, so the check could not be run
+there (`rustfmt is not installed for the toolchain
+stable-aarch64-apple-darwin`). Nothing was reformatted: a whole-crate reflow
+from an older rustfmt is a diff nobody can review, and `field` has no fmt or
+clippy CI gate for it to break.
+
+**Overlap with `bench_mesh_identities`, which landed on `main` while this
+branch was in flight.** The closed-cell face-area closure is genuinely checked
+twice: there as **I1** across three mesh families, here as identity 5 at 1/2/4
+ranks. The rest does not overlap — that bench exercises no periodic axis at all,
+and its own weakness section says its ghost-band reference *restates*
+`UniformMesh`'s documented rule rather than being independent of it, which is
+exactly the gap this entry closes. The duplication is an argument for one shared
+`field_core::verify` helper, recorded as a `PROMOTE:` follow-up, not for dropping
+either gate. The full comparison is a table in this bench's README.
+
+**Honest read.** Six weaknesses, stated in full in
+`examples/bench_stretched_ghost_geometry/README.md`; the four that matter most:
+
+- **The out-of-domain band at a physical boundary is a modelling choice, not an
+  identity, and this gate cannot say it is right.** Nothing owns a cell out
+  there. The substrate continues the end spacing linearly, so every boundary
+  ghost has the last interior cell's width; continuing the grading would give
+  `d_last·r, d_last·r², …`; a mirror would give `d_last, d_{n−1}, …`. The first
+  two disagree by up to **`5.122e-01` of the axis extent** at ratio 1.35,
+  `ng = 3`, measured by the gate and deliberately never gated. Whether a
+  boundary condition imposed through that band is still second-order on a
+  strongly graded mesh is a convergence study with a known solution, which this
+  is not.
+- **The x axis cannot be graded at all.** There is no `x_edges`;
+  `UniformMesh` carries a scalar `dx`. The x rows of this gate are therefore a
+  uniform-axis check wearing the same machinery, and on a periodic x axis the
+  substrate reaches the band by a different route (the linear continuation of a
+  uniform axis, which coincides with the image to round-off) rather than by
+  taking the image. A mesh graded in x is not expressible today.
+- **One grading law.** Every row uses a geometric grading, the only stretch
+  construction the substrate has. An arbitrary user-supplied `y_edges` array
+  goes through the identical code path, so there is good reason to expect the
+  identities to hold — but only reason, not evidence.
+- **Still no solver runs a stretched mesh under MPI.** As with the entry above,
+  this is correctness of a substrate primitive that no shipped result depends on
+  *yet*. The second consumers that motivate it are `dev_field_fem` (element
+  Jacobians read ghost geometry on graded elements) and a conduction /
+  material-response tier that grades its mesh into a heated surface to resolve a
+  thermal front — which is a strongly graded axis with a ghost band at the
+  surface, i.e. exactly this defect's worst case.
+
+**A second pre-existing red, found this sitting.**
+`cargo test --release --workspace` fails on elizabeth-hpc with
+`no p4est install found` from `crates/field_p4est/build.rs`, because the box
+has no p4est on any path that build script probes: there *is* an install at
+`~/.local/p4est-validation`, which is not one of the probed prefixes, and the
+list's last entry — `~/projects/worktrees/toy-cfd/third_party/p4est-install` —
+points into a disposable agent worktree that no longer exists. Pre-existing and
+nothing to do with this change: the same build on a pristine
+`git archive origin/main` tree with `P4EST_PREFIX` unset dies with the identical
+panic (job 7372, exit 101). With `P4EST_PREFIX=~/.local/p4est-validation` set,
+the full workspace and all 9 gates are green (job 7359). `field_p4est` and
+`examples/p4est_crossrank_halo` are outside `default-members` for exactly this
+reason, so the default build is unaffected; what is affected is any worker who
+runs `--workspace` on this box and reads the failure as theirs. Recorded as a
+FOLLOWUP, not fixed here — it is `field_p4est`'s build script, not this bench.
+
+**One pre-existing red gate this branch does not fix.**
+`python3 tools/registry.py check` fails on `origin/main` itself because
+`examples/bench_mesh_identities/` landed without the `bench.toml` fragment
+every example is now required to declare. Measured, not argued: the identical
+message comes out of a pristine `git archive origin/main` tree
+(`MAIN_REG_EXIT=1`) and out of this branch (`REG_CHECK_EXIT=1`), and that one
+line is the *whole* of the failure in both. This branch adds its own fragment
+(`examples/bench_stretched_ghost_geometry/bench.toml`) and regenerates
+`examples/INDEX.md` with the generator, so it leaves the gate exactly as red as
+it found it and no redder. Adding a sibling benchmark's missing fragment is that
+benchmark's work, not this one's — see the FOLLOWUP.
+
+(The earlier `bench_conduction_transient` fragment this section used to name was
+added on `main` by `a730421` while this branch was in flight.)

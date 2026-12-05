@@ -143,10 +143,16 @@ impl CellOracle {
     /// Global cell width on axis `axis` (0 = x, 1 = y, 2 = z) at global index
     /// `i`.
     ///
-    /// A rank's **ghost-band** spacing is extrapolated from its local edges
-    /// rather than sliced from the global edge array, so comparing
-    /// [`spacing`](StructuredMesh::spacing) against this is a measurement of
-    /// that difference, not a gate on it.
+    /// A rank's **ghost-band** spacing is sliced from the same global edge array
+    /// wherever the ghost has an owner, so comparing
+    /// [`spacing`](StructuredMesh::spacing) against this *is* gateable at exactly
+    /// zero there — on a graded axis as much as a uniform one. The two bands
+    /// where it is not: a ghost outside the physical domain on a non-periodic
+    /// axis (linearly continued off the global end spacing, a modelling choice),
+    /// and a ghost on a *periodic* axis, where the index this takes is the
+    /// owner's and the ghost's own width is bitwise equal to it but its centre is
+    /// one period away. `examples/bench_stretched_ghost_geometry` gates all
+    /// three cases against an independently derived closed form.
     ///
     /// # Panics
     ///
@@ -619,10 +625,18 @@ where
 /// Largest absolute deviation between a **ghost** cell's own centroid and the
 /// global [`CellOracle`]'s centre for the same global cell.
 ///
-/// Measured, not gated: a rank's ghost-band edges are *extrapolated* from its
-/// local edge array, so on a stretched axis they do not match the global edges a
-/// neighbour would slice. Reporting the number keeps that honest. On a uniform
-/// grid it is 0.
+/// On a **non-periodic** axis this is gateable at exactly 0, stretched grid
+/// included: a ghost with an owner has its edges sliced from the same global
+/// array the owner slices, so the two ranks evaluate one expression on one pair
+/// of f64s. (It was a *measurement* before the ghost band was sliced rather than
+/// extrapolated off the local end spacing, which cost up to 4.04e-02 on a
+/// 1.12-stretched 20-cell axis.)
+///
+/// On a **periodic** axis it is deliberately non-zero and must not be gated:
+/// [`HaloGeometry::global_of`] returns the *owner's* index, and a periodic
+/// ghost's own centroid is the image one period away. Subtract the period per
+/// wrapped axis before comparing, which is what
+/// `examples/bench_stretched_ghost_geometry` does.
 pub fn ghost_centroid_deviation<M: StructuredMesh>(
     mesh: &M,
     geom: &HaloGeometry,
