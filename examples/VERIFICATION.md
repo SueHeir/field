@@ -5759,8 +5759,37 @@ rustfmt --check on the three files this branch adds
                                           ->  clean (brick.rs, brick_tree_map.rs, point_query_cost.rs)
 ```
 
-**Re-confirmed on the branch tip** (`73dc296`, elizabeth-hpc build queue job
-**8252**, working tree clean but for this file):
+**Re-confirmed on the branch tip after a second rebase.** `origin/main` moved
+from `80dbaaf` to **`3f42048`** mid-sitting (the `benchcompare.py` comparators
+landed), so the branch was rebased onto it and the whole gate set re-run — this
+is the record that matters. elizabeth-hpc build queue job **8284**,
+`HEAD=e43fab9`, `BASE=3f42048`:
+
+```
+RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets
+                                                   ->  F2_CLIPPY_EXIT=0
+RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive \
+    -p field_transfer -p field_p4est --lib         ->  F2_DOCS_GATE_EXIT=0
+cargo test --release -p field_p4est -p field_amr -p field_transfer -p field_derive
+                                                   ->  F2_TEST_EXIT=0
+cargo test --release -p field_core                 ->  F2_FIELD_CORE_TEST_EXIT=101
+                                                       (pre-existing; see below)
+python3 crates/field_p4est/tests/mpi_two_rank_gate.py
+                                                   ->  F2_MPI_GATE_EXIT=0
+python3 tools/registry.py check                    ->  F2_REG_CHECK_EXIT=0
+cargo run --release -p field_p4est --example point_query_cost -- 50000 3
+                                                   ->  F2_COST_EXIT=0, 0 disagreements
+```
+
+On that base the cost table reproduces the earlier one row for row within noise
+(`owner_rank_at` 33.7 → 21.4 ns/point from 8 to 1 000 trees; the partition walk
+187.9 → 14 545.7; **681.2×** at 1 000 trees against 686.5× before), and
+`cargo build --release --workspace --all-targets --keep-going` still reports
+exactly the **same four** pre-existing `x_edges` sites and no others — so the
+rebase changed nothing in either direction.
+
+**The earlier equivalent run on the previous base** (`73dc296` on `80dbaaf`,
+job **8252**) agreed on every line:
 
 ```
 RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets
