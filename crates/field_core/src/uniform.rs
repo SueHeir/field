@@ -404,6 +404,18 @@ impl UniformMeshConfig {
 /// than a cell with an owner, and which therefore keeps the historical
 /// owner-relative arithmetic so that no recorded serial number moves.
 ///
+/// # Cost
+///
+/// The loop now makes three passes over the mesh (one per axis) where the
+/// cell-major loop made one. Within a plane the order is free — no two faces in
+/// one plane touch the same cell — so x and y faces are emitted `k`-innermost,
+/// the unit-stride axis of the flat layout; a z-face plane cannot be, and
+/// addresses its cells with stride `nk_total`. **No timing was measured and
+/// none is claimed.** For a memory-bound flux loop this is plausibly more
+/// traffic than the single cell-major pass and plausibly less than the old
+/// loop's `+axis` `other` index, which jumped a whole `nj_total * nk_total`
+/// stride on every x face. Measuring it is a FOLLOWUP, not a claim made here.
+///
 /// Gated by `crates/field_core/tests/face_accumulation_order.rs`.
 pub struct UniformMesh {
     /// Interior cell counts (local to this rank).
@@ -1221,18 +1233,22 @@ impl FvMesh for UniformMesh {
             } else {
                 None
             };
-            for k in 0..self.nk {
-                let dz = self.dz_arr[k + ng];
-                let zc = self.z_arr[k + ng];
-                for i in 0..self.ni {
-                    let area = self.dx_arr[i + ng] * dz;
+            // `k` innermost, so consecutive faces address consecutive cells:
+            // `k` is the unit-stride axis of the flat layout. The order *within*
+            // a plane is free — no two faces in one plane touch the same cell —
+            // so it is chosen for locality alone.
+            for i in 0..self.ni {
+                let dx = self.dx_arr[i + ng];
+                let xc = self.x_arr[i + ng];
+                for k in 0..self.nk {
+                    let area = dx * self.dz_arr[k + ng];
                     let owner = self.raw_idx(i + ng, owner_r, k + ng);
                     let other = self.raw_idx(i + ng, other_r, k + ng);
                     f(&Face {
                         owner,
                         other,
                         area_normal: [0.0, sign * area, 0.0],
-                        centroid: [self.x_arr[i + ng], yf, zc],
+                        centroid: [xc, yf, self.z_arr[k + ng]],
                         patch,
                     });
                 }
