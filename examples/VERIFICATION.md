@@ -176,9 +176,14 @@ python3 examples/bench_mesh_identities/sweep.py RC=0,         ALL CHECKS PASSED 
 
 **Superseded 2026-12-05 by `auto/cfd-field-amr-face-geometry-defects`.** Those
 two `ALL CHECKS PASSED` lines were measured on a branch that forked before
-`field_core`'s `629ab09`; on today's `main` the same sweep exits **1**. The
-re-measurement, and the proof that the 20 new violations pre-date the
-`field_amr` fix, are in the gate entry below. The current numbers:
+`field_core`'s `629ab09`; on `main` between that merge and
+`auto/cfd-field-mesh-identities-oracle-global-edges` the same sweep exited
+**1**. (It exits **0** again now: the oracle, not the substrate, was the stale
+side, and it slices the global edge array as of that branch — see the gate entry
+below. The `RC=1` lines just below remain accurate as records of what was
+measured when they were written.) The re-measurement, and the proof that the 20
+violations pre-dated the `field_amr` fix, are in the gate entry below. The
+numbers as of that revision:
 
 ```
 cargo test --release                  139 tests passed, exit 0          (mini-1, via mac-run, aarch64-apple-darwin)
