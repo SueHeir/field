@@ -49,7 +49,9 @@ constant hides in a formula. Volumetric heat capacity is absorbed into `α`.
 `T(x,t) = T_i + (T_s − T_i) erfc( x / 2√(αt) )`, with `T_i = 0`, `T_s = 1`,
 sampled at **three** times `t ∈ {0.002, 0.004, 0.008}` (`√(αt) = 0.045, 0.063,
 0.089`). Ladder `nx ∈ {128, 256, 512, 1024}`, `y`/`z` insulated so the problem is
-genuinely 1-D on the 3-D substrate.
+genuinely 1-D on the 3-D substrate. Each rung is run **twice**, at `dt` and at
+`dt/4`, so the spatial order can be fitted from the time-Richardson field
+`(4T(dt/4) − T(dt))/3` as well as from the raw ladder — see "Two orders", below.
 
 **The non-contamination condition is checked, not assumed.** The mesh is finite
 (`L = 1`, far face pinned at `T_i`), so it only stands in for a semi-infinite
@@ -88,8 +90,9 @@ finest rung's L2 error, so the reference cannot be what limits the measurement;
 ### (c) 3-D product solution on a stretched mesh
 
 `T = sin(πx/Lx) sin(πy/Ly) sin(πz/Lz) · exp(−απ²(Lx⁻²+Ly⁻²+Lz⁻²) t)`, zero on all
-six faces, `t = 0.02` (decay factor `0.553`). Ladder `n ∈ {8, 16, 24, 32}` per
-axis, run twice: **uniform** and **stretched**.
+six faces, `t = 0.02` (decay factor `0.553`). Ladder `n ∈ {16, 24, 32, 48}` per
+axis, run twice: **uniform** and **stretched**. `dt ≤ 0.1 h³`, so the temporal
+error is subdominant and the fit is the spatial order — see "Two orders", below.
 
 A single separable mode is used deliberately: it is an exact solution of the
 continuous problem at *every* `t ≥ 0`, including `t = 0`, so unlike (b) there is
@@ -230,20 +233,28 @@ Matching the structure of [`VALIDATION.md`](../VALIDATION.md) /
 | mode | tier | pass band |
 |---|---|---|
 | `selfcheck` | *Exact identity* (closed form vs. the PDE) | worst PDE/BC/IC residual `< 1e-6` relative |
-| `case-a` | *Analytic solution* | fitted spatial order ∈ `[1.85, 2.15]` at the latest time; non-contamination `< 1e-10` both ways |
-| `case-b` | *Analytic solution* | fitted spatial order ∈ `[1.85, 2.15]`; series tail bound ≥ 100× below the finest L2 |
+| `case-a` | *Analytic solution* | spatial **and** fully discrete order ∈ `[1.85, 2.15]` at the latest time; non-contamination `< 1e-10` both ways |
+| `case-b` | *Analytic solution* | spatial **and** fully discrete order ∈ `[1.85, 2.15]`; series tail bound ≥ 100× below the finest L2 |
 | `case-c` uniform | *Analytic solution* | fitted spatial order ∈ `[1.85, 2.15]` |
 | `case-c` stretched | *Analytic solution* | fitted order ∈ `[1.5, 2.3]` — a reported figure with a floor, see below |
 | `time-ladder` | *Self-convergence* | fitted temporal order ∈ `[0.9, 1.15]` |
-| `maxprinciple` | *Exact identity* | no bound violation at `dt/dt_limit ∈ {0.999, 1.0}`; violation **required** at `{1.05, 1.25}` |
+| `maxprinciple` | *Exact identity* | no bound violation at `dt/dt_limit ∈ {0.999, 1.0}`; **some** multiplier in `{1.05, 1.25, 2.0, 4.0}` must violate |
 | `enthalpy` | *Exact identity* | `|Δ(Σ V_c T_c)| / Σ V_c T_c⁰ < 1e-12` over 4000 steps, insulated |
 | `amr` | *Exact identity* + *Self-convergence* | `max\|R(P(x)) − x\| < 1e-14`; cell integral gated only on the uniform mesh |
-| `ranks` | *Decomposition invariance* | 1/2/4/8 ranks give the **same** field digest |
+| `ranks` | *Decomposition invariance* | 1/2/4/8 ranks give the **same** field digest, on one host |
 
 Measured results, the host they ran on, and the arch are in `data/*.json`
-(`host`, `arch`, `wall_seconds` on every record) and are re-asserted by
-`sweep.py --check` without re-running anything. **See `RESULTS.md` for the
-measured numbers from the run of record.**
+(`elizabeth-hpc`, `x86_64-linux`) and `data_mac/*.json` (`mini-1`,
+`aarch64-macos`) — `host`, `arch` and `wall_seconds` on every record — and are
+re-asserted by `sweep.py --check` without re-running anything. **See
+`RESULTS.md` for the measured numbers, both hosts, and the three measurements
+that changed the design of these gates.**
+
+Every banded quantity agrees on both hosts to every printed digit. The one thing
+that does *not* carry across is the bitwise rank digest (`e07d11d97d487c99` on
+x86-64, `2edc5cc3492cacd6` on aarch64) — expected FMA/libm difference, and the
+reason the decomposition-invariance claim is scoped to "the same digest at 1, 2,
+4 and 8 ranks **on one host**".
 
 ### What stretching does to the order — reported, not hidden
 
@@ -252,21 +263,63 @@ The uniform ladder carries the order-2 gate. The stretched ladder's order is
 caught. The reason is honest rather than defensive: the conservative non-uniform
 second difference is formally only first-order consistent pointwise, yet on a
 *smoothly* stretched mesh the leading error terms largely telescope and the
-observed L2 order is typically close to 2. Which of those two behaviours this mesh
-family actually shows is a measurement, and it is in
-`data/case_c_product_3d.json` under the `stretched_yz` variant. Setting the
-stretched band to `[1.85, 2.15]` would have been asserting the answer in advance;
-setting it to `[1.5, 2.3]` with the number printed is not.
+observed L2 order can be close to 2. Setting the stretched band to
+`[1.85, 2.15]` would have been asserting the answer in advance.
+
+**Measured answer: stretching costs the constant, not the order.** The stretched
+fit (**1.968**) is *closer* to 2 than the uniform one (**1.923**), both
+approaching 2 from below as a second-order scheme should, at a measured cell-width
+ratio of 3.98. What stretching does cost is a **3.2× larger absolute error** at
+matched nominal `h` — the fine cells buy nothing on a problem with no boundary
+layer, while the 1.6×-wide cells pay the full `h²` penalty. Full numbers in
+`RESULTS.md`.
+
+### Two orders, from one ladder
+
+`dt · D_c ≤ 1` forces `dt = O(h²)`, so forward Euler's `O(dt)` error is the
+*same order* as the spatial error, and a raw ladder at fixed `σ = dt α / h²`
+measures their sum. Both numbers are therefore reported:
+
+- **fully discrete order** — the raw L2 at fixed `σ`. This is what a practitioner
+  running at a fixed CFL fraction actually gets. A fitted value of 2 here does
+  also *imply* the spatial stencil is at least second order, since the temporal
+  term is exactly `O(h²)` at fixed `σ` and a first-order stencil would drag the
+  total to `O(h)`.
+- **spatial order** — fitted from the time-Richardson field
+  `(4 T(dt/4) − T(dt)) / 3`, which cancels the `O(dt)` term exactly for a
+  first-order integrator and leaves the solution of the semi-discrete system.
+  Cases (a) and (b) run every rung twice to get it. Case (c) instead steps at
+  `dt ≤ 0.1 h³` (affordable in 3-D at small `n`, not at `nx = 1024`), with
+  `dt_bound` recorded per rung so a reader can see which constraint bound.
+
+The measured temporal/spatial ratio is reported per rung
+(`temporal_to_spatial_error_ratio`). This is not bookkeeping for its own sake:
+with `dt ∝ h²` the case-(c) uniform ladder reports a fitted order of **4.53**,
+because on a single separable mode the two errors have opposite signs and cancel
+systematically. Gating on that would have been gating on a cancellation. See
+`RESULTS.md`.
 
 ### The maximum-principle negative controls
 
-`dt/dt_limit ∈ {1.05, 1.25}` must **violate** the bounds. If they did not, the
-gate at `1.0` would have no teeth — a band that nothing can fail is not a gate.
-`negative_controls_have_teeth` in `data/maxprinciple.json` records whether they
-did, and `sweep.py --check` fails if they did not. Two initial conditions are
-used: the smooth product mode, and a cell-averaged **box indicator** (`T = 1` in
-the central third, `0` outside), whose discontinuity is the state most prone to
-overshoot.
+The gate at `dt ≤ dt_limit` only means something if *some* larger step does break
+monotonicity — a band that nothing can fail is not a gate. So multipliers
+`{1.05, 1.25, 2.0, 4.0}` are probed and at least one must violate;
+`first_violating_multiplier` records which, per configuration, and
+`sweep.py --check` fails if none does.
+
+**`dt_limit` is sufficient, not sharp, and the measurement says so.** An earlier
+version of this mode asserted that `1.05` and `1.25` must violate, and that was
+wrong: they do not, with overshoot exactly `0.000e+00` in all four
+configurations. Beyond `dt_limit` the cell attaining `max D_c` acquires a
+negative self-weight, which *permits* an overshoot without forcing one for a
+given initial state; the first measured violation is at `×2.0`. The claim was
+corrected to the one the evidence supports — the band was not widened to make
+something pass.
+
+Two initial conditions are used: the smooth product mode, and a cell-averaged
+**box indicator** (`T = 1` in the central third, `0` outside), whose
+discontinuity is the state most prone to overshoot — and which does indeed
+overshoot more once past the limit.
 
 ### Why the temporal order is *self-convergence* and not *analytic solution*
 
@@ -369,10 +422,13 @@ Stated plainly, in rough order of how much it matters:
    printed; a reviewer should read it, not just the verdict.
 7. **`x` is never stretched**, because `UniformMesh` carries a single `dx`. The
    stretched cases exercise two axes out of three.
-8. **The rank ladder runs one problem size.** `n = 24` stretched, 300 steps, at
+8. **The rank ladder runs one problem size.** `n = 25` stretched, 300 steps, at
    1/2/4/8 ranks. It does not sweep ghost width (`ng = 1` throughout, which is all
    a 7-point stencil needs) — `bench_halo_partition` is the bench that sweeps `ng`,
-   and this one deliberately does not duplicate it.
+   and this one deliberately does not duplicate it. The bitwise claim is also
+   **per host**: x86-64 and aarch64 give different digests (see above), so this
+   gate would not catch a defect that happened to produce an architecture-shaped
+   difference.
 9. **Enthalpy conservation is gated on one mesh size** (16³) and one step count.
    The drift is round-off-limited, so it will grow slowly with step count; the
    band would need revisiting for a much longer run.

@@ -236,8 +236,8 @@
       ]
     }
   ],
-  "host": "elizabeth-hpc",
-  "arch": "x86_64-linux",
-  "wall_seconds": 6.19931115999999949e-1,
-  "max_secs": 6.00000000000000000e2
+  "host": "Elizabeths-Mac-Mini-2",
+  "arch": "aarch64-macos",
+  "wall_seconds": 1.55168875000000012e-1,
+  "max_secs": 3.00000000000000000e2
 }

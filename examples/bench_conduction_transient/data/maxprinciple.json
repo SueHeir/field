@@ -262,7 +262,7 @@
       "steps": 400,
       "bound_lo": 0.00000000000000000e0,
       "bound_hi": 9.61932510686564157e-1,
-      "run_min": 4.54754200359045845e-5,
+      "run_min": 4.54754200359045913e-5,
       "run_max": 9.61932510686564157e-1,
       "undershoot": 0.00000000000000000e0,
       "overshoot": 0.00000000000000000e0,
@@ -334,10 +334,10 @@
       "steps": 400,
       "bound_lo": 0.00000000000000000e0,
       "bound_hi": 9.61932510686564157e-1,
-      "run_min": -7.34084668538825043e24,
-      "run_max": 7.36979518247555052e24,
-      "undershoot": 7.34084668538825043e24,
-      "overshoot": 7.36979518247555052e24,
+      "run_min": -8.54248703325090750e24,
+      "run_max": 8.64413187706627365e24,
+      "undershoot": 8.54248703325090750e24,
+      "overshoot": 8.64413187706627365e24,
       "non_finite": false,
       "violated": true,
       "expect_clean": false
@@ -352,10 +352,10 @@
       "steps": 400,
       "bound_lo": 0.00000000000000000e0,
       "bound_hi": 9.61932510686564157e-1,
-      "run_min": -1.61231165958609140e202,
-      "run_max": 1.59390136160516022e202,
-      "undershoot": 1.61231165958609140e202,
-      "overshoot": 1.59390136160516022e202,
+      "run_min": -1.61231165973962174e202,
+      "run_max": 1.59390136176114500e202,
+      "undershoot": 1.61231165973962174e202,
+      "overshoot": 1.59390136176114500e202,
       "non_finite": false,
       "violated": true,
       "expect_clean": false
@@ -497,8 +497,8 @@
       ]
     }
   ],
-  "host": "elizabeth-hpc",
-  "arch": "x86_64-linux",
-  "wall_seconds": 8.95732882999999980e-1,
-  "max_secs": 6.00000000000000000e2
+  "host": "Elizabeths-Mac-Mini-2",
+  "arch": "aarch64-macos",
+  "wall_seconds": 2.81660707999999982e-1,
+  "max_secs": 3.00000000000000000e2
 }

@@ -114,8 +114,8 @@
       "max_abs_erf_plus_erfc_minus_one": 0.00000000000000000e0
     }
   ],
-  "host": "elizabeth-hpc",
-  "arch": "x86_64-linux",
-  "wall_seconds": 4.05372999999999996e-4,
-  "max_secs": 6.00000000000000000e2
+  "host": "Elizabeths-Mac-Mini-2",
+  "arch": "aarch64-macos",
+  "wall_seconds": 1.66500000000000008e-4,
+  "max_secs": 3.00000000000000000e2
 }

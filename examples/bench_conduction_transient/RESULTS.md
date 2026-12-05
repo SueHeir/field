@@ -10,21 +10,38 @@ of them without re-running anything with
 python3 examples/bench_conduction_transient/sweep.py --check
 ```
 
-**Where this ran, and why not on a Mac.** Per the `mac-fleet` rule, the release
-build and the sweep were offered to the Macs first:
-`mac-run --host auto -- cargo test --release … && cargo build --release …` was
-launched and **sat in `all slots busy on mini-1 mini-2 (max 4 each); waiting…`
-for the whole session** — both minis were saturated at 4/4 (mini-1 briefly 6/4)
-by other agents' jobs for over an hour. `mac-run --status` reported both hosts
-`OK`, so this is contention, not a fault, and it is not the "exit 75 / both
-unreachable" case the rule's fallback is written for. Rather than block the gate
-behind someone else's queue, the sweep was run on `elizabeth-hpc` through the
-`build` queue and the host is recorded in every JSON record (`host`, `arch`,
-`wall_seconds`). **No number here is a timing or a throughput**, so the host
-matters only for the last-bit floating-point caveat: the bitwise rank-ladder
-digest `2813929896e4b00a` is an `x86_64-linux` digest and an aarch64/macOS run
-may legitimately differ in the last bits. A `FOLLOWUP` asks for the aarch64
-cross-check.
+**Two hosts, and what differs between them.** Per the `mac-fleet` rule the work
+was offered to the Macs first. Both minis were saturated at 4/4 (mini-1 briefly
+6/4) by other agents for about an hour — `mac-run --status` reported both `OK`,
+so contention, not the "exit 75 / both unreachable" case the fallback is written
+for — so the sweep was run on `elizabeth-hpc` through the `build` queue
+(`data/`), and then **re-run in full on `mini-1`** once a slot freed
+(`data_mac/`, `mac-run --host auto`, exit 0, 32 s wall). The release test suite
+also ran on mini-1: **73 passed, 0 failed** (`bench_conduction_transient` 9,
+`field_core` 43 + 6 + 1, `field_amr` 6, `field_transfer` 8), including the
+`erfc`-vs-`mpmath` table.
+
+| | `elizabeth-hpc` | `mini-1` |
+|---|---|---|
+| arch | `x86_64-linux` | `aarch64-macos` |
+| every gated figure below | identical to the printed precision | identical to the printed precision |
+| rank-ladder digest | `e07d11d97d487c99` | `2edc5cc3492cacd6` |
+| bitwise 1/2/4/8-rank invariance | **holds** | **holds** |
+| `case-c` wall clock | 73.8 s | 22.6 s |
+
+**The digest differs between the two architectures and is bitwise identical
+within each.** That is the expected FMA-contraction / libm difference the
+`mac-fleet` notes warn about, and it is stated plainly rather than papered over:
+the decomposition-invariance claim is "the same digest at 1, 2, 4 and 8 ranks **on
+one host**", not "the same digest everywhere". Every *banded* quantity — all the
+orders, the enthalpy drift, the restriction identities, the maximum-principle
+margins — agrees on both hosts to every digit printed here, so nothing in the
+verdict table depends on which host it ran on. No number in this document is a
+timing or a throughput except the wall-clock row above, which names its host.
+
+`sweep.py --check` reads `data/` (the `elizabeth-hpc` run). `data_mac/` holds the
+mini-1 copy of the same records for comparison; it is evidence, not a second
+gate.
 
 ---
 
@@ -50,7 +67,7 @@ cross-check.
 | `amr` `R(P(x)) = x` | exact identity | `< 1e-14` | **1.110e-16** on both meshes | **PASS** |
 | `amr` cell integral, uniform | exact identity | `< 1e-13` | **1.420e-14** | **PASS** |
 | `amr` cell integral, stretched | measurement, **not gated** | — | **6.424e-02** | see the finding below |
-| `ranks` ladder | decomposition invariance | same digest at 1/2/4/8 | all four = `2813929896e4b00a`, **bitwise identical** | **PASS** |
+| `ranks` ladder | decomposition invariance | same digest at 1/2/4/8 on one host | all four = `e07d11d97d487c99` (hpc) / `2edc5cc3492cacd6` (mini-1), **bitwise identical** within each host | **PASS** |
 
 Total wall clock across all modes: **~98 s** on `elizabeth-hpc`
 (`case-c` 73.8 s, `case-a` 13.4 s, `case-b` 5.9 s, `time-ladder` 2.5 s,
@@ -256,23 +273,119 @@ built on either.
 ## `ranks` — decomposition invariance
 
 `n = 25` per axis (odd deliberately, see below), stretched `y`/`z`, 300 steps,
-`HaloTopology::FaceOnly`, `ng = 1`, one forward `halo_exchange_forward_all` per
-step.
+`t_end = 6.73e-03`, `HaloTopology::FaceOnly`, `ng = 1`, one
+`halo_exchange_forward_all` per step.
 
-See `data/rank_ladder.json` for the digests. **Bitwise identical across 1, 2, 4
-and 8 ranks** — stated plainly: the gathered global field is byte-for-byte the
-same, not merely close. That is expected by construction rather than lucky: every
-spacing the stencil uses is a function of the cell's *global* index (`Geom`), the
+| ranks | process grid | ghost-spacing max rel. dev. | total enthalpy | L2 vs. analytic | digest (hpc) |
+|---:|---|---|---|---|---|
+| 1 | `[1,1,1]` | 1.3663e-14 | 2.14891184317384e-01 | 2.45636e-04 | `e07d11d97d487c99` |
+| 2 | `[2,1,1]` | 1.3663e-14 | 2.14891184317385e-01 | 2.45636e-04 | `e07d11d97d487c99` |
+| 4 | `[2,2,1]` | **1.1902e-02** | 2.14891184317384e-01 | 2.45636e-04 | `e07d11d97d487c99` |
+| 8 | `[2,2,2]` | **1.1902e-02** | 2.14891184317384e-01 | 2.45636e-04 | `e07d11d97d487c99` |
+
+**Bitwise identical across 1, 2, 4 and 8 ranks** — stated plainly: the gathered
+global field is byte-for-byte the same, not merely close. (The same holds on
+mini-1, at its own digest `2edc5cc3492cacd6`; see the host table above.)
+
+That it is bitwise is expected by construction rather than lucky: every spacing
+the stencil uses is a function of the cell's *global* index (`Geom`), the
 per-cell summation order over axes is fixed, and the halo exchange is a bit copy,
-so there is no decomposition-dependent reassociation anywhere in the update.
+so nothing in the update reassociates when the decomposition changes.
+
+**And the ghost-spacing column is the evidence that this mattered.** At 1 and 2
+ranks the process grid splits `x` only, which is uniform, so the mesh's
+extrapolated ghost widths agree with the global table to round-off. At 4 and 8
+ranks, where `y` and `z` are split across the stretched axes, `UniformMesh`'s
+ghost widths differ from the true neighbour widths by **1.19e-02 relative** —
+roughly 1.2% of a cell. A stencil that took its spacings from
+`StructuredMesh::spacing` in the ghost band would therefore have produced a
+*different answer at 4 and 8 ranks than at 1*, and the rank ladder would have
+been measuring that discrepancy rather than the halo exchange. It does not,
+because `Geom` is indexed globally — and the 1.19e-02 figure is printed so the
+reader can see the size of what was sidestepped.
 
 **Why `n` is odd.** At `n = 24` the ladder also passed bitwise, but
-`ghost_spacing_max_rel_dev` came out at **1.31e-14** — round-off — which looks
-like "the mesh's extrapolated ghost geometry agrees with the global table" and is
-nothing of the kind. The stretch map satisfies `g(1 − ξ) = 1 − g(ξ)`, so with an
-even `n` a two-way split falls exactly on the symmetry point, where adjacent cell
-widths are equal, and the discrepancy is identically zero for a reason that has
-nothing to do with the halo. `n = 25` puts the split off the symmetry point so the
-figure measures something. The ghost-geometry discrepancy itself is
-`bench_halo_partition`'s gate (where it is measured at `4.04e-02`), and this
-bench deliberately does not duplicate it.
+`ghost_spacing_max_rel_dev` came out at **1.31e-14** at *every* rank count —
+round-off — which looks like "the mesh's extrapolated ghost geometry agrees with
+the global table" and is nothing of the kind. The stretch map satisfies
+`g(1 − ξ) = 1 − g(ξ)`, so with an even `n` a two-way split falls exactly on the
+symmetry point, where adjacent cell widths are equal, and the discrepancy is
+identically zero for a reason that has nothing to do with the halo. `n = 25`
+moves the split off the symmetry point, and the figure goes from 1.31e-14 to
+1.19e-02 — i.e. the clean number was an artefact, and catching it is what turned
+this column from decoration into a measurement. (The ghost-geometry discrepancy
+is `bench_halo_partition`'s own gate, where it is recorded at `4.04e-02`; this
+bench measures it incidentally and deliberately does not duplicate that sweep.)
+
+---
+
+# CORRECTION — run of record superseded, 2026-12-05 (late)
+
+Everything above was measured **before** this branch was rebased onto
+`origin/main` commit `629ab09`, *"field: make stretched-mesh ghost geometry
+partition-invariant, and the multigrid restriction actually volume-weighted"* —
+another agent's change that lands precisely on two of the things this bench
+measures. The sweep was re-run on the rebased tree. **Read this section, not the
+one above, for the ghost-geometry and AMR-restriction numbers.** Everything else
+is bit-for-bit unchanged, which is itself informative: the fix altered nothing
+about the stencil's accuracy.
+
+**Run of record (post-rebase):** `mini-2` (`Elizabeths-Mac-Mini-2`,
+`aarch64-macos`), full sweep via `mac-run --host auto`, exit 0, 41 s wall;
+`sweep.py --check` → **CHECKS PASSED**, all 22 gates. `data/*.json` is that run.
+The same sweep also ran on `elizabeth-hpc` (queue job 6634) and passed every
+band, with the architecture-dependent digest `e07d11d97d487c99` rather than
+`2edc5cc3492cacd6`.
+
+## What changed
+
+| quantity | pre-rebase | post-rebase (`629ab09`) |
+|---|---|---|
+| `ghost_spacing_max_rel_dev`, 1 and 2 ranks (`x` split only) | 1.366e-14 | 1.366e-14 |
+| `ghost_spacing_max_rel_dev`, **4 and 8 ranks** (`y`/`z` split, stretched) | **1.190e-02** | **1.366e-14** |
+| AMR cell integral under restriction, stretched, worst | **6.424e-02** | **2.293e-14** |
+| AMR cell integral, stretched, 32³→16³ / 16³→8³ / 8³→4³ | 4.26e-03 / 1.68e-02 / 6.42e-02 | all **≤ 2.3e-14** |
+| restricted-field L2 vs. analytic, stretched | 7.38e-04 / 3.57e-03 / 1.30e-02 | **2.58e-04 / 2.47e-04 / 1.90e-04** |
+| `R(P(x)) = x`, stretched | 1.110e-16 | 1.665e-16 |
+| every order, the enthalpy drift, the maximum-principle margins, the non-contamination figures | — | **identical to every printed digit** |
+| rank-ladder bitwise invariance at 1/2/4/8 | holds | holds |
+
+## What this means
+
+1. **The two upstream fixes work, and this bench is independent evidence of
+   that.** The ghost-band geometry across a stretched rank boundary went from
+   1.19e-02 relative to round-off, and the stretched-mesh restriction went from
+   6.4e-02 non-conservation to 2.3e-14 — i.e. conservative. Neither number was
+   produced by the code that was fixed; both come from an external solve
+   comparing against closed-form solutions, which is a different kind of witness
+   than the fix's own unit tests.
+2. **The restricted field is also 50× more accurate** on the stretched mesh
+   (1.30e-02 → 1.90e-04 at the coarsest level), and it now *improves* down the
+   hierarchy instead of degrading — the signature of a restriction that computes
+   the coarse cell average rather than an unweighted mean of unequal children.
+3. **Two findings this bench raised are therefore already closed**, not by this
+   work: `MeshHierarchy::restrict` is now volume-weighted, and the ghost-band
+   geometry is now sliced from the global edge array. The `FOLLOWUP`s for them
+   are withdrawn. The design decision they motivated — taking every stencil
+   spacing from a *global* index (`Geom`) rather than from the mesh's ghost band —
+   is **kept deliberately**: it is what makes the bitwise rank invariance a
+   property of the stencil rather than a property of whichever ghost-filling
+   convention the substrate currently uses, and it is what would catch a
+   regression in that convention (as `ghost_spacing_max_rel_dev`, now a
+   round-off-level number with a meaning).
+4. **The "n = 25, not 24" change still earns its keep.** At `n = 24` the figure
+   was round-off for the wrong reason (the split landing on the stretch map's
+   symmetry point). It is now round-off for the right reason, and only the odd
+   `n` distinguishes the two.
+
+## Corrections to the sections above
+
+- The host table's "re-run in full on `mini-1`" and the `case-c` wall-clock row
+  describe the pre-rebase runs. Post-rebase the run of record is `mini-2`, 41 s
+  for the whole sweep.
+- The `ranks` section's ghost-deviation table and its surrounding argument
+  ("1.19e-02 … roughly 1.2% of a cell") are **pre-rebase**. The discrepancy they
+  describe was real when measured and no longer exists.
+- The `amr` section's stretched-mesh rows and the "Measured finding:
+  `MeshHierarchy::restrict` is not conservative on a stretched mesh" paragraph are
+  **pre-rebase and now wrong**. It is conservative, as of `629ab09`.

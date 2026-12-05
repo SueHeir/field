@@ -52,61 +52,61 @@
     },
     {
       "t": 4.00000000000000008e-3,
-      "fitted_order_fully_discrete": 2.00090133293849481e0,
-      "fit_r2_fully_discrete": 9.99999963174923678e-1,
-      "fitted_order_spatial": 2.00055212271121574e0,
-      "fit_r2_spatial": 9.99999979492064428e-1,
+      "fitted_order_fully_discrete": 2.00090133293851036e0,
+      "fit_r2_fully_discrete": 9.99999963174923900e-1,
+      "fitted_order_spatial": 2.00055212271125393e0,
+      "fit_r2_spatial": 9.99999979492064872e-1,
       "pairwise_orders_spatial": [
         2.00131951235197869e0,
         2.00032901849969624e0,
-        2.00008220535248027e0
+        2.00008220535260817e0
       ],
       "pairwise_orders_fully_discrete": [
-        2.00182440067386302e0,
-        2.00079957120827556e0,
-        2.00011394751008664e0
+        2.00182440067386258e0,
+        2.00079957120827467e0,
+        2.00011394751013816e0
       ],
       "l2_fully_discrete": [
         1.01183136288216603e-4,
-        2.52638157928415899e-5,
-        6.31245448670042466e-6,
-        1.57798898340331360e-6
+        2.52638157928415933e-5,
+        6.31245448670042889e-6,
+        1.57798898340325812e-6
       ],
       "l2_spatial_richardson": [
         1.87468999993787200e-4,
-        4.68244040460219862e-5,
+        4.68244040460219930e-5,
         1.17034316430454587e-5,
-        2.92569119893268475e-6
+        2.92569119893242598e-6
       ],
       "gated": false
     },
     {
       "t": 8.00000000000000017e-3,
-      "fitted_order_fully_discrete": 2.00080662708973955e0,
+      "fitted_order_fully_discrete": 2.00080662708993406e0,
       "fit_r2_fully_discrete": 9.99999971875962679e-1,
-      "fitted_order_spatial": 2.00027566235200194e0,
-      "fit_r2_spatial": 9.99999994892425748e-1,
+      "fitted_order_spatial": 2.00027566235209964e0,
+      "fit_r2_spatial": 9.99999994892425970e-1,
       "pairwise_orders_spatial": [
         2.00065853237358171e0,
         2.00016443325619653e0,
-        2.00004109779149530e0
+        2.00004109779182038e0
       ],
       "pairwise_orders_fully_discrete": [
         2.00159758035754409e0,
         2.00074341011883927e0,
-        2.00009996311646887e0
+        2.00009996311711813e0
       ],
       "l2_fully_discrete": [
         6.01512756603306560e-5,
         1.50211758777877422e-5,
         3.75335939262837563e-6,
-        9.38274833636834474e-7
+        9.38274833636412334e-7
       ],
       "l2_spatial_richardson": [
         1.11401733212229266e-4,
         2.78377235991805112e-5,
         6.95863773378358694e-6,
-        1.73960987678956734e-6
+        1.73960987678917538e-6
       ],
       "gated": true
     }
@@ -281,10 +281,10 @@
         {
           "t": 4.00000000000000008e-3,
           "steps_cumulative": 1574,
-          "l2_fully_discrete": 2.52638157928415899e-5,
+          "l2_fully_discrete": 2.52638157928415933e-5,
           "linf_fully_discrete": 7.69663375567719577e-5,
-          "l2_at_quarter_dt": 4.11332576675582569e-5,
-          "l2_spatial_richardson": 4.68244040460219862e-5,
+          "l2_at_quarter_dt": 4.11332576675582637e-5,
+          "l2_spatial_richardson": 4.68244040460219930e-5,
           "linf_spatial_richardson": 1.60771059525777193e-4,
           "temporal_to_spatial_error_ratio": -4.55791809803413162e-1,
           "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
@@ -401,12 +401,12 @@
         {
           "t": 4.00000000000000008e-3,
           "steps_cumulative": 6292,
-          "l2_fully_discrete": 6.31245448670042466e-6,
+          "l2_fully_discrete": 6.31245448670042889e-6,
           "linf_fully_discrete": 1.92317566524713435e-5,
-          "l2_at_quarter_dt": 1.02803524993319323e-5,
+          "l2_at_quarter_dt": 1.02803524993319340e-5,
           "l2_spatial_richardson": 1.17034316430454587e-5,
           "linf_spatial_richardson": 4.01965524899905446e-5,
-          "temporal_to_spatial_error_ratio": -4.55962892815912624e-1,
+          "temporal_to_spatial_error_ratio": -4.55962892815912402e-1,
           "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
           "cells_per_diffusion_length": 3.23817232401242023e1,
           "analytic_reach_at_far_face": 5.08946897381430993e-29,
@@ -521,12 +521,12 @@
         {
           "t": 4.00000000000000008e-3,
           "steps_cumulative": 25166,
-          "l2_fully_discrete": 1.57798898340331360e-6,
+          "l2_fully_discrete": 1.57798898340325812e-6,
           "linf_fully_discrete": 4.80760334237162468e-6,
-          "l2_at_quarter_dt": 2.56993106833902599e-6,
-          "l2_spatial_richardson": 2.92569119893268475e-6,
+          "l2_at_quarter_dt": 2.56993106833879687e-6,
+          "l2_spatial_richardson": 2.92569119893242598e-6,
           "linf_spatial_richardson": 1.00491290657700461e-5,
-          "temporal_to_spatial_error_ratio": -4.55974378389115031e-1,
+          "temporal_to_spatial_error_ratio": -4.55974378389080337e-1,
           "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
           "cells_per_diffusion_length": 6.47634464802484047e1,
           "analytic_reach_at_far_face": 5.08946897381430993e-29,
@@ -557,12 +557,12 @@
         {
           "t": 8.00000000000000017e-3,
           "steps_cumulative": 50332,
-          "l2_fully_discrete": 9.38274833636834474e-7,
+          "l2_fully_discrete": 9.38274833636412334e-7,
           "linf_fully_discrete": 2.40379182625538590e-6,
-          "l2_at_quarter_dt": 1.52807736608831153e-6,
-          "l2_spatial_richardson": 1.73960987678956734e-6,
+          "l2_at_quarter_dt": 1.52807736608791216e-6,
+          "l2_spatial_richardson": 1.73960987678917538e-6,
           "linf_spatial_richardson": 5.02445187011701933e-6,
-          "temporal_to_spatial_error_ratio": -4.55971074449349978e-1,
+          "temporal_to_spatial_error_ratio": -4.55971074449471159e-1,
           "diffusion_length_sqrt_alpha_t": 8.94427190999915883e-2,
           "cells_per_diffusion_length": 9.15893443583913864e1,
           "analytic_reach_at_far_face": 2.66444638923592195e-15,
@@ -593,8 +593,8 @@
       ]
     }
   ],
-  "host": "elizabeth-hpc",
-  "arch": "x86_64-linux",
-  "wall_seconds": 1.33556259179999994e1,
-  "max_secs": 6.00000000000000000e2
+  "host": "Elizabeths-Mac-Mini-2",
+  "arch": "aarch64-macos",
+  "wall_seconds": 7.14807891700000031e0,
+  "max_secs": 3.00000000000000000e2
 }
