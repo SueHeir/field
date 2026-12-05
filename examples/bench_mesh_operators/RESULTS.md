@@ -71,45 +71,111 @@ why it is no longer in the committed JSON. After the final run
 The three operators and the non-orthogonality diagnostic were promoted out of
 `src/mms.rs` into `field_core::operators` and `field_core::verify`
 (see [README.md, "What moved into the substrate"](README.md#what-moved-into-the-substrate)).
-Everything in this file was produced *before* that move, so the move had to be
-shown to be arithmetic-neutral rather than asserted to be. **Nothing below has
-been re-baselined: the numbers above are the originals.**
+Everything above this section was produced **before** that move, so the move had
+to be *shown* arithmetic-neutral rather than asserted to be. **Nothing above has
+been re-baselined; no band, no pin and no committed number was touched.**
 
-**Comparison 1 — same host, before against after. Byte-identical.** The full
-18-case ladder was run twice on `elizabeth-hpc` (x86_64-unknown-linux-gnu, rustc
-1.96.1), from two directory copies: one a pristine `git archive` of the parent
-commit `ae5cec4`, one of the promoted tree. Both through
-`sweep.py --local --jobs 6`, one process per case.
+### The reproduction, run exactly the way the record was produced
 
 ```
-sha256  results/operators.json       2d5a1d12d2e6604a832d5f531bb93a560a5e1401e8fde538c119d3f24e560266   (both)
-sha256  plots/mesh_operators.svg     318e0bf8a4f5fd46193923d5408820e3f7542198a1ee4468359fdf6aa959b4d5   (both)
-both runs -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
+python3 examples/bench_mesh_operators/sweep.py --jobs 6     (18 cases on mini-2 via mac-run; fit on elizabeth-hpc)
+  -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
+  -> git status --porcelain examples/bench_mesh_operators/   ->   EMPTY
 ```
 
-`cmp` reports no difference in either artefact. Every one of the 5 079 scalars
-in the JSON — each residual at each rung, each fitted order, each successive-pair
-order, each precondition, each pinned miss — is bit-identical across the move.
-That is the proof obligation discharged: the promotion moved the arithmetic
-verbatim, summation order included.
+`results/operators.json` and `plots/mesh_operators.svg` came out **byte-identical
+to the committed files**: the sweep overwrote both and git sees no change.
 
-**Comparison 2 — against the committed record, on the host it was recorded on.**
-The same ladder re-run on `Elizabeths-Mac-Mini-2` (aarch64-apple-darwin) through
-`mac-run`, compared digit by digit against the committed
-`results/operators.json`. See the table immediately below.
+```
+sha256  results/operators.json     cc31b264ed40c9aef5e96bd64d0e1a418032ee34d4911584f559f8a7340a8871
+sha256  plots/mesh_operators.svg   fef518b1ed87550c7206a61477a0c1b3a80174c88f131528dc2fe4adc182fa7c
+```
 
-**What a cross-architecture comparison does and does not show.** The x86_64 runs
-of comparison 1 are *not* byte-identical to the committed aarch64 record, and
-were never expected to be — the "Reproducing" section below said so before this
-change. Quantified, so the caveat is a number rather than a hedge: of 5 079
-scalars, **395 differ**, all of them in the last three or four significant
-figures, worst relative difference **3.8e-9** (a successive-pair order, `uniform
-div stored all linf`, rung 5). The residuals themselves differ by at most
-**2.0e-9** relative. All 30 band verdicts, all 5 pins, `pre_registered_met = 25`,
-and the empty `failures` and `withheld` lists are identical. So the two
-architectures agree to about nine digits and disagree about nothing that is
-gated — which is why comparison 1 is same-host (it isolates the refactor) and
-comparison 2 is same-architecture (it isolates the record).
+All 5 079 scalars in the JSON — every residual at every rung, every fitted order,
+every successive-pair order, every precondition, the five pins — are therefore
+unchanged, and every number in the tables above re-prints as written. Old against
+new, the whole table is the same table.
+
+The rest of the gates at the same commit:
+
+```
+cargo test --release                                            (mini-2, aarch64, rustc 1.100.0)
+  -> TEST_EXIT=0; 158 unit/integration tests + doc-tests, 0 failed, 9 ignored
+cargo test --workspace                                          (elizabeth-hpc, x86_64, rustc 1.96.1)
+  -> WS_TEST_EXIT=0   (--workspace, not the default set, so it includes field_p4est;
+                       P4EST_PREFIX=~/.local/p4est-validation. The Macs have no
+                       p4est, so --workspace cannot run there and the Mac runs the
+                       default member set instead.)
+cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
+                                                                (elizabeth-hpc, x86_64)
+  -> exit 0
+cargo clippy --all-targets -- -D warnings                       (mini-2, aarch64, rustc 1.100.0)
+  -> exit 101, on ONE pre-existing lint in code this change does not touch:
+     clippy::manual_slice_fill at crates/field_core/src/operator.rs:191
+     (CellVector::fill). The lint is new in clippy 1.100 and does not exist in
+     the 1.96.1 the gate runs on. Reported as a FOLLOWUP, not fixed here.
+```
+
+### The same statement, isolated from the hardware
+
+The reproduction above still runs the *fit* on a different machine from the
+*cases*, which is how this bench has always worked. Two further runs pin down
+each half separately.
+
+**Same host, before against after: byte-identical.** The full 18-case ladder was
+run twice on `elizabeth-hpc` (x86_64-unknown-linux-gnu, rustc 1.96.1) from two
+directory copies — one a pristine `git archive` of the parent commit `ae5cec4`,
+one of the promoted tree — both through `sweep.py --local --jobs 6`, so cases
+*and* fit ran on one machine:
+
+```
+sha256  results/operators.json     2d5a1d12d2e6604a832d5f531bb93a560a5e1401e8fde538c119d3f24e560266   (both runs)
+sha256  plots/mesh_operators.svg   318e0bf8a4f5fd46193923d5408820e3f7542198a1ee4468359fdf6aa959b4d5   (both runs)
+both -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
+```
+
+`cmp` reports no difference in either artefact, so the promotion moved the
+arithmetic verbatim — summation order included, which is the part a refactor of a
+face loop is most likely to disturb.
+
+**Cross-architecture, quantified rather than hedged.** Those x86_64 numbers are
+*not* byte-identical to the committed aarch64 record, and the "Reproducing"
+section below said so before this change. Of 5 079 scalars, **395 differ**, all
+in the last three or four significant figures; worst relative difference
+**3.8e-9** (a successive-pair order), worst on a residual **2.0e-9**. All 30 band
+verdicts, all five pins, `pre_registered_met = 25` and the empty `failures` and
+`withheld` lists are identical. The two architectures agree to about nine digits
+and disagree about nothing that is gated.
+
+### One digit that moved, and why it is not this change
+
+An intermediate experiment ran the whole sweep *including the fit* on mini-2
+(`sweep.py --local` inside one `mac-run` job) instead of fitting on
+elizabeth-hpc. That run's **residuals were byte-identical** to the committed
+record — all 12-digit values, every `OP` line, every `PRE` line, zero differences
+— but **52 of 5 079 scalars differed**, every one of them a Python-side derived
+quantity (`order`, `order_full_ladder`, `pairwise`), at a worst relative
+difference of **9.3e-13**. Ten of the thirty gated orders moved in their 15th
+significant digit; none moved at the three decimals this file prints, and no
+verdict or pin changed.
+
+That is not attributable to the operators, and the test that shows it is cheap:
+re-fit both residual sets with one interpreter. Since the residuals are
+identical, `fit_slope` returns the identical value for all 30 arms — verified.
+Fitting the committed residuals on elizabeth-hpc (CPython 3.14.4) reproduces the
+committed orders **30/30 exactly**; the same residuals fitted on mini-2 reproduce
+20/30. The only libm call in `fit_slope` is `math.log`, so the last two or three
+bits of a fitted order depend on **which host runs the fit**, not on the mesh,
+the operator or the compiler.
+
+Recorded rather than smoothed over because it is a real limitation of this
+directory's byte-reproducibility claim: `results/operators.json` is
+byte-reproducible when the cases run on the host they were recorded on *and* the
+fit runs on the host it was recorded on. Storing the fitted orders rounded (they
+are reported to three decimals everywhere) would remove the dependence
+altogether, and is carried as a FOLLOWUP rather than changed here — editing
+`sweep.py`'s output format in the same commit that moves the operators would
+destroy the very comparison this section rests on.
 
 ## Pre-registration provenance
 

@@ -51,7 +51,7 @@
 //!
 //! | arm | observed order |
 //! |---|---|
-//! | both operators, away from a refinement jump | `+1.97` … `+2.02` |
+//! | both operators, away from a refinement jump | `+1.97` … `+2.03` |
 //! | [`face_divergence`] at a 2:1 jump, `L∞` | **`−0.01`** — does not converge |
 //! | [`two_point_laplacian`] at a 2:1 jump, `L∞` | **`−0.94`** — *diverges* |
 //!
@@ -304,8 +304,9 @@ where
 /// - **A stretched mesh's outermost cell layer is first order** if the ghost layer
 ///   does not continue the stretching map. [`crate::UniformMesh`] repeats the
 ///   outermost interior width outward, so `h_o − h_c` is `O(h)` there, not
-///   `O(h²)`: measured `L∞` order `+1.02` over all cells against `+2.00` on the
-///   interior alone. That is a *ghost-geometry* limitation, not an operator one,
+///   `O(h²)`: measured `L∞` order `+1.02` over all cells against `+1.99` on the
+///   interior alone, with the boundary layer alone reading `+1.02`. That is a
+///   *ghost-geometry* limitation, not an operator one,
 ///   and it is why a conduction gate on a graded mesh should report the interior
 ///   and boundary layers separately.
 /// - **At a 2:1 refinement interface the two cell centroids are not collinear with
