@@ -377,28 +377,6 @@ mod tests {
 
     // ── volume weighting: the unequal-child case ──
 
-    /// Geometrically stretched cell edges over `[lo, hi]` with ratio `q`, far edge
-    /// pinned exactly. Same construction `examples/bench_halo_partition` uses.
-    fn stretched_edges(n: usize, lo: f64, hi: f64, q: f64) -> Vec<f64> {
-        let mut w = Vec::with_capacity(n);
-        let (mut s, mut tot) = (1.0f64, 0.0f64);
-        for _ in 0..n {
-            w.push(s);
-            tot += s;
-            s *= q;
-        }
-        let mut e = Vec::with_capacity(n + 1);
-        let mut x = lo;
-        e.push(x);
-        for wi in &w {
-            x += (hi - lo) * wi / tot;
-            e.push(x);
-        }
-        let last = e.len() - 1;
-        e[last] = hi;
-        e
-    }
-
     /// A deterministic, non-symmetric smooth field, so neither identity can be
     /// satisfied by a cancellation that symmetry hands it for free.
     fn manufactured(c: [f64; 3], phase: f64) -> f64 {
@@ -542,13 +520,14 @@ mod tests {
         }
     }
 
+    /// A restriction operator under test: `(hierarchy, level, fine, coarse_out)`.
+    /// Named so `identities` does not trip `clippy::type_complexity` — which it
+    /// did under clippy 1.96, before this alias, on `main` as well as here.
+    type RestrictOp = dyn Fn(&MeshHierarchy, usize, &[f64], &mut [f64]);
+
     /// Both identities for one restriction operator on one level: `(cell-integral
     /// relative loss, relative adjointness error)`.
-    fn identities(
-        h: &MeshHierarchy,
-        l: usize,
-        restrict: &dyn Fn(&MeshHierarchy, usize, &[f64], &mut [f64]),
-    ) -> (f64, f64) {
+    fn identities(h: &MeshHierarchy, l: usize, restrict: &RestrictOp) -> (f64, f64) {
         let fine = h.level(l);
         let coarse = h.level(l + 1);
         let (nf, nc) = (fine.n_cells_total(), coarse.n_cells_total());
@@ -602,7 +581,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
-            y_edges: Some(stretched_edges(16, 0.0, 0.75, 1.12)),
+            y_edges: Some(UniformMeshConfig::geometric_edges(16, 0.0, 0.75, 1.12)),
             z_edges: None,
         };
         MeshHierarchy::from_base(&cfg, 3)

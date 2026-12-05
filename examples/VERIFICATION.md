@@ -257,12 +257,17 @@ them.
 
 ## Test inventory, as measured
 
-`cargo test --workspace` reports **76 passed, 0 failed, 0 ignored** across 14 test
-binaries (56 before 2026-12-05, then 68; `crates/field_core/src/halo.rs` no longer
-has zero tests, and the stretched-mesh ghost band and volume-weighted restriction
-added 8 more), plus **6 ignored doctests** (they are `no_run`/illustrative snippets in
-`field_core::component`, `field_core::field_data` ×2, `field_core::plugin`,
-`field_derive`, and `field_p4est`; none is a gate):
+`cargo test --workspace` reports **114 passed, 0 failed, 8 ignored** across 16
+test binaries as of 2026-12-05 (56 → 68 → 76 → 99 → 103 → 114; `crates/field_core/src/halo.rs`
+no longer has zero tests, the stretched-mesh ghost band and volume-weighted
+restriction added 8, and the geometric-edge / face-snap / zero-cell-axis entry
+added 8 unit tests and 3 doctests). The per-crate table below was written at
+the **76** mark and has not been re-apportioned since; the authoritative current
+split is in that entry. The **8 ignored** are all doctests (`no_run`/illustrative
+snippets in `field_core::component`, `field_core::field_data` ×2,
+`field_core::halo`, `field_core::plugin` ×2, `field_derive` and
+`field_p4est`; none is a gate). The three doctests added by the geometric-edge
+entry all **run**:
 
 | Crate / target | Tests | What they cover |
 |---|---:|---|
@@ -549,13 +554,20 @@ coarse cell's two y children differ in volume by the stretch ratio):
   conservation-identity checks, not evidence against an external code. The one
   genuinely cross-code comparison is weak in the other direction:
   `field_amr::ForestMesh::restrict_to_base` is in this same repo.
-- **The committed `sweep.py` plots were not regenerated.** The numbers in
-  `examples/bench_halo_partition/README.md` and its
-  `plots/halo_partition.svg` still show the pre-fix `4.037e-02` /
+- **The committed `sweep.py` plots were not regenerated** *when this entry was
+  written*. The numbers in `examples/bench_halo_partition/README.md` and its
+  `plots/halo_partition.svg` still showed the pre-fix `4.037e-02` /
   `2.09e-04` / `4.36e-04`; the bench's sweep was deliberately left for whoever
   owns that benchmark, and the sweep itself does not fail on the change (it
   prints `RECORDED DEFECT CHANGED` and asks for this document to be updated).
-  Only the bench's binary was re-run here, not its `sweep.py` gate.
+  Only the bench's binary was re-run then, not its `sweep.py` gate.
+  **Closed on 2026-12-05** by the geometric-edge promotion entry below: the full
+  `sweep.py` ladder was re-run on elizabeth-hpc, `plots/halo_partition.svg` was
+  regenerated (`sha256 f1f94c4f…`, replacing the pre-fix `6752a720…`) and that
+  README's stale rows were corrected. `sweep.py`'s own recorded-defect constant
+  is still the pre-fix one, so it still prints `RECORDED DEFECT CHANGED`; that
+  is by design (it never fails on an improvement) and retiring it is a
+  follow-up.
 - **No solver exercises either path.** Nothing in `field` or `dev_field_efvm`
   currently runs a stretched mesh under MPI or a geometric multigrid V-cycle, so
   both fixes are correctness of a substrate primitive that no shipped result
@@ -563,6 +575,215 @@ coarse cell's two y children differ in volume by the stretch ratio):
   still by no solver. The second consumer that motivates them is `dev_field_fem`
   (element Jacobians read ghost geometry; its multigrid needs a conservative
   restriction).
+
+---
+
+### One geometric-stretch generator, a face-snapping guard, and a named zero-cell-axis error (added 2026-12-05)
+
+**Tier:** API contract for the new `UniformMeshConfig` surface and for the
+`DecompositionError::ZeroCellAxis` refusal; *differential bit-identity* against
+the pre-change tree for the claim that none of it moved a number. Both are
+**self-consistent**: the reference for the edge generator is the construction it
+replaces, and the reference for the sweep is the same sweep on commit `73bb9ab`.
+Neither is evidence against anything outside FIELD.
+
+**(1) The geometric-stretch edge generator existed four times.** Identical
+copies lived in `crates/field_core/src/uniform.rs`'s tests, in
+`crates/field_core/src/hierarchy.rs`'s tests and in
+`examples/bench_halo_partition/main.rs` (`global_edges`), and a fourth,
+algebraically identical copy in the `height·(e^{a j/n} − 1)/(e^a − 1)`
+parameterisation (`ratio = e^{a/n}`) in `dev_field_efvm`'s Blasius flat plate.
+It is now `UniformMeshConfig::geometric_edges(n, lo, hi, ratio)` with per-axis
+`::geometric_y_edges(ratio)` / `::geometric_z_edges(ratio)` builder forms that
+take `n` and the bounds from the config, so the `n + 1` length assertion the mesh
+makes cannot be violated by a hand-rolled call, and `::axis_edges(axis)` for the
+edge array of any axis as the mesh will build it. The three in-repo copies are
+deleted.
+
+The promoted version is the bench's version verbatim, including its
+`ratio == 1.0` early return — which the two `field_core` test copies lacked and
+which is what makes the degenerate case *bitwise* the uniform axis rather than a
+cumulative sum that merely agrees with it to round-off. Both call sites of the
+old test copies passed `q = 1.12` / `0.88` / `1.12`, never `1.0`, so no existing
+number could move; that this is true is measured, not argued (table below).
+
+| property gated | test | result |
+|---|---|---|
+| `ratio == 1.0` is bitwise the uniform axis | `geometric_edges_at_ratio_one_is_bitwise_the_uniform_axis` | `assert_eq!` on raw `f64`s for `n ∈ {1,2,3,7,10,64}` over `[-0.25, 1.75]`, **and** every `cell_centroid` / `cell_volume` of a graded-at-1.0 mesh bitwise equal to the no-edge-array mesh |
+| total extent is exact at both ends | `geometric_edges_span_the_requested_extent_exactly` | `e[0] == lo` and `e[n] == hi` exactly, 4 extents × 6 ratios (`0.5 … 3.0`) |
+| strict monotonicity, and the widths really are in the ratio | `geometric_edges_are_strictly_monotone_with_the_requested_ratio` | `e[j+1] > e[j]` for all `j`, 40 cells × 6 ratios; successive width ratio within `1e-12` of the requested one (a non-monotone edge array gives a negative cell volume, which nothing else checks) |
+| the per-axis forms use the config's own `n` and bounds | `the_per_axis_graders_use_the_configs_own_counts_and_bounds` | `y_edges.len() == ny + 1`, endpoints exactly `bounds_lo[1]` / `bounds_hi[1]`, array equal to the explicit call, and the mesh builds |
+
+**(2) The "a geometry feature must land on a mesh line" guard.** A cell-centred
+scheme can only place a feature it treats as a discontinuity — a plate leading
+edge, a step, a material interface, the start of a Dirichlet patch — on a cell
+*face*, because whichever cell's centroid first falls past the requested
+coordinate is the first cell on the far side. A nominal coordinate that is not a
+face therefore sits up to half a cell from where the solver puts it, with no
+error raised anywhere. `UniformMeshConfig::snap_to_face(axis, coord)` and
+`::snap_to_interior_face(axis, coord)` return a `FaceSnap { index, coord,
+offset_cells }`: the face index, the exact face coordinate, and the displacement
+**in cells** of the cell that contained the request. MEASURED in
+`dev_field_efvm`: an unsnapped Blasius leading edge was ±1.8 % of `x` at the
+first station on one rung of its grid ladder and exactly 0 on two others —
+a resolution-dependent geometry shift, and enough to drive the observed
+convergence order of `delta*` negative.
+
+| property gated | test | result |
+|---|---|---|
+| a coordinate already on a face does not move | `snapping_puts_a_feature_on_the_nearest_face_and_reports_the_offset` | `offset_cells == 0.0` exactly at faces 0, 5, 10 of a 10-cell axis |
+| nearest face, with the signed offset in cells | same | `0.34 → index 3, −0.4` cells; `0.36 → index 4, +0.4` cells |
+| never more than half a cell, anywhere in the domain | same | `\|offset_cells\| ≤ 0.5` over 1001 sample coordinates; outside the domain clamps to the nearer end face |
+| works on a stretched axis, normalised by the *local* cell | `snapping_follows_a_stretched_axis_and_the_interior_form_keeps_a_cell_each_side` | snapping to each of the 17 edges of a 1.2-graded 16-cell axis returns that edge **exactly** with `offset_cells == 0.0` |
+| the interior form keeps a cell on each side | same | clamps to faces `1` and `n−1`, and agrees with the unrestricted form wherever that is already interior |
+
+**(3) A zero-cell `y` or `z` axis panicked inside the substrate.**
+`UniformMesh::try_from_config_decomposed_with` built an edge array of length
+`n + 1` and then read `global_edges[1]` and `global_edges[n_global - 1]` off it.
+With `n = 0` that array has one element, so the call **panicked** with an index
+error inside the local-array builder instead of returning anything. Two ways in,
+both reachable from outside: `nx`/`ny`/`nz` come from user TOML, where `0` is
+just another integer; and a hand-written `decomp` passed straight to the mesh
+builder can be finer than the cell count, which leaves the trailing process-grid
+positions owning nothing. `factor_decomposition` never produces the second case
+(it returns `DecompositionError::TooManyRanks`), but nothing requires a caller to
+go through it.
+
+It is now `DecompositionError::ZeroCellAxis { axis, global, decomp, pos }`.
+Giving it a *name* meant giving the fallible constructors one error type:
+`try_from_config_decomposed[_with]` now return `DecompositionError`, with the
+pre-existing halo refusal wrapped as `DecompositionError::HaloPlan(HaloPlanError)`
+so `halo.rs` remains the single owner of that variant and its fields. The wrapper's
+`Display` forwards verbatim, so `from_config_decomposed`'s panic message — and the
+`#[should_panic(expected = "halo plan refused")]` test that pins it — are unchanged.
+
+| property gated | test | result |
+|---|---|---|
+| `ny = 0` / `nz = 0` / `nx = 0` in the config | `a_zero_cell_config_axis_is_a_named_error_not_a_panic` | `Err(ZeroCellAxis { axis, .. })` for each of the three axes; **no panic** |
+| `decomp` finer than the cell count | `a_decomp_finer_than_the_cell_count_is_a_named_error_not_a_panic` | 3 cells over 5 ranks: positions 0–2 build, positions 3–4 return `ZeroCellAxis { axis: 1, .. }`; the same on `z`; and with `ng = 0`, the case the halo-plan refusal *cannot* catch (a zero-wide ghost band never mis-packs, so it used to build a silently degenerate zero-cell mesh) |
+| the message names the axis and the grid | same | `Display` contains `zero-cell axis 1` and `[1, 5, 1]` |
+
+**The second consumer, named** (the FIELD rule). `dev_field_fem` grades elements
+towards a wall to resolve a boundary layer and reads the resulting spacing into
+its element Jacobians; today it has no way to build such a mesh without
+restating the generator, and no way to put an element boundary on a material
+interface without restating the snap. `dev_field_lbm`'s wall-resolved cases are
+third — a wall has to land on a lattice link for the same reason. Neither is CFD
+physics: the inputs are a cell count, two bounds, a ratio and a coordinate.
+
+**How measured.**
+
+```
+cargo test --release                                         ->  exit 0, 110 passed, 0 failed, 7 ignored   (elizabeth-hpc, job 6777; 99 / 0 / 7 on origin/main 91c4f53)
+P4EST_PREFIX=~/.local/p4est-validation cargo test --release --workspace
+                                                             ->  exit 0, 114 passed, 0 failed, 8 ignored   (elizabeth-hpc, job 6777)
+cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition --all-targets -- -D warnings
+                                                             ->  exit 0                                   (elizabeth-hpc, job 6777 -- was exit 101 on main, see below)
+RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive -p field_transfer --lib
+                                                             ->  exit 0   (the missing_docs docs-coverage gate, over the new public surface)
+python3 examples/bench_halo_partition/sweep.py               ->  exit 0, ALL CHECKS PASSED                 (elizabeth-hpc, job 6778; `git status` then shows no change to plots/)
+```
+
+`field_core`'s lib tests went 68 → **76** and its doctests 2 → **5** passing
+(6 still ignored), which is the whole `+11`.
+
+**Downstream CFD tier, on this branch.** A scratch `dev_field_efvm` (`git archive
+main`, `../field` symlinked at this worktree, plus the GRASS-unifying `[patch]`
+this box needs — recorded above) builds **all targets in release**
+(`FINAL_EFVM_BUILD_RC=0`) and passes `validation/run.sh smoke` →
+`ALL VALIDATIONS PASSED (mode=smoke)`, `FINAL_EFVM_SMOKE_RC=0`, with the
+isentropic-vortex first-order leg at fitted order `0.889` (design 1.0) and the
+MUSCL leg at `2.064` (design 2.0) — the same figures that branch's own entry
+records, so the new `field_core` surface and the `DecompositionError` return-type
+change cost the consumer nothing (queue jobs 6732 and 6782).
+
+**Bit-identity, differenced rather than asserted.** The same `sweep.py` was run
+on elizabeth-hpc twice: once on this branch, and once on the pre-change tree
+(commit `73bb9ab`, extracted with `git archive` into a scratch directory so the
+real checkout was untouched). After stripping the shell's `set -x` trace lines
+and the two differing tree paths, the two outputs are **identical line for
+line** — 308 lines each, covering all 196 `HALO` rows, the 492-combination
+`REFUSE` summary, all 23 `ADVECT` rows with their digests, all 3 `AMR` rows, the
+4 `PARITY` rows and every summary paragraph — and
+`plots/halo_partition.svg` is **byte-identical** between the two runs
+(`cmp` clean, `sha256 f1f94c4fb2bcd4cc787b71e9e8a5f2f8e0b8f3cb6124e002b6fea751f412e754`).
+The committed digests reproduce: `cc45a2eebc24d3f4` (upwind),
+`43036fef2c5774f6` (`box27` on `full26`), `6ae981b07bf5a8fd` (the face-only
+negative control).
+
+**And on the other architecture.** The same sweep was run on **mini-2**
+(`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11) via
+`~/projects/fleet/bin/mac-run`: `exit=0 host=mini-2 wall=13s`, `SWEEP_EXIT=0`,
+`ALL CHECKS PASSED`, and all three of that architecture's committed digests
+reproduce exactly — `01fa499138cb92c0` (upwind), `0dadffa51ff61025` (`box27` on
+`full26`) and `ce6296fb3790a7a2` (the face-only negative control) — with the same
+summary line (196 / 50488 / 22 / 3510 / 492 / 3 / 4) and the same AMR rows
+(`hierarchy_stretch_1.12 restrict_integral_rel=6.025517e-16
+adjoint_rel=7.556895e-16`, geometry deviation `0.000e+00` both passes).
+`plots/halo_partition.svg` comes out **byte-identical to elizabeth-hpc's**
+(`sha256 f1f94c4f…`) — the figure deliberately draws no digest, which is why it
+can be. mini-1 was at its `mac-run` slot cap for the whole window, so only one
+of the two Macs was used.
+
+**Both pre-existing failures this change had to deal with were already recorded
+on `main`**, independently, by the `auto/cfd-field-corner-ghost-halo-26` entry
+further down this file ("Two pre-existing failures this run surfaced, and did not
+fix"): the `clippy::type_complexity` exit 101 and the stale committed plot. This
+entry closes both. That entry also records a **third** clippy failure which this
+one does **not** close: clippy 1.100.0 on mini-1 adds
+`clippy::manual_slice_fill` on `crates/field_core/src/operator.rs:191`, which
+clippy 1.96.0 on elizabeth-hpc does not emit. The clippy exit 0 claimed here is
+therefore elizabeth-hpc's toolchain only; the Macs' newer clippy is still red on
+that second lint, and fixing it is a follow-up.
+
+**Both pre-existing failures this change had to deal with were already recorded
+on `main`**, independently, by the `auto/cfd-field-corner-ghost-halo-26` entry
+further down this file ("Two pre-existing failures this run surfaced, and did not
+fix"): the `clippy::type_complexity` exit 101 and the stale committed plot. This
+entry closes both. That entry also records a **third** clippy failure which this
+one does **not** close: clippy 1.100.0 on mini-1 adds
+`clippy::manual_slice_fill` on `crates/field_core/src/operator.rs:191`, which
+clippy 1.96.0 on elizabeth-hpc does not emit. The clippy exit 0 claimed here is
+therefore elizabeth-hpc's toolchain only; the Macs' newer clippy is still red on
+that second lint, and fixing it is a follow-up.
+
+**Three committed numbers did *not* reproduce, and none of them is this
+change.** `examples/bench_halo_partition/README.md` carried the stretched AMR
+row as `2.093420e-4` / `4.355878e-4`, the recorded ghost-geometry deviation as
+`3.2e-02` / `1.6e-01`, and `plots/halo_partition.svg` as
+`sha256 6752a720cc…`. All three are the pre-fix values, left behind when
+*Stretched-mesh ghost geometry and volume-weighted restriction* (above) landed
+without the bench's `sweep.py` being re-run — which that entry's honest-read
+section says explicitly. The pre-change tree reproduces the **new** values
+(`6.025517e-16` / `7.556895e-16`, `0.000e+00` / `0.000e+00`, `f1f94c4f…`)
+exactly, which is what proves the drift predates this branch. The README is
+corrected and the figure regenerated here.
+
+**Honest read.** Four weaknesses.
+
+- **The edge generator's reference is the code it replaces.** "Bitwise the same
+  construction" is a refactoring claim, not a numerical one. There is no
+  independent check that geometric grading is the *right* wall-normal
+  distribution for anything; that belongs to whichever solver uses it.
+- **`snap_to_face` has no consumer in this repo.** The measurement that motivates
+  it (`±1.8 %` of `x`, and the negative observed order of `delta*`) was made in
+  `dev_field_efvm`, which is not switched over in this change — it still carries
+  its own `graded_y_edges` and its own `(x/dx).round().max(1.0)*dx`. Until that
+  adoption lands, the guard is gated only by its own unit tests. Its uniform-axis
+  arithmetic is bitwise what `dev_field_efvm` computes today (`lo = 0`, so
+  `i·(hi−lo)/n == round·dx`), but that is reasoning, not a run.
+- **The zero-cell-axis error is a refusal, not a repair.** It converts a panic
+  into a `Result`, which is all it does; a caller that `unwrap()`s still aborts,
+  with a better message. No MPI path is exercised: both tests are serial, and the
+  `decomp`-finer-than-cells case is constructed by hand rather than reached
+  through `factor_decomposition`, which correctly refuses it earlier.
+- **One unrelated pre-existing clippy failure had to be fixed to make the gate
+  green at all.** Clippy 1.96 rejects a `&dyn Fn(..)` parameter in a `field_core`
+  test helper under `clippy::type_complexity`; the pre-change tree fails the same
+  check (`cargo clippy --release -p field_core --all-targets -- -D warnings` →
+  exit **101** on `73bb9ab`), so the previously recorded `exit 0` for that gate
+  predates the current toolchain. A type alias fixes it with no behaviour change,
+  but it means the clippy row in this document was stale, not merely unchanged.
 
 ---
 
@@ -721,9 +942,12 @@ they are kept here as the measurement that motivated the fix. The third
    extrapolation is linear where the grid is geometric. Interior spacing is exact
    everywhere (gated). Everything this bench exchanges is still bitwise exact
    because its oracle is index-based, but a solver that derives a quantity from a
-   ghost centroid would not inherit that on a stretched grid. **Still open**,
-   and unaffected by the 26-neighbour plan: the diagonal ghosts it now fills
-   carry correct values and the same wrong geometry.
+   ghost centroid would not inherit that on a stretched grid. **Was still open
+   when this revision was written, and unaffected by the 26-neighbour plan**:
+   the diagonal ghosts it now fills carried correct values and the same wrong
+   geometry. **Fixed on 2026-12-05** — see *Stretched-mesh ghost geometry and
+   volume-weighted restriction* above; every row of the ladder now reports
+   `ghost_geom_max_dev = 0.000000e0`.
 3. **A ghost band wider than a rank's interior was packed anyway — fixed.** The
    plan packed send indices `ng + g` for `g in 0..ng`, which run past the end of
    the interior block into the *opposite* ghost band once `ng > n[dim]`, so a
@@ -1308,7 +1532,8 @@ the build fails before the probe is ever reached.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
-| Stretched ghost geometry + volume-weighted restriction (added 2026-12-05) | a ghost cell's geometry is bitwise its owner's on a stretched mesh; `MeshHierarchy::restrict` conserves `Σ V u` and is the adjoint of `prolong` | exact identity (bitwise / to round-off), self-consistent | ghost centroid and volume bitwise equal to the owner's; both restriction identities `< 1e-14` | **PASS**; ghost deviation `4.037e-02 → 0.0` (stretched) and `2.220e-16 → 0.0` (uniform); cell integral `2.09e-04 → 6.03e-16`; adjointness `4.36e-04 → 7.56e-16` | 8 new unit tests, `TEST_WS_EXIT=0` (job 6539, 76 passed) and `mac-run` exit 0 on mini-1 and mini-2; independently re-confirmed by `bench_halo_partition`'s own binary, 30 stretched `halo` cases at 2/4/8 ranks plus serial `amr` (job 6540) | references are FIELD's own edge array and cell volumes; `bench_halo_partition`'s committed README numbers and plot still show the pre-fix values (its `sweep.py` was not re-run); no solver runs a stretched MPI mesh or a V-cycle |
+| Stretched ghost geometry + volume-weighted restriction (added 2026-12-05) | a ghost cell's geometry is bitwise its owner's on a stretched mesh; `MeshHierarchy::restrict` conserves `Σ V u` and is the adjoint of `prolong` | exact identity (bitwise / to round-off), self-consistent | ghost centroid and volume bitwise equal to the owner's; both restriction identities `< 1e-14` | **PASS**; ghost deviation `4.037e-02 → 0.0` (stretched) and `2.220e-16 → 0.0` (uniform); cell integral `2.09e-04 → 6.03e-16`; adjointness `4.36e-04 → 7.56e-16` | 8 new unit tests, `TEST_WS_EXIT=0` (job 6539, 76 passed) and `mac-run` exit 0 on mini-1 and mini-2; independently re-confirmed by `bench_halo_partition`'s own binary, 30 stretched `halo` cases at 2/4/8 ranks plus serial `amr` (job 6540) | references are FIELD's own edge array and cell volumes; `bench_halo_partition`'s committed README numbers and plot showed the pre-fix values until the geometric-edge entry below re-ran its `sweep.py` on 2026-12-05 (`sweep.py`'s own recorded-defect constant is still the pre-fix one, by design); no solver runs a stretched MPI mesh or a V-cycle |
+| One geometric-stretch generator, a face-snapping guard, a named zero-cell-axis error (added 2026-12-05) | the four hand-rolled geometric edge generators become one `UniformMeshConfig::geometric_edges`; a geometry feature can be snapped onto a cell face with the displacement reported in cells; a zero-cell `y`/`z` axis returns `DecompositionError::ZeroCellAxis` instead of panicking | API contract + differential bit-identity, self-consistent | `ratio == 1.0` bitwise uniform; endpoints exact; strictly monotone; snap never more than half a cell; zero-cell axis returns an error on all 3 axes and for a `decomp` finer than the cell count (including `ng = 0`); **and** `sweep.py` output identical to the pre-change tree | **PASS**; 8 new unit tests + 3 doctests (`cargo test --release` 110/0/7, `--workspace` 114/0/8), clippy and `missing_docs` gates exit 0, `sweep.py` exit 0 `ALL CHECKS PASSED`, 308 output lines and `plots/halo_partition.svg` byte-identical to commit `73bb9ab` | queue job 6777 (clippy, docs gate, both test runs), 6778 and 6737 (the two sweeps diffed against each other); downstream `dev_field_efvm` scratch copy repointed at this branch: release build of all targets exit 0, `validation/run.sh smoke` → `ALL VALIDATIONS PASSED (mode=smoke)` exit 0, MUSCL fitted order 2.064 (jobs 6732, 6782) | the edge generator's reference is the code it replaces; `snap_to_face` has **no consumer in this repo yet** (`dev_field_efvm` is not switched over here); the zero-cell error is a refusal, not a repair, and both its tests are serial; the aarch64 run is one host (mini-2) only, and clippy's second lint is still red under the Macs' newer toolchain |
 | `bench_halo_partition` | `UniformMesh` halo exactness at both halo topologies, partition invariance for an axis-only and a 27-point stencil, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) + API contract | `forward_max_err == 0.0`, every owned ghost the topology promises bitwise exact, byte-identical gathered field, refusals exactly where required, AMR identities ≤ 1e-13 | **PASS** | ran it on elizabeth-hpc and in CI; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; neither invariance stencil is real physics; refusal matrix is serial; the CI rungs above 4 ranks are over-subscribed on a 4-core runner |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal, halo topology, ghost-width refusal | API contract | exact | **PASS**; 43/43 field_core | ran it, `cargo test --release --workspace` exit 0, 68 passed | **serial metadata only** — no `UniformMesh` data ever crosses a rank in `cargo test`; multi-rank coverage is `bench_halo_partition` |
