@@ -5253,3 +5253,300 @@ only their `run_id` field — `elizabeth-hpc/x86_64/9708381d8529` →
 stale-record mechanism working in the direction it is built for: the numbers did
 not move, the run behind them did, and the record says so rather than letting a
 document keep citing the older run's identity.
+
+---
+
+## Multigrid V-cycle on `MeshHierarchy` (added 2026-12-05)
+
+### Multigrid V-cycle convergence factor and rank invariance (`bench_multigrid_vcycle`)
+
+**Evidence tier: *Analytical*** — the reference is a published convergence factor
+for a named scheme on a named model problem, taken from a primary text by page
+and equation. Not self-consistent and not another FIELD code path.
+
+**What was missing.** Both earlier `VERIFICATION.md` entries that name
+`MeshHierarchy` gate its **transfer pair** — `restrict`/`prolong` exact to
+round-off on four levels, and coarse-fine transfer conservation. Nothing in FIELD
+drove the ladder from a *solver*, so FIELD carried no convergence-rate claim for
+`MeshHierarchy` anywhere, and a transfer pair that is individually exact says
+nothing about the rate of a cycle built on it. `examples/bench_multigrid_vcycle`
+is that claim: a geometric-multigrid V-cycle on `MeshHierarchy`, with
+`examples/matrixfree_laplacian`'s `FvNegativeLaplacian` as the operator.
+
+**Reference and pass band** — Briggs, Henson & McCormick, *A Multigrid Tutorial*,
+2nd ed., SIAM 2000. Model problem **(4.8)**, p. 64; **Table 4.2**, p. 67, Full
+Weighting restriction + Linear interpolation column. Two quantities, both bands
+fixed before the first run:
+
+| quantity | what it is | band |
+|---|---|---|
+| `rho_table` | Briggs' own: six V-cycles on (4.8) from a random guess, averaged over the last five | the Table 4.2 entry, exactly |
+| `rho_asym` | the factor over a residual window that has actually settled | `1.75 ×` that entry — `1.75 = 0.07/0.04` from the text's own two numbers for the same scheme (p. 66 asymptotic vs Table 4.2 average) |
+
+Bands: Jacobi V(1,1) 0.35, V(2,1) 0.24; RBGS V(1,1) 0.06, V(2,1) 0.04.
+
+**The one band input the text leaves open, and it mattered.** The damped-Jacobi
+weight is cited as `ω = 2/3` from **p. 21** — but that derivation is for the
+**one-dimensional** model problem of Chapter 2. Briggs' Chapter 4 **Exercise
+8(c), p. 70** redoes it in **two** dimensions for the same scheme and gets
+`ω = 4/5` (*"the optimal smoothing factor is obtained with ω = 4/5 and ... its
+value is μ = |G(±π, ±π)| = 0.6"*). Model problem (4.8) **is** two-dimensional,
+and the text never states which weight Table 4.2's Jacobi rows used — the only ω
+named near that experiment is the 2/3 of the 1-D illustration on p. 61. So the
+benchmark runs the whole Jacobi matrix at **both** of the source's own values
+(24 extra cases, same band, unwidened) rather than choosing one. `--omega` accepts
+only those two tags; a free float would make the band's citation a fiction.
+
+**Result — the convergence factor FAILS on all 48 cases of the main matrix and
+PASSES on 6 of the 24 cases of the Jacobi-weight arm, and the split between them
+is the finding.** Measured 2026-12-05 on `elizabeth-hpc` (x86-64 / Linux / rustc
+1.96.1) and reproduced to all 17 printed digits on `Elizabeths-Mac-Mini`
+(aarch64 / macOS), 64², `ng = 1`, `HaloTopology::Full26`, over 2 geometries × 3
+level counts × 2 schedules × 2 smoothers × 2 prolongations, plus the Jacobi half
+of that matrix again at `ω = 4/5`. **No band was widened anywhere.** The headline
+numbers (`rho_asym`, uniform ladder, `ω = 2/3`):
+
+| smoother / schedule | band | `MeshHierarchy::prolong` (injection), 3 / 4 / 5 levels | bilinear control, 3 / 4 / 5 levels |
+|---|---|---|---|
+| Jacobi V(1,1) | 0.6125 | 1.021 / 1.588 / 2.158 | 0.427 / 0.427 / 0.428 |
+| Jacobi V(2,1) | 0.4200 | 0.647 / 0.906 / 1.112 | 0.283 / 0.284 / 0.285 |
+| RBGS V(1,1) | 0.1050 | 0.284 / 0.360 / 0.408 | 0.143 / 0.147 / 0.147 |
+| RBGS V(2,1) | 0.0700 | 0.112 / 0.136 / 0.148 | 0.096 / 0.100 / 0.100 |
+
+Two things in that table are the finding:
+
+1. **`MeshHierarchy::prolong` is too weak to carry a V-cycle on this operator.**
+   It is piecewise-constant injection, and Table 4.2 has no column for an
+   interpolation that low — linear is the lowest the book tabulates. With it,
+   damped Jacobi **diverges** (`rho_asym > 1`) at 4 and 5 levels on the uniform
+   ladder and at every level count on the stretched one, with the model-problem
+   solve blowing up to an L2 error of 1e+06 … 1e+18. RBGS survives on the uniform
+   ladder but at 3–7× its band, and diverges on the stretched ladder at 4 and 5
+   levels. This is the same magnitude of degradation Briggs' own Injection
+   *restriction* column shows (Jacobi 0.94 at V(1,1), RBGS divergent).
+2. **The cycle itself is right; the prolongation is the limit.** With the
+   bilinear control prolongation every arm's factor is **independent of the level
+   count** to 3 decimal places — 0.427/0.427/0.428, 0.143/0.147/0.147,
+   0.332/0.332/0.332 on the stretched ladder — which is the defining signature of
+   a correct multigrid cycle. With injection the factor grows monotonically with
+   every level added. The bilinear arm still misses the band (by 2–3% for Jacobi
+   on `rho_table`, by ~40% for RBGS), which is consistent with the one mismatch
+   that cannot be removed from here: Briggs' operators are **vertex-centred** and
+   `MeshHierarchy` is **cell-centred**.
+3. **At Briggs' two-dimensional Jacobi weight the control arm MEETS the band,
+   and the substrate arm still does not.** This is the arm that converts "the
+   cycle is probably right" into a positive result. At `ω = 4/5`, uniform +
+   bilinear reaches `rho_table = 0.3087 / 0.3088 / 0.3088` against a band of
+   **0.35** at V(1,1) and `0.1844` against **0.24** at V(2,1) — PASS on both
+   verdicts at all three level counts, where the same six cases missed by 2–3% at
+   `ω = 2/3`. That near-miss was the weight. Meanwhile injection misses at both
+   weights and still degrades with every level added at both (uniform V(1,1),
+   3/4/5 levels: 0.784 → 1.137 → 1.446 at `ω = 4/5`, as 1.021 → 1.588 → 2.158 at
+   `ω = 2/3`), so the relaxation weight is **excluded** as the explanation for the
+   injection miss. `ω = 4/5` is better on all 24 cases without exception, which is
+   what the 2-D derivation predicts.
+
+   Read the 6 passes narrowly: the prolongation that passes lives in the example,
+   not in `field`, and only the uniform ladder passes. The stretched ladder misses
+   with bilinear at either weight (0.647 against 0.613 at V(1,1)), and there is no
+   published cell-centred graded-mesh factor to say how much of that is
+   legitimate.
+
+Each missed case is held at a **two-sided post-hoc pin** at the factor FIELD
+actually produces, ±20% — the convention `bench_mesh_operators` and
+`bench_mesh_identities` already use. (±20% is wide for a quantity the two
+architectures reproduce exactly; it is sized for a future host or compiler, not
+for the spread actually observed.) The pin goes red on a regression *and* on a
+fix; the Briggs band stays stated, stays unwidened, and stays failed.
+
+**Result — rank invariance PASSES, and bitwise.** The smoother rides on the halo
+exchange, so this is a gate on the solver and not only on the mesh. The same case
+at 1, 2 and 4 ranks (`[1,1,1]`, `[2,1,1]`, `[2,2,1]` — the 4-rank grid cuts the
+**stretched** y axis as well as x) must reproduce the 1-rank iterate history to
+round-off, compared on the per-cycle global iterate sum and the residual norm at
+a relative tolerance of `1e-11`, over every cycle. Over all 8 arms (2 geometries
+× 2 smoothers × 2 prolongations) × {2, 4} ranks, 4 levels, V(1,1):
+
+* worst relative difference in the per-cycle global iterate sum: **0.000e+00** —
+  exactly zero, on every arm;
+* worst relative difference in the residual norm: **2.5e-15**, consistent with
+  MPI reordering the reduction;
+* and all 16 multi-rank arms agreed **bitwise** on every `field_core::partition_digest`
+  iterate digest, which is strictly stronger than the gate asks for.
+
+**Substrate addition, under the FIELD rule.** One: `MeshHierarchy::try_from_base_decomposed`,
+which builds this rank's partition of every level with the same process grid
+throughout, so each level carries a halo plan whose links address the same
+neighbours the fine level's do, and which asserts that each rank's local block
+nests 2:1 exactly rather than silently needing cross-rank agglomeration. The
+pre-existing `from_base` builds *serial* levels with empty halo plans — enough to
+gate the transfer operators, not enough to carry a smoother. Second consumers
+named: **`dev_field_fem`'s multigrid setup** and **`dev_field_mr`'s implicit
+conduction solve**, both of which need a decomposed ladder with per-level halo
+plans, and both of which need a convergence-rate claim before choosing a
+smoother. The Laplacian, the cycle and both smoothers stay in `examples/`.
+
+**What was run.** On the `build` queue on `elizabeth-hpc`, from this branch
+**merged with `origin/main` `80dbaaf`** (job ids are this box's queue). The whole
+set below was then re-checked after a second merge, with `origin/main` at
+`3f42048`: `cargo test --release` 181 passed / 0 failed / 9 ignored,
+`sweep.py --reuse` exit 0 with the same 66 pinned misses and the same 96
+cross-host comparisons, `tools/registry.py check` clean and `INDEX.md` unchanged
+(job 8234). That second merge touched no file in this branch's diff:
+
+```
+                                                                   elizabeth-hpc
+                                                                   x86_64 / Linux
+                                                                   rustc 1.96.1
+bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0   (job 8097)
+  cargo build --release -p bench_multigrid_vcycle
+                        -p matrixfree_laplacian                    exit 0
+  cargo test  --release -p bench_multigrid_vcycle
+                        -p matrixfree_laplacian                    11 + 4 tests, 0 failed
+  python3 examples/bench_multigrid_vcycle/sweep.py --no-build      exit 0
+    "CHECKS PASSED WITH 66 PINNED BAND MISSES: 48 factor cases,
+     24 omega-arm cases, 8 rank arms, 96 cross-host comparisons"
+    "at omega = 4/5: 6 of 24 Jacobi cases met the band
+     (at omega = 2/3: 0 of 24)"
+```
+
+and on **`Elizabeths-Mac-Mini-2`** (`mini-2`, aarch64 / macOS, current stable)
+via `mac-run --host auto`, also on the merged tree:
+
+```
+                                                                   mini-2
+                                                                   aarch64 / macOS
+bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0, 10 s wall
+  same 11 + 4 unit tests, same 66 pinned misses,
+  same 6 band passes, same 8 rank arms
+```
+
+`sweep.py` gates the two architectures against each other (`gate_cross_host`,
+`CROSS_HOST_RTOL = 0.0`, **96 comparisons**, every field but `host`, `arch` and
+`wall_secs`):
+
+```
+  96 cases compared: elizabeth-hpc (x86_64) vs Elizabeths-Mac-Mini-2 (aarch64)
+  worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
+```
+
+Three machines, two architectures: the pre-merge `mini-1` aarch64 set this
+replaced differs from `mini-2`'s post-merge set in exactly `host` and
+`wall_secs`, so **the merge is known to have moved no number**, not inferred to
+have. Re-running on `elizabeth-hpc` also leaves the four committed SVGs
+**byte-identical** and changes exactly one key — `wall_secs` — in all 96
+committed `results/*.json` (checked mechanically: `git diff --unified=0
+results/` touches only that key).
+
+Lint, registry and downstream, all on `elizabeth-hpc` and all on the merged tree:
+
+```
+RUSTFLAGS=-D warnings cargo clippy --release --all-targets
+  -p bench_multigrid_vcycle -p matrixfree_laplacian -p field_core   CLIPPY_EXIT=0  (job 8120)
+cargo test --release  (field default members)                       181 passed, 0 failed,
+                                                                    9 ignored, exit 0 (job 8125)
+rustfmt --check, every file this branch touches                     clean
+  (crates/field_core/{hierarchy,verify}.rs still show 2 and 5
+   pre-existing fmt diffs in test code, at the same sites and the
+   same count as origin/main 80dbaaf; this branch adds none)
+python3 tools/registry.py index && ... check                        REG_EXIT=0
+  "15 example directories, 15 fragments, 14 gates, INDEX.md fresh"
+dev_field_efvm HEAD da60f9e, built against THIS field worktree      BUILD_EXIT=0  (job 8106)
+  (scratch tree, `cargo build --release --workspace --all-targets`,
+   plus the [patch] unifying GRASS to one instance and the
+   DOWNSTREAM-x_edges.patch main ships for that tier)
+  validation/run.sh smoke -> "ALL VALIDATIONS PASSED (mode=smoke)"  SMOKE_EXIT=0
+```
+
+**`cargo test --release` was red on `origin/main` before this branch, and this
+branch fixes it.** The x-grading goal added the public `UniformMeshConfig::x_edges`
+field and missed four exhaustive struct literals, so four targets failed with
+`E0063`: `field_core`'s `hierarchy.rs` and `verify.rs` lib tests,
+`bench_amr_conservation`'s bin test and `bench_ghost_band_bc_order`'s binary.
+Proved pre-existing rather than merge damage by building a clean `git archive
+origin/main` tree in scratch — identical four sites, `cargo test --release
+--no-run` exits 101 there (job 8107). The fix applied here is the one
+`crates/field_core/MIGRATING-x_edges.md` prescribes, `x_edges: None,` and nothing
+else, which main's own
+`a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed` asserts is
+bitwise the previous behaviour. Two of the four sites are other agents'
+examples; the edit is one line each and the workspace does not build without it.
+
+The four `matrixfree_laplacian` tests and eleven `bench_multigrid_vcycle` tests gate
+the parts a sweep cannot: the Table 4.2 transcription against drift, the
+asymptotic ceiling against the text's own 0.07/0.04, the window picker against
+Briggs' own Table 4.1 n = 64 residual column (it must return 0.07, not 0.04 and
+not 0.01), the `AxisMetrics` face distance against the half-sum of neighbouring
+widths, and the multilinear control's exactness on constant and linear fields
+(with injection's *failure* on a linear field asserted, so the control cannot
+silently degrade into the thing it controls for).
+
+#### Honest weaknesses
+
+- **Three machines and two architectures, but one *machine class*.** Every
+  number above was produced on `elizabeth-hpc` (x86-64, Linux, rustc 1.96.1) and
+  reproduced on **both** Mac minis (aarch64, macOS, current stable):
+  `Elizabeths-Mac-Mini` (`mini-1`) before the merge with `origin/main` `80dbaaf`
+  and `Elizabeths-Mac-Mini-2` (`mini-2`) after it. All three agree to **all 17
+  printed digits on every field** — every residual history, every
+  `partition_digest`, every factor, every window, every verdict, every
+  model-problem error. The committed JSON sets differ only in `host`, `arch` and
+  `wall_secs`, and `sweep.py` gates that at `rtol = 0` over **96 comparisons**
+  (`results/` = elizabeth-hpc vs `results_aarch64/` = mini-2, both post-merge).
+  The two aarch64 runs differ from each other in exactly `host` and `wall_secs`,
+  which is why the merge is known to have moved no number rather than inferred
+  to have. What is still untested is a *different* machine class: all three hosts
+  are current desktop CPUs with IEEE-754 f64 and no FMA contraction, so this is
+  evidence against an uninitialised read or an iteration-order dependence, not
+  evidence about a long-double or fused-multiply-add platform.
+- **One operator, no variable coefficients.** A constant-coefficient negative
+  Laplacian and nothing else. A convergence factor is a property of the operator
+  as much as the cycle; nothing here says what an advection–diffusion operator, a
+  Helmholtz shift (which is what `dev_field_mr`'s conduction step is) or an
+  anisotropic operator does. Variable and jump coefficients are where geometric
+  multigrid degrades most, and where point-vs-line smoother is actually decided.
+- **Cell-centred against vertex-centred — the irreducible mismatch.** Briggs
+  discretises (4.8) vertex-centred and his full weighting and linear interpolation
+  are the vertex-centred operators. `MeshHierarchy` is cell-centred. So Table
+  4.2's Full-Weighting + Linear column is the *nearest* reference, not an exact
+  one, and the bilinear arm's residual miss is ambiguous between "FIELD's cycle is
+  worse than the book's" and "a cell-centred discretisation of the same scheme is
+  worse than a vertex-centred one". Closing that needs a published cell-centred
+  factor; FOLLOWUP.
+- **The 1.75 asymptotic-to-average ratio rests on one data point.** It is the
+  only such pair the book gives (RBGS V(2,1)) and is applied uniformly to all
+  four cells. `rho_table`, gated against the table with no widening at all, is
+  the arm that does not depend on it.
+- **The stretched ladder's degradation is measured, not predicted.** No published
+  factor exists for a cell-centred V-cycle on a geometrically graded mesh with
+  these transfers, so the stretched arm is judged against the *same* band as the
+  uniform one and whatever it does is recorded. Its misses are results about
+  FIELD, not bands to widen.
+- **One resolution.** 64². Multigrid's whole point is an *h*-independent factor,
+  and **that independence is not tested here** — only *level*-count independence
+  is, which is a different statement. A resolution ladder was cut to fit the
+  level/schedule/rank matrix into the session's time budget. Briggs tests it
+  (Table 4.1, n = 16…128). FOLLOWUP.
+- **The coarsest level is relaxed, not solved.** A fixed 200 relaxation sweeps
+  stands in for an exact coarse solve — fixed rather than residual-triggered on
+  purpose, because a data-dependent sweep count would make the cycle's arithmetic
+  depend on a global reduction and the rank-invariance gate would then be
+  measuring the reduction. On a 4×4 coarsest grid that is far past convergence,
+  but it is not exact, and a weak coarse solve inflates the factor.
+- **No cross-rank coarsening.** Every level is split by the same process grid.
+  Real deep ladders agglomerate onto fewer ranks near the coarse limit; FIELD
+  cannot, so this cannot test it.
+- **Rank invariance is checked at one level count and one schedule** (4 levels,
+  V(1,1)). The halo code is the same at 3 and 5 levels, but "the same code" is an
+  argument, not a measurement.
+- **The pins are post-hoc.** A band derived from the run that produced it is
+  weaker evidence than one registered in advance. The aarch64 run reproduces them
+  exactly, but it is the *same code on the same inputs*, so it confirms
+  determinism and not the derivation. Re-deriving the expected factors
+  independently — from a local Fourier analysis of the cell-centred transfer
+  pair, which would turn these pins back into predictions — is a FOLLOWUP.
+
+> **Not added to the summary table at the top of this file**, per
+> `examples/ADDING-AN-EXAMPLE.md`: several agents land benchmarks the same day and
+> that table is the repo's biggest merge-conflict surface. This section is
+> self-contained.

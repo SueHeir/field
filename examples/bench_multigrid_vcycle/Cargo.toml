@@ -1,0 +1,19 @@
+[package]
+name = "bench_multigrid_vcycle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Observed asymptotic convergence factor of a geometric-multigrid V-cycle on FIELD's MeshHierarchy, gated against Briggs/Henson/McCormick Table 4.2, plus bitwise rank invariance of the cycle at 1/2/4 ranks."
+publish = false
+
+[[bin]]
+name = "bench_multigrid_vcycle"
+path = "src/main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+# The operator is FIELD's one matrix-free Laplacian, imported rather than
+# re-derived: `examples/matrixfree_laplacian`'s `FvNegativeLaplacian`.
+matrixfree_laplacian = { path = "../matrixfree_laplacian" }
+grass_mpi.workspace = true

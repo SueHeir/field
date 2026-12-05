@@ -63,8 +63,19 @@
 //! solver exchanges ghosts per level; genuinely cross-rank *coarsening* (agglomer-
 //! ating cells that live on different ranks near the coarse limit) is a later
 //! addition and is out of scope for this substrate primitive.
+//!
+//! There are two constructors, and the difference matters for a solver.
+//! [`MeshHierarchy::from_base`] builds *serial* levels (one rank, empty halo
+//! plans) — enough to gate the transfer operators, and not enough to carry a
+//! smoother. [`MeshHierarchy::try_from_base_decomposed`] builds this rank's
+//! partition of every level with the same process grid throughout, so each level
+//! carries a halo plan whose links address the same neighbours the fine level
+//! does, and asserts that each rank's local block nests 2:1 rather than silently
+//! needing the cross-rank agglomeration above. That is what
+//! `examples/bench_multigrid_vcycle` drives a V-cycle on.
 
-use crate::uniform::{UniformMesh, UniformMeshConfig};
+use crate::halo::{HaloPeriodicity, HaloTopology};
+use crate::uniform::{extent_offset, DecompositionError, UniformMesh, UniformMeshConfig};
 use crate::{FvMesh, StructuredMesh};
 
 /// A ladder of structured [`UniformMesh`] levels related by 2:1 cell-centered
@@ -100,6 +111,98 @@ impl MeshHierarchy {
             }
         }
         Self { levels }
+    }
+
+    /// Build `n_levels` levels of **this rank's local partition** of a decomposed
+    /// ladder, by successive 2:1 coarsening of the *global* config.
+    ///
+    /// [`from_base`](Self::from_base) builds serial levels: every level is the
+    /// whole domain on one rank, with an empty halo plan. That is enough to gate
+    /// the transfer operators, but it cannot carry a *solver*, because a smoother
+    /// riding on a decomposed mesh needs a per-level [`crate::HaloPlan`] whose
+    /// links address the same neighbours the fine level does. This entry point
+    /// builds exactly that: level `l` is
+    /// [`UniformMesh::try_from_config_decomposed_periodic`] applied to the config
+    /// coarsened `l` times, with the **same** `decomp` and `pos` throughout, so
+    /// every level is split the same way and each one carries its own halo plan.
+    ///
+    /// # Local nesting is required, and checked
+    ///
+    /// [`restrict`](Self::restrict) and [`prolong`](Self::prolong) agglomerate
+    /// *rank-local* children into *rank-local* parents — they never communicate.
+    /// That is only the right operator if each rank's local block nests exactly:
+    /// the fine local extent must be twice the coarse one on every refined axis,
+    /// and the fine local *offset* into the global grid must be twice the coarse
+    /// one. Both hold whenever each axis's global cell count is divisible by
+    /// `decomp[axis] · 2^(n_levels-1)`, and both are asserted here, so a ladder
+    /// that would silently need cross-rank agglomeration fails loudly at
+    /// construction instead of transferring onto a misaligned grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`DecompositionError`] from the first level that cannot be
+    /// built — in practice the **coarsest**, where the local interior is smallest
+    /// and `ng` is most likely to exceed it. The refusal is a local property, so
+    /// a caller under MPI should reduce the result across the communicator and
+    /// fail the run collectively (same contract as
+    /// [`UniformMesh::try_from_config_decomposed`]).
+    ///
+    /// # Panics
+    ///
+    /// Panics if a multi-cell axis cannot be halved (same as
+    /// [`from_base`](Self::from_base)), or if the local blocks do not nest.
+    pub fn try_from_base_decomposed(
+        cfg: &UniformMeshConfig,
+        n_levels: usize,
+        decomp: [i32; 3],
+        pos: [i32; 3],
+        topology: HaloTopology,
+        periodicity: HaloPeriodicity,
+    ) -> Result<Self, DecompositionError> {
+        assert!(n_levels >= 1, "a hierarchy needs at least one level");
+        let mut levels = Vec::with_capacity(n_levels);
+        let mut cur = cfg.clone();
+        let mut prev: Option<([usize; 3], [usize; 3])> = None;
+        for l in 0..n_levels {
+            let global = [cur.nx, cur.ny, cur.nz];
+            let (local_n, offset) = extent_offset(global, decomp, pos);
+            if let Some((fine_local, fine_offset)) = prev {
+                for a in 0..3 {
+                    let r = if global[a] == 1 { 1 } else { 2 };
+                    assert_eq!(
+                        fine_local[a],
+                        r * local_n[a],
+                        "level {}/{l} do not nest on this rank: axis {a} local extent {} is not \
+                         {r}x the coarse {} (global cells must be divisible by \
+                         decomp[{a}] * 2^(n_levels-1); decomp {decomp:?}, pos {pos:?})",
+                        l - 1,
+                        fine_local[a],
+                        local_n[a]
+                    );
+                    assert_eq!(
+                        fine_offset[a],
+                        r * offset[a],
+                        "level {}/{l} do not nest on this rank: axis {a} local offset {} is not \
+                         {r}x the coarse {} (decomp {decomp:?}, pos {pos:?})",
+                        l - 1,
+                        fine_offset[a],
+                        offset[a]
+                    );
+                }
+            }
+            prev = Some((local_n, offset));
+            levels.push(UniformMesh::try_from_config_decomposed_periodic(
+                &cur,
+                decomp,
+                pos,
+                topology,
+                periodicity,
+            )?);
+            if l + 1 < n_levels {
+                cur = coarsen_config(&cur);
+            }
+        }
+        Ok(Self { levels })
     }
 
     /// Number of levels in the ladder.
@@ -848,6 +951,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         }
