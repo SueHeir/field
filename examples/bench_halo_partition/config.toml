@@ -59,3 +59,16 @@ hierarchy_levels = 3
 # coarse cells unequal children — the case that tells a volume-weighted
 # restriction apart from a plain arithmetic mean.
 hierarchy_stretch_ratio = 1.12
+# Global base grid of the distributed forest case (mode `amrmpi`): one ForestMesh
+# block per rank, slab-partitioned along x. The x extent must divide by every
+# rank count in the ladder (1, 2, 4 — and 8 if anyone adds it), so that every
+# rank's slab is a whole number of base cells and the union of the interiors is
+# exactly this grid at any rank count.
+mpi_base = [8, 5, 4]
+# Fraction of the restricted coarse value the deliberately non-conservative
+# construction throws away, in the upper-x half of the *global* domain only. On
+# more than one rank that region belongs to ranks other than 0, so the unreduced
+# checker sees a perfectly conservative operator and reports a false PASS; the
+# all-reduced one rejects it. 1/16 is far above any round-off band and far below
+# anything a convergence study would notice.
+mpi_leak = 0.0625

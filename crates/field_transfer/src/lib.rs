@@ -55,8 +55,9 @@
 pub mod identity;
 
 pub use identity::{
-    recover_leaf_parents, verify_leaf_parent_map, LeafParentMap, LeafParentMapError, Level,
-    ParentGrid, TransferIdentities, TransferIdentityCheck,
+    recover_leaf_parents, verify_leaf_parent_map, verify_leaf_parent_map_reduced, CommReduction,
+    IdentityReduction, LeafParentMap, LeafParentMapError, Level, ParentGrid, SerialReduction,
+    TransferIdentities, TransferIdentityCheck,
 };
 
 use field_core::{FvMesh, StructuredMesh};

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run FIELD's MPI-correctness ladder and regenerate the committed plot.
 
-Five gates, each with its own pass band (see README.md):
+Six gates, each with its own pass band (see README.md):
 
   parity  the GRASS plugin path builds the same partition and the same halo
           index lists as a direct `from_config_decomposed` call.
@@ -25,6 +25,12 @@ Five gates, each with its own pass band (see README.md):
           makes the diagonal coverage load-bearing.
   amr     prolongation/restriction conserve the cell integral and are adjoint to
           round-off across a real refinement jump.
+  amrmpi  the same four identities across a *distributed* refinement jump (one
+          ForestMesh block per rank) at 1, 2 and 4 ranks, all-reduced before the
+          ratio — plus the falsification that makes the reduction load-bearing: a
+          restriction that loses 1/16 of the integral in a region rank 0 does not
+          own, which the rank-local checker reports as PASS and the comm-aware
+          one rejects.
 
 One outcome is *recorded, not gated*: `MeshHierarchy::restrict` is not
 conservative on a stretched grid. It is printed loudly, and the script says so if
@@ -75,6 +81,7 @@ HALO_RE = re.compile(r"^HALO (.*)$", re.M)
 REFUSE_RE = re.compile(r"^REFUSE (.*)$", re.M)
 ADVECT_RE = re.compile(r"^ADVECT (.*)$", re.M)
 AMR_RE = re.compile(r"^AMR (.*)$", re.M)
+AMRMPI_RE = re.compile(r"^AMRMPI (.*)$", re.M)
 PARITY_RE = re.compile(r"^PARITY (.*)$", re.M)
 
 # Bands. Nothing here is fitted to the output: 0.0 is exact bitwise equality and
@@ -147,6 +154,27 @@ def run_amr(exe):
         print("CHECKS FAILED: amr mode exited non-zero")
         sys.exit(1)
     return [kv(m) for m in AMR_RE.findall(proc.stdout)]
+
+
+# Rank counts for the distributed AMR identities. The global base grid's x
+# extent (`amr.mpi_base[0] = 8`) must divide by each of them, so that the mesh is
+# the *same* mesh at every rank count and the reduced residuals are comparable
+# across the ladder.
+AMRMPI_RANKS = [1, 2, 4]
+
+# How closely the reduced residual of the leaky construction must agree across
+# rank counts. The size of the defect is a property of the construction, not of
+# the decomposition, so the reduced number must be the same at 1, 2 and 4 ranks
+# — but it is a sum in a different order each time, so the band is a relative
+# round-off allowance rather than bitwise.
+AMRMPI_INVARIANCE_REL = 1.0e-9
+
+
+def run_amrmpi(exe, nranks):
+    proc = mpirun(nranks, [exe, "amrmpi", CONFIG])
+    if proc.returncode != 0:
+        return None, [kv(m) for m in AMRMPI_RE.findall(proc.stdout)]
+    return proc, [kv(m) for m in AMRMPI_RE.findall(proc.stdout)]
 
 
 def main():
@@ -552,6 +580,129 @@ def main():
                 "so the matrix is not probing the defect"
             )
 
+    # ── gate 6: the same four identities, distributed and all-reduced ──
+    #
+    # Two things are gated here and they are different. The `forest_slab` rows
+    # are the positive gate: a real distributed refinement jump satisfies all
+    # four identities to round-off at 1, 2 and 4 ranks, and every rank gets the
+    # same verdict. The `forest_slab_leaky` rows are the *falsification*: the
+    # same mesh with a restriction that loses 1/16 of the integral where rank 0
+    # cannot see it. The reduced check must reject it at every rank count, and at
+    # 2 and 4 ranks some rank's unreduced check must have been fooled — otherwise
+    # the construction is not probing the hole the reduction exists to close.
+    amrmpi_rows = []
+    leaky_reduced = {}
+    for nranks in AMRMPI_RANKS:
+        proc, rows = run_amrmpi(exe, nranks)
+        if proc is None or len(rows) != 2:
+            failures.append(f"amrmpi at {nranks} rank(s): non-zero exit or missing rows")
+            amrmpi_rows.extend(rows)
+            continue
+        for r in rows:
+            amrmpi_rows.append(r)
+            if r["status"] != "PASS":
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): the binary's own gate failed"
+                )
+            # The ranks' blocks must tile the global domain, which is a fact no
+            # rank-local check can see.
+            if float(r["volume_rel"]) > ROUNDOFF:
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): interior parent volumes sum to "
+                    f"{float(r['volume_rel']):.3e} away from the domain volume"
+                )
+            # Every rank must receive the same reduced verdict, exactly.
+            if float(r["comm_worst_spread"]) != EXACT:
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): the reduced residual differs "
+                    f"between ranks by {float(r['comm_worst_spread']):.3e}"
+                )
+            # The problem must be the same problem at every rank count.
+            if int(r["n_leaf_global"]) != int(amrmpi_rows[0]["n_leaf_global"]) or int(
+                r["refined_global"]
+            ) != int(amrmpi_rows[0]["refined_global"]):
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): the distributed mesh is not the "
+                    "same mesh as at one rank "
+                    f"({r['n_leaf_global']} leaves / {r['refined_global']} refined vs "
+                    f"{amrmpi_rows[0]['n_leaf_global']} / {amrmpi_rows[0]['refined_global']})"
+                )
+            if r["case"] == "forest_slab":
+                for key in (
+                    "comm_restrict_integral_rel",
+                    "comm_prolong_integral_rel",
+                    "comm_rpx_max_abs",
+                    "comm_adjoint_rel",
+                ):
+                    if float(r[key]) > ROUNDOFF:
+                        failures.append(
+                            f"amrmpi forest_slab at {nranks} rank(s): {key} = "
+                            f"{float(r[key]):.3e} > {ROUNDOFF:.1e}"
+                        )
+                if r["recovery_comm_ok"] != "true" or r["recovery_local_ok"] != "true":
+                    failures.append(
+                        f"amrmpi forest_slab at {nranks} rank(s): the leaf -> parent recovery "
+                        "was rejected"
+                    )
+            else:
+                leaky_reduced[nranks] = float(r["comm_restrict_integral_rel"])
+                if r["comm_verdict"] != "FAIL":
+                    failures.append(
+                        f"amrmpi forest_slab_leaky at {nranks} rank(s): the comm-aware check "
+                        "accepted a non-conservative restriction"
+                    )
+                if r["recovery_comm_ok"] != "false":
+                    failures.append(
+                        f"amrmpi forest_slab_leaky at {nranks} rank(s): the reduced leaf -> "
+                        "parent recovery accepted an operator with restrict(1) != 1"
+                    )
+                if nranks > 1:
+                    if r["serial_verdict"] != "PASS" or r["local_pass_somewhere"] != "true":
+                        failures.append(
+                            f"amrmpi forest_slab_leaky at {nranks} rank(s): the rank-local "
+                            "check was not fooled, so this row is not probing the hole"
+                        )
+                    if float(r["serial_worst_spread"]) <= 0.0:
+                        failures.append(
+                            f"amrmpi forest_slab_leaky at {nranks} rank(s): the rank-local "
+                            "verdict does not vary between ranks"
+                        )
+                elif r["serial_verdict"] != "FAIL":
+                    failures.append(
+                        "amrmpi forest_slab_leaky at 1 rank: the unreduced check must catch a "
+                        "defect inside the only rank's own subdomain"
+                    )
+    # The size of the defect is a property of the construction, so the reduced
+    # residual must not depend on how the mesh was split.
+    if len(leaky_reduced) == len(AMRMPI_RANKS):
+        ref = leaky_reduced[AMRMPI_RANKS[0]]
+        for nranks, val in leaky_reduced.items():
+            if ref == 0.0 or abs(val - ref) / ref > AMRMPI_INVARIANCE_REL:
+                failures.append(
+                    f"amrmpi forest_slab_leaky: the reduced restriction residual moved with the "
+                    f"rank count ({val:.17e} at {nranks} vs {ref:.17e} at {AMRMPI_RANKS[0]})"
+                )
+    if amrmpi_rows:
+        fooled = [
+            r
+            for r in amrmpi_rows
+            if r["case"] == "forest_slab_leaky"
+            and int(r["ranks"]) > 1
+            and r["serial_verdict"] == "PASS"
+        ]
+        if fooled:
+            notes.append(
+                "FALSIFICATION (gated): a restriction that loses "
+                f"{float(fooled[0]['comm_restrict_integral_rel']):.3e} of the cell integral in "
+                "the half of the domain rank 0 does not own is reported as "
+                f"serial_worst={float(fooled[0]['serial_worst']):.3e} -> PASS by the rank-local "
+                "checker on "
+                + ", ".join(f"{r['ranks']} ranks" for r in fooled)
+                + f", and as comm_worst={float(fooled[0]['comm_worst']):.3e} -> FAIL by the "
+                "all-reduced one. That gap is the correctness hole "
+                "field_transfer::identity::IdentityReduction closes, measured."
+            )
+
     write_plot(
         halo_rows,
         advect_rows,
@@ -594,6 +745,8 @@ def main():
         f"negative control differs in {nc_ndiff} cells, "
         f"{refuse_row['checked'] if refuse_row else 0} refusal-matrix combinations, "
         f"{len(amr_rows)} AMR transfer cases, "
+        f"{len(amrmpi_rows)} distributed AMR transfer cases at "
+        f"{'/'.join(str(n) for n in AMRMPI_RANKS)} ranks, "
         f"{len(parity)} plugin-parity rank counts"
     )
 

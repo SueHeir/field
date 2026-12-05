@@ -9,7 +9,7 @@
 //! real rank and moved data through it. Every `dev_field_efvm` result rides on
 //! that path. This binary is the missing end-to-end gate.
 //!
-//! # The three checks
+//! # The checks
 //!
 //! 1. **`halo`** (multi-rank) — fill every interior cell with a non-symmetric
 //!    analytic function of its *global* cell index, poison every ghost, exchange,
@@ -30,6 +30,14 @@
 //!    `MeshHierarchy` ladder: prolongation/restriction conserve the cell integral
 //!    `Σ V_c u_c` to round-off, `R(P(x)) = x` exactly, and `R` is the adjoint of
 //!    `P` under the volume-weighted inner product.
+//! 4. **`amrmpi`** (multi-rank) — the same four identities across a *distributed*
+//!    refinement jump, one `ForestMesh` block per rank, with every integral and
+//!    both inner products **all-reduced before the ratio**. Each identity is a
+//!    sum over a whole level, so computed rank-locally they gate rank 0's
+//!    subdomain and nothing else. This mode runs the identical transfer through
+//!    the reduced and the unreduced path and gates the gap, on a construction
+//!    that loses 1/16 of the cell integral in a region rank 0 does not own: the
+//!    unreduced checker reports PASS, the reduced one rejects it.
 //!
 //! # The oracle, and why bitwise comparison is legitimate
 //!
@@ -65,8 +73,8 @@ use field_core::{
     MeshHierarchy,
 };
 use field_transfer::identity::{
-    recover_leaf_parents, verify_leaf_parent_map, Level, ParentGrid, TransferIdentities,
-    TransferIdentityCheck,
+    recover_leaf_parents, verify_leaf_parent_map, verify_leaf_parent_map_reduced, CommReduction,
+    IdentityReduction, Level, ParentGrid, TransferIdentities, TransferIdentityCheck,
 };
 use grass_app::prelude::*;
 use grass_io::{load_toml, Config};
@@ -138,6 +146,12 @@ struct AmrCase {
     hierarchy_base: [usize; 3],
     hierarchy_levels: usize,
     hierarchy_stretch_ratio: f64,
+    /// Global base grid of the **distributed** forest case (`amrmpi`). Its x
+    /// extent must be divisible by every rank count in the ladder.
+    mpi_base: [usize; 3],
+    /// Fraction of the restricted coarse value the deliberately non-conservative
+    /// `amrmpi` construction throws away in the upper-x half of the domain.
+    mpi_leak: f64,
 }
 
 impl Default for AmrCase {
@@ -148,6 +162,8 @@ impl Default for AmrCase {
             hierarchy_base: [24, 16, 8],
             hierarchy_levels: 3,
             hierarchy_stretch_ratio: 1.12,
+            mpi_base: [8, 5, 4],
+            mpi_leak: 0.0625,
         }
     }
 }
@@ -1124,6 +1140,11 @@ fn run_advect(
 
 // ───────────────────────── mode: amr ─────────────────────────
 
+/// Round-off allowance on the four transfer identities. The same `1e-13`
+/// `sweep.py` gates with, and a round-off allowance on exact algebra rather than
+/// a fitted accuracy band.
+const AMR_TOL: f64 = 1.0e-13;
+
 /// Deterministic coefficients for a non-symmetric test field on a leaf mesh,
 /// used for both the conservation and adjointness checks.
 fn amr_field(c: Vec3, phase: f64) -> f64 {
@@ -1233,7 +1254,7 @@ fn amr_forest(case: &AmrCase, base_cfg: &UniformMeshConfig) -> AmrResult {
         &prolong,
     )
     .with_recoverable_filter(&populated);
-    let id: TransferIdentities = check.run(&leaf, &x, &y);
+    let id: TransferIdentities = check.run_serial(&leaf, &x, &y);
 
     AmrResult {
         name: "forest_jump".to_string(),
@@ -1300,7 +1321,7 @@ fn amr_hierarchy(case: &AmrCase, base_cfg: &UniformMeshConfig, stretch: f64) -> 
         &prolong,
     )
     .with_recoverable_filter(&coarse_local);
-    let id: TransferIdentities = check.run(&uf, &x, &y);
+    let id: TransferIdentities = check.run_serial(&uf, &x, &y);
 
     AmrResult {
         name: if stretch == 1.0 {
@@ -1317,6 +1338,293 @@ fn amr_hierarchy(case: &AmrCase, base_cfg: &UniformMeshConfig, stretch: f64) -> 
     }
 }
 
+// ───────────────────────── mode: amrmpi ─────────────────────────
+
+/// One `amrmpi` case: the four identities computed twice over the same
+/// distributed transfer — once rank-locally, once all-reduced.
+struct AmrMpiResult {
+    name: String,
+    ranks: i32,
+    /// Base (coarse) cells on this rank, ghost ring included.
+    n_base_local: usize,
+    /// Leaves on this rank, ghost leaves included.
+    n_leaf_local: usize,
+    /// Interior leaves summed over the communicator.
+    n_leaf_global: usize,
+    /// Interior base cells refined `2x2x2`, summed over the communicator.
+    n_refined_global: usize,
+    /// `|Σ_ranks V_interior − V_domain| / V_domain`: the ranks' blocks tile the
+    /// global domain. No rank-local check can see this.
+    volume_rel: f64,
+    /// `verify_leaf_parent_map` on this rank's own block.
+    recovery_local_ok: bool,
+    /// `verify_leaf_parent_map_reduced` over the communicator.
+    recovery_comm_ok: bool,
+    /// This rank's unreduced identities — what the serial checker reports.
+    serial: TransferIdentities,
+    /// The all-reduced identities — what is actually true of the operator.
+    comm: TransferIdentities,
+    /// Spread of `serial.worst()` across ranks: non-zero means the unreduced
+    /// verdict depends on which rank you ask.
+    serial_worst_spread: f64,
+    /// Spread of `comm.worst()` across ranks. Must be exactly `0.0`.
+    comm_worst_spread: f64,
+    /// Some rank's **unreduced** check said PASS — identities and recovery both.
+    /// For `forest_slab_leaky` that is a *false* PASS, and it is what the gate
+    /// requires at more than one rank: without it the construction would not be
+    /// probing the hole.
+    local_pass_somewhere: bool,
+    /// Whether this case met every expectation the mode gates.
+    gate_ok: bool,
+}
+
+/// Is base cell `b` of a ghost-inclusive `dims` block in the interior?
+fn block_interior(b: usize, dims: [usize; 3]) -> bool {
+    let k = b % dims[2];
+    let j = (b / dims[2]) % dims[1];
+    let i = b / (dims[1] * dims[2]);
+    i >= 1 && i + 1 < dims[0] && j >= 1 && j + 1 < dims[1] && k >= 1 && k + 1 < dims[2]
+}
+
+/// Deterministic refinement pattern, keyed on the **global** base index so the
+/// refined set is the same mesh however many ranks it is split over.
+fn mpi_refine_global(g: [usize; 3]) -> bool {
+    (3 * g[0] + 5 * g[1] + 7 * g[2]) % 11 < 2
+}
+
+/// The four identities and the leaf → parent recovery across a **distributed**
+/// refinement jump: one `field_amr::ForestMesh` block per rank, slab-partitioned
+/// along x, with the same global base grid and the same refined cell set at every
+/// rank count.
+///
+/// Two operator pairs run over that one mesh:
+///
+/// - `forest_slab` — the real `restrict_to_base` / `prolong_from_base`;
+/// - `forest_slab_leaky` — the same pair with the restriction losing a fixed
+///   fraction of every **owned** coarse cell in the upper-x half of the *global*
+///   domain. On more than one rank that region is owned entirely by ranks other
+///   than 0, so rank 0's own subdomain is exactly conservative: the unreduced
+///   checker reports PASS for an operator that has lost a few percent of the
+///   integral. Only the ghost ring is left alone, because a ghost is a copy that
+///   a halo exchange would have brought from its owner and this mode exchanges
+///   nothing — leaving rank 0's view of its own data completely clean, which is
+///   the point of the construction.
+///
+/// Everything printed is either already global (an all-reduce) or labelled as
+/// rank 0's own value.
+fn amr_mpi(
+    case: &AmrCase,
+    base_cfg: &UniformMeshConfig,
+    comm: &dyn CommBackend,
+    leak: f64,
+    name: &str,
+) -> AmrMpiResult {
+    let reduce = CommReduction::new(comm);
+    let size = comm.size();
+    let rank = comm.rank();
+    #[allow(clippy::cast_sign_loss)]
+    let (usize_size, usize_rank) = (size as usize, rank.max(0) as usize);
+    let gb = case.mpi_base;
+    assert!(
+        gb[0].is_multiple_of(usize_size),
+        "amrmpi needs the global base x extent ({}) divisible by the rank count ({size}); \
+         the gated ladder is 1, 2 and 4 ranks",
+        gb[0]
+    );
+
+    // This rank's slab of the global base grid. The slab is a whole number of
+    // base cells, so every rank's cell size equals the global one and the union
+    // of the interiors is exactly the global base grid.
+    let ncx = gb[0] / usize_size;
+    #[allow(clippy::cast_precision_loss)]
+    let slab = (base_cfg.bounds_hi[0] - base_cfg.bounds_lo[0]) / usize_size as f64;
+    #[allow(clippy::cast_precision_loss)]
+    let lo_x = base_cfg.bounds_lo[0] + usize_rank as f64 * slab;
+    let cfg = ForestConfig {
+        ncx,
+        ncy: gb[1],
+        ncz: gb[2],
+        bounds_lo: [lo_x, base_cfg.bounds_lo[1], base_cfg.bounds_lo[2]],
+        bounds_hi: [lo_x + slab, base_cfg.bounds_hi[1], base_cfg.bounds_hi[2]],
+        refine: (0..ncx)
+            .flat_map(|i| {
+                (0..gb[1]).flat_map(move |j| (0..gb[2]).map(move |k| [i, j, k]))
+            })
+            .filter(|l| mpi_refine_global([usize_rank * ncx + l[0], l[1], l[2]]))
+            .collect(),
+    };
+    let n_refined_local = cfg.refine.len();
+    assert!(
+        n_refined_local > 0,
+        "rank {rank} has no refined base cell: the mesh would carry no refinement \
+         jump and the identities would be trivial"
+    );
+    let mesh = ForestMesh::from_config(&cfg);
+    let n_leaf = mesh.n_cells_total();
+    let n_base = mesh.n_base_cells_total();
+    let bd = mesh.base_dims();
+
+    // The leaf -> base map, recovered geometrically from *this rank's* parent
+    // grid: ParentGrid is per-rank under MPI, origin and all.
+    let grid = ParentGrid::with_ghost_layers(
+        [cfg.ncx, cfg.ncy, cfg.ncz],
+        cfg.bounds_lo,
+        cfg.bounds_hi,
+        1,
+    );
+    assert_eq!(grid.dims, bd, "recovered base grid disagrees with base_dims()");
+    assert_eq!(grid.n_cells(), n_base, "recovered base grid has the wrong cell count");
+    let map = recover_leaf_parents(&mesh, &grid);
+    let base_vol = map.parent_volume.clone();
+    let base_is_local = move |b: usize| block_interior(b, bd);
+
+    // The ranks' blocks tile the global domain: interior parent volume only, so
+    // the ghost ring each rank shares with its neighbour is not double-counted.
+    let vol_global = reduce.sum_f64(map.volume_where(base_is_local));
+    let vol_domain: f64 = (0..3)
+        .map(|a| base_cfg.bounds_hi[a] - base_cfg.bounds_lo[a])
+        .product();
+    let volume_rel = (vol_global - vol_domain).abs() / vol_domain;
+
+    // The defect: lose `leak` of every owned coarse cell above the global x
+    // midpoint. `leak == 0.0` is the real operator, bit for bit.
+    let x_mid = 0.5 * (base_cfg.bounds_lo[0] + base_cfg.bounds_hi[0]);
+    let damaged: Vec<bool> = (0..n_base)
+        .map(|b| {
+            if leak == 0.0 || !base_is_local(b) {
+                return false;
+            }
+            let i = b / (bd[1] * bd[2]);
+            #[allow(clippy::cast_precision_loss)]
+            let cx = grid.origin[0] + (i as f64 + 0.5) * grid.spacing[0];
+            cx > x_mid
+        })
+        .collect();
+    let restrict = |fine: &[f64], coarse: &mut [f64]| {
+        mesh.restrict_to_base(fine, coarse);
+        for (b, c) in coarse.iter_mut().enumerate() {
+            if damaged[b] {
+                *c *= 1.0 - leak;
+            }
+        }
+    };
+    let prolong = |coarse: &[f64], fine: &mut [f64]| mesh.prolong_from_base(coarse, fine);
+
+    // Both self-checks on the recovery, rank-locally and collectively. The
+    // collective one is the gate: `Ok` on rank 0 says nothing about rank 3.
+    let recovery_local_ok =
+        verify_leaf_parent_map(&map, &grid, restrict, 1.0e-14, 1.0e-12).is_ok();
+    let recovery_comm_ok =
+        verify_leaf_parent_map_reduced(&map, &grid, restrict, 1.0e-14, 1.0e-12, &reduce).is_ok();
+
+    // Non-symmetric fields, generated from *global* coordinates so the test
+    // problem is the same one at every rank count.
+    let leaf: Vec<f64> = (0..n_leaf)
+        .map(|c| amr_field(mesh.cell_centroid(c), 0.0))
+        .collect();
+    let y: Vec<f64> = (0..n_leaf)
+        .map(|c| amr_field(mesh.cell_centroid(c), 1.7))
+        .collect();
+    let x: Vec<f64> = (0..n_base)
+        .map(|b| {
+            let k = b % bd[2];
+            let j = (b / bd[2]) % bd[1];
+            let i = b / (bd[1] * bd[2]);
+            #[allow(clippy::cast_precision_loss)]
+            let c = [
+                grid.origin[0] + (i as f64 + 0.5) * grid.spacing[0],
+                grid.origin[1] + (j as f64 + 0.5) * grid.spacing[1],
+                grid.origin[2] + (k as f64 + 0.5) * grid.spacing[2],
+            ];
+            amr_field(c, 0.9)
+        })
+        .collect();
+
+    let leaf_vol = |c: usize| mesh.cell_volume(c);
+    let base_volume = |b: usize| base_vol[b];
+    let leaf_local = |c: usize| mesh.is_local_cell(c);
+    let recoverable = |b: usize| base_vol[b] > 0.0 && base_is_local(b);
+    // Under MPI the inner products are filtered to the interior on *both* levels,
+    // unlike the serial forest case: a ghost base cell of this rank is an
+    // interior cell of its neighbour, so including ghosts would pair the same
+    // physical block twice in a sum that is then all-reduced. Interior leaves and
+    // interior base cells are matched block by block (a leaf is a ghost exactly
+    // when its base cell is), so adjointness still holds term by term.
+    let check = TransferIdentityCheck::new(
+        Level::new(n_leaf, &leaf_vol)
+            .with_integral_filter(&leaf_local)
+            .with_inner_product_filter(&leaf_local),
+        Level::new(n_base, &base_volume)
+            .with_integral_filter(&base_is_local)
+            .with_inner_product_filter(&base_is_local),
+        &restrict,
+        &prolong,
+    )
+    .with_recoverable_filter(&recoverable);
+
+    // The two verdicts over one and the same transfer.
+    let serial = check.run_serial(&leaf, &x, &y);
+    let id = check.run(&reduce, &leaf, &x, &y);
+
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let n_leaf_global = reduce.sum_f64(mesh.n_local_cells() as f64) as usize;
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let n_refined_global = reduce.sum_f64(n_refined_local as f64) as usize;
+    // Spread of each verdict across the communicator: max - min, with the min
+    // expressed as -max(-x) because `IdentityReduction` has no min. Zero for the
+    // reduced check by construction (an all-reduce hands every rank the same
+    // bits); non-zero for the unreduced one means the verdict depends on which
+    // rank you ask, which is the defect stated as a number.
+    let serial_worst_spread = reduce.max_f64(serial.worst()) - -reduce.max_f64(-serial.worst());
+    let comm_worst_spread = reduce.max_f64(id.worst()) - -reduce.max_f64(-id.worst());
+    let local_pass_somewhere = reduce.any(serial.passes(AMR_TOL) && recovery_local_ok);
+    // Reduced ahead of the gate expression so that short-circuiting cannot make
+    // one rank skip a collective the others perform.
+    let serial_pass_everywhere = !reduce.any(!serial.passes(AMR_TOL));
+    let recovery_local_ok_everywhere = !reduce.any(!recovery_local_ok);
+
+    // What this case is required to show. The leaky construction is gated as a
+    // *falsification*: the reduced check must reject it, and on more than one
+    // rank some rank's unreduced check must have been fooled by it — if it were
+    // not, the construction would not be probing the hole.
+    let gate_ok = if leak == 0.0 {
+        id.passes(AMR_TOL)
+            && serial_pass_everywhere
+            && recovery_comm_ok
+            && recovery_local_ok_everywhere
+            && volume_rel <= AMR_TOL
+            && comm_worst_spread == 0.0
+    } else {
+        !id.passes(AMR_TOL)
+            && !recovery_comm_ok
+            && volume_rel <= AMR_TOL
+            && comm_worst_spread == 0.0
+            && if size > 1 {
+                local_pass_somewhere && serial_worst_spread > 0.0
+            } else {
+                !local_pass_somewhere
+            }
+    };
+
+    AmrMpiResult {
+        name: name.to_string(),
+        ranks: size,
+        n_base_local: n_base,
+        n_leaf_local: n_leaf,
+        n_leaf_global,
+        n_refined_global,
+        volume_rel,
+        recovery_local_ok,
+        recovery_comm_ok,
+        serial,
+        comm: id,
+        serial_worst_spread,
+        comm_worst_spread,
+        local_pass_somewhere,
+        gate_ok,
+    }
+}
+
 // ───────────────────────── main ─────────────────────────
 
 /// Stable lower-case spelling of a topology for the machine-read output lines
@@ -1328,9 +1636,19 @@ fn topology_name(t: HaloTopology) -> &'static str {
     }
 }
 
+/// `PASS`/`FAIL` for the machine-read output lines, so `sweep.py` reads a verdict
+/// rather than re-deriving one from a float.
+fn verdict(ok: bool) -> &'static str {
+    if ok {
+        "PASS"
+    } else {
+        "FAIL"
+    }
+}
+
 fn usage() -> ! {
     eprintln!(
-        "Usage: bench_halo_partition <halo|advect|amr|parity|refuse> <config.toml> \
+        "Usage: bench_halo_partition <halo|advect|amr|amrmpi|parity|refuse> <config.toml> \
          [--decomp a,b,c] [--steps N] [--out FILE] [--stretch-y] \
          [--topology face_only|full26] [--stencil upwind|box27]"
     );
@@ -1435,6 +1753,74 @@ fn main() {
                 );
             }
             println!("RESULT mode=amr cases={}", results.len());
+        }
+        "amrmpi" => {
+            // The distributed counterpart of `amr`: one ForestMesh block per
+            // rank, the four identities computed both rank-locally and
+            // all-reduced, and a deliberately non-conservative construction that
+            // only the reduced check rejects. Needs a launcher.
+            let world = get_mpi_world();
+            let comm = MpiCommBackend::new(world);
+            let size = comm.size();
+            let rank = comm.rank();
+            let results = vec![
+                amr_mpi(&amr, &grid, &comm, 0.0, "forest_slab"),
+                amr_mpi(&amr, &grid, &comm, amr.mpi_leak, "forest_slab_leaky"),
+            ];
+            for r in &results {
+                if !r.gate_ok {
+                    failures += 1;
+                }
+                if rank == 0 {
+                    println!(
+                        "AMRMPI ranks={} case={} n_base_local={} n_leaf_local={} \
+                         n_leaf_global={} refined_global={} volume_rel={:.6e} \
+                         recovery_local_ok={} recovery_comm_ok={} \
+                         serial_restrict_integral_rel={:.6e} \
+                         serial_prolong_integral_rel={:.6e} serial_rpx_max_abs={:.6e} \
+                         serial_adjoint_rel={:.6e} serial_worst={:.6e} serial_verdict={} \
+                         comm_restrict_integral_rel={:.6e} comm_prolong_integral_rel={:.6e} \
+                         comm_rpx_max_abs={:.6e} comm_adjoint_rel={:.6e} comm_worst={:.6e} \
+                         comm_verdict={} comm_ranks={} serial_worst_spread={:.6e} \
+                         comm_worst_spread={:.6e} local_pass_somewhere={} status={}",
+                        r.ranks,
+                        r.name,
+                        r.n_base_local,
+                        r.n_leaf_local,
+                        r.n_leaf_global,
+                        r.n_refined_global,
+                        r.volume_rel,
+                        r.recovery_local_ok,
+                        r.recovery_comm_ok,
+                        r.serial.restrict_integral_rel,
+                        r.serial.prolong_integral_rel,
+                        r.serial.rpx_max_abs,
+                        r.serial.adjoint_rel,
+                        r.serial.worst(),
+                        verdict(r.serial.passes(AMR_TOL)),
+                        r.comm.restrict_integral_rel,
+                        r.comm.prolong_integral_rel,
+                        r.comm.rpx_max_abs,
+                        r.comm.adjoint_rel,
+                        r.comm.worst(),
+                        verdict(r.comm.passes(AMR_TOL)),
+                        r.comm.ranks,
+                        r.serial_worst_spread,
+                        r.comm_worst_spread,
+                        r.local_pass_somewhere,
+                        if r.gate_ok { "PASS" } else { "FAIL" },
+                    );
+                }
+            }
+            if rank == 0 {
+                println!(
+                    "RESULT mode=amrmpi ranks={size} cases={} failures={failures}",
+                    results.len()
+                );
+            }
+            comm.barrier();
+            drop(comm);
+            finalize_mpi();
         }
         "refuse" => {
             // Serial, like `amr`: no communicator is created, so this runs under
