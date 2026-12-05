@@ -850,10 +850,21 @@ and the mesh's `HaloPlan`, plus `field_transfer::gather` for point read-out and
 | cross-host agreement of every numeric field, `data/` vs `data_mac/` | *Cross-architecture reproducibility* | worst rel. dev. `< 1e-8` outside the unstable negative controls | **2.356e-09** over 1301 fields (`sweep.py --cross-host`) | **PASS** |
 
 **Also run in full on `mini-2` (aarch64-macos)** via `mac-run` (exit 0, 33 s),
-alongside the release test suite for the four crates this bench touches —
+alongside the release test suite. `cargo test --release` (the workspace's
+`default-members`, which is the project's own gate) is **108 passed, 0 failed**
+on `mini-1`, exit 0; restricting it to the four crates this bench touches —
 `bench_conduction_transient`, `field_core`, `field_amr`, `field_transfer` —
-which is **108 passed, 0 failed** (including the `erfc`-vs-`mpmath` table and
-the doctests).
+gives the same 108, including the `erfc`-vs-`mpmath` table and the doctests.
+
+`cargo test --release --workspace` additionally pulls in `field_p4est`, which
+does **not** build on either host here: the Macs have no `p4est` formula, and on
+`elizabeth-hpc` `P4EST_PREFIX` points at an unrelated worktree's incomplete
+install. That is a pre-existing environment condition and not a consequence of
+this entry — `field_p4est` and `examples/p4est_crossrank_halo` are held outside
+`default-members` for exactly this reason, and this bench adds no p4est
+dependency. This change touches **no** `crates/*/src/**` file at all (`git diff
+origin/main...HEAD -- 'crates/**/src/**'` is empty); it adds one workspace member
+and the example directory.
 
 Every banded figure above is identical to the printed precision on both hosts,
 and `sweep.py --cross-host` puts a number on it: comparing all 1301 numeric
