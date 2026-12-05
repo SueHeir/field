@@ -13,6 +13,12 @@
 //! X is uniform (spacing `dx`); Y and Z support per-index spacing arrays for
 //! stretching. Indices are ghost-offset: interior cell `(0,0,0)` is at flat index
 //! `idx(0,0,0) = (ng, ng, ng)` raw.
+//!
+//! **Ghost geometry is partition-invariant.** A ghost cell's spacing and centre
+//! come from a slice of the *global* edge array, not from extrapolating the local
+//! interior, so on a stretched mesh a ghost's `cell_centroid` is bitwise equal to
+//! the centroid its owning rank computes. See
+//! `stretched_ghost_geometry_matches_owner_bitwise`.
 
 use crate::halo::{HaloLink, HaloPlan};
 use crate::mesh::{BoundarySide, CartesianMesh, Face, FvMesh, StructuredMesh, Vec3};
@@ -67,7 +73,9 @@ pub struct UniformMesh {
     ng: usize,
     /// Uniform x spacing.
     dx: f64,
-    /// Per-raw-index spacings (length `*_total`), ghosts extrapolated.
+    /// Per-raw-index spacings (length `*_total`). Ghost entries are sliced from
+    /// the global edge array, so they match bitwise what the owning rank computes;
+    /// only ghosts outside the global domain are extrapolated (no owner exists).
     dy_arr: Vec<f64>,
     dz_arr: Vec<f64>,
     /// Per-raw-index cell-center coords for y, z (length `*_total`).
@@ -143,20 +151,47 @@ impl UniformMesh {
         let y_edges_global = build_global_edges(cfg.ny, lo[1], hi[1], &cfg.y_edges);
         let z_edges_global = build_global_edges(cfg.nz, lo[2], hi[2], &cfg.z_edges);
 
+        // Build this rank's ghost-inclusive spacing and cell-centre arrays for one
+        // stretchable axis.
+        //
+        // A ghost cell is a *copy* of a cell its neighbour rank owns, so its
+        // geometry has to be the geometry that owner computes — bitwise, not
+        // approximately. That means **slicing the global edge array**, including
+        // across the partition boundary, rather than extrapolating the interior's
+        // end spacing into the ghost band. Extrapolation happens to be exact on a
+        // uniform mesh and is wrong on every stretched one: it assumes the
+        // neighbour's first cell is as wide as our last, so the error grows with
+        // both the stretching ratio and `ng`, and any quantity derived from ghost
+        // geometry (a face area, a gradient weight, a volume-weighted average)
+        // silently stops being partition-invariant.
+        //
+        // Ghost layers that fall *outside* the global domain have no owner, so
+        // there is nothing to copy: those are extrapolated from the spacing at the
+        // corresponding global end. That extrapolation reads only global data, so
+        // every rank whose ghost band reaches past a domain end agrees on it too.
+        // -> (spacings, cell centres), both ghost-inclusive and of length n_total.
+        type Arrays = (Vec<f64>, Vec<f64>);
         let build_local_arrays =
-            |global_edges: &[f64], local_n: usize, offset: usize, ng: usize| -> (Vec<f64>, Vec<f64>) {
-                let interior_edges = &global_edges[offset..offset + local_n + 1];
-                let mut full_edges: Vec<f64> = Vec::with_capacity(local_n + 2 * ng + 1);
-                let d_left = interior_edges[1] - interior_edges[0];
-                for k in 0..ng {
-                    full_edges.push(interior_edges[0] - ((ng - k) as f64) * d_left);
-                }
-                full_edges.extend_from_slice(interior_edges);
-                let d_right = interior_edges[local_n] - interior_edges[local_n - 1];
-                for k in 1..=ng {
-                    full_edges.push(interior_edges[local_n] + (k as f64) * d_right);
-                }
+            |global_edges: &[f64], local_n: usize, offset: usize, ng: usize| -> Arrays {
+                let global_n = global_edges.len() - 1;
+                let d_lo = global_edges[1] - global_edges[0];
+                let d_hi = global_edges[global_n] - global_edges[global_n - 1];
+                let edge_at = |g: i64| -> f64 {
+                    if g < 0 {
+                        global_edges[0] + (g as f64) * d_lo
+                    } else if g as usize > global_n {
+                        global_edges[global_n] + ((g as usize - global_n) as f64) * d_hi
+                    } else {
+                        global_edges[g as usize]
+                    }
+                };
                 let n_total = local_n + 2 * ng;
+                let mut full_edges: Vec<f64> = Vec::with_capacity(n_total + 1);
+                for j in 0..=n_total {
+                    // Raw cell `j` is global cell `offset - ng + j`, so its low edge is
+                    // global node `offset - ng + j`.
+                    full_edges.push(edge_at(offset as i64 - ng as i64 + j as i64));
+                }
                 let mut d_arr = Vec::with_capacity(n_total);
                 let mut c_arr = Vec::with_capacity(n_total);
                 for j in 0..n_total {
@@ -838,6 +873,160 @@ mod tests {
         // ng layers * nj * nk interior cells on the shared face.
         assert_eq!(link.send_cells.len(), 2 * 10 * 10);
         assert_eq!(link.send_cells.len(), link.recv_cells.len());
+    }
+
+    /// Geometric cell edges on `[0, 1]`: each cell is `ratio`x wider than the one
+    /// before it. The far edge is snapped to exactly 1.0 so the domain closes.
+    fn stretched_edges(n: usize, ratio: f64) -> Vec<f64> {
+        let mut w = Vec::with_capacity(n);
+        let mut cur = 1.0;
+        for _ in 0..n {
+            w.push(cur);
+            cur *= ratio;
+        }
+        let total: f64 = w.iter().sum();
+        let mut e = Vec::with_capacity(n + 1);
+        e.push(0.0);
+        for wi in &w {
+            let last = *e.last().unwrap();
+            e.push(last + wi / total);
+        }
+        let last = e.len() - 1;
+        e[last] = 1.0;
+        e
+    }
+
+    /// For a 1-D decomposition of `nproc` ranks along `axis`, compare every
+    /// in-domain ghost cell's own [`FvMesh::cell_centroid`] against the centroid
+    /// the *owning* rank computes for the same global cell. Returns the worst
+    /// absolute component difference; `0.0` means bitwise agreement everywhere.
+    ///
+    /// Physical-boundary ghosts (global index outside `[0, n)`) are skipped: no
+    /// rank owns them, so there is nothing to be invariant against.
+    fn ghost_centroid_mismatch(c: &UniformMeshConfig, axis: usize, nproc: i32) -> f64 {
+        let mut decomp = [1i32; 3];
+        decomp[axis] = nproc;
+        let gn = [c.nx, c.ny, c.nz];
+        let ng = c.ng;
+        let meshes: Vec<UniformMesh> = (0..nproc)
+            .map(|p| {
+                let mut pos = [0i32; 3];
+                pos[axis] = p;
+                UniformMesh::from_config_decomposed(c, decomp, pos)
+            })
+            .collect();
+
+        let mut worst = 0.0f64;
+        for m in &meshes {
+            let dims = m.dims();
+            let total = m.total_dims();
+            let a1 = (axis + 1) % 3;
+            let a2 = (axis + 2) % 3;
+            for t in 0..total[axis] {
+                if t >= ng && t < ng + dims[axis] {
+                    continue; // interior cell, not a ghost
+                }
+                let g = m.offset[axis] as i64 + t as i64 - ng as i64;
+                if g < 0 || g >= gn[axis] as i64 {
+                    continue; // outside the global domain: no owner
+                }
+                let g = g as usize;
+                let om = meshes
+                    .iter()
+                    .find(|o| g >= o.offset[axis] && g < o.offset[axis] + o.dims()[axis])
+                    .expect("some rank owns every in-domain cell");
+                let ol = g - om.offset[axis];
+                // The two transverse axes are undecomposed, so both ranks index
+                // them identically; sweep the whole shared interior.
+                for u in 0..dims[a1] {
+                    for v in 0..dims[a2] {
+                        let mut gr = [0usize; 3];
+                        gr[axis] = t;
+                        gr[a1] = u + ng;
+                        gr[a2] = v + ng;
+                        let mut orr = [0usize; 3];
+                        orr[axis] = ol + ng;
+                        orr[a1] = u + ng;
+                        orr[a2] = v + ng;
+                        let gc = m.cell_centroid(m.idx_raw(gr[0], gr[1], gr[2]));
+                        let oc = om.cell_centroid(om.idx_raw(orr[0], orr[1], orr[2]));
+                        for d in 0..3 {
+                            worst = worst.max((gc[d] - oc[d]).abs());
+                        }
+                    }
+                }
+            }
+        }
+        worst
+    }
+
+    /// A ghost cell is a *copy* of a cell another rank owns, so its geometry must
+    /// be the geometry that owner computes — bitwise, not approximately. Anything
+    /// derived from ghost geometry (a face area, a gradient weight, a volume-
+    /// weighted average) otherwise depends on where the partition boundary
+    /// happens to fall, which is a silent loss of partition invariance.
+    ///
+    /// On a uniform mesh an extrapolated ghost band is exact by luck. This test
+    /// stretches y and z geometrically so the spacing the ghost band *needs* is
+    /// not the spacing at the partition boundary.
+    #[test]
+    fn stretched_ghost_geometry_matches_owner_bitwise() {
+        let (ny, nz) = (20usize, 20usize);
+        let c = UniformMeshConfig {
+            nx: 4,
+            ny,
+            nz,
+            ng: 2,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.0; 3],
+            y_edges: Some(stretched_edges(ny, 1.12)),
+            z_edges: Some(stretched_edges(nz, 1.12)),
+        };
+        // Every case is measured and reported before anything is asserted, so a
+        // regression prints the whole picture rather than just the first failure.
+        let mut report = Vec::new();
+        for (axis, nproc) in [(1usize, 2i32), (1, 4), (1, 3), (2, 2), (2, 5)] {
+            // A deeper ghost band reaches further into the neighbour, so an
+            // extrapolated band drifts further; a sliced one stays exact.
+            for ng in [1usize, 2, 3, 4] {
+                let mut cn = c.clone();
+                cn.ng = ng;
+                let e = ghost_centroid_mismatch(&cn, axis, nproc);
+                println!(
+                    "[ghost] stretched axis {axis}, {nproc} ranks, ng={ng}: \
+                     worst centroid mismatch {e:.3e}"
+                );
+                if e != 0.0 {
+                    report.push(format!("axis {axis}, {nproc} ranks, ng={ng}: {e:.3e}"));
+                }
+            }
+        }
+        assert!(
+            report.is_empty(),
+            "ghost geometry is not partition-invariant on a stretched mesh; worst \
+             centroid mismatch per case:\n  {}",
+            report.join("\n  ")
+        );
+    }
+
+    /// Regression guard for the easy case: an unstretched mesh was already
+    /// partition-invariant and must stay so.
+    #[test]
+    fn uniform_ghost_geometry_matches_owner_bitwise() {
+        let c = cfg();
+        let mut report = Vec::new();
+        for (axis, nproc) in [(0usize, 2i32), (1, 2), (1, 5), (2, 2)] {
+            let e = ghost_centroid_mismatch(&c, axis, nproc);
+            println!("[ghost] uniform axis {axis}, {nproc} ranks: worst centroid mismatch {e:.3e}");
+            if e != 0.0 {
+                report.push(format!("axis {axis}, {nproc} ranks: {e:.3e}"));
+            }
+        }
+        assert!(
+            report.is_empty(),
+            "uniform ghost geometry is not bitwise partition-invariant:\n  {}",
+            report.join("\n  ")
+        );
     }
 
     #[test]
