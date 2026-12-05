@@ -34,15 +34,45 @@ here.** The first revision of this bench recorded them:
    used to **skip** those cases rather than trigger the corruption; it now runs
    them and gates the refusal, plus a 492-combination refusal matrix.
 
-One measured limitation is still open and still only recorded: the ghost band's
-*geometry* is extrapolated rather than sliced from the global edge array. The
-widest-band rows added in the third revision push that deviation from `3.2e-02`
-to `1.6e-01` of a length unit on a stretched grid, because the extrapolation
-error accumulates per ghost layer — a sharper measurement of the same defect.
+**A third defect, found later and in the same constructor, is now gated by a
+`field_core` unit test rather than here.** `nx/ny/nz` come from user TOML, and a
+`decomp` handed straight to `try_from_config_decomposed_with` can be finer than
+the cell count, which leaves the trailing process-grid positions with no cells at
+all. Either way the axis has no cell edges, and the local-array builder indexed
+`[1]` and `[n_global - 1]` off a one-element edge array — an index panic with a
+backtrace into substrate internals rather than a named error. It is now
+`DecompositionError::ZeroCellAxis`, naming the axis, the global counts, the
+process grid and the rank position. The `ng = 0` form was not even reachable by
+the halo-plan refusal above — a zero-wide ghost band never mis-packs — so that
+case used to build a silently degenerate zero-cell mesh. Making it a *named*
+error meant giving the fallible constructors one error type:
+`try_from_config_decomposed[_with]` now return `DecompositionError`, with the
+halo refusal wrapped as `DecompositionError::HaloPlan(..)` so `halo.rs` stays the
+single owner of that variant and its fields. `from_config_decomposed`'s panic
+message is forwarded verbatim and is unchanged. This bench's refusal matrix never
+splits an axis finer than its cell count (26x15x9 against at most 8 parts), so it
+sees no `ZeroCellAxis` — and it now fails loudly if it ever does, which is the
+guard that the matrix is still testing what it claims to.
+
+**The limitation this README used to carry as open is closed.** The third
+revision recorded one: the ghost band's *geometry* was extrapolated from the
+local end spacing rather than sliced from the global edge array, so a ghost's
+`cell_centroid` disagreed with its owner's by up to `1.6e-01` of a length unit
+on a stretched grid (`3.2e-02` over the `ng <= 3` rows alone), growing with the
+band width. `UniformMesh` now slices every ghost edge it can out of the global
+edge array and extrapolates only outside the physical domain, where no owner
+exists, so **every row of this ladder reports `ghost_geom_max_dev = 0.000e+00`,
+uniform and stretched alike** — the sweep's own recorded-deviation note now
+prints zeros. That landed in `field_core` as
+`cfd-field-stretched-ghost-and-restriction-retry`, which also made
+`MeshHierarchy::restrict` volume-weighted; `examples/VERIFICATION.md` records
+both with before/after numbers. **This paragraph, and three other numbers
+further down, were left stale by that change and are corrected in the
+fourth-revision note under *Measured results*.**
 
 ### What changed in `field_core`
 
-Both fixes are generic mesh-substrate machinery with no physics in them.
+Every one of these is generic mesh-substrate machinery with no physics in it.
 
 | item | what it is |
 |---|---|
@@ -50,7 +80,12 @@ Both fixes are generic mesh-substrate machinery with no physics in them.
 | `halo::HaloPlan::topology` / `::covers_diagonals()` | a plan says which neighbour directions it covers, so a generic consumer can ask. A serial plan covers everything (it has no cross-rank ghost at all) |
 | `halo::HaloPlan::require_diagonal_coverage(consumer)` | the "refuse loudly" guard: panics at setup, naming the consumer, rather than letting it read stale diagonals for a whole run |
 | `halo::HaloPlanError::GhostBandWiderThanInterior` | the refusal, naming the axis, `ng`, this rank's extent and the neighbour that would have received the mis-packed data |
-| `UniformMesh::try_from_config_decomposed[_with]` | fallible construction; `from_config_decomposed` keeps its signature and panics with the same message |
+| `UniformMesh::try_from_config_decomposed[_with]` | fallible construction, returning `DecompositionError`; `from_config_decomposed` keeps its signature and panics with the same message |
+| `uniform::DecompositionError::ZeroCellAxis` | the zero-cell-axis refusal, naming the axis, the global counts, the process grid and this rank's position |
+| `uniform::DecompositionError::HaloPlan` | wraps `HaloPlanError` so one error type covers both ways a partition can be unbuildable; `Display` forwards verbatim |
+| `UniformMeshConfig::geometric_edges` / `::geometric_y_edges` / `::geometric_z_edges` | the geometric boundary-layer stretch, once. Widths in a common ratio, total extent exact, far edge pinned, `ratio == 1.0` bitwise the uniform axis |
+| `UniformMeshConfig::axis_edges` | the edge array for an axis exactly as the mesh will build it — explicit `y_edges`/`z_edges` when given, the uniform split otherwise |
+| `UniformMeshConfig::snap_to_face` / `::snap_to_interior_face` / `FaceSnap` | snap a geometry feature onto the nearest (or nearest interior) cell face and report the displacement **in cells** |
 | `UniformMeshPlugin::with_halo_topology` | the opt-in through the plugin stack. Deliberately *not* a `UniformMeshConfig`/TOML field: a scheme that reads diagonals needs them in every run, so a user should not be able to configure it wrongly — and adding a field to `UniformMeshConfig` would break every downstream struct literal (`dev_field_efvm` has 17 of them) |
 | `field_p4est`'s plan | now *declares* `HaloTopology::Full26`, which is true of a `P8EST_CONNECT_FULL` ghost layer (`crates/field_p4est/csrc/shim.c`) |
 
@@ -82,6 +117,7 @@ move is physics; every input is a mesh, a global index, or a closure.
 | `field_core::uniform` | `extent_offset` | the base/remainder partition split, restated here *and* inside `UniformMesh::try_from_config_decomposed_with`. Now one copy, called by both |
 | `field_core::verify` | `CellOracle`, `analytic_scalar`, `analytic_vec3`, `POISON`, `prefill_interior_and_poison`, `HaloGeometry`, `GhostClass`, `tally_ghosts`, `GhostTally`, `ghost_centroid_deviation`, `interior_spacing_deviation` | the whole halo verification harness: the `Oracle` and its `centre`, the two non-symmetric analytic fields, the poison prefill, and the ghost classifier that labels a ghost face / edge / corner by how many axes it lies outside the interior on |
 | `field_transfer::identity` | `TransferIdentityCheck`, `Level`, `TransferIdentities`, `ParentGrid`, `recover_leaf_parents`, `verify_leaf_parent_map` | the AMR transfer identity checker (restriction and prolongation conserving the cell integral, `R(P(x)) == x`, the volume-weighted adjointness test) together with the geometric leaf-to-parent recovery and its `restrict(1) == 1` and volume-tiling self-checks |
+| `field_core::uniform` | `UniformMeshConfig::geometric_edges`, `::geometric_y_edges`, `::geometric_z_edges`, `::axis_edges`, `::snap_to_face`, `::snap_to_interior_face`, `FaceSnap` | `global_edges`, the geometric-stretch edge generator this bench used for its stretched pass. It was the **fourth** copy of the same construction (two `field_core` test modules, this bench, and `dev_field_efvm`'s Blasius plate in the algebraically identical `e^{a j/n}` parameterisation). The promoted version is bitwise the one this bench had, including the `ratio == 1.0` early return, so the stretched rows and the AMR stretched row below are unchanged |
 
 **The second consumers, named** — this is the FIELD rule ("useful for me, and
 useful for someone else"), so each promoted piece has to be wanted by a tier
@@ -106,11 +142,32 @@ other than CFD:
   same four facts checked, not a convergence study that a non-conservative
   restriction would pass.
 
-Two things deliberately did **not** move. `global_edges` (the geometric-stretch
-edge generator) stays local: it is already recorded as a separate promotion
-candidate targeting `UniformMeshConfig`, and doing it here would collide. And
-the digest **multiplier is kept bit-identical** to the one this bench has always
-used — one hex digit longer than the canonical FNV-64 prime — and documented as
+`global_edges` has now moved too (the promotion candidate the previous revision
+recorded and deferred): it is `UniformMeshConfig::geometric_edges`, with the
+per-axis `geometric_y_edges` / `geometric_z_edges` forms that take `n` and the
+bounds from the config instead of from the caller, so the `n + 1` length
+assertion the mesh makes cannot be violated by a hand-rolled call. The bench's
+two call sites are now one builder call each, and the two identical copies in
+`field_core`'s own test modules are gone. **It is bitwise the same
+construction** — same accumulation order, same far-edge pinning, same
+`ratio == 1.0` early return — so every stretched row and the AMR stretched
+residual below are unchanged, which is checked rather than asserted (see
+*Measured results*).
+
+Alongside it went the other half of the same job: `snap_to_face` /
+`snap_to_interior_face`, the "a geometry feature must land on a mesh line"
+guard. A cell-centred scheme can only put a feature it treats as a
+discontinuity on a cell *face*, so a nominal coordinate that is not a face sits
+up to half a cell from where the solver actually puts it with no error raised
+anywhere. `FaceSnap` reports the face index, the exact face coordinate, and the
+displacement **in cells** — the number a convergence study has to state, because
+a feature can be exactly on a face at one resolution and half a cell off at the
+next. `dev_field_efvm`'s Blasius plate measured that: an unsnapped leading edge
+was ±1.8 % of `x` at its first station on one rung of its ladder and exactly 0
+on two others, enough to drive the observed order of `delta*` negative.
+
+One thing deliberately did **not** move: the digest **multiplier is kept
+bit-identical** to the one this bench has always used — one hex digit longer than the canonical FNV-64 prime — and documented as
 such in `field_core::invariance`, because the whole value of a bitwise gate is
 that its reference numbers do not move. Every digest in this README is
 unchanged.
@@ -550,6 +607,80 @@ adjointness residual `4.355878e-4`, which is the point of having moved the
 identity checker rather than rewritten it — the *recorded non-conservative* case
 is produced by exactly the code that produces the passing ones.
 
+**Re-run for the geometric-edge promotion (2026-12-05, fourth revision).**
+Replacing this bench's local `global_edges` with
+`UniformMeshConfig::geometric_edges` / `::geometric_y_edges`, and routing the
+refusal matrix through the new `DecompositionError`, changed **nothing** in the
+output — and that is not asserted, it is *differenced*: the same `sweep.py` was
+run on elizabeth-hpc on the pre-change tree (`73bb9ab`, extracted with
+`git archive` into a scratch directory) and on this branch, and the two runs
+agree line for line over all **308** emitted `PARITY` / `HALO` / `REFUSE` /
+`ADVECT` / `AMR` / `RESULT` records plus every summary paragraph, including
+`plots/halo_partition.svg` **byte for byte**.
+
+| quantity | this branch | pre-change tree `73bb9ab` | committed in this README before |
+|---|---|---|---|
+| `SWEEP_EXIT` / last line | `0` / `ALL CHECKS PASSED` | `0` / `ALL CHECKS PASSED` | same |
+| upwind digest | `cc45a2eebc24d3f4` | `cc45a2eebc24d3f4` | same |
+| `box27` on `full26` digest | `43036fef2c5774f6` | `43036fef2c5774f6` | same |
+| negative control digest | `6ae981b07bf5a8fd` | `6ae981b07bf5a8fd` | same |
+| halo / refuse / advect / AMR / parity counts | 196 / 492 / 22 / 3 / 4 | 196 / 492 / 22 / 3 / 4 | same |
+| diagonal ghosts, `full26` / `face_only` | 50488 / 0 | 50488 / 0 | same |
+| widest legal band reached | `ng = 13` | `ng = 13` | same |
+| AMR `hierarchy_stretch_1.12`, restrict / adjoint | `6.025517e-16` / `7.556895e-16` | `6.025517e-16` / `7.556895e-16` | **`2.093420e-4` / `4.355878e-4` — stale** |
+| recorded ghost-geometry deviation, uniform / stretched | `0.000e+00` / `0.000e+00` | `0.000e+00` / `0.000e+00` | **`3.2e-02` / `1.6e-01` — stale** |
+| `sha256` of `plots/halo_partition.svg` | `f1f94c4fb2bcd4cc787b71e9e8a5f2f8e0b8f3cb6124e002b6fea751f412e754` | **identical** | **`6752a720cc…` — stale** |
+
+Re-run on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`,
+OpenMPI 5.0.11) through `mac-run`: `exit=0 host=mini-2 wall=13s`,
+`SWEEP_EXIT=0`, `ALL CHECKS PASSED`, the same summary line, and all three
+aarch64 digests exactly as committed — `01fa499138cb92c0` (upwind),
+`0dadffa51ff61025` (`box27` on `full26`), `ce6296fb3790a7a2` (negative control).
+`plots/halo_partition.svg` comes out **byte-identical to elizabeth-hpc's**, which
+it can because the figure draws no digest. mini-1 was at its `mac-run` slot cap
+for the whole window, so only one Mac was used.
+
+The three "stale" entries are **not** a change made here. They are the
+`cfd-field-stretched-ghost-and-restriction-retry` fix landing in `field_core`
+without this README and the committed SVG being regenerated: the pre-change tree
+reproduces the new numbers exactly, so the drift predates this branch. They are
+corrected above and the figure is regenerated here, because a committed artefact
+that the code no longer produces is worse than no artefact. `sweep.py` itself
+still prints `RECORDED DEFECT CHANGED: the stretched-grid hierarchy now
+conserves the cell integral … update examples/VERIFICATION.md and this README` —
+it is *designed* not to fail on an improvement, and retiring that branch of it
+(the recorded-defect constant it carries) is left as a follow-up rather than
+folded into this change.
+
+The historical tables above are left as they were: each records what a *past*
+run produced, and the `2.093420e-4` / `4.355878e-4` and `sha256 6752a720…`
+values in them were true of the tree those runs were made on.
+
+Gate-wise this branch is green on elizabeth-hpc:
+`cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition
+--all-targets -- -D warnings` → exit `0`;
+`RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive
+-p field_transfer --lib` (the `missing_docs` docs-coverage gate) → exit `0`;
+`cargo test --release` → exit `0`, **110 passed, 0 failed, 7 ignored** (99 and
+`field_core`'s 68 lib tests on `origin/main`; `field_core` now has 76 lib tests
+and 11 doctests, 5 of them running), and
+`P4EST_PREFIX=~/.local/p4est-validation cargo test --release --workspace` → exit
+`0`, **114 passed, 0 failed, 8 ignored**. Downstream, a scratch `dev_field_efvm`
+repointed at this branch builds all targets in release (exit 0) and passes
+`validation/run.sh smoke` → `ALL VALIDATIONS PASSED (mode=smoke)`, exit 0, with
+the MUSCL leg's fitted order `2.064`. The clippy gate needed one unrelated fix to be green at all: clippy
+1.96 rejects a `&dyn Fn(..)` parameter in a `field_core` test helper under
+`clippy::type_complexity`, and the pre-change tree fails that check identically
+(`cargo clippy --release -p field_core --all-targets -- -D warnings` → exit
+`101` on `73bb9ab`), so the gate's previously recorded `exit 0` predates the
+current toolchain. A type alias fixes it; no behaviour changes. `main` had
+already recorded this independently (`examples/VERIFICATION.md`, the
+`auto/cfd-field-corner-ghost-halo-26` entry, "Two pre-existing failures this run
+surfaced, and did not fix" — the other one being this very plot). That entry
+also notes a **second** clippy lint that only the Macs' newer clippy 1.100.0
+emits (`clippy::manual_slice_fill` in `field_core::operator`); it is **not**
+fixed here, so the exit 0 above is elizabeth-hpc's toolchain only.
+
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
 label. The `SWEEP_EXIT=0` values above are `$?` echoed by the job that ran it —
@@ -562,10 +693,14 @@ command, since `mac-run` does not upload `.git`.
 **Every count below is identical on all four hosts** — including the CI runner,
 where the 3-, 4-, 6- and 8-rank rungs run **over-subscribed** on 4 cores and
 still reproduce elizabeth-hpc's digests bit for bit — and
-`plots/halo_partition.svg` regenerates **byte-identically** on the three hosts
-that were checked for it
-(`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`) —
-the figure deliberately draws no digest for that reason. The two *architectures*
+`plots/halo_partition.svg` regenerated **byte-identically** on the three hosts
+that were checked for it at the time
+(`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`;
+the committed figure is now
+`sha256 f1f94c4fb2bcd4cc787b71e9e8a5f2f8e0b8f3cb6124e002b6fea751f412e754`,
+regenerated after the stretched-ghost/restriction fix moved the AMR stretched
+row — see the fourth-revision note above) — the figure deliberately draws no
+digest for that reason. The two *architectures*
 disagree on the digest values, which is the `sin`/`cos` and FMA difference the
 band is explicitly scoped to exclude; all four digests
 (`cc45a2eebc24d3f4` / `43036fef2c5774f6` on x86-64, `01fa499138cb92c0` /

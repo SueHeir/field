@@ -71,6 +71,236 @@ impl Default for UniformMeshConfig {
     }
 }
 
+/// Where a geometry feature ended up after being snapped onto a mesh line, and
+/// how far it had to move to get there. Produced by
+/// [`UniformMeshConfig::snap_to_face`] / [`UniformMeshConfig::snap_to_interior_face`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FaceSnap {
+    /// Index of the face in that axis's edge array (`0 ..= n`, so `n + 1`
+    /// possible values for `n` cells).
+    pub index: usize,
+    /// The face coordinate the feature was moved to. This is exactly an element
+    /// of the edge array, so a solver comparing a cell centroid against it
+    /// splits the mesh at a face with no half-cell ambiguity.
+    pub coord: f64,
+    /// `coord - requested`, in units of the cell that contained the requested
+    /// coordinate — the residual geometric error the snap could not remove.
+    /// `0.0` when the feature already sat on a face.
+    ///
+    /// **Report this.** It is the one number that says how much the mesh moved
+    /// the geometry, it changes between resolutions (a feature can be exactly on
+    /// a face at one `n` and half a cell off at the next), and a convergence
+    /// study that does not state it can read an order from a moving geometry.
+    pub offset_cells: f64,
+}
+
+impl UniformMeshConfig {
+    /// Geometrically stretched cell edges over `[lo, hi]`: `n + 1` edges whose
+    /// widths form a geometric sequence of common ratio `ratio`, renormalised so
+    /// the total extent is exactly `hi - lo` and the far edge is pinned exactly
+    /// to `hi` so the domain length carries no accumulated drift.
+    ///
+    /// `ratio > 1` clusters cells at `lo` (the usual wall-normal boundary-layer
+    /// grading); `ratio < 1` clusters them at `hi`; `ratio == 1.0` degenerates to
+    /// the uniform spacing the mesh builds when no edge array is given, computed
+    /// by the same `lo + i·(hi - lo)/n` expression so it is *bitwise* the
+    /// uniform axis rather than merely close to it.
+    ///
+    /// This is the one construction every wall-resolved consumer needs and every
+    /// one of them had hand-rolled: it was duplicated in two `field_core` test
+    /// modules, in `examples/bench_halo_partition`, and (as the algebraically
+    /// identical `height·(e^{a j/n} − 1)/(e^a − 1)` form, with `ratio = e^{a/n}`)
+    /// in `dev_field_efvm`'s Blasius plate. `dev_field_fem` needs exactly this to
+    /// grade elements towards a wall for its element Jacobians, and
+    /// `dev_field_lbm`'s wall-resolved cases need it too; neither can build one
+    /// today without restating it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `n == 0` (a zero-cell axis has no edges to stretch — see
+    /// [`DecompositionError::ZeroCellAxis`]) or if `ratio` is not finite and
+    /// positive.
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// let e = UniformMeshConfig::geometric_edges(4, 0.0, 1.0, 2.0);
+    /// assert_eq!(e.len(), 5);
+    /// assert_eq!(e[0], 0.0);
+    /// assert_eq!(e[4], 1.0); // far edge pinned exactly
+    /// // Widths double: 1/15, 2/15, 4/15, 8/15.
+    /// assert!((e[1] - 1.0 / 15.0).abs() < 1e-15);
+    /// // ratio 1.0 is bitwise the uniform axis.
+    /// assert_eq!(UniformMeshConfig::geometric_edges(4, 0.0, 1.0, 1.0), vec![0.0, 0.25, 0.5, 0.75, 1.0]);
+    /// ```
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    pub fn geometric_edges(n: usize, lo: f64, hi: f64, ratio: f64) -> Vec<f64> {
+        assert!(n >= 1, "geometric_edges: n must be >= 1, got {n}");
+        assert!(
+            ratio.is_finite() && ratio > 0.0,
+            "geometric_edges: ratio must be finite and > 0, got {ratio}"
+        );
+        if ratio == 1.0 {
+            return (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect();
+        }
+        let mut w = Vec::with_capacity(n);
+        let mut s = 1.0f64;
+        let mut tot = 0.0f64;
+        for _ in 0..n {
+            w.push(s);
+            tot += s;
+            s *= ratio;
+        }
+        let mut e = Vec::with_capacity(n + 1);
+        let mut x = lo;
+        e.push(x);
+        for wi in &w {
+            x += (hi - lo) * wi / tot;
+            e.push(x);
+        }
+        // Pin the far edge exactly so the domain length carries no drift.
+        let last = e.len() - 1;
+        e[last] = hi;
+        e
+    }
+
+    /// `self` with [`y_edges`](Self::y_edges) set to a geometric grading of
+    /// common ratio `ratio` over this config's own `ny` and y bounds — the
+    /// per-axis form of [`geometric_edges`](Self::geometric_edges), so a caller
+    /// cannot pass an `n` or a bound that disagrees with the mesh it is building.
+    ///
+    /// # Panics
+    ///
+    /// Same conditions as [`geometric_edges`](Self::geometric_edges).
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// let cfg = UniformMeshConfig { ny: 32, bounds_hi: [1.0, 0.05, 1.0], ..Default::default() }
+    ///     .geometric_y_edges(1.12);
+    /// let e = cfg.y_edges.as_ref().unwrap();
+    /// assert_eq!(e.len(), 33);
+    /// assert_eq!(e[32], 0.05);
+    /// ```
+    #[must_use]
+    pub fn geometric_y_edges(mut self, ratio: f64) -> Self {
+        self.y_edges =
+            Some(Self::geometric_edges(self.ny, self.bounds_lo[1], self.bounds_hi[1], ratio));
+        self
+    }
+
+    /// `self` with [`z_edges`](Self::z_edges) set to a geometric grading of
+    /// common ratio `ratio` over this config's own `nz` and z bounds. The z
+    /// companion of [`geometric_y_edges`](Self::geometric_y_edges).
+    ///
+    /// # Panics
+    ///
+    /// Same conditions as [`geometric_edges`](Self::geometric_edges).
+    #[must_use]
+    pub fn geometric_z_edges(mut self, ratio: f64) -> Self {
+        self.z_edges =
+            Some(Self::geometric_edges(self.nz, self.bounds_lo[2], self.bounds_hi[2], ratio));
+        self
+    }
+
+    /// Cell edges along `axis` (`0 = x`, `1 = y`, `2 = z`) exactly as the mesh
+    /// will build them: the explicit [`y_edges`](Self::y_edges) /
+    /// [`z_edges`](Self::z_edges) when given, otherwise the uniform split of the
+    /// bounding box. `n + 1` entries.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `axis > 2`, if that axis has zero cells, or if an explicit edge
+    /// array has the wrong length (the same assertion the mesh builder makes).
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    pub fn axis_edges(&self, axis: usize) -> Vec<f64> {
+        assert!(axis < 3, "axis must be 0, 1 or 2, got {axis}");
+        let n = [self.nx, self.ny, self.nz][axis];
+        assert!(n >= 1, "axis {axis} has zero cells; it has no edges");
+        let user = match axis {
+            1 => self.y_edges.as_ref(),
+            2 => self.z_edges.as_ref(),
+            _ => None,
+        };
+        if let Some(e) = user {
+            assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
+            return e.clone();
+        }
+        let (lo, hi) = (self.bounds_lo[axis], self.bounds_hi[axis]);
+        (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect()
+    }
+
+    /// Snap `coord` onto the nearest cell face on `axis`, reporting where it
+    /// landed and how far it moved ([`FaceSnap`]).
+    ///
+    /// This is the "a geometry feature must land on a mesh line" guard, written
+    /// once. A cell-centred scheme can only place a feature it treats as a
+    /// discontinuity — a plate leading edge, a step, a material interface, the
+    /// start of a Dirichlet patch — on a cell *face*: whichever cell's centroid
+    /// first falls past the requested coordinate is the first cell on the far
+    /// side, so the effective feature position is the face below that centroid.
+    /// A nominal coordinate that is not a face therefore sits up to half a cell
+    /// from where the solver actually puts it, with no error raised anywhere.
+    ///
+    /// MEASURED, and why this exists: in `dev_field_efvm`'s Blasius flat plate
+    /// the leading edge is the origin of every `sqrt(Re_x)` scaling, so an
+    /// unsnapped `x_le` carries a relative error `dx/(2x)` in `x` — ±1.8 % at the
+    /// first station on one rung of its grid ladder and exactly 0 on two others,
+    /// which is a *resolution-dependent* geometry shift and was enough to drive
+    /// the observed convergence order of `delta*` negative. `dev_field_fem` needs
+    /// the same guard to put an element boundary on a material interface, and
+    /// `dev_field_lbm` to place a wall on a lattice link.
+    ///
+    /// Works on a stretched axis as well as a uniform one: the search is over the
+    /// actual edge array, and `offset_cells` is normalised by the width of the
+    /// cell that contained `coord`, so it is comparable across resolutions.
+    /// A `coord` outside the domain clamps to the nearer end face.
+    ///
+    /// # Panics
+    ///
+    /// Panics under the same conditions as [`axis_edges`](Self::axis_edges).
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// // 10 cells over [0, 1]: dx = 0.1. A feature at 0.34 belongs on x = 0.3.
+    /// let cfg = UniformMeshConfig { nx: 10, ..Default::default() };
+    /// let s = cfg.snap_to_face(0, 0.34);
+    /// assert_eq!(s.index, 3);
+    /// assert!((s.coord - 0.3).abs() < 1e-15);
+    /// assert!((s.offset_cells - -0.4).abs() < 1e-12); // moved 0.4 of a cell down
+    /// // Already on a face: no movement at all.
+    /// assert_eq!(cfg.snap_to_face(0, 0.5).offset_cells, 0.0);
+    /// ```
+    #[must_use]
+    pub fn snap_to_face(&self, axis: usize, coord: f64) -> FaceSnap {
+        let edges = self.axis_edges(axis);
+        snap_in_edges(&edges, coord, 0, edges.len() - 1)
+    }
+
+    /// [`snap_to_face`](Self::snap_to_face) restricted to the *interior* faces of
+    /// `axis`, i.e. `1 ..= n - 1`: the feature is guaranteed to have at least one
+    /// cell on each side of it.
+    ///
+    /// Use this when the scheme needs cells on both sides — an upstream symmetry
+    /// run-in before a plate, a cell to one-side-difference across an interface.
+    /// Snapping to face `0` or `n` would leave the feature coincident with a
+    /// domain boundary, where the ghost band and not the interior supplies the
+    /// other side.
+    ///
+    /// # Panics
+    ///
+    /// Panics under the conditions of [`axis_edges`](Self::axis_edges), and
+    /// additionally if the axis has fewer than 2 cells (there is no interior
+    /// face to snap to).
+    #[must_use]
+    pub fn snap_to_interior_face(&self, axis: usize, coord: f64) -> FaceSnap {
+        let edges = self.axis_edges(axis);
+        let n = edges.len() - 1;
+        assert!(n >= 2, "axis {axis} has {n} cell(s); no interior face exists");
+        snap_in_edges(&edges, coord, 1, n - 1)
+    }
+}
+
 /// Structured Cartesian grid resource.
 pub struct UniformMesh {
     /// Interior cell counts (local to this rank).
@@ -134,9 +364,10 @@ impl UniformMesh {
     ///
     /// # Panics
     ///
-    /// Panics with the [`HaloPlanError`] message when the partition cannot carry
-    /// a halo plan — `ng` wider than the local interior on an axis with a
-    /// neighbour. Use [`try_from_config_decomposed`](Self::try_from_config_decomposed)
+    /// Panics with the [`DecompositionError`] message when the partition cannot
+    /// be built — `ng` wider than the local interior on an axis with a
+    /// neighbour, or a zero-cell axis. Use
+    /// [`try_from_config_decomposed`](Self::try_from_config_decomposed)
     /// to handle that collectively instead of aborting one rank.
     pub fn from_config_decomposed(
         cfg: &UniformMeshConfig,
@@ -147,9 +378,11 @@ impl UniformMesh {
             .unwrap_or_else(|e| panic!("UniformMesh::from_config_decomposed: {e}"))
     }
 
-    /// Build this rank's local partition, returning [`HaloPlanError`] instead of
-    /// panicking when the requested ghost band is wider than this rank's interior
-    /// on an axis it has a neighbour across.
+    /// Build this rank's local partition, returning a [`DecompositionError`]
+    /// instead of panicking when the requested ghost band is wider than this
+    /// rank's interior on an axis it has a neighbour across
+    /// ([`DecompositionError::HaloPlan`]), or when an axis has no cells at all
+    /// ([`DecompositionError::ZeroCellAxis`]).
     ///
     /// Under MPI this is the entry point to prefer: the refusal is a *local*
     /// property (remainder partitions give ranks different extents), so a caller
@@ -159,7 +392,7 @@ impl UniformMesh {
         cfg: &UniformMeshConfig,
         decomp: [i32; 3],
         pos: [i32; 3],
-    ) -> Result<Self, HaloPlanError> {
+    ) -> Result<Self, DecompositionError> {
         Self::try_from_config_decomposed_with(cfg, decomp, pos, HaloTopology::FaceOnly)
     }
 
@@ -173,7 +406,7 @@ impl UniformMesh {
         decomp: [i32; 3],
         pos: [i32; 3],
         topology: HaloTopology,
-    ) -> Result<Self, HaloPlanError> {
+    ) -> Result<Self, DecompositionError> {
         let global_n = [cfg.nx, cfg.ny, cfg.nz];
         let lo = cfg.bounds_lo;
         let hi = cfg.bounds_hi;
@@ -181,6 +414,23 @@ impl UniformMesh {
         // One copy of the base/remainder split, shared with every caller that
         // has to address the global field (see [`extent_offset`]).
         let (local_n, offset) = extent_offset(global_n, decomp, pos);
+
+        // A zero-cell axis — `nx/ny/nz = 0` in the config, or a `decomp` finer
+        // than the cell count, which hands the trailing positions nothing — has
+        // no cell edges, so the edge array below degenerates to one entry and
+        // `build_local_arrays` indexes `[1]` and `[n_global - 1]` off it. That
+        // used to be an index panic inside the substrate; name it instead.
+        for axis in 0..3 {
+            if global_n[axis] == 0 || local_n[axis] == 0 {
+                return Err(DecompositionError::ZeroCellAxis {
+                    axis,
+                    global: global_n,
+                    decomp,
+                    pos,
+                });
+            }
+        }
+
         let dx = (hi[0] - lo[0]) / global_n[0] as f64;
 
         let ng = cfg.ng;
@@ -767,6 +1017,42 @@ fn bracket_centers(p: f64, arr: &[f64]) -> Option<(usize, f64)> {
     Some((lo, t))
 }
 
+/// Nearest face to `coord` among `edges[min_index ..= max_index]`, with the
+/// displacement expressed in cells. Shared by
+/// [`UniformMeshConfig::snap_to_face`] and
+/// [`UniformMeshConfig::snap_to_interior_face`]; `edges` must be monotone
+/// increasing with at least two entries.
+fn snap_in_edges(edges: &[f64], coord: f64, min_index: usize, max_index: usize) -> FaceSnap {
+    let n = edges.len() - 1;
+    debug_assert!(min_index <= max_index && max_index <= n);
+    let mut index = min_index;
+    let mut best = (edges[min_index] - coord).abs();
+    for (i, &e) in edges.iter().enumerate().take(max_index + 1).skip(min_index + 1) {
+        let d = (e - coord).abs();
+        if d < best {
+            best = d;
+            index = i;
+        }
+    }
+    // Normalise by the width of the cell that *contained* `coord` (the end cell
+    // if it was outside), so `offset_cells` is a fraction of a local cell and
+    // stays comparable across resolutions and across stretched axes.
+    let mut host = n - 1;
+    for (c, &e_hi) in edges.iter().enumerate().skip(1) {
+        if coord < e_hi {
+            host = c - 1;
+            break;
+        }
+    }
+    let w = edges[host + 1] - edges[host];
+    let delta = edges[index] - coord;
+    FaceSnap {
+        index,
+        coord: edges[index],
+        offset_cells: if w > 0.0 { delta / w } else { 0.0 },
+    }
+}
+
 /// Error returned by the fallible mesh decomposition entry points.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecompositionError {
@@ -779,6 +1065,36 @@ pub enum DecompositionError {
         /// Global cell counts used to constrain the process grid.
         global: [usize; 3],
     },
+    /// An axis ends up with **zero** interior cells on this rank, either because
+    /// the config itself asks for zero cells on it, or because the process grid
+    /// splits it into more parts than it has cells.
+    ///
+    /// A zero-cell axis has no cell edges, so everything downstream of it is
+    /// degenerate: the edge array is a single value (or, for a zero-cell *global*
+    /// axis built from the bounding box, a single `NaN`), the spacing the ghost
+    /// band is extrapolated from does not exist, and the mesh's volumes and
+    /// centroids are meaningless. Before this variant existed,
+    /// [`UniformMesh::try_from_config_decomposed_with`] walked into that case and
+    /// **panicked** with an index underflow deep inside its local-array builder —
+    /// a backtrace into substrate internals instead of a named error naming the
+    /// axis. [`factor_decomposition`] never produces such a grid
+    /// ([`TooManyRanks`](Self::TooManyRanks)), but a caller is free to pass a
+    /// hand-written `decomp` straight to the mesh builder, and `nx`/`ny`/`nz`
+    /// come from user TOML where `0` is just another integer.
+    ZeroCellAxis {
+        /// Axis (0 = x, 1 = y, 2 = z) that has no cells.
+        axis: usize,
+        /// Global interior cell counts from the config.
+        global: [usize; 3],
+        /// Process-grid shape that was requested.
+        decomp: [i32; 3],
+        /// This rank's position in that process grid.
+        pos: [i32; 3],
+    },
+    /// The partition is addressable, but it cannot carry a halo plan — see
+    /// [`HaloPlanError`]. Wrapped rather than flattened so the halo module stays
+    /// the single owner of that refusal and its fields.
+    HaloPlan(HaloPlanError),
 }
 
 impl fmt::Display for DecompositionError {
@@ -791,11 +1107,26 @@ impl fmt::Display for DecompositionError {
                 f,
                 "cannot decompose {size} ranks over grid {global:?}: too many ranks for the cell count"
             ),
+            DecompositionError::ZeroCellAxis { axis, global, decomp, pos } => write!(
+                f,
+                "zero-cell axis {axis}: global cells {global:?} over process grid {decomp:?} \
+                 at position {pos:?} leaves this rank no interior cells on that axis, so it \
+                 has no cell edges and no spacing"
+            ),
+            // Forward verbatim: `from_config_decomposed`'s panic message, and
+            // every caller that already prints this, must not change wording.
+            DecompositionError::HaloPlan(e) => write!(f, "{e}"),
         }
     }
 }
 
 impl std::error::Error for DecompositionError {}
+
+impl From<HaloPlanError> for DecompositionError {
+    fn from(e: HaloPlanError) -> Self {
+        DecompositionError::HaloPlan(e)
+    }
+}
 
 /// Factor `size` MPI ranks into a balanced 3D process grid `[npx, npy, npz]`,
 /// MPI_Dims_create-style: distribute the prime factors of `size` to whichever axis
@@ -937,6 +1268,250 @@ mod tests {
             y_edges: None,
             z_edges: None,
         }
+    }
+
+    // ── geometric edge grading (the one copy of the stretch construction) ──
+
+    #[test]
+    fn geometric_edges_at_ratio_one_is_bitwise_the_uniform_axis() {
+        // The degenerate case has to be *exactly* uniform, not nearly uniform:
+        // a consumer that grades with a configurable ratio and sweeps it down to
+        // 1.0 must land on the same mesh the no-edge-array path builds, or its
+        // "uniform" control row is a different grid from the uniform run.
+        for n in [1usize, 2, 3, 7, 10, 64] {
+            let got = UniformMeshConfig::geometric_edges(n, -0.25, 1.75, 1.0);
+            #[allow(clippy::cast_precision_loss)]
+            let want: Vec<f64> =
+                (0..=n).map(|i| -0.25 + (i as f64) * (1.75 - -0.25) / (n as f64)).collect();
+            assert_eq!(got, want, "n = {n}: ratio 1.0 must be bitwise uniform");
+        }
+        // And bitwise equal to what the mesh itself builds with no edge array.
+        let graded = UniformMeshConfig { ny: 10, ..cfg() }.geometric_y_edges(1.0);
+        let m_graded = UniformMesh::from_config(&graded);
+        let m_plain = UniformMesh::from_config(&cfg());
+        for c in 0..m_plain.n_cells_total() {
+            assert_eq!(m_graded.cell_centroid(c), m_plain.cell_centroid(c), "cell {c}");
+            assert_eq!(m_graded.cell_volume(c), m_plain.cell_volume(c), "cell {c}");
+        }
+    }
+
+    #[test]
+    fn geometric_edges_span_the_requested_extent_exactly() {
+        // Both ends exact — the near edge because it is pushed first, the far
+        // edge because it is pinned. Everything downstream (bounds checks, a
+        // consumer comparing a wall coordinate against `bounds_hi`) relies on
+        // the total extent carrying no accumulated drift, which the naive
+        // cumulative sum does not give at ratio != 1.
+        for &(n, lo, hi) in &[(1usize, 0.0, 1.0), (8, 0.0, 0.05), (33, -2.0, 7.5), (64, 1.0, 1.1)]
+        {
+            for &ratio in &[0.5, 0.88, 1.0, 1.12, 1.5, 3.0] {
+                let e = UniformMeshConfig::geometric_edges(n, lo, hi, ratio);
+                assert_eq!(e.len(), n + 1, "n = {n} must give n+1 edges");
+                assert_eq!(e[0], lo, "n = {n} ratio = {ratio}: near edge");
+                assert_eq!(e[n], hi, "n = {n} ratio = {ratio}: far edge");
+            }
+        }
+    }
+
+    #[test]
+    fn geometric_edges_are_strictly_monotone_with_the_requested_ratio() {
+        // Monotone is the invariant `UniformMesh` depends on: a non-monotone edge
+        // array gives a negative cell volume, which nothing checks.
+        for &ratio in &[0.5, 0.88, 1.0, 1.12, 1.5, 3.0] {
+            let n = 40usize;
+            let e = UniformMeshConfig::geometric_edges(n, 0.0, 2.0, ratio);
+            for j in 0..n {
+                assert!(
+                    e[j + 1] > e[j],
+                    "ratio = {ratio} edge {j}: {} -> {} is not increasing",
+                    e[j],
+                    e[j + 1]
+                );
+            }
+            // And the widths really are in the requested ratio (up to the far
+            // edge, which is pinned and therefore absorbs the round-off).
+            for j in 0..n - 2 {
+                let (a, b) = (e[j + 1] - e[j], e[j + 2] - e[j + 1]);
+                assert!(
+                    (b / a - ratio).abs() < 1e-12,
+                    "ratio = {ratio} cells {j},{}: width ratio {} != {ratio}",
+                    j + 1,
+                    b / a
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_per_axis_graders_use_the_configs_own_counts_and_bounds() {
+        let base = UniformMeshConfig {
+            ny: 24,
+            nz: 12,
+            bounds_lo: [0.0, -1.0, 2.0],
+            bounds_hi: [1.0, 0.5, 9.0],
+            ..cfg()
+        };
+        let c = base.clone().geometric_y_edges(1.1).geometric_z_edges(0.9);
+        let y = c.y_edges.as_ref().expect("y_edges set");
+        let z = c.z_edges.as_ref().expect("z_edges set");
+        assert_eq!(y.len(), 25);
+        assert_eq!(z.len(), 13);
+        assert_eq!((y[0], y[24]), (-1.0, 0.5));
+        assert_eq!((z[0], z[12]), (2.0, 9.0));
+        assert_eq!(*y, UniformMeshConfig::geometric_edges(24, -1.0, 0.5, 1.1));
+        assert_eq!(*z, UniformMeshConfig::geometric_edges(12, 2.0, 9.0, 0.9));
+        // And the mesh accepts them (the n+1 length assertion is the thing a
+        // hand-rolled call gets wrong).
+        let _ = UniformMesh::from_config(&c);
+    }
+
+    // ── face snapping: "a geometry feature must land on a mesh line" ──
+
+    #[test]
+    fn snapping_puts_a_feature_on_the_nearest_face_and_reports_the_offset() {
+        // 10 uniform cells over [0, 1]: dx = 0.1.
+        let c = UniformMeshConfig { nx: 10, ..cfg() };
+        // Already a face: no movement, and the index is that face.
+        for (i, want) in [(0usize, 0.0), (5, 0.5), (10, 1.0)] {
+            let s = c.snap_to_face(0, want);
+            assert_eq!(s.index, i, "coord {want}");
+            assert_eq!(s.offset_cells, 0.0, "coord {want} should not move");
+            assert!((s.coord - want).abs() < 1e-15);
+        }
+        // Below the midpoint snaps down, above snaps up, and the offset is the
+        // signed movement in cells.
+        let down = c.snap_to_face(0, 0.34);
+        assert_eq!(down.index, 3);
+        assert!((down.offset_cells - -0.4).abs() < 1e-12, "{}", down.offset_cells);
+        let up = c.snap_to_face(0, 0.36);
+        assert_eq!(up.index, 4);
+        assert!((up.offset_cells - 0.4).abs() < 1e-12, "{}", up.offset_cells);
+        // Never further than half a cell, for any coordinate in the domain.
+        for k in 0..=1000 {
+            #[allow(clippy::cast_precision_loss)]
+            let x = (k as f64) / 1000.0;
+            let s = c.snap_to_face(0, x);
+            assert!(
+                s.offset_cells.abs() <= 0.5 + 1e-12,
+                "x = {x} moved {} cells",
+                s.offset_cells
+            );
+            assert!(s.index <= 10);
+        }
+        // Outside the domain clamps to the nearer end face.
+        assert_eq!(c.snap_to_face(0, -3.0).index, 0);
+        assert_eq!(c.snap_to_face(0, 4.0).index, 10);
+    }
+
+    #[test]
+    fn snapping_follows_a_stretched_axis_and_the_interior_form_keeps_a_cell_each_side() {
+        let c = UniformMeshConfig { ny: 16, ..cfg() }.geometric_y_edges(1.2);
+        let e = c.y_edges.clone().expect("graded");
+        // Snapping to an edge value returns that edge exactly, cell widths and
+        // all — this is the property the caller needs, since it then compares a
+        // cell centroid against `coord`.
+        for (j, &want) in e.iter().enumerate() {
+            let s = c.snap_to_face(1, want);
+            assert_eq!(s.index, j, "edge {j} = {want}");
+            assert_eq!(s.coord, want);
+            assert_eq!(s.offset_cells, 0.0);
+        }
+        // A coordinate just inside a wide far cell still snaps to that cell's
+        // nearer face, and the offset is a fraction of the *local* (wide) cell.
+        let mid = 0.5 * (e[14] + e[15]);
+        let s = c.snap_to_face(1, mid);
+        assert!(s.index == 14 || s.index == 15);
+        assert!(s.offset_cells.abs() <= 0.5 + 1e-12, "{}", s.offset_cells);
+        // The interior form never lands on a domain boundary face.
+        assert_eq!(c.snap_to_interior_face(1, -5.0).index, 1);
+        assert_eq!(c.snap_to_interior_face(1, 5.0).index, 15);
+        // It agrees with the unrestricted form everywhere the latter is interior.
+        let open = c.snap_to_face(1, mid);
+        assert_eq!(c.snap_to_interior_face(1, mid), open);
+    }
+
+    // ── zero-cell axes: a named error, not an index panic ──
+
+    #[test]
+    fn a_zero_cell_config_axis_is_a_named_error_not_a_panic() {
+        // `nx/ny/nz` come from user TOML, where 0 is just another integer. The
+        // edge array for a zero-cell axis has a single entry, which the
+        // local-array builder indexes `[1]` and `[n_global - 1]` off.
+        for axis in 0..3usize {
+            let mut c = cfg();
+            match axis {
+                0 => c.nx = 0,
+                1 => c.ny = 0,
+                _ => c.nz = 0,
+            }
+            let got = UniformMesh::try_from_config_decomposed_with(
+                &c,
+                [1, 1, 1],
+                [0, 0, 0],
+                HaloTopology::FaceOnly,
+            );
+            assert_eq!(
+                got.err(),
+                Some(DecompositionError::ZeroCellAxis {
+                    axis,
+                    global: [c.nx, c.ny, c.nz],
+                    decomp: [1, 1, 1],
+                    pos: [0, 0, 0],
+                }),
+                "axis {axis} with zero cells must be refused, not panic"
+            );
+        }
+    }
+
+    #[test]
+    fn a_decomp_finer_than_the_cell_count_is_a_named_error_not_a_panic() {
+        // 3 cells on y over 5 ranks: positions 0,1,2 own one cell each and
+        // positions 3,4 own none. `factor_decomposition` never builds this grid
+        // (it returns `TooManyRanks`), but nothing stops a caller handing a
+        // hand-written `decomp` straight to the mesh builder, and that path used
+        // to reach the degenerate local arrays.
+        let c = UniformMeshConfig { nx: 8, ny: 3, nz: 8, ng: 1, ..cfg() };
+        for p in 0..3 {
+            assert!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 5, 1], [0, p, 0]).is_ok(),
+                "position {p} owns a cell and must still build"
+            );
+        }
+        for p in 3..5 {
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 5, 1], [0, p, 0]).err(),
+                Some(DecompositionError::ZeroCellAxis {
+                    axis: 1,
+                    global: [8, 3, 8],
+                    decomp: [1, 5, 1],
+                    pos: [0, p, 0],
+                }),
+                "position {p} owns no cells"
+            );
+        }
+        // Same on z, and with ng = 0 — the case the halo-plan refusal cannot
+        // catch, because a zero-wide ghost band never mis-packs, so before this
+        // variant it built a silently degenerate zero-cell mesh.
+        let c0 = UniformMeshConfig { nx: 8, ny: 8, nz: 3, ng: 0, ..cfg() };
+        assert_eq!(
+            UniformMesh::try_from_config_decomposed(&c0, [1, 1, 5], [0, 0, 4]).err(),
+            Some(DecompositionError::ZeroCellAxis {
+                axis: 2,
+                global: [8, 8, 3],
+                decomp: [1, 1, 5],
+                pos: [0, 0, 4],
+            })
+        );
+        // The error prints the axis and the grid, not a backtrace.
+        let msg = DecompositionError::ZeroCellAxis {
+            axis: 1,
+            global: [8, 3, 8],
+            decomp: [1, 5, 1],
+            pos: [0, 4, 0],
+        }
+        .to_string();
+        assert!(msg.contains("zero-cell axis 1"), "{msg}");
+        assert!(msg.contains("[1, 5, 1]"), "{msg}");
     }
 
     #[test]
@@ -1254,14 +1829,14 @@ mod tests {
                 Ok(_) => panic!("ng = 3 on a 2-cell rank must be refused"),
                 Err(e) => assert_eq!(
                     e,
-                    HaloPlanError::GhostBandWiderThanInterior {
+                    DecompositionError::HaloPlan(HaloPlanError::GhostBandWiderThanInterior {
                         axis: 2,
                         ng: 3,
                         extent: 2,
                         // rank = pz for this process grid; the lo-side neighbour
                         // is reported first.
                         neighbor: p - 1,
-                    }
+                    })
                 ),
             }
         }
@@ -1518,29 +2093,6 @@ mod tests {
 
     // ── stretched-mesh ghost geometry ──
 
-    /// Geometrically stretched cell edges over `[lo, hi]` with ratio `q`, the far
-    /// edge pinned exactly so the domain length carries no drift. The same
-    /// construction `examples/bench_halo_partition` uses for its stretched cases.
-    fn stretched_edges(n: usize, lo: f64, hi: f64, q: f64) -> Vec<f64> {
-        let mut w = Vec::with_capacity(n);
-        let (mut s, mut tot) = (1.0f64, 0.0f64);
-        for _ in 0..n {
-            w.push(s);
-            tot += s;
-            s *= q;
-        }
-        let mut e = Vec::with_capacity(n + 1);
-        let mut x = lo;
-        e.push(x);
-        for wi in &w {
-            x += (hi - lo) * wi / tot;
-            e.push(x);
-        }
-        let last = e.len() - 1;
-        e[last] = hi;
-        e
-    }
-
     /// Which process-grid position along one axis owns global cell `g` — the
     /// inverse of the pencil split in `try_from_config_decomposed_with`.
     fn owner_pos_on_axis(global_n: usize, nproc: usize, g: usize) -> i32 {
@@ -1576,8 +2128,8 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            y_edges: Some(stretched_edges(NY, 0.0, 1.0, 1.12)),
-            z_edges: Some(stretched_edges(NZ, 0.0, 1.0, 0.88)),
+            y_edges: Some(UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12)),
+            z_edges: Some(UniformMeshConfig::geometric_edges(NZ, 0.0, 1.0, 0.88)),
         };
         let global_n = [NX, NY, NZ];
 
@@ -1680,7 +2232,7 @@ mod tests {
         // physical boundary is the only one that ever extrapolates and the numbers
         // it gets do not depend on how wide its own slab happens to be.
         const NY: usize = 20;
-        let edges = stretched_edges(NY, 0.0, 1.0, 1.12);
+        let edges = UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12);
         let c = UniformMeshConfig {
             nx: 8,
             ny: NY,
@@ -1827,7 +2379,7 @@ mod tests {
         // The old rule's deviation is reported in the assert message; the new
         // rule's must be exactly zero.
         const NY: usize = 15;
-        let edges = stretched_edges(NY, 0.0, 0.75, 1.12);
+        let edges = UniformMeshConfig::geometric_edges(NY, 0.0, 0.75, 1.12);
         let c = UniformMeshConfig {
             nx: 26,
             ny: NY,

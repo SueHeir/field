@@ -176,35 +176,6 @@ struct Advected {
 
 // ───────────────────────── geometry oracle ─────────────────────────
 
-/// Global cell edges along one axis: uniform, or geometrically stretched with
-/// ratio `q` (renormalised so the total length is unchanged).
-fn global_edges(n: usize, lo: f64, hi: f64, q: f64) -> Vec<f64> {
-    if q == 1.0 {
-        return (0..=n)
-            .map(|i| lo + (i as f64) * (hi - lo) / (n as f64))
-            .collect();
-    }
-    let mut w = Vec::with_capacity(n);
-    let mut s = 1.0;
-    let mut tot = 0.0;
-    for _ in 0..n {
-        w.push(s);
-        tot += s;
-        s *= q;
-    }
-    let mut e = Vec::with_capacity(n + 1);
-    let mut x = lo;
-    e.push(x);
-    for wi in &w {
-        x += (hi - lo) * wi / tot;
-        e.push(x);
-    }
-    // Pin the far edge exactly so the domain length carries no drift.
-    let last = e.len() - 1;
-    e[last] = hi;
-    e
-}
-
 // The global oracle ([`CellOracle`]), the two non-symmetric analytic fields
 // ([`analytic_scalar`] / [`analytic_vec3`]), the [`POISON`] prefill, the ghost
 // classifier and the partition arithmetic ([`extent_offset`]) all now live in
@@ -473,12 +444,7 @@ fn run_halo(
         let mut cfg = base.clone();
         cfg.ng = ng;
         if case.stretch_y {
-            cfg.y_edges = Some(global_edges(
-                cfg.ny,
-                cfg.bounds_lo[1],
-                cfg.bounds_hi[1],
-                case.stretch_ratio,
-            ));
+            cfg = cfg.geometric_y_edges(case.stretch_ratio);
         }
         let oracle = CellOracle::new(&cfg);
         let (extent, offset) = extent_offset(global, decomp, pos);
@@ -787,12 +753,14 @@ fn run_refuse(base: &UniformMeshConfig) -> usize {
                     match UniformMesh::try_from_config_decomposed_with(
                         &cfg, decomp, pos, topology,
                     ) {
-                        Err(HaloPlanError::GhostBandWiderThanInterior {
-                            axis,
-                            ng: e_ng,
-                            extent: e_ext,
-                            neighbor,
-                        }) => {
+                        Err(DecompositionError::HaloPlan(
+                            HaloPlanError::GhostBandWiderThanInterior {
+                                axis,
+                                ng: e_ng,
+                                extent: e_ext,
+                                neighbor,
+                            },
+                        )) => {
                             refused += 1;
                             mispacked_avoided +=
                                 legacy_mispacked_sends(extent, ng, decomp, pos);
@@ -851,6 +819,17 @@ fn run_refuse(base: &UniformMeshConfig) -> usize {
                                     failures += 1;
                                 }
                             }
+                        }
+                        // No grid in `grids` splits an axis finer than its cell
+                        // count (26x15x9 against at most 8 parts), so no rank
+                        // here can own zero cells; a `ZeroCellAxis` would mean
+                        // the matrix has stopped testing what it claims to.
+                        Err(other) => {
+                            eprintln!(
+                                "UNEXPECTED DECOMPOSITION ERROR: decomp={decomp:?} \
+                                 pos={pos:?} ng={ng} topology={topology:?} -> {other}"
+                            );
+                            failures += 1;
                         }
                     }
                 }
@@ -1282,12 +1261,7 @@ fn amr_hierarchy(case: &AmrCase, base_cfg: &UniformMeshConfig, stretch: f64) -> 
     cfg.nz = case.hierarchy_base[2];
     cfg.ng = 1;
     if stretch != 1.0 {
-        cfg.y_edges = Some(global_edges(
-            cfg.ny,
-            cfg.bounds_lo[1],
-            cfg.bounds_hi[1],
-            stretch,
-        ));
+        cfg = cfg.geometric_y_edges(stretch);
     }
     let h = MeshHierarchy::from_base(&cfg, case.hierarchy_levels);
     let fine = h.level(0);
