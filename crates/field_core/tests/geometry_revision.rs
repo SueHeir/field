@@ -323,6 +323,32 @@ fn the_columns_are_soa_and_flat_in_column_major_order() {
 }
 
 #[test]
+fn the_flat_block_is_trimmed_after_a_refill_onto_a_smaller_mesh() {
+    // The backing store is never shrunk, so a naive warm path would return the
+    // whole `Vec` and hand a device upload trailing values from the previous,
+    // larger generation. Checked on the *warm* path specifically, which is the
+    // one that could get it wrong.
+    let big = UniformMesh::from_config(&cfg(6, 1));
+    let small = UniformMesh::from_config(&cfg(3, 1));
+    let mut h = AxisCellSizes::new();
+    h.refresh(&big);
+    let n_small = small.n_cells_total();
+    assert!(n_small < big.n_cells_total());
+
+    let cold_len = h.refresh(&small).as_flat().len();
+    assert_eq!(cold_len, 3 * n_small);
+    {
+        let warm = h.refresh(&small);
+        assert_eq!(warm.as_flat().len(), 3 * n_small, "warm path returned an untrimmed block");
+        for axis in 0..3 {
+            assert_eq!(warm.column(axis), &warm.as_flat()[axis * n_small..(axis + 1) * n_small]);
+        }
+    }
+    assert_eq!(h.hits(), 1, "the second refresh must be the warm path");
+    assert_eq!(h.try_sizes(&small).unwrap().as_flat().len(), 3 * n_small);
+}
+
+#[test]
 fn a_cell_with_no_face_on_an_axis_reports_an_infinite_size() {
     // The neutral element for a `max` over 1/h, not a zero that would read as
     // an infinite wave speed. `UntrackedMesh` emits no faces at all.

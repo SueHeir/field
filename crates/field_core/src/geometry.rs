@@ -325,7 +325,15 @@ impl<T: Copy + Default> CachedGeometry<T> {
         let rev = mesh.geometry_revision();
         if rev.is_tracked() && rev == self.rev && n_rows == self.n_rows {
             self.hits += 1;
-            return GeometryColumns { data: &self.data, n_rows: self.n_rows, n_cols: self.n_cols };
+            // Sliced, not `&self.data`: the backing store is never shrunk (see
+            // `refill`), so after a refill onto a smaller mesh it is longer
+            // than the live block and `as_flat()` would hand a device upload
+            // trailing garbage from the previous, larger generation.
+            return GeometryColumns {
+                data: &self.data[..self.n_rows * self.n_cols],
+                n_rows: self.n_rows,
+                n_cols: self.n_cols,
+            };
         }
         self.refill(mesh, rev, n_rows, fill)
     }
