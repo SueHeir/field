@@ -44,6 +44,17 @@
 //! (1) but breaks both of the others the moment a coarse cell's children have
 //! unequal volumes — i.e. on any stretched grid.
 //!
+//! Which also means a gate on (2) or (3) is **vacuous on a uniform ladder**,
+//! where the two rules are one operator. That is why the ladder's grading is a
+//! published number rather than an assumption:
+//! [`MeshHierarchy::child_volume_spread`] reports the worst
+//! max/min child-volume ratio per rung, so a test can assert it is distinguishing
+//! the two rules before it believes a green result, and a solver tier can see how
+//! graded the coarse rungs are before it picks a smoother. The sums those
+//! identities are written in — `Σ_c a_c V_c` and `Σ_c a_c b_c V_c` over interior
+//! cells only — are [`verify::volume_integral`](crate::verify::volume_integral)
+//! and [`verify::volume_dot`](crate::verify::volume_dot).
+//!
 //! # Scope
 //!
 //! Like [`crate::field_amr`]'s first cut, the hierarchy is built on each rank's
@@ -235,6 +246,67 @@ impl MeshHierarchy {
             }
         }
     }
+
+    /// Worst `max child volume / min child volume` over the coarse cells of the
+    /// `fine_level` → `fine_level + 1` transfer — the ladder's **grading** at
+    /// that rung, as one number.
+    ///
+    /// Pure geometry: it reads cell volumes and the agglomeration map and never
+    /// touches a field, so it answers "what kind of ladder is this?" before any
+    /// transfer or solve has run. Exactly `1.0` on a uniform ladder, and `1.0`
+    /// is also the floor — the return value is the worst ratio or `1.0`,
+    /// whichever is larger, so a ladder with no coarse cells does not report
+    /// something below one.
+    ///
+    /// # Why a caller wants it
+    ///
+    /// - **As a guard on a test.** [`restrict`](Self::restrict) is a
+    ///   volume-weighted mean, which degenerates to the plain mean when the
+    ///   children are equal. A gate that distinguishes the two operators is
+    ///   therefore vacuous at spread `1.0`: *both* rules pass and a green run
+    ///   means nothing. `examples/bench_hierarchy_restrict` asserts a floor on
+    ///   this before it believes its own result.
+    /// - **As a solver decision.** Grading is what makes a point smoother's
+    ///   convergence anisotropic, so a multigrid tier reads it to choose between
+    ///   a point and a line/plane smoother, and to decide where to stop
+    ///   coarsening. It accumulates down the ladder (each rung multiplies by the
+    ///   stretch ratio the decimation keeps), so the coarse rungs are the graded
+    ///   ones — the number per rung, not one for the whole ladder, is the point.
+    ///
+    /// # Panics
+    ///
+    /// If `fine_level + 1` is not a level, or the two levels are not related by
+    /// an integer per-axis ratio (same contract as [`restrict`](Self::restrict)).
+    #[must_use]
+    pub fn child_volume_spread(&self, fine_level: usize) -> f64 {
+        let r = self.ratio(fine_level);
+        let fmesh = &self.levels[fine_level];
+        let cmesh = &self.levels[fine_level + 1];
+        let cd = cmesh.dims();
+        let mut worst = 1.0f64;
+        for ci in 0..cd[0] {
+            for cj in 0..cd[1] {
+                for ck in 0..cd[2] {
+                    let (mut lo, mut hi) = (f64::INFINITY, 0.0f64);
+                    for di in 0..r[0] {
+                        for dj in 0..r[1] {
+                            for dk in 0..r[2] {
+                                let v = fmesh.cell_volume(fmesh.idx(
+                                    r[0] * ci + di,
+                                    r[1] * cj + dj,
+                                    r[2] * ck + dk,
+                                ));
+                                lo = lo.min(v);
+                                hi = hi.max(v);
+                            }
+                        }
+                    }
+                    worst = worst.max(hi / lo);
+                }
+            }
+        }
+        worst
+    }
 }
 
 /// Halve a config's interior cell counts (axes with `n = 1` are left alone), and
@@ -273,6 +345,7 @@ fn coarsen_config(cfg: &UniformMeshConfig) -> UniformMeshConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::verify::{analytic_multilinear, interior_max_abs, volume_dot, volume_integral};
     use crate::FvMesh;
 
     fn base(nx: usize, ny: usize, nz: usize) -> UniformMeshConfig {
@@ -454,11 +527,12 @@ mod tests {
             h.prolong(l, &x, &mut px);
             let mut rpx = vec![0.0; nc];
             h.restrict(l, &px, &mut rpx);
-            let rpx_max: f64 = (0..nc)
-                .filter(|&c| coarse.is_local_cell(c))
-                .map(|c| (rpx[c] - x[c]).abs())
-                .fold(0.0, f64::max);
-            assert!(rpx_max < 1e-14, "level {l}: R(P(x)) deviated by {rpx_max:e}");
+            let err: Vec<f64> = (0..nc).map(|c| rpx[c] - x[c]).collect();
+            let rpx_max = interior_max_abs(coarse, &err);
+            assert!(
+                rpx_max < 1e-14,
+                "level {l}: R(P(x)) deviated by {rpx_max:e}"
+            );
         }
     }
 
@@ -537,14 +611,8 @@ mod tests {
             .collect();
         let mut uc = vec![0.0; nc];
         restrict(h, l, &uf, &mut uc);
-        let int_fine: f64 = (0..nf)
-            .filter(|&c| fine.is_local_cell(c))
-            .map(|c| uf[c] * fine.cell_volume(c))
-            .sum();
-        let int_coarse: f64 = (0..nc)
-            .filter(|&c| coarse.is_local_cell(c))
-            .map(|c| uc[c] * coarse.cell_volume(c))
-            .sum();
+        let int_fine = volume_integral(fine, &uf);
+        let int_coarse = volume_integral(coarse, &uc);
         let integral_rel = (int_coarse - int_fine).abs() / int_fine.abs();
 
         let x: Vec<f64> = (0..nc)
@@ -557,14 +625,8 @@ mod tests {
             .collect();
         let mut ry = vec![0.0; nc];
         restrict(h, l, &y, &mut ry);
-        let lhs: f64 = (0..nf)
-            .filter(|&c| fine.is_local_cell(c))
-            .map(|c| px[c] * y[c] * fine.cell_volume(c))
-            .sum();
-        let rhs: f64 = (0..nc)
-            .filter(|&c| coarse.is_local_cell(c))
-            .map(|c| x[c] * ry[c] * coarse.cell_volume(c))
-            .sum();
+        let lhs = volume_dot(fine, &px, &y);
+        let rhs = volume_dot(coarse, &x, &ry);
         let adjoint_rel = (lhs - rhs).abs() / lhs.abs().max(rhs.abs());
         (integral_rel, adjoint_rel)
     }
@@ -585,18 +647,6 @@ mod tests {
             z_edges: None,
         };
         MeshHierarchy::from_base(&cfg, 3)
-    }
-
-    /// A **multilinear** field: at most first degree in each coordinate, so its
-    /// exact average over an axis-aligned box is its value at the box centroid
-    /// (the mean of a product of separable coordinates over a box is the product
-    /// of the coordinate means). That makes it the one family for which the
-    /// restricted field has a *closed-form* answer, rather than only identities
-    /// relating the operator to itself.
-    fn multilinear(c: [f64; 3]) -> f64 {
-        0.531 + 1.9 * c[0] - 2.7 * c[1] + 1.1 * c[2] + 3.3 * c[0] * c[1] - 0.7 * c[1] * c[2]
-            + 2.1 * c[0] * c[2]
-            + 1.45 * c[0] * c[1] * c[2]
     }
 
     /// **Four levels, both stretchable axes graded at once, against a closed
@@ -635,26 +685,24 @@ mod tests {
             let (fine, coarse) = (h.level(l), h.level(l + 1));
 
             // The guard that this level tests anything: the children of a coarse
-            // cell must actually differ in volume.
-            let c0 = fine.cell_volume(fine.idx(0, 0, 0));
-            let c1 = fine.cell_volume(fine.idx(0, 1, 1));
+            // cell must actually differ in volume. `child_volume_spread` is the
+            // worst ratio over *every* coarse cell, where this test used to
+            // compare one hand-picked pair -- never weaker, and the same number
+            // `examples/bench_hierarchy_restrict` gates its `SPREAD` band on.
+            let spread = h.child_volume_spread(l);
             assert!(
-                (c1 / c0 - 1.0).abs() > 0.05,
-                "level {l}: children differ by only {:e}; the weighted and \
-                 unweighted means would be the same operator here",
-                c1 / c0 - 1.0
+                spread - 1.0 > 0.05,
+                "level {l}: worst child-volume spread is only {spread:e}; the \
+                 weighted and unweighted means would be the same operator here"
             );
 
             let uf: Vec<f64> = (0..fine.n_cells_total())
-                .map(|c| multilinear(fine.cell_centroid(c)))
+                .map(|c| analytic_multilinear(fine.cell_centroid(c)))
                 .collect();
             let want: Vec<f64> = (0..coarse.n_cells_total())
-                .map(|c| multilinear(coarse.cell_centroid(c)))
+                .map(|c| analytic_multilinear(coarse.cell_centroid(c)))
                 .collect();
-            let scale = (0..coarse.n_cells_total())
-                .filter(|&c| coarse.is_local_cell(c))
-                .map(|c| want[c].abs())
-                .fold(0.0, f64::max);
+            let scale = interior_max_abs(coarse, &want);
 
             let mut got = vec![0.0; coarse.n_cells_total()];
             h.restrict(l, &uf, &mut got);
@@ -662,11 +710,10 @@ mod tests {
             restrict_unweighted(&h, l, &uf, &mut plain);
 
             let worst = |v: &[f64]| {
-                (0..coarse.n_cells_total())
-                    .filter(|&c| coarse.is_local_cell(c))
-                    .map(|c| (v[c] - want[c]).abs())
-                    .fold(0.0, f64::max)
-                    / scale
+                let err: Vec<f64> = (0..coarse.n_cells_total())
+                    .map(|c| v[c] - want[c])
+                    .collect();
+                interior_max_abs(coarse, &err) / scale
             };
             let (w_weighted, w_plain) = (worst(&got), worst(&plain));
             let (integral_rel, adjoint_rel) = identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
@@ -691,6 +738,67 @@ mod tests {
                 integral_rel < 1e-13 && adjoint_rel < 1e-13,
                 "level {l}: cell integral off by {integral_rel:e}, adjointness \
                  by {adjoint_rel:e}"
+            );
+        }
+    }
+
+    #[test]
+    fn child_volume_spread_is_exactly_one_on_a_uniform_ladder() {
+        // `1.0` and not `1.0 ± eps`: every child of a coarse cell on a uniform
+        // ladder is built from the same bitwise dx/dy/dz, so `hi / lo` is a
+        // number divided by itself. Gating it at exactly 1.0 is what makes the
+        // uniform rung a *control* -- a mesh whose "uniform" cells differ in the
+        // last bit would be caught here rather than absorbed into a tolerance.
+        for dims in [[8, 8, 4], [8, 8, 1], [16, 4, 2]] {
+            let h = MeshHierarchy::from_base(&base(dims[0], dims[1], dims[2]), 3);
+            for l in 0..h.n_levels() - 1 {
+                let spread = h.child_volume_spread(l);
+                assert_eq!(
+                    spread, 1.0,
+                    "dims {dims:?} level {l}: a uniform ladder's children must \
+                     be equal, got spread {spread:e}"
+                );
+            }
+        }
+
+        // A singleton axis coarsens 1:1, so the x-only ladder below has children
+        // that differ in x alone -- still equal volumes, still exactly 1.0.
+        let h = MeshHierarchy::from_base(&base(8, 1, 1), 2);
+        assert_eq!(h.child_volume_spread(0), 1.0);
+    }
+
+    #[test]
+    fn child_volume_spread_reports_the_grading_it_accumulates_down_the_ladder() {
+        // On the four-level y1.12 / z1.20 ladder the children of a level-0
+        // coarse cell differ by one y step times one z step, `1.12 * 1.20`, and
+        // each coarsening squares the per-rung y and z ratios because the
+        // decimation keeps every other edge. So the expected spread at rung `l`
+        // is `(1.12 * 1.20)^(2^l)` -- a closed form, not a recorded number.
+        let cfg = UniformMeshConfig {
+            nx: 32,
+            ny: 32,
+            nz: 8,
+            ng: 1,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.3, 0.75, 0.45],
+            y_edges: None,
+            z_edges: None,
+        }
+        .geometric_y_edges(1.12)
+        .geometric_z_edges(1.20);
+        let h = MeshHierarchy::from_base(&cfg, 4);
+        for l in 0..h.n_levels() - 1 {
+            let want = (1.12f64 * 1.20).powi(1 << l);
+            let got = h.child_volume_spread(l);
+            let rel = (got - want).abs() / want;
+            println!("SPREAD level={l} got={got:e} want={want:e} rel={rel:e}");
+            assert!(
+                rel < 1e-12,
+                "level {l}: spread {got:e} is not the accumulated grading {want:e}"
+            );
+            assert!(
+                got > 1.0,
+                "level {l}: a graded ladder's spread must exceed 1"
             );
         }
     }

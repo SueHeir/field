@@ -4464,3 +4464,338 @@ cross-check in the section above was **not** repeated — this pass is mini-2 pl
 elizabeth-hpc only. The committed `out_x86/` cross-architecture comparison is
 re-read and re-reported by every gate run (12/12 cases, 924 numeric fields,
 worst relative difference 0.000e+00) but was not itself regenerated.
+### The volume-integral cluster promoted into `field_core::verify` (`volume_integral`, `volume_dot`, `interior_max_abs`, `analytic_multilinear`, `MeshHierarchy::child_volume_spread`)
+
+**Added 2026-12-05.** **Tier:** *refactor-neutrality* — a closed-form unit gate
+on the new substrate code, plus **bit-exact reproduction of three already-passing
+gates' committed records** by the consumers that were switched over. No band
+anywhere in the repo moves, no gate changes verdict, and no recorded number
+changes value. That is the entire claim, and it is the only interesting one a
+promotion can make.
+
+#### What moved, and why it is substrate
+
+Three statements a cell-centred mesh tier gates — conservation of a cell
+integral across a grid transfer, adjointness of a restriction/prolongation pair,
+and a discrete `L²` norm — are all statements in the **volume-weighted** inner
+product `⟨a, b⟩ = Σ_c a_c b_c V_c`, and in no other. Written out at each call
+site, that sum kept acquiring the same two defects:
+
+- **it included the ghost band.** A ghost is a *copy* of a cell another rank
+  owns, so counting it double-counts that cell and the "conserved" total is
+  wrong by a surface-to-volume fraction — small enough to read as discretisation
+  error, large enough to swamp the round-off band the check is actually gated at
+  (`1e-13`). `FvMesh::is_local_cell` is the right mask and an index test is not:
+  owned cells are interleaved with ghost layers in the flat layout, so
+  `c < n_local_cells()` is a different set.
+- **it divided by a scale taken over cells the quantity was never defined on**,
+  including poisoned or extrapolated ghosts. A `POISON`-sized denominator turns
+  a failing relative error into a passing one.
+
+| promoted to | from | what it is |
+|---|---|---|
+| `field_core::verify::volume_integral(&mesh, &f)` | `bench_hierarchy_restrict::integral`, `bench_conduction_transient::{stepper::local_enthalpy, main::cell_integral}`, two sums in `hierarchy.rs`'s tests | `∫ f dV` over interior cells, `FvMesh`-generic |
+| `field_core::verify::volume_dot(&mesh, &a, &b)` | `bench_hierarchy_restrict::dot_v`, two sums in `hierarchy.rs`'s tests | `⟨a, b⟩` over interior cells |
+| `field_core::verify::interior_max_abs(&mesh, &f)` | `bench_hierarchy_restrict::max_abs`, two masked folds in `hierarchy.rs`'s tests | `max|f|` over interior cells — the scale a relative error divides by, with the *same* mask |
+| `field_core::verify::analytic_multilinear` | `bench_hierarchy_restrict::f_multilinear`, `hierarchy.rs::tests::multilinear` | the manufactured field whose exact cell average over an axis-aligned box **is** its centroid value |
+| `field_core::verify::analytic_multilinear_box_integral(lo, hi)` | `bench_hierarchy_restrict::analytic_domain_integral` (generalised from one hardcoded box to any) | its closed-form `∫ f dV` over a box: `V · f(centroid)` |
+| `field_core::MeshHierarchy::child_volume_spread(level)` | `bench_hierarchy_restrict::child_volume_spread` | worst `max/min` child volume per coarse cell on one rung — pure ladder geometry |
+
+The multilinear pair is the piece that is not a deduplication. Conservation and
+adjointness relate an operator to **itself and to its partner**, so a pair that
+is wrong in matching ways passes both — which `hierarchy.rs` and
+`bench_halo_partition` already state as their own weakness. A field that is at
+most first degree in each coordinate closes that: the mean of a product of
+separable coordinates over a box is the product of the coordinate means, so
+sampling it at `cell_centroid` *is* the exact cell average, and a cell-centred
+tier gets the exact answer **pointwise, at round-off, with no refinement study**.
+It sits beside `analytic_scalar` / `analytic_vec3` rather than replacing them:
+their `sin`/`cos` terms are right when the check is an identity that holds for
+*any* field, and are exactly what destroys the closed form.
+
+`child_volume_spread` matters because a gate on conservation or adjointness is
+**vacuous on a uniform ladder**, where the weighted and unweighted means are one
+operator. A test has to know the grading before it may believe a green result.
+
+#### The FIELD rule — the named second consumer
+
+**`dev_field_fem`.** It needs exactly `volume_dot` for its `L²` norms and
+mass-matrix checks; `Q1` nodal interpolation is exact for multilinears, so
+`analytic_multilinear` gates its projection and interpolation at round-off
+instead of at second order; and it reads `child_volume_spread` to know the
+ladder's grading before choosing a smoother, since grading is what makes a point
+smoother's convergence anisotropic. A third consumer is **`dev_field_mr`**, whose
+enthalpy accounting is the same interior-only `Σ_c V_c T_c` this repo's
+`bench_conduction_transient` gates. Nothing promoted here knows any physics: the
+inputs are a mesh and a `&[f64]`.
+
+#### Unit gates on the new code — band `ROUNDOFF = 1e-13`
+
+`1e-13` is not a new band: it is the constant `bench_hierarchy_restrict/sweep.py`
+fixed before its first run, re-used verbatim. The largest sum here is 8192 cells,
+`sqrt(N)·eps ≈ 2e-14`, so it is ~450 eps — loose enough to absorb a
+summation-order or FMA difference between x86_64 and aarch64, and nine orders
+below any defect it separates from. Eight new `#[test]`s, six in `verify.rs` and
+two in `hierarchy.rs`:
+
+| test | what it proves | measured |
+|---|---|---|
+| `the_multilinear_field_integrates_to_its_closed_form_on_every_edge_array` | `Σ_c v_c f_c` equals `V_Ω · f(centroid Ω)` on a `32x32x8` mesh with four edge arrays: uniform, geometric y 1.12, geometric y 1.12 + z 1.20, and a deliberately **lumpy** array whose widest and narrowest cells differ by 14x (a geometric ladder has a constant neighbour ratio, so an implementation that got the array's *ordering* wrong could still land near the right integral; this one cannot) | worst relative `1.542e-15` (uniform), `8.304e-16`, `1.068e-15`, `1.305e-15` — all `< 1e-13` |
+| `a_field_that_is_not_multilinear_misses_the_closed_form_visibly` | the **negative control** the above needs: if the centroid rule held for any smooth field the test would measure nothing about multilinearity. `analytic_scalar` (with `x³` and `sin`) must miss an 8x-refined midpoint reference by `> 1e-6` | `3.197e-05`, i.e. 32x above the floor and 10 orders above `ROUNDOFF` |
+| `volume_dot_is_symmetric_and_agrees_with_a_hand_summed_reference` | `⟨a,b⟩ == ⟨b,a⟩` **bitwise** (same products, same mask, same order — so `==`, not a tolerance); agreement with the sum written out the way a caller would have written it, with the multiplication grouped the other way; and `⟨a,1⟩ == volume_integral(a)` bitwise | symmetry and the `⟨a,1⟩` identity exact on all four meshes; hand-sum relative difference **`0.000e0` on all four** |
+| `a_poisoned_ghost_cannot_change_an_interior_only_reduction` | the interior mask **proven, not asserted**: fill the ghost band with `POISON` (`-1.23e30`, so one leaked ghost would dominate by thirty orders) and separately with a finite-but-wrong `7.0`, and require all three reductions **bit-identical** between the two. Run serial *and* on a `2x2x1` decomposition, because that is where ghosts have owners and `is_local_cell` is not `c < n_local_cells()` | `volume_integral`, `volume_dot` and `interior_max_abs` bit-identical across the poison, on 4 meshes x 2 decompositions |
+| `the_closed_form_box_integral_is_the_mesh_free_half_of_the_reference` | the reference checked without any mesh, so a mesh failure cannot be blamed on it: additivity under splitting a box (which is what makes it a volume integral), `0.0` on a degenerate box, and asymmetry under all three index transpositions | additivity relative `< 1e-13`; degenerate box exactly `0.0` |
+| `an_interior_only_slice_is_rejected_rather_than_misindexed` | passing an interior-length slice is a *misindexing* bug, not a short read, so it panics instead of truncating | `should_panic` |
+| `child_volume_spread_is_exactly_one_on_a_uniform_ladder` | `assert_eq!(spread, 1.0)` — **exactly**, not within a tolerance: every child is built from the same bitwise `dx/dy/dz`, so `hi/lo` is a number over itself. This is what makes the uniform rung a *control*; a mesh whose "uniform" cells differed in the last bit would be caught here rather than absorbed | `1.0` on 3 ladder shapes x 2 rungs, and on a singleton-axis (1:1-coarsening) ladder |
+| `child_volume_spread_reports_the_grading_it_accumulates_down_the_ladder` | on the y1.12 / z1.20 four-level ladder the spread at rung `l` must be `(1.12·1.20)^(2^l)` — a **closed form**, because `coarsen_config` decimates every other edge so each rung squares the per-rung ratio | `1.344000000000002` / `1.806336000000002` / `3.2628497448960014` vs `1.344` / `1.806336` / `3.26284974489600`; relative `1.487e-15`, `9.834e-16`, `2.722e-16` |
+
+#### Refactor neutrality — the committed records, old against new
+
+Everything below is a **re-run** of a gate whose record was committed before this
+branch, compared against that record. Nothing was regenerated into the repo.
+
+**(1) `field_core`'s own hierarchy tests.** The differential test
+`the_unweighted_mean_is_what_volume_weighting_replaced` prints the four figures
+`VERIFICATION.md` records verbatim. Its two integral sums and two inner-product
+sums are now `volume_integral` / `volume_dot`:
+
+| | committed record (this file, "How measured") | re-run on this branch |
+|---|---|---|
+| `unweighted_integral_rel` | `2.0934201879897404e-4` | `2.0934201879897404e-4` |
+| `unweighted_adjoint_rel` | `4.3558783621590737e-4` | `4.3558783621590737e-4` |
+| `weighted_integral_rel` | `6.02551717099546e-16` | `6.02551717099546e-16` |
+| `weighted_adjoint_rel` | `7.556895240195036e-16` | `7.556895240195036e-16` |
+
+**Bit-identical, every digit.** That is not luck: the helpers were written with
+the same ascending traversal, the same `is_local_cell` mask and the same
+left-to-right multiplication grouping the copies used, which is the only way a
+refactor of a gate can be checked at all. The four-level test's `RESTRICT4` line
+likewise reproduces the committed table (`closed_form_rel` `3.216e-16` /
+`2.698e-16` / `4.294e-16`; unweighted `4.061e-03` / `1.455e-02` / `4.544e-02`).
+
+The hierarchy test count goes `9 → 11` and `field_core`'s lib suite `84 → 92`,
+which is exactly the 8 tests above and no deletions.
+
+**(2) `examples/bench_hierarchy_restrict`.** Deliberately **not touched** — its
+own goal owns that directory — but it is the strongest available check on the
+promoted code, because it still runs its *own* copies and so is an independent
+reimplementation. Re-run against this branch's `field_core`, all nine gates PASS
+with every figure identical to the committed entry:
+
+| gate | committed | re-run |
+|---|---|---|
+| `g_cons` worst | `4.810e-15` | `4.810e-15` |
+| `g_adj` worst | `5.816e-15` | `5.816e-15` |
+| `g_analytic` worst | `4.611e-16` | `4.611e-16` |
+| `g_rpx` worst | `4.005e-16` | `4.005e-16` |
+| `g_geom` worst | `2.610e-15` | `2.610e-15` |
+| `g_control` worst | `1.068e-15` | `1.068e-15` |
+| `g_defect` smallest | `2.733e-05` | `2.733e-05` |
+| `g_unequal` smallest stretched spread | `1.060x`, uniform `|spread-1| = 0` exactly | `1.0600`, uniform `0.0e+00` exactly |
+
+Two cross-checks fall out of that run and are the reason it is listed here as
+evidence rather than as a smoke test:
+
+- its `analytic_domain_integral=9.35836611328124901e-1` is **bitwise** the value
+  `field_core::verify::analytic_multilinear_box_integral([0;3], [1.3,0.75,0.45])`
+  returns, so the generalisation from one hardcoded box to `(lo, hi)` moved
+  nothing;
+- its `SPREAD` lines (`1.000000e0` uniform; `1.060000e0` / `1.123600e0` /
+  `1.262477e0` for y1.06) are the same numbers `MeshHierarchy::child_volume_spread`
+  returns, and match the `(ratio)^(2^l)` closed form the new unit test asserts.
+
+**(3) `examples/bench_conduction_transient`.** Both of its private copies are
+gone: `stepper::local_enthalpy` (its enthalpy-conservation gate) and
+`main::cell_integral` (its AMR-restriction gate) are now `volume_integral` at
+the call site. Its `sweep.py --run` was re-executed on mini-2 and the resulting
+`data/` compared **field by field against the committed `data_mac/` record** —
+both aarch64 runs of the same benchmark, so the only thing that could move a
+number is this change:
+
+```
+BITDIFF 1301/1301 numeric fields BIT-IDENTICAL to the committed data_mac/
+        record; 0 differ
+PASS cross-host agreement: worst relative deviation 0.000e+00 over 1301 numeric
+        fields (band 1e-08; 0 unstable negative-control fields excluded)
+PASS cross-host rank ladder: bitwise identical within each host
+        (data ['2edc5cc3492cacd6'], data_mac ['2edc5cc3492cacd6'])
+```
+
+`sweep.py --check` then re-asserted all 20 pass bands from that freshly written
+`data/`, `CHECKS PASSED`, with the two figures this change could plausibly have
+moved back at their recorded values: **enthalpy drift `4.253e-15`** uniform /
+`4.830e-15` stretched (band `< 1e-12`) and the AMR **cell integral `1.420e-14`**
+uniform / `2.293e-14` stretched, `R(P(x)) = x` `1.110e-16` / `1.665e-16`. Those
+are the numbers `VERIFICATION.md`'s summary row already carries.
+
+**(4) `examples/bench_halo_partition`.** Re-run on mini-2 against this branch:
+`ALL CHECKS PASSED`, the committed summary line (196 halo cases, 50488 diagonal
+ghosts, 22 decomposition runs, 3510 negative-control cells, 492 refusal
+combinations), the committed **aarch64** digests `01fa499138cb92c0` /
+`0dadffa51ff61025`, and its AMR rows at their recorded values —
+`hierarchy_stretch_1.12 restrict_integral_rel=6.025517e-16
+adjoint_rel=7.556895e-16` and `hierarchy_uniform` `1.0e-15` / `2.0e-15` /
+`1.8e-15` / `1.1e-15`.
+
+**It was, however, *not* switched over, because there is nothing left in it to
+switch** — and that is a correction to this goal's own premise, recorded rather
+than quietly worked around. The goal named it as one of three benches carrying a
+private copy of these sums. It did, until `050d4ed` / `603d2da` promoted its
+transfer-identity machinery into `field_transfer::identity::TransferIdentityCheck`,
+which takes per-level *volume and filter closures* rather than a mesh. There is
+no mesh for `volume_integral` to be handed at those call sites (the forest case's
+"coarse level" volumes come from a reconstructed `base_vol` array, not from a
+mesh at all), so routing them through the new helpers would mean widening
+`TransferIdentityCheck`'s interface, not narrowing a duplicate. That is a
+separate question and is left as a follow-up. The bench's role here is as a
+**re-run witness**, which is the stronger thing to be: it exercises the promoted
+code path (`MeshHierarchy::restrict`) with an independent reimplementation of
+the sums.
+
+#### Verified by running it — exit codes read directly, never through a pipe
+
+Primary host **`Elizabeths-Mac-Mini-2`** (Apple M6, `aarch64-apple-darwin`,
+OpenMPI 5.0.11) via `mac-run`, with an independent **x86-64 Linux** arm on
+elizabeth-hpc (`build` queue, job 7854). `mini-1` failed its health probe this
+sitting (`BAD cargo -V failed/hung: timeout`, the wedged-launcher mode the
+`mac-fleet` skill documents), so there is no second-Mac arm.
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** |
+| `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — identical |
+| `cargo build --release` | `0` | the default-member set |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`, all nine gates, every figure matching the committed entry |
+| `python3 examples/bench_conduction_transient/sweep.py --run --max-secs 300` | `0` | all 8 serial cases + the 1/2/4/8 rank ladder |
+| `python3 examples/bench_conduction_transient/sweep.py --check` | `0` | `CHECKS PASSED`, all 20 bands |
+| `python3 examples/bench_conduction_transient/sweep.py --cross-host` | `0` | worst relative deviation **`0.000e+00`** over 1301 fields |
+| field-by-field bit comparison of the re-run `data/` against committed `data_mac/` | `0` | **1301/1301 bit-identical** |
+| `python3 examples/bench_halo_partition/sweep.py` | `0` | `ALL CHECKS PASSED`, committed summary line and aarch64 digests |
+
+And on **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, `build` queue job 7854,
+`P4EST_PREFIX=$HOME/.local/p4est-validation` so `field_p4est` is in scope):
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — the same counts as on mini-2 |
+| `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 binaries, **156 passed, 0 failed, 10 ignored** |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`; **all nine gate figures identical to the aarch64 run and to the committed entry**, `analytic_domain_integral=9.35836611328124901e-1`, `child_vol_spread=1.000000e0` on every uniform rung |
+| `cargo build --release -p bench_conduction_transient` (job 7883) | `0` | the `[[bin]]` job 7854 had not built — see below |
+| `python3 examples/bench_conduction_transient/sweep.py --run --max-secs 300` (job 7883) | `0` | all 8 serial cases + the 1/2/4/8 rank ladder, re-run on x86-64 |
+| `python3 examples/bench_conduction_transient/sweep.py --check` | `0` | `CHECKS PASSED`, all 20 bands, x86-64 rank digest `e07d11d97d487c99` (the committed Linux value; aarch64 gives `2edc5cc3492cacd6`, which is the per-architecture split `RESULTS.md` already records) |
+| byte diff of the re-run x86-64 `data/` against the committed x86-64 record | — | **16 changed lines in 13 files, all of them `wall_seconds`** (see below) |
+
+**One thing that job got wrong, recorded rather than quietly dropped.** Its
+`sweep.py --run` step exited `1` with `missing target/release/bench_conduction_transient`:
+`cargo test --release --workspace` builds *test* binaries, not the `[[bin]]`
+target the sweep shells out to. So the x86-64 `data/` was not regenerated in
+that job, and the `git diff` it printed (`added=0 removed=0`) was **vacuous** —
+it compared the committed record against itself. It is recorded because a reader
+who saw only that line would have drawn a conclusion from nothing.
+
+A corrected job (**7883**: build the `[[bin]]` first, then `--run`, then diff,
+then `git checkout -- data/` to put the record back) then did the x86-64 arm
+properly:
+
+```
+LINUX2_RESULT build=0 cond_run=0 cond_check=0
+CONDDATA_DIFF added=16 removed=16    # 13 files
+```
+
+Those 16 changed lines are **every `wall_seconds` field in `data/` and nothing
+else** — which is checkable rather than asserted: `grep -c '"wall_seconds"'`
+over the committed `data/` gives exactly 16 across exactly those 13 files (4 of
+them inside `rank_ladder.json`, one each elsewhere), and every hunk in the
+printed diff is a `wall_seconds` line. `wall_seconds` is in `sweep.py`'s own
+`VOLATILE_FIELDS` by design. So the regenerated x86-64 record is **byte-identical
+to the committed one except for wall-clock timings**, and `--check` re-asserted
+all 20 bands from it with the x86-64 digest `e07d11d97d487c99` at all four rank
+counts. The refactor is neutral on both architectures, by two independent
+comparisons (field-by-field on aarch64, byte-level on x86-64).
+
+#### The downstream CFD tier
+
+`field_core` is substrate `dev_field_efvm` consumes, so the track rule requires
+it to still build and pass its gates. A scratch copy of `dev_field_efvm` with
+its `../field` path deps repointed at this branch, and its `grass_*` path deps
+repointed at the **same git source `field` itself pins** so the build resolves
+one `grass_app` instance rather than two (two make every shared trait mismatch;
+the local `grass` checkout is an ancestor of that git source, so this is a strict
+superset of what the path deps resolved to). On mini-2, `wall=86s`:
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo build --release --all-targets` | `0` | all targets, release |
+| `./validation/run.sh smoke` | `0` | `ALL VALIDATIONS PASSED (mode=smoke)` — isentropic vortex first order **0.889** (design 1.0), MUSCL **2.064** (design 2.0), plane Poiseuille matching the analytic parabola |
+
+#### Lints
+
+`cargo clippy -p field_core --all-targets` is **clean (0 warnings)** on
+elizabeth-hpc. `bench_conduction_transient` carries 25 pre-existing clippy
+warnings, all in `specfun.rs` / `analytic.rs` / untouched regions of
+`stepper.rs`; this branch adds none and removes one function's worth of code
+from the lint surface.
+
+`rustfmt` is repo-red already, which [an earlier entry](#the-multi-rank-p4est-gate-mpiruns-exit-code-now-means-what-it-says)
+records, so the honest statement is per-file and differential rather than a
+verdict. Counting `rustfmt --edition 2021 --check` diff hunks per file, this
+branch against `origin/main`: `verify.rs` **5 → 5**, `hierarchy.rs` **3 → 2**,
+`lib.rs`'s two hunks are both on pre-existing lines, and no hunk anywhere
+touches a line this branch adds in `bench_conduction_transient`. The lines added
+here were rustfmt-clean only after being made so deliberately — the first draft
+added nine hunks to `verify.rs` and four to `hierarchy.rs`, all from `assert!`
+argument lists exceeding rustfmt's default `fn_call_width`.
+
+The `--features field_core/mpi_backend` arm is worth one sentence, since
+`VERIFICATION.md` has an open finding that the feature *is built by no CI
+workflow*: this is the first recorded run of the whole workspace test suite with
+it on, and it was run on **both** architectures. It passes identically
+(156/156 on each, same as without it), which is the expected result — the feature
+only forwards to `grass_mpi/mpi_backend`, which the gates already get through
+`grass_mpi`'s defaults — but had not been observed before.
+
+#### Where this is weak
+
+- **This is a refactor gate, not new physics evidence.** Its strongest claim is
+  negative: nothing moved. A promotion that *introduced* a defect in a code path
+  no committed gate exercises would not be caught here, and the new unit tests
+  are the only positive evidence for the helpers themselves.
+- **The bit-identity is a property of how the helpers were written, and is
+  fragile.** `volume_integral` and `volume_dot` reproduce the deleted copies
+  bitwise only because they keep the ascending traversal and the left-to-right
+  multiplication grouping. Anyone who "improves" them to a compensated or
+  parallel-reduction sum will change every number in the tables above — which is
+  arguably correct, but it is a result change and must be recorded as one. The
+  doc comment says so; nothing enforces it.
+- **The multilinear closed form is still FIELD's own geometry.** It is an
+  independent *reference* for the transfer operators, but the cell volumes and
+  centroids it is summed against are `UniformMesh`'s. A systematic error in the
+  edge arrays that happened to preserve `Σ v_c = V_Ω` and the centroid
+  positions would be invisible — the same weakness `bench_hierarchy_restrict`
+  states for `g_geom`.
+- **Single rank.** Every new test runs serially; the `2x2x1` decomposition in
+  the poison test is a *decomposed mesh* on one process, not an MPI run, so the
+  interior mask is proven against ghost bands that exist but are never
+  exchanged. `bench_halo_partition`'s rank ladder covers the exchange, but it
+  does not use these helpers.
+- **`interior_max_abs` has no closed-form gate.** The other four new symbols are
+  checked against something outside themselves; this one is only checked by
+  substitution into tests that used to compute it inline, and by the poison
+  test.
+- **`child_volume_spread` is `O(cells)` and recomputed per call.** Harmless for
+  a gate, but a solver tier that reads it per V-cycle (one of the stated
+  motivations) will want it cached. Nothing stops that misuse.
+- **No second Mac.** `mini-1` was wedged all sitting, so there is no
+  Mac-to-Mac arm. Both architectures are covered (mini-2 and elizabeth-hpc) but
+  each by one machine.
+- **The two record comparisons are not the same comparison.** aarch64 is
+  field-by-field over numeric leaves with `wall_seconds`/`host`/`arch` excluded;
+  x86-64 is a byte diff of the JSON with the `wall_seconds` exclusion argued from
+  a `grep -c`. They agree, but a reader should not read "bit-identical" as one
+  uniform measurement.
+- **`validation/run.sh smoke` is a scratch-copy run, not `dev_field_efvm`'s own
+  CI.** It proves this `field_core` is a drop-in for that tier under the
+  one-GRASS-instance resolution described above. A defect that only appears with
+  `dev_field_efvm`'s *committed* dependency graph (two GRASS instances) would not
+  show up here — but that configuration does not build today either, so there is
+  nothing being hidden.
