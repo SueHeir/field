@@ -5296,14 +5296,14 @@ in `bench_mesh_operators`. An `assert_eq!` against a closed form does.
 
 `examples/bench_mesh_operators` is switched to the crate and its local copies are
 deleted, so its 18-case ladder is the consumer under test. The record it has to
-reproduce is the one committed on `main` at `80dbaaf`. Both arms ran
+reproduce is the one committed on `main` at `3f42048`. Both arms ran
 `sweep.py --local` on **`elizabeth-hpc`** (x86_64-unknown-linux-gnu, rustc
 1.96.1), the host those artefacts were recorded on — one host for the cases *and*
 the fit, which is the tightest form that bench's reproducibility claim can take.
 
 | run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
 |---|---|---|---|
-| **old** — the committed record | `origin/main` at `80dbaaf` | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old** — the committed record | `origin/main` at `3f42048` | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **old, re-measured** | pristine `git archive` copy of that commit | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **new** — the promotion | this branch, regenerated in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 
@@ -5343,7 +5343,11 @@ about the refactor rather than about the environment.
 cargo test --workspace && cargo test --release --workspace
                                        (mini-2, aarch64-apple-darwin, mac-run)
   -> 0; 60 suites, 386 passed, 0 failed, 20 ignored — the two runs concatenated,
-       30 suites / 193 passed each, debug and release
+       30 suites / 193 passed each, debug and release.
+       Measured on base `80dbaaf`, one base behind the rest of this block: both
+       Macs were saturated afterwards. `3f42048` touches nothing under `crates/`
+       and nothing in `bench_mesh_operators`, and the x86_64 arm below was
+       re-run on it with the same counts.
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                        (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
   -> 0; 30 suites, 193 passed, 0 failed, 10 ignored
@@ -5359,7 +5363,7 @@ python3 tools/registry.py check        -> 0; 14 directories, 14 fragments, 13 ga
 ```
 
 **One thing had to be fixed to produce that first line at all, and it is not this
-change's.** `origin/main` at `80dbaaf` does not compile `cargo test --workspace`:
+change's.** `origin/main` at `3f42048` does not compile `cargo test --workspace`:
 `cfd-field-x-axis-grading-retry` added a required `x_edges` field to
 `UniformMeshConfig` and missed four call sites — `hierarchy.rs:844` and
 `verify.rs:1117` inside `#[cfg(test)]` modules that a plain `cargo build` never

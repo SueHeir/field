@@ -576,7 +576,8 @@ re-baselined; no band, no pin and no committed number was touched.**
 ### The reproduction, old against new
 
 The record this branch has to reproduce is the one committed on `main` at
-**`80dbaaf`** (`fleet: cfd-field-x-axis-grading-retry`), which is the base this
+**`3f42048`** (`fleet: cfd-plugin-field-example-harness-comparators`), which is
+the base this
 branch is rebased onto: `results/operators.json` and
 `plots/mesh_operators.svg` exactly as they sit there, 18 of 18 cases, nothing
 withheld. Those artefacts were recorded on **`elizabeth-hpc`**
@@ -592,7 +593,7 @@ time rather than carried over.)
 
 | run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
 |---|---|---|---|
-| **old** — the committed record | `origin/main` at `80dbaaf`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old** — the committed record | `origin/main` at `3f42048`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **old, re-measured** | pristine `git archive` copy of that commit | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 | **new** — the promotion | this worktree, in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 
@@ -635,10 +636,11 @@ that block is *in* the hashed file.
 
 ### The rest of the gates, at the commit under review
 
-Everything below was measured at the branch tip, on the base named above, after
-every edit in this branch — there is no earlier pass being carried forward, and
-`main` moved twice under this branch, so each move was re-measured rather than
-assumed.
+Everything below was measured at the branch tip after every edit in this branch.
+`main` moved **three times** under this branch (`caf0e40` → `80dbaaf` →
+`3f42048`) and the comparison was redone on each, rather than carried over; the
+three hashes never changed. Each line says which base it was measured on,
+because one of them was not re-run on the last one.
 
 ```
 cargo test --workspace && cargo test --release --workspace
@@ -647,6 +649,14 @@ cargo test --workspace && cargo test --release --workspace
      (the two runs concatenated: 30 suites / 193 passed each, debug and release,
       the same counts the x86_64 arm below reports)
      tests/operators_closed_form.rs: 19 tests, 19 passed, in both
+     *Measured on base `80dbaaf`, not `3f42048`: both Macs were saturated
+     (`active=5/4` and `4/4`) for the rest of this sitting. `3f42048` changes
+     nothing under `crates/` and nothing in this bench — its diff against
+     `80dbaaf` is other benches' `sweep.py`, `tools/benchcompare.py` and a new
+     `proof/` directory — and the x86_64 `--workspace` arm below *was* re-run on
+     `3f42048` and reports the same 30/193/0/10. That is the honest state: the
+     aarch64 arm is one base behind, and nothing in between touches the code it
+     compiles.*
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                  (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
   -> V4_LOCAL_WS_EXIT=0; 30 suites, 193 passed, 0 failed, 10 ignored
@@ -686,7 +696,7 @@ which is an environment statement rather than a test result.
   was rustfmt-clean from the start, and the lines added to `verify.rs` and
   `lib.rs` add no site to either file's pre-existing count.
 - **Not this branch's, and fixed anyway because it blocked the proof
-  obligation:** `origin/main` at `80dbaaf` does not compile `cargo test
+  obligation:** `origin/main` at `3f42048` does not compile `cargo test
   --workspace` at all. `cfd-field-x-axis-grading-retry` added a required
   `x_edges` field to `UniformMeshConfig` and missed four call sites — two in
   `#[cfg(test)]` modules in `field_core` (`hierarchy.rs:844`, `verify.rs:1117`)
