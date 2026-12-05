@@ -3028,8 +3028,20 @@ So the real workspace suite was run separately, to close that gap:
 
 ```
 # elizabeth-hpc, build queue, job 7488, same throwaway tree, warm target dir
-cargo test --workspace                                  EFVM_TEST_WS_EXIT=PENDING
+cargo test --workspace                                  EFVM_TEST_WS_EXIT=0
+                                                                EFVM_WS_PASSED=41 EFVM_WS_FAILED=0
+                                                                (1 ignored), 21 test binaries --
+                                                                including all four of `cfd_solver`'s
+                                                                validation tests, which the bare
+                                                                `cargo test` never reached
 ```
+
+`test_cfd`'s five p4est integration tests still did not run: they carry
+`required-features = ["mpi_backend"]`, which a default-feature `cargo test
+--workspace` skips. They exercise `field_p4est`'s distributed `ForestMesh`,
+which this branch does not touch, so that is a gap in the downstream check and
+not in the change -- but it is a gap, and it is named here rather than left
+implied.
 
 ### Two corrections made in this pass
 
@@ -3060,3 +3072,69 @@ cargo test --workspace                                  EFVM_TEST_WS_EXIT=PENDIN
    so every printed ratio is unchanged and the gate still reads
    `worst 1.10x (ref_interior_n16)` (job 7473). A `NaN` control still fails the
    gate, as before.
+
+### The measured defect, re-measured on the case that found it
+
+Everything above gates FIELD's own tree. The defect was *reported* from
+`dev_field_efvm`'s Sedov benchmark, and until this pass nothing had checked that
+the fix actually removes it **there** — the earlier passes only established that
+`dev_field_efvm` still builds and that its serial, uniform smoke gates are
+unchanged, which they must be, because nothing in them is refined.
+
+So that case was run directly. `examples/bench_sedov_blast` is owned by a
+concurrent goal and lives on `dev_field_efvm`'s branch
+`auto/cfd-efvm-sedov-locator-and-n800`; it was **cloned and run, never
+modified**, and its output went to a scratch directory, not to the example's
+`out/`.
+
+```
+# elizabeth-hpc, build queue, job 7508: throwaway tree, dev_field_efvm at
+# 2309a2e (auto/cfd-efvm-sedov-locator-and-n800), field at this branch
+# (d77581e), grass main (a92f4f3), with a .cargo/config.toml [patch] pointing
+# BOTH the FIELD and the GRASS git URLs at the sibling checkouts
+cargo build --release --bin bench_sedov_blast           SEDOV_BUILD_EXIT=0
+bench_sedov_blast --label amr_n400 --n 400 --mesh amr \
+  --flux hllc1 --rdep-cells 4 --amr-radius 0.85 ...     SEDOV_amr_n400_EXIT=0
+bench_sedov_blast --label amr_n400_noref ... --amr-radius 0.0
+                                                        SEDOV_amr_n400_noref_EXIT=0
+```
+
+| `amr_n400`, `field_amr::ForestMesh`, one level refined | committed (pre-fix) | this run (post-fix) |
+|---|---|---|
+| `energy_drift` at t = 0.5 | **+3.241e-02** | **+5.783e-13** |
+| `energy_drift` at t = 1.0 | **+3.615e-02** | **+1.359e-12** |
+| `mass_drift` at t = 1.0 | **+7.082e-03** | **+1.945e-12** |
+| steps to t = 1.0 | 3,406 | 3,340 |
+| local cells | 150,320 | 150,320 |
+| `min_rho` | 5.2235e-03 | 5.1976e-03 |
+
+The energy drift the fleet found falls by a factor of **2.7e+10**, and the mass
+drift by **3.6e+9**, on the identical configuration. The `amr_n400_noref`
+control came back at `-1.4013e-13` / `+1.3168e-13`, matching the committed
+`-1.401e-13` / `+1.317e-13` — so the fix changes nothing when nothing is
+refined, which is the other half of the claim.
+
+Three honest riders on that table:
+
+- **The residual is 1.4e-12, not 1.4e-13.** The fixed refined leg sits about
+  **9.7×** the unrefined control, which is inside this benchmark's G13 band
+  (≤ 10×) but only just, and is *not* the round-off that the FIELD-side ladder
+  reaches. The likeliest cause is that bench's own diagnostic, not the mesh:
+  its conserved totals are a **naive** `energy += u.rho_e * vol` accumulated
+  over 150,320 cells of two different volumes, whereas every reduction in
+  `bench_amr_conservation` is Neumaier-compensated — and the measurement that
+  motivated compensating them was a naive sum reaching **2.1e-12** at 5.7e5
+  cells, the same order as this residual. That is a **hypothesis with a
+  consistent magnitude, not a result**: confirming it means compensating that
+  example's reduction, which belongs to its owner and is a FOLLOWUP, not
+  something this goal may edit.
+- **The step count moved, 3,406 → 3,340.** Expected, and worth stating plainly:
+  the pre-fix run's wave speeds were being computed partly from aliased ghost
+  states, so its `dt` history was wrong too. The solution changed because the
+  old one was wrong. Any committed `amr_n400` number on that branch — shock
+  position, L1 error, plots — is therefore stale and needs a re-run by its
+  owner.
+- **`local cells` is unchanged because that field counts owned cells only**
+  (the bench loops `is_local_cell`). The mirrored ghost leaves are ghosts, so
+  they do not appear in it; the storage cost of the fix is real and is simply
+  not what that column measures.

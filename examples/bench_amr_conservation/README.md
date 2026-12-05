@@ -42,6 +42,18 @@ on and nothing else. This benchmark is that defect reduced to FIELD's own tree,
 with the controls and residuals that **localise** it, so the substrate could be
 fixed and the fix gated here rather than downstream.
 
+**And the fix was checked back against that case.** On 2026-12-05 `amr_n400` and
+`amr_n400_noref` were re-run against the fixed `field_amr` from a throwaway tree
+(that example cloned, never modified; output to a scratch directory, never to its
+`out/`). `amr_n400`'s energy drift went **3.615e-2 → 1.359e-12** at t = 1.0 and
+its mass drift **7.082e-3 → 1.945e-12**, a factor of 2.7e+10 and 3.6e+9 on the
+identical configuration, while `amr_n400_noref` reproduced its committed
+`-1.401e-13` exactly. The residual 1.4e-12 is ~9.7× that control rather than
+round-off; the likely cause is that bench's **uncompensated** conserved-total
+reduction over 150,320 cells, not the mesh, but confirming that means editing an
+example this goal may not touch. Full numbers, and the two other riders that go
+with them, in `examples/VERIFICATION.md`.
+
 ## 2. The configuration
 
 A strong blast in a **closed box with slip walls on all six faces**, driven
