@@ -7877,8 +7877,10 @@ detail: `examples/bench_coupling_mpi/README.md`.
 
 ## A green base, a compile gate, and the third axis `interior_spacing_deviation` was not checking
 
-*Added 2026-12-05 (`auto/cfd-field-x-edges-green-base-and-check-gate`, base
-`dbff790`). This section is about **software** verification: what the repo
+*Added 2026-12-05 (`auto/cfd-field-x-edges-green-base-and-check-gate`, first
+measured on base `dbff790` and **re-measured in full on `50f5497`** after
+`bench_graded_x_axis` landed — see "Re-earned on the second base" below). This
+section is about **software** verification: what the repo
 guarantees about its own compile, and one verification helper that was
 measuring two axes out of three. It adds no physics and changes no band.*
 
@@ -8055,6 +8057,53 @@ So `dev_field_efvm`'s build is red against field `main` right now and has been
 since `1de1a47`, and the fix is a 14-site commit in **that** repository, not
 this one. FOLLOWUP.
 
+### Re-earned on the second base (`50f5497`)
+
+`origin/main` moved from `dbff790` to **`50f5497`** while this branch was being
+measured (`cfd-field-graded-x-axis-ladder-bench` landed, adding
+`examples/bench_graded_x_axis` and a fifteenth gate). The branch was rebased and
+**every claim above was re-run from scratch on the new base**, both halves on
+the same day with the same toolchain, on the two Macs in parallel: BEFORE is a
+pristine `git archive origin/main 50f5497` tree on **mini-1**
+(`Elizabeths-Mac-Mini`), AFTER is this branch on **mini-2**
+(`Elizabeths-Mac-Mini-2`), both `aarch64-apple-darwin`, `cargo 1.100.1`, p4est
+at `$HOME/compute/opt/p4est`.
+
+| check | BEFORE (`50f5497`, mini-1) | AFTER (this branch, mini-2) |
+|---|---|---|
+| `cargo check --workspace --all-targets` | **0** | **0** |
+| `cargo test --release --workspace` | **0** — 186 passed, 0 failed, 33 suites | **0** — **187** passed, 0 failed, 33 suites |
+| `cargo test --release` (default members) | **0** | **0** |
+| `python3 tools/registry.py check` | **0** — 16 dirs, 16 fragments, 15 gates, INDEX.md fresh | **0** — identical line |
+| `python3 tools/registry.py gates` | **0** — **15 passed, 0 failed, 0 skipped of 15** | **0** — **15 passed, 0 failed, 0 skipped of 15** |
+| sha256 over every committed `plots/`, `results*/` and `*.json` under `examples/`, **before** the gate run | `09c02eaa…` | **`09c02eaa…` — bit-identical** |
+
+The one-test difference is the new test and nothing else. The identical
+pre-gate digest is the "no committed number moved" statement in its strongest
+form: a single hash over every committed record and plot in the repo, equal
+across the two trees.
+
+That digest *does* change when the gates run — `7e7ab4a3…` on the BEFORE tree
+and `4ee88fe5…` on the AFTER tree, both different from the committed
+`09c02eaa…`. That happens on the **unmodified base too**, which is what rules
+this branch out as the cause: several gates re-stamp `host` and `wall_secs`
+into their own records, and these two runs were on different Macs. A
+cross-tree equality after the gate run is therefore not available from this
+pair, and is not claimed. What is claimed is that all 15 gates assert their own
+pass bands and all 15 passed on both trees.
+
+`examples/bench_graded_x_axis`, which landed in `50f5497`, carries its own
+nine-line `interior_spacing_deviation_all_axes` — a verbatim `0..3` copy of the
+function widened here, written because `field_core`'s looped `1..3`. That copy
+is now redundant, and three statements in its README plus two doc-comments in
+its `src/main.rs` that say `field_core::verify::interior_spacing_deviation`
+"still loops `for axis in 1..3`" are now **stale**. They are deliberately not
+edited here: that benchmark belongs to `cfd-field-graded-x-axis-ladder-bench`
+and a cross-owner edit to a just-landed bench is a merge conflict for no gain.
+FOLLOWUP. Nothing it *measures* changes either way — it calls only its own copy,
+so its numbers do not depend on this change, and all 15 gates passing above is
+the check on that.
+
 ### Honest weaknesses
 
 - **The four literals in the goal were already fixed.** This branch did not
@@ -8067,7 +8116,10 @@ this one. FOLLOWUP.
   the Macs' p4est install, but GitHub Actions has not executed the edited
   workflow on this branch; nothing here can run it. The `ubuntu-24.04` runner
   also differs from both measurement hosts in toolchain (stable vs 1.96.1 vs
-  1.100.1) and p4est version.
+  1.100.1) and p4est version. The 60 -> 75 minute timeout is also a guess: the
+  release test compile was never timed on a cold GitHub cache, only on a Mac
+  with a warm shared sccache, where it is seconds. If a cold run overruns, the
+  number to raise is that one.
 - **The `w_edges` experiment measures source-compatibility, not behaviour.** It
   shows that adding a field no longer breaks 18 sites. It says nothing about
   whether a future axis would be *handled correctly* at those 36 sites -- a
