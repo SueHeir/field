@@ -1,0 +1,356 @@
+# `bench_multigrid_vcycle` — what a V-cycle on FIELD's `MeshHierarchy` actually converges at
+
+**Evidence tier: *Analytical*.** The reference is a published convergence factor
+for a named scheme on a named model problem, taken from a primary text by page
+and equation, not from FIELD and not from another FIELD code path.
+
+**Status: see [`RESULTS.md`](RESULTS.md)** for the measured table, the host it
+was measured on, and the PASS/FAIL per ladder. This file is the design: what is
+claimed, what it is judged against, how the factor is measured, and where the
+test is weak.
+
+---
+
+## The gap this closes
+
+Both `examples/VERIFICATION.md` entries that name `MeshHierarchy` gate its
+**transfer pair**: `restrict` and `prolong` are exact to round-off on four
+levels, and the coarse-fine transfer conserves what it should. Nothing in FIELD
+drove the ladder from a *solver*, so there was no convergence-rate claim for it
+anywhere — and a transfer pair that is individually exact tells you nothing about
+the rate of the cycle built on it. This benchmark is that claim.
+
+It adds no physics to the substrate. Everything grid-shaped comes from
+`field_core`:
+
+| piece | where it comes from |
+|---|---|
+| the levels, and the 2:1 relation between them | `field_core::MeshHierarchy` |
+| coarse-grid right-hand side | `MeshHierarchy::restrict` (cell-centred full weighting = volume-weighted child mean) |
+| coarse-grid correction transfer | `MeshHierarchy::prolong` (piecewise-constant injection) |
+| the ghost exchange the smoother rides on | each level's `field_core::HaloPlan` + `halo_exchange_forward` |
+| the operator `A` | `examples/matrixfree_laplacian::FvNegativeLaplacian` |
+| the partition-independent iterate digest | `field_core::partition_digest` |
+
+The example contributes the cycle (`src/vcycle.rs`), the two relaxation schemes,
+and a *control* prolongation. One substrate addition was needed and is in this
+PR: `MeshHierarchy::try_from_base_decomposed`, which builds this rank's partition
+of every level with the same process grid throughout, so each level carries a
+halo plan whose links address the same neighbours the fine level's do. The
+pre-existing `from_base` builds serial levels with empty halo plans — enough to
+gate the transfer operators, not enough to carry a smoother. See **Second
+consumers** below for why that belongs in `field` rather than here.
+
+## The band, and where every number in it comes from
+
+Primary source: **W. L. Briggs, V. E. Henson and S. F. McCormick, *A Multigrid
+Tutorial*, 2nd edition, SIAM, 2000.** Read for this benchmark (the corrected
+printing hosted for CU Boulder APPM 6640), not recalled. The transcription and
+the full page/equation citations are in the header comment of
+[`src/main.rs`](src/main.rs); the short version:
+
+* **The problem** is Briggs' equation **(4.8)**, p. 64:
+
+  ```
+  -u_xx - u_yy = 2[(1 - 6x²)y²(1 - y²) + (1 - 6y²)x²(1 - x²)]   in Ω
+  u = 0                                                          on ∂Ω
+  Ω = { (x,y) : 0 < x < 1, 0 < y < 1 }
+  ```
+
+  with analytic solution `u(x,y) = (x² - x⁴)(y⁴ - y²)`. Both are transcribed into
+  `mms_source` and `mms_exact`.
+
+* **The table** is **Table 4.2, p. 67**: *"Average convergence factors over five
+  V-cycles on model problem (4.8) for various combinations of relaxation,
+  restriction, and interpolation operators."* The column used is **Full
+  Weighting restriction + Linear interpolation**, the nearest pair to FIELD's:
+
+  | (ν₁,ν₂) | Jacobi | GS | RBGS |
+  |---|---|---|---|
+  | (1,0) | 0.49 | 0.33 | 0.21 |
+  | (1,1) | **0.35** | 0.14 | **0.06** |
+  | (2,1) | **0.24** | 0.08 | **0.04** |
+
+  The four bold entries are the bands. `ω = 2/3` for damped Jacobi is from
+  **p. 21** (*"Solving this equation for ω leads to the optimal value ω = 2/3"*),
+  as is the smoothing factor 1/3.
+
+* **Table 4.2 is not an asymptotic factor, and the book says so.** Its entries
+  are averages over five V-cycles, so they include the transient. Table 4.1
+  (p. 65) is the *same* scheme as the Table 4.2 entry `0.04` — V(2,1), RBGS, full
+  weighting, linear, problem (4.8) — and p. 66 reads: *"This constant value is a
+  good estimate of the asymptotic convergence factor of the scheme (approximately
+  0.07) for this problem."* For the one cell where the text gives both, the
+  asymptotic factor is **0.07** and the five-cycle average is **0.04**.
+
+  So gating a measured asymptotic factor straight against Table 4.2 would demand
+  something stricter than the book's own asymptotic number, on the book's own
+  problem. **Two quantities are measured and gated separately**, both fixed
+  before the first production run:
+
+  | reported | what it is | band |
+  |---|---|---|
+  | `rho_table` | Briggs' quantity, run as he states it: six V-cycles on problem (4.8) from a pseudo-random initial guess, averaged over the last five | the Table 4.2 entry, **exactly, with no widening** |
+  | `rho_asym` | the asymptotic factor, over a residual-history window that has actually settled | `1.75 ×` that entry, where `1.75 = 0.07/0.04` is the text's own ratio of its own two numbers |
+
+  The uniform 1.75 is itself an assumption: the book measures it for one cell and
+  nowhere else. That is listed under **weaknesses**, not buried in a constant.
+
+  A case PASSes only if **both** verdicts pass.
+
+### Why the random initial guess is Briggs' and not a choice
+
+Table 4.1's cycle-0 error norms are 5.45e−01, 5.61e−01, 5.72e−01 and 5.74e−01
+for n = 16, 32, 64, 128 — converging on 1/√3 = 5.7735e−01, the rms of a uniform
+draw on [−1, 1]. A zero initial guess would have put that column at the norm of
+the exact solution, about 5e−03. So the initial guess here is pseudo-random too:
+splitmix64 keyed on the **global** cell index, so it is a function of the index
+and nothing else and the rank-invariance arm is comparing the same problem.
+
+## Measuring a factor over a window that is actually asymptotic
+
+`rho_asym` is **not** the first cycles, and not the whole history. A ratio index
+`i` (cycle `i` → `i+1`) is eligible when `i ≥ 1`, when `res[i+1]` is still above
+`res[0]·1e-16` (below that a relative residual carries no precision), and when
+the ratio is finite and positive. Among contiguous eligible runs, the window is
+the one that **ends latest**, and among windows with that end the **longest**,
+subject to holding at least **5** ratios whose max/min is within **1.10**. The
+factor is the geometric mean over it. If no such window exists the case reports
+`window_settled: false` and the sweep **fails** it rather than quoting a tail
+estimate as a rate.
+
+Two things about that rule were learned from the book rather than asserted, and
+both are now gates on the measurement itself:
+
+* `briggs_table_4_1_reproduces_his_own_quoted_asymptotic_factor` feeds the
+  measurement Briggs' own n = 64 residual column and requires it to land on the
+  0.07 that p. 66 calls asymptotic — not the 0.04 of Table 4.2, and not the 0.01
+  of the first cycle.
+* That test is what caught two defects in the first version of the picker: a
+  machine-precision floor of `1e-12` (which discards the very cycles the book
+  calls asymptotic, since his plateau lives between relative 1e-13 and 1e-17),
+  and a window that was only ever allowed to run to the end of the data (so one
+  round-off ratio in the tail made every candidate fail the spread test and no
+  window was ever found at all).
+
+The factor arm itself is measured on the **homogeneous** problem `A u = 0` from
+the same random guess, which is the standard way to get a cycle's own
+amplification factor: there is no discretisation-error floor for the residual to
+stall on — Briggs' Table 4.1 hits one at 1e−6 and marks the rest with `*` — so
+the window is long and the rate is the operator's rather than the right-hand
+side's. Problem (4.8) is then solved separately, both for `rho_table` and as the
+check that the cycle is solving the problem the band was measured on rather than
+converging quickly to the wrong thing (`mms_discrete_l2_error`).
+
+## Rank invariance: the cycle, not just the transfer
+
+The smoother rides on the halo exchange, so a decomposition-dependent ghost value
+is a decomposition-dependent *solver*. The gate: the same case at **1, 2 and 4
+ranks** must produce the same iterate history **to round-off** — compared on the
+per-cycle global iterate sum and on the residual norm, at a relative tolerance of
+`1e-11`, over every cycle and not only the last. Process grids are `[1,1,1]`,
+`[2,1,1]` and `[2,2,1]`, chosen rather than factored so the 4-rank case cuts the
+**stretched** y axis as well as x, which is where a ghost-geometry defect on a
+stretched mesh shows up.
+
+Both smoothers are designed to make this exact, which is why only these two are
+offered:
+
+* **Damped Jacobi** reads only the previous iterate, so each cell's update is the
+  same arithmetic on the same values under any decomposition. One exchange per
+  sweep.
+* **Red-black Gauss–Seidel** updates one colour from the other colour only, with
+  an exchange **between** the colours, so every cell — owned or ghost — holds the
+  value a serial run would have. The colouring is by **global** index parity; a
+  local-parity colouring would flip colours at a rank seam and silently become a
+  different operator. Two exchanges per sweep.
+* **Lexicographic Gauss–Seidel is deliberately absent.** Distributed lexicographic
+  GS is not the serial operator — it degenerates to block-Jacobi-over-GS, whose
+  iterate history depends on the partition by construction. Briggs' `GS` row
+  (0.14 at V(1,1), 0.08 at V(2,1)) is therefore **not** a band anything here is
+  measured against.
+
+The sweep also records whether each multi-rank arm agreed **bitwise** on every
+`iterate_digest`. That is strictly stronger than the gate asks for and is
+reported as an observation, not required: MPI changes the summation order of the
+gathered field, so exact equality is not the right requirement even where it
+holds.
+
+## The control prolongation, and what it is for
+
+`MeshHierarchy::prolong` is piecewise-constant injection. Table 4.2 has **no
+column** for a piecewise-constant interpolation — linear is the lowest order the
+book tabulates — so the prediction, recorded before the first run, is that the
+substrate's prolongation misses the band. What the same table *does* show is what
+happens when the **restriction** is degraded to injection: RBGS diverges at all
+three schedules and Jacobi diverges at (1,0) (*"The dashes indicate divergent
+schemes"*). The text's own evidence is therefore that a cycle's fate is decided
+by the quality of its transfer pair rather than by its smoother.
+
+So the whole matrix is run twice: once with `--prolong injection` (the substrate
+operator, the thing under test) and once with `--prolong bilinear`, a cell-centred
+multilinear interpolation implemented in `src/vcycle.rs`. If injection misses and
+bilinear hits, the limit is the substrate's prolongation; if both miss, the cycle
+or the operator is wrong. Which of the two it is changes what a consumer should
+do, so the benchmark measures it instead of arguing it.
+
+## The matrix
+
+`nx = ny = 64`, `nz = 1` (a genuinely two-dimensional problem: an axis whose
+global cell count is 1 is inactive in the operator), `ng = 1`, `HaloTopology::Full26`.
+
+| axis | values |
+|---|---|
+| geometry | `uniform`, `stretched` |
+| levels | 3, 4, 5 |
+| schedule | V(1,1), V(2,1) |
+| smoother | damped Jacobi (ω = 2/3), red-black Gauss–Seidel |
+| prolongation | `injection` (substrate), `bilinear` (control) |
+| ranks (invariance arm) | 1, 2, 4 |
+
+48 factor cases plus 24 rank-arm cases. 64 is the smallest resolution that
+divides by `decomp[axis]·2^(levels−1)` for every pair in the matrix:
+5 levels over a 2×2 grid leaves 2 local cells per axis on the coarsest level,
+which is `ng = 1` plus one interior cell. `try_from_base_decomposed` refuses a
+ladder that does not nest, so a smaller choice would turn into a refused case
+rather than a quiet wrong answer — but it would also leave the 5-level arm
+unmeasured.
+
+The **stretched** ladder grades the y axis geometrically at a *fixed total*
+stretch `h_max/h_min = 4`, held constant across level counts on purpose: a fixed
+*per-cell* ratio would make the ladders different geometries rather than one
+geometry resolved several ways, and no statement across them would mean anything.
+
+## Running it
+
+```sh
+python3 examples/bench_multigrid_vcycle/sweep.py          # build, run the matrix, gate, redraw
+python3 examples/bench_multigrid_vcycle/sweep.py --reuse   # consume results/*.json instead
+bash    examples/bench_multigrid_vcycle/run_all.sh         # + the unit tests, as both hosts ran it
+```
+
+One case per process group; each writes its own JSON to `results/` **the moment
+it finishes**, so a killed sweep loses only the case in flight:
+
+```sh
+mpirun -n 2 target/release/bench_multigrid_vcycle \
+    --geometry stretched --nx 64 --levels 4 --schedule 2_1 \
+    --smoother rbgs --prolong injection --out results/case.json --max-secs 120
+```
+
+Figures, regenerated by `sweep.py` and committed: `plots/convergence_factor.svg`,
+`plots/residual_history.svg`, `plots/rank_invariance.svg`.
+
+Two committed datasets, one per architecture: `results/` (x86-64) and
+`results_aarch64/` (aarch64). **`sweep.py` picks its output directory from
+`platform.machine()`**, so a run on the Mac writes `results_aarch64/` and
+physically cannot touch the x86-64 set. That is the fix for a footgun this
+benchmark actually hit during development: a `mac-run --pull .../results` dropped
+the Mac's JSONs on top of the committed x86-64 ones, and the next cross-host
+comparison was then aarch64-against-aarch64 — a determinism check wearing a
+cross-host check's name, which of course passed.
+
+`sweep.py` compares the two sets field by field at `CROSS_HOST_RTOL = 0.0`,
+excluding only `host`, `arch` and `wall_secs`. The two agree on every other
+field to all 17 printed digits, so equality is the honest gate rather than a
+tolerance. A clone with only one architecture's data skips the comparison with a
+printed note rather than failing.
+
+The committed figures are drawn from whichever set the run produced and name the
+host in their footer, so the committed ones are the x86-64 ones; regenerating
+them on the Mac changes that footer string and nothing else.
+
+## Second consumers (the FIELD rule)
+
+`MeshHierarchy::try_from_base_decomposed` is generic mesh-substrate machinery —
+"this rank's partition of every level of a ladder, with a halo plan per level" —
+with no Laplacian, no boundary condition and no solver in it. Named consumers
+beyond this benchmark, both of which need a convergence-rate claim before they
+can choose a smoother:
+
+* **`dev_field_fem`'s multigrid setup.** It needs the same object: a decomposed
+  ladder whose per-level halo plans line up, so a smoother can run on every
+  level. Without this it would either reimplement the constructor or restrict its
+  multigrid to one rank.
+* **`dev_field_mr`'s implicit conduction solve.** An implicit conduction step is a
+  Helmholtz solve `(I/Δt − ∇·k∇)u = b` on the same structured ladder; the
+  smoother choice and the expected factor are the open question there, and this
+  benchmark is the only measurement of either on FIELD.
+
+CFD-specific physics stays out of `field`: the Laplacian itself lives in
+`examples/matrixfree_laplacian`, and the cycle and both smoothers live in this
+example.
+
+## Where this test is weak
+
+Stated before the numbers, and not softened by them.
+
+0. **Every one of the 48 factor cases misses its band.** That is the headline
+   result, not a caveat, and it is written up in [`RESULTS.md`](RESULTS.md): the
+   substrate's piecewise-constant prolongation is too weak to carry a V-cycle on
+   this operator, and with damped Jacobi it makes the cycle *diverge*. The bands
+   were not touched; each miss is held at a two-sided post-hoc pin so the gate
+   catches both a regression and a fix. A post-hoc pin is weaker evidence than a
+   pre-registered band, and re-deriving the expected cell-centred factors from a
+   local Fourier analysis — which would turn the pins back into predictions — is
+   a FOLLOWUP.
+1. **One operator.** A constant-coefficient negative Laplacian, and nothing else.
+   Briggs' bands are for that operator, so the comparison is fair — but a
+   convergence factor is a property of the operator *and* the cycle, and nothing
+   here says what happens to an advection–diffusion operator, a Helmholtz shift,
+   or an anisotropic one. `dev_field_mr`'s conduction solve is a Helmholtz shift,
+   so this is the first thing a consumer needs beyond this benchmark.
+2. **One geometry family.** Cartesian boxes on the unit square, uniform or
+   geometrically graded on one axis. No curvilinear mesh, no AMR ladder, no
+   `ForestMesh`. `MeshHierarchy` is structured by construction, so this is the
+   whole family it has — but it is not the family a real CFD mesh is in.
+3. **No variable coefficients.** `k ≡ 1`. Variable-coefficient and jump
+   coefficients are where geometric multigrid's factor degrades most, and where
+   the choice between a point smoother and a line smoother is actually made.
+   Untested here.
+4. **The stretched ladder's degradation is measured, not predicted.** There is no
+   published factor for a cell-centred V-cycle on a geometrically graded mesh
+   with these transfer operators, so the stretched arm is gated against the
+   *same* band as the uniform one and whatever it does is recorded. A number
+   outside the band on the stretched ladder is a real result about FIELD, not a
+   band to widen — see `RESULTS.md`.
+5. **Cell-centred against vertex-centred.** This is the sharpest mismatch, and it
+   is not fixable from here. Briggs' model problem is discretised
+   **vertex-centred** (n points per direction, (n−1)² interior unknowns, `u = 0`
+   *on* boundary grid points), and his full weighting and linear interpolation are
+   the vertex-centred operators. `MeshHierarchy` is **cell-centred**: the
+   restriction is the volume-weighted child mean and the Dirichlet condition sits
+   on a face half a cell outside the last centre. Cell-centred full weighting and
+   cell-centred linear interpolation are *not* the same operators as Briggs', and
+   the classical result is that cell-centred transfers of this order do worse. So
+   the Full-Weighting + Linear column is the *nearest* reference, not an exact
+   one, and a miss against it is ambiguous between "FIELD's cycle is worse than
+   the book's" and "a cell-centred discretisation of the same scheme is worse than
+   a vertex-centred one". The `bilinear` control narrows that but does not close
+   it; closing it needs a published cell-centred factor, which is a FOLLOWUP.
+6. **The 1.75 asymptotic-to-average ratio is one data point.** Derived from the
+   text's own two numbers for RBGS V(2,1) and applied uniformly to all four
+   cells. It is the only such pair the book gives. A smoother whose transient is
+   shaped differently would want a different ratio, and `rho_table` — gated
+   against the table with no widening at all — is the arm that does not depend
+   on it.
+7. **One resolution.** 64². The whole point of multigrid is an *h*-independent
+   factor, and **that independence is not tested here** — only *level-count*
+   independence is, which is a different and weaker statement. A resolution
+   ladder was cut to fit the level/schedule/rank matrix into the session's time
+   budget. Briggs tests it (Table 4.1, n = 16…128). FOLLOWUP.
+8. **The coarsest level is relaxed, not solved.** A fixed number of relaxation
+   sweeps stands in for an exact coarse solve, fixed rather than
+   residual-triggered on purpose: a data-dependent sweep count would make the
+   cycle's arithmetic depend on a global reduction, and the rank-invariance gate
+   would then be measuring the reduction rather than the cycle. On a 4×4 coarsest
+   grid 200 sweeps is far past convergence, but it is not an exact solve and a
+   coarse-grid solve that is too weak inflates the factor.
+9. **No cross-rank coarsening.** Every level is split by the same process grid,
+   and `try_from_base_decomposed` asserts that each rank's block nests 2:1
+   exactly. Real deep ladders agglomerate onto fewer ranks near the coarse limit;
+   FIELD cannot, and this benchmark therefore cannot test it.
+10. **Rank invariance is checked at one level count and one schedule.** 4 levels,
+    V(1,1), across both geometries, both smoothers and both prolongations. The
+    halo code is the same at 3 and 5 levels, but "the same code" is an argument,
+    not a measurement.

@@ -1,0 +1,29 @@
+# Per-example registry fragment -- see examples/bench_halo_partition/bench.toml
+# for what each field does and examples/ADDING-AN-EXAMPLE.md for the workflow.
+
+[bench]
+name    = "bench_multigrid_vcycle"
+summary = "Observed convergence factor of a geometric-multigrid V-cycle driven on FIELD's MeshHierarchy, with examples/matrixfree_laplacian's finite-volume Laplacian as the operator, gated against Briggs/Henson/McCormick A Multigrid Tutorial 2nd ed. Table 4.2 (p. 67) on two mesh ladders, three level counts and two smoothing schedules; plus rank invariance of the cycle at 1, 2 and 4 ranks."
+# Pure Rust: field_core + matrixfree_laplacian + grass_mpi, no p4est, so a bare
+# `cargo build` in a fresh clone includes it.
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Multigrid V-cycle convergence factor and rank invariance (`bench_multigrid_vcycle`)"
+
+[gate]
+script = "sweep.py"
+# 48 serial factor cases plus 24 rank-arm cases (8 arms x 1/2/4 ranks) after a
+# release build. Every case is a 64x64 two-dimensional solve of at most 40
+# V-cycles, so the arithmetic is seconds; the budget is the build and the
+# mpirun startup cost of 24 launches.
+timeout_minutes = 25
+needs_p4est = false
+
+# Same reason as bench_halo_partition, bench_periodic_halo and
+# bench_mesh_identities: the ladder puts 4 ranks on a CI runner with 4 cores and
+# no spare one, and this makes OpenMPI sched_yield instead of busy-polling while
+# blocked. Scheduling only, never a result.
+[gate.env]
+OMPI_MCA_mpi_yield_when_idle = "1"

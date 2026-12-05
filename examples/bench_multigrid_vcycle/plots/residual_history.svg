@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="560" viewBox="0 0 1180 560">
+<rect width="1180" height="560" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">Residual history and the asymptotic window</text>
+<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">Homogeneous problem A u = 0 from a decomposition-independent pseudo-random guess: no discretisation-error floor, so the window is long. Shaded span = the window the factor is measured over.</text>
+<text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">4 levels, V(1,1), nx=64 (relative residual vs. cycle)</text>
+<rect x="60" y="110" width="870" height="360" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="470.0" x2="930" y2="470.0" stroke="#e2e8f0"/>
+<text x="52" y="474.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-14</text>
+<line x1="60" y1="418.6" x2="930" y2="418.6" stroke="#e2e8f0"/>
+<text x="52" y="422.57142857142856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-12</text>
+<line x1="60" y1="367.1" x2="930" y2="367.1" stroke="#e2e8f0"/>
+<text x="52" y="371.14285714285717" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-10</text>
+<line x1="60" y1="315.7" x2="930" y2="315.7" stroke="#e2e8f0"/>
+<text x="52" y="319.7142857142857" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-8</text>
+<line x1="60" y1="264.3" x2="930" y2="264.3" stroke="#e2e8f0"/>
+<text x="52" y="268.28571428571433" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="60" y1="212.9" x2="930" y2="212.9" stroke="#e2e8f0"/>
+<text x="52" y="216.85714285714283" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="161.4" x2="930" y2="161.4" stroke="#e2e8f0"/>
+<text x="52" y="165.42857142857144" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="110.0" x2="930" y2="110.0" stroke="#e2e8f0"/>
+<text x="52" y="114.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<line x1="60.0" y1="110" x2="60.0" y2="470" stroke="#e2e8f0"/>
+<text x="60.0" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">0</text>
+<line x1="168.8" y1="110" x2="168.8" y2="470" stroke="#e2e8f0"/>
+<text x="168.75" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">5</text>
+<line x1="277.5" y1="110" x2="277.5" y2="470" stroke="#e2e8f0"/>
+<text x="277.5" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">10</text>
+<line x1="386.2" y1="110" x2="386.2" y2="470" stroke="#e2e8f0"/>
+<text x="386.25" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">15</text>
+<line x1="495.0" y1="110" x2="495.0" y2="470" stroke="#e2e8f0"/>
+<text x="495.0" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">20</text>
+<line x1="603.8" y1="110" x2="603.8" y2="470" stroke="#e2e8f0"/>
+<text x="603.75" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">25</text>
+<line x1="712.5" y1="110" x2="712.5" y2="470" stroke="#e2e8f0"/>
+<text x="712.5" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">30</text>
+<line x1="821.2" y1="110" x2="821.2" y2="470" stroke="#e2e8f0"/>
+<text x="821.25" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">35</text>
+<line x1="930.0" y1="110" x2="930.0" y2="470" stroke="#e2e8f0"/>
+<text x="930.0" y="486" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">40</text>
+<polyline points="60.0,110.0 81.8,135.8 103.5,147.5 125.2,155.7 147.0,162.5 168.8,168.5 190.5,173.9 212.2,179.1 234.0,184.0 255.8,188.6 277.5,193.2 299.2,197.6 321.0,201.9 342.8,206.2 364.5,210.3 386.2,214.5 408.0,218.6 429.8,222.6 451.5,226.7 473.2,230.7 495.0,234.7 516.8,238.7 538.5,242.6 560.2,246.6 582.0,250.5 603.8,254.5 625.5,258.4 647.2,262.3 669.0,266.2 690.8,270.1 712.5,274.0 734.2,277.9 756.0,281.8 777.8,285.7 799.5,289.6 821.2,293.5 843.0,297.4 864.8,301.2 886.5,305.1 908.2,309.0 930.0,312.9" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="948" y="126" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">stretched / jacobi / bilinear</text>
+<polyline points="60.0,110.0 81.8,135.0 103.5,142.8 125.2,142.3 147.0,134.2 168.8,124.7 190.5,114.5 212.2,110.0 234.0,110.0 255.8,110.0 277.5,110.0 299.2,110.0 321.0,110.0 342.8,110.0 364.5,110.0 386.2,110.0 408.0,110.0 429.8,110.0 451.5,110.0 473.2,110.0 495.0,110.0 516.8,110.0 538.5,110.0 560.2,110.0 582.0,110.0 603.8,110.0 625.5,110.0 647.2,110.0 669.0,110.0 690.8,110.0 712.5,110.0 734.2,110.0 756.0,110.0 777.8,110.0 799.5,110.0 821.2,110.0 843.0,110.0 864.8,110.0 886.5,110.0 908.2,110.0 930.0,110.0" fill="none" stroke="#d97706" stroke-width="1.6"/>
+<rect x="168.8" y="110" width="761.2" height="360" fill="#d97706" opacity="0.08"/>
+<text x="948" y="142" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">stretched / jacobi / injection</text>
+<polyline points="60.0,110.0 81.8,145.5 103.5,164.1 125.2,179.2 147.0,193.0 168.8,206.2 190.5,219.1 212.2,231.7 234.0,244.2 255.8,256.6 277.5,269.0 299.2,281.3 321.0,293.6 342.8,305.9 364.5,318.2 386.2,330.4 408.0,342.7 429.8,354.9 451.5,367.2 473.2,379.4 495.0,391.6 516.8,403.8 538.5,416.0 560.2,428.2 582.0,440.4 603.8,452.6 625.5,464.8 647.2,470.0 669.0,470.0 690.8,470.0 712.5,470.0 734.2,470.0 756.0,470.0 777.8,470.0 799.5,470.0 821.2,470.0 843.0,470.0 864.8,470.0 886.5,470.0 908.2,470.0 930.0,470.0" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="948" y="158" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">stretched / rbgs / bilinear</text>
+<polyline points="60.0,110.0 81.8,140.5 103.5,153.2 125.2,160.6 147.0,162.0 168.8,161.8 190.5,160.6 212.2,159.1 234.0,157.6 255.8,156.0 277.5,154.5 299.2,152.9 321.0,151.4 342.8,149.9 364.5,148.4 386.2,147.0 408.0,145.5 429.8,144.0 451.5,142.6 473.2,141.1 495.0,139.7 516.8,138.2 538.5,136.8 560.2,135.3 582.0,133.9 603.8,132.4 625.5,131.0 647.2,129.5 669.0,128.1 690.8,126.6 712.5,125.2 734.2,123.7 756.0,122.3 777.8,120.8 799.5,119.4 821.2,118.0 843.0,116.5 864.8,115.1 886.5,113.6 908.2,112.2 930.0,110.7" fill="none" stroke="#7c3aed" stroke-width="1.6"/>
+<rect x="168.8" y="110" width="761.2" height="360" fill="#7c3aed" opacity="0.08"/>
+<text x="948" y="174" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">stretched / rbgs / injection</text>
+<polyline points="60.0,110.0 81.8,135.8 103.5,150.1 125.2,161.6 147.0,172.3 168.8,182.7 190.5,192.9 212.2,202.9 234.0,212.8 255.8,222.7 277.5,232.4 299.2,242.1 321.0,251.7 342.8,261.4 364.5,270.9 386.2,280.5 408.0,290.0 429.8,299.5 451.5,309.0 473.2,318.5 495.0,327.9 516.8,337.4 538.5,346.8 560.2,356.2 582.0,365.6 603.8,375.0 625.5,384.4 647.2,393.8 669.0,403.2 690.8,412.5 712.5,421.9 734.2,431.2 756.0,440.6 777.8,449.9 799.5,459.3 821.2,468.6 843.0,470.0 864.8,470.0 886.5,470.0 908.2,470.0 930.0,470.0" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="948" y="190" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">uniform / jacobi / bilinear</text>
+<polyline points="60.0,110.0 81.8,134.4 103.5,140.3 125.2,142.2 147.0,139.2 168.8,135.6 190.5,131.4 212.2,126.8 234.0,122.0 255.8,117.2 277.5,112.2 299.2,110.0 321.0,110.0 342.8,110.0 364.5,110.0 386.2,110.0 408.0,110.0 429.8,110.0 451.5,110.0 473.2,110.0 495.0,110.0 516.8,110.0 538.5,110.0 560.2,110.0 582.0,110.0 603.8,110.0 625.5,110.0 647.2,110.0 669.0,110.0 690.8,110.0 712.5,110.0 734.2,110.0 756.0,110.0 777.8,110.0 799.5,110.0 821.2,110.0 843.0,110.0 864.8,110.0 886.5,110.0 908.2,110.0 930.0,110.0" fill="none" stroke="#2563eb" stroke-width="1.6"/>
+<rect x="190.5" y="110" width="739.5" height="360" fill="#2563eb" opacity="0.08"/>
+<text x="948" y="206" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">uniform / jacobi / injection</text>
+<polyline points="60.0,110.0 81.8,151.8 103.5,183.1 125.2,211.4 147.0,237.6 168.8,262.3 190.5,285.8 212.2,308.6 234.0,330.9 255.8,352.9 277.5,374.6 299.2,396.1 321.0,417.5 342.8,438.8 364.5,460.0 386.2,470.0 408.0,470.0 429.8,470.0 451.5,470.0 473.2,470.0 495.0,470.0 516.8,470.0 538.5,470.0 560.2,470.0 582.0,470.0 603.8,470.0 625.5,470.0 647.2,470.0 669.0,470.0 690.8,470.0 712.5,470.0 734.2,470.0 756.0,470.0 777.8,470.0 799.5,470.0 821.2,470.0 843.0,470.0 864.8,470.0 886.5,470.0 908.2,470.0 930.0,470.0" fill="none" stroke="#16a34a" stroke-width="1.6" stroke-dasharray="5 3"/>
+<text x="948" y="222" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">uniform / rbgs / bilinear</text>
+<polyline points="60.0,110.0 81.8,144.3 103.5,167.7 125.2,184.4 147.0,197.5 168.8,209.5 190.5,221.1 212.2,232.5 234.0,243.9 255.8,255.2 277.5,266.5 299.2,277.8 321.0,289.1 342.8,300.4 364.5,311.7 386.2,323.1 408.0,334.4 429.8,345.8 451.5,357.1 473.2,368.5 495.0,379.9 516.8,391.2 538.5,402.6 560.2,414.0 582.0,425.4 603.8,436.8 625.5,448.2 647.2,459.6 669.0,470.0 690.8,470.0 712.5,470.0 734.2,470.0 756.0,470.0 777.8,470.0 799.5,470.0 821.2,470.0 843.0,470.0 864.8,470.0 886.5,470.0 908.2,470.0 930.0,470.0" fill="none" stroke="#16a34a" stroke-width="1.6"/>
+<rect x="147.0" y="110" width="609.0" height="360" fill="#16a34a" opacity="0.08"/>
+<text x="948" y="238" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">uniform / rbgs / injection</text>
+<text x="24" y="550" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Dashed = bilinear control prolongation; solid = MeshHierarchy::prolong (injection). Shading marks the settled window for the injection arms only, to keep the figure readable.</text>
+</svg>
