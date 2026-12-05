@@ -9,16 +9,30 @@ At steady state the analytic plane-Poiseuille profile is
 
 The gate builds the example, runs the declarative TOML case, parses its RESULT
 line, and checks the velocity profile error and mass conservation.
+
+The scaffolding -- the release build, the SVG escape and the linear
+data->pixel mapping this figure's polylines are built from -- is shared with
+the other sweeps in `tools/sweeplib.py`. Only the gate and the figure's content
+are local to this file.
 """
 
 import os
 import re
 import subprocess
 import sys
-import xml.sax.saxutils as xml
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+
+from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
+    build_release,
+    esc,
+    polyline_points as polyline,
+    sx,
+    sy,
+)
+
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PROFILE_PLOT = os.path.join(PLOTS_DIR, "poiseuille_profile.svg")
@@ -38,30 +52,6 @@ PROFILE_RE = re.compile(
     r"PROFILE\s+j=(\d+)\s+y=([-\d.eE+]+)\s+ux=([-\d.eE+]+)\s+"
     r"ux_exact=([-\d.eE+]+)\s+abs_error=([-\d.eE+]+)"
 )
-
-
-def sh(cmd, **kw):
-    print("+", " ".join(cmd))
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kw)
-
-
-def sx(value, xmin, xmax, left, width):
-    return left + (value - xmin) / (xmax - xmin) * width
-
-
-def sy(value, ymin, ymax, top, height):
-    return top + (ymax - value) / (ymax - ymin) * height
-
-
-def polyline(points, xmin, xmax, ymin, ymax, left, top, width, height):
-    return " ".join(
-        f"{sx(x, xmin, xmax, left, width):.2f},{sy(y, ymin, ymax, top, height):.2f}"
-        for x, y in points
-    )
-
-
-def esc(s):
-    return xml.escape(str(s))
 
 
 def write_profile_plot(profile, metrics, ok):
@@ -198,8 +188,7 @@ def write_profile_plot(profile, metrics, ok):
 
 
 def main():
-    sh(["cargo", "build", "--release", "-q", "-p", "lbm_poiseuille"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "lbm_poiseuille")
+    exe = build_release("lbm_poiseuille")
     out = subprocess.run(
         [exe, CONFIG],
         cwd=REPO_ROOT,

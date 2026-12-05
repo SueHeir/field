@@ -13,6 +13,11 @@ committing the JSON rather than only the pictures.
 Needs nothing but the standard library for ``--run``. ``--plot`` needs
 matplotlib; if it is missing, the plot step is skipped with a clear message and
 the checks still run.
+
+The ``mpirun`` over-subscribe retry ladder the rank ladder launches through is
+shared with the other sweeps in ``tools/sweeplib.py``; it used to be a third
+copy of it here, with a third different idea of which launcher complaint means
+"retry with the next spelling".
 """
 
 from __future__ import annotations
@@ -20,13 +25,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+sys.path.insert(0, str(REPO / "tools"))
+
+import sweeplib  # noqa: E402  (REPO must be on sys.path first)
+
 DATA = HERE / "data"
 PLOTS = HERE / "plots"
 
@@ -56,18 +64,17 @@ def binary() -> Path:
 
 
 def mpirun(nranks: int, argv: list[str]) -> subprocess.CompletedProcess:
-    """Run under mpirun, trying each OpenMPI spelling of over-subscribe."""
-    if shutil.which("mpirun") is None:
-        sys.exit("mpirun is not on PATH; the rank ladder cannot run")
-    attempts = [[], ["--oversubscribe"], ["--map-by", ":OVERSUBSCRIBE"]]
-    last = None
-    for extra in attempts:
-        cmd = ["mpirun", *extra, "-np", str(nranks), *argv]
-        proc = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
-        last = proc
-        if proc.returncode == 0 or "oversubscribe" not in (proc.stderr or "").lower():
-            return proc
-    return last
+    """The shared over-subscribe retry ladder, quiet: this sweep's rank ladder
+    parses the JSON each rank count writes and prints its own summary, so the
+    launcher's own streams are left to the caller."""
+    return sweeplib.mpirun(
+        nranks, argv,
+        cwd=REPO,
+        echo_command=False,
+        echo_stdout=False,
+        stderr="none",
+        missing_message="mpirun is not on PATH; the rank ladder cannot run",
+    )
 
 
 def run_all(max_secs: float, only: list[str] | None) -> int:

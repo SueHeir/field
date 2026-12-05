@@ -1,0 +1,27 @@
+# Per-example registry fragment -- see examples/bench_halo_partition/bench.toml
+# for what each field does and examples/ADDING-AN-EXAMPLE.md for the workflow.
+#
+# This example predates the fragment layout: it landed while the registry was
+# being built, so `tools/registry.py check` was red on `main` until this file
+# existed. Nothing else about the example changes here.
+
+[bench]
+name    = "bench_conduction_transient"
+summary = "Transient conduction (`∂T/∂t = α ∇²T`) against three closed-form solutions: spatial and temporal order, the discrete maximum principle, insulated enthalpy conservation, AMR restriction of a solver-produced field, and a 1/2/4/8-rank bitwise ladder."
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Transient conduction against closed-form solutions (`bench_conduction_transient`)"
+
+[gate]
+script = "sweep.py"
+# With no arguments `sweep.py` does `--check --plot`: it re-asserts all 20 pass
+# bands from the JSON committed in `data/` and regenerates `plots/` from that
+# same JSON. It deliberately does NOT re-run the solver -- that is `--run`,
+# which needs a release build and an MPI launcher for the rank ladder, and is
+# the step whose outputs are the committed `data/`. So this gate is fast and
+# needs no C library, no launcher and no matplotlib (the plot half skips itself
+# with a message if matplotlib is absent, and the checks still run).
+timeout_minutes = 10
+needs_p4est = false

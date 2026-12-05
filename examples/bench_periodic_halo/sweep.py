@@ -29,18 +29,41 @@ is what a periodic ghost is).
 
 No third-party Python is used (no numpy, no matplotlib): the plot is written as
 hand-built SVG so it regenerates byte-identically.
+
+The scaffolding -- the release build, the `mpirun` over-subscribe retry
+ladder, the `k=v` parser, and the SVG page/panel primitives -- is shared with
+the other sweeps in `tools/sweeplib.py`. Only the gates and the figure's
+content are local to this file.
 """
 
-import math
 import os
 import re
-import shutil
 import struct
-import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+
+from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
+    AMBER,
+    BLUE,
+    GREEN,
+    GRID,
+    INK,
+    PURPLE,
+    RED,
+    build_release,
+    document,
+    footer,
+    kv,
+    panel,
+    panel_box,
+    txt,
+    write_svg,
+)
+import sweeplib  # noqa: E402
+
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "periodic_halo.svg")
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
@@ -87,52 +110,18 @@ RELAX_RE = re.compile(r"^RELAX (.*)$", re.M)
 EXACT = 0.0
 
 
-def kv(line):
-    out = {}
-    for tok in line.split():
-        if "=" in tok:
-            k, v = tok.split("=", 1)
-            out[k] = v
-    return out
-
-
-def sh(cmd, **kwargs):
-    print("+", " ".join(cmd), flush=True)
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kwargs)
-
-
 def build():
-    sh(["cargo", "build", "--release", "-q", "-p", "bench_periodic_halo"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "bench_periodic_halo")
-    if not os.path.exists(exe):
-        print(f"CHECKS FAILED: binary not found at {exe}")
-        sys.exit(2)
-    return exe
+    """This example's release binary. `sweeplib.build_release` echoes the cargo
+    line and refuses to continue if the binary is not there afterwards."""
+    return build_release("bench_periodic_halo")
 
 
 def mpirun(nranks, argv):
-    """Run under mpirun, retrying with the oversubscribe spelling each OpenMPI
-    generation wants if the launcher complains about slots."""
-    if shutil.which("mpirun") is None:
-        print("CHECKS FAILED: mpirun not on PATH")
-        sys.exit(2)
-    attempts = [[], ["--oversubscribe"], ["--map-by", ":OVERSUBSCRIBE"]]
-    last = None
-    for extra in attempts:
-        cmd = ["mpirun"] + extra + ["-np", str(nranks)] + argv
-        print("+", " ".join(cmd), flush=True)
-        proc = subprocess.run(
-            cmd, cwd=REPO_ROOT, check=False, capture_output=True, text=True
-        )
-        last = proc
-        if proc.returncode == 0 or "slots" not in (proc.stderr or ""):
-            break
-    print(last.stdout, end="")
-    if last.stderr:
-        # OpenMPI's TCP-interface chatter on this box is noise; keep it visible
-        # but out of the way.
-        sys.stderr.write(last.stderr)
-    return last
+    """The shared over-subscribe retry ladder, with this sweep's own stderr
+    policy: OpenMPI's TCP-interface chatter on this box is noise, but it is
+    passed through verbatim here rather than filtered, so nothing the launcher
+    says about a 6- or 8-rank run on a 4-core box can go missing."""
+    return sweeplib.mpirun(nranks, argv, stderr="all")
 
 
 def read_f64(path):
@@ -377,52 +366,27 @@ def run_control_gate(exe, rows, failures, notes):
 
 # ───────────────────────── plotting (hand-built SVG) ─────────────────────────
 
-INK = "#334155"
-GRID = "#e2e8f0"
-BLUE = "#2563eb"
-GREEN = "#16a34a"
-AMBER = "#d97706"
-RED = "#dc2626"
-PURPLE = "#7c3aed"
-
-
-def esc(s):
-    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def txt(x, y, s, size=11, color=INK, anchor="start", weight="normal"):
-    return (
-        f'<text x="{x}" y="{y}" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" '
-        f'font-size="{size}" fill="{color}" text-anchor="{anchor}" '
-        f'font-weight="{weight}">{esc(s)}</text>'
-    )
+# The palette, `esc`/`txt`, the page scaffold (`document`), the panel frames
+# (`panel_box`/`panel`), the footnote and the writer all come from
+# `tools/sweeplib.py`. What is drawn inside each panel is this benchmark's
+# claim, so it stays here.
 
 
 def write_plot(halo_rows, relax_rows, control, failed):
-    os.makedirs(PLOTS_DIR, exist_ok=True)
     W, H = 1200, 760
-    p = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-        f'viewBox="0 0 {W} {H}">',
-        f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
-        txt(24, 34, "FIELD bench_periodic_halo — the periodic rank-wrap halo",
-            size=19, weight="bold"),
-    ]
-    status = "FAIL" if failed else "PASS"
-    p.append(txt(W - 24, 34, status, size=19, color=RED if failed else GREEN,
-                 anchor="end", weight="bold"))
-    p.append(txt(24, 54,
-                 "26x15x9 grid, geometric y grading 1.12; every band is exact "
-                 "bitwise equality, not a fitted tolerance",
-                 size=11, color="#64748b"))
+    p = document(
+        W, H,
+        "FIELD bench_periodic_halo — the periodic rank-wrap halo",
+        "26x15x9 grid, geometric y grading 1.12; every band is exact bitwise "
+        "equality, not a fitted tolerance",
+        failed,
+    )
 
     # ── panel 1: partition invariance across the ladder ──
-    x0, y0, x1, y1 = 60, 100, W - 250, 300
-    p.append(txt(24, 86, "1 — partition invariance of a fully periodic 27-point "
-                         "relaxation: gathered field vs the single-rank run",
-                 size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 100, 300)
+    p += panel(x0, y0, x1, y1,
+               "1 — partition invariance of a fully periodic 27-point "
+               "relaxation: gathered field vs the single-rank run")
     n = max(len(relax_rows), 1)
     step = (x1 - x0) / n
     groups = []
@@ -471,12 +435,10 @@ def write_plot(halo_rows, relax_rows, control, failed):
     # regenerate byte-identically on either host.
 
     # ── panel 2: wrap-owned ghosts, by rank count ──
-    x0, y0, x1, y1 = 60, 382, W - 250, 556
-    p.append(txt(24, 368, "2 — ghosts only the periodic wrap can own, and how "
-                          "many came back bitwise exact (full26 rows)",
-                 size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 382, 556)
+    p += panel(x0, y0, x1, y1,
+               "2 — ghosts only the periodic wrap can own, and how many came "
+               "back bitwise exact (full26 rows)")
     f26 = [r for r in halo_rows
            if r["topology"] == "full26" and not int(r["refused"])
            and r["periodic"] == "all" and r["stretch_y"] == "true"]
@@ -514,11 +476,10 @@ def write_plot(halo_rows, relax_rows, control, failed):
                  color="#64748b"))
 
     # ── panel 3: the four things the wrap changes, as tiles ──
-    x0, y0, x1, y1 = 60, 626, W - 250, 712
-    p.append(txt(24, 612, "3 — what the wrap changes, and the controls that make "
-                          "the gates above non-vacuous", size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 626, 712)
+    p += panel(x0, y0, x1, y1,
+               "3 — what the wrap changes, and the controls that make the gates "
+               "above non-vacuous")
     onerank = [r for r in halo_rows if r["label"] == "1 auto"
                and r["topology"] == "full26" and r["periodic"] == "all"]
     copies = max([int(r["local_copies"]) for r in onerank] or [0])
@@ -563,15 +524,11 @@ def write_plot(halo_rows, relax_rows, control, failed):
     if control:
         p.append(txt(x1 + 12, y0 + 52, "wrap off => different answer", size=9,
                      color=AMBER))
-    p.append(txt(24, H - 10,
-                 "a periodic ghost's own centroid is its image's position, one "
-                 "period from its owner's — that is reported as a measurement, "
-                 "not gated to zero",
-                 size=9, color="#64748b"))
-    p.append("</svg>")
-    with open(PLOT_PATH, "w") as f:
-        f.write("\n".join(p) + "\n")
-    print(f"wrote {os.path.relpath(PLOT_PATH, REPO_ROOT)}")
+    p.append(footer(H,
+                    "a periodic ghost's own centroid is its image's position, "
+                    "one period from its owner's — that is reported as a "
+                    "measurement, not gated to zero"))
+    write_svg(PLOT_PATH, p)
 
 
 def main():

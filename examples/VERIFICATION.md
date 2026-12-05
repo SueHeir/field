@@ -1957,15 +1957,13 @@ refusal-matrix combinations). `plots/halo_partition.svg` changed in this commit
 only because the figure's footer no longer calls the stretched hierarchy row a
 recorded defect.
 
-**One pre-existing red gate this branch does not fix.**
-`python3 tools/registry.py check` fails on `origin/main` itself, and therefore
-here, because `examples/bench_conduction_transient/` landed without the
-`bench.toml` fragment every example is now required to declare. This branch adds
-its own fragment (`examples/bench_periodic_halo/bench.toml`) and regenerates
-`examples/INDEX.md`, so the remaining failure is exactly that one missing file
-and nothing to do with the periodic wrap. Verified by running the same check on
-a clean `git archive` of `origin/main`, which reports the identical single
-failure.
+**One pre-existing red gate this branch did not fix — now fixed.**
+`python3 tools/registry.py check` failed on `origin/main` itself, and therefore
+on the branch this paragraph was written for, because
+`examples/bench_conduction_transient/` landed without the `bench.toml` fragment
+every example is now required to declare. That fragment now exists, and the
+check reports `registry check OK: 8 example directories, 8 fragments, 7 gates,
+INDEX.md fresh`. Nothing about the periodic wrap changed with it.
 
 **Weakness of these two gates.** Both references are FIELD's own construction
 (its global edge array, and prolongation as restriction's adjoint partner), so

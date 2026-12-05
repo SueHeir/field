@@ -21,6 +21,7 @@ examples/bench_<name>/
     bench.toml        # the registry fragment — see below
     README.md         # the problem, the reference, the band, the weaknesses
     sweep.py          # the gate: runs it, parses its own output, PASS/FAIL
+                      #   -- import the scaffolding from tools/sweeplib.py
     plots/            # committed figures that sweep.py regenerates
     .gitignore        # this example's own scratch output (sweep/, out/, __pycache__/)
 ```
@@ -122,3 +123,36 @@ go in `examples/shared/`; it goes in a crate, or — if it is generic mesh
 machinery a second mesh tier would also use — gets promoted into `field` itself.
 `tools/registry.py check` asserts this with a readable message rather than
 leaving a bare cargo manifest error.
+
+## Do not copy the sweep scaffolding — import it
+
+`tools/sweeplib.py` (stdlib only, like `tools/registry.py`, because the CI job
+installs no python packages) holds the parts of a `sweep.py` that are not about
+your benchmark:
+
+| from `sweeplib` | what it is |
+|---|---|
+| `sh(cmd)` | echo a command, run it from the repo root, raise on failure |
+| `build_release(pkg)` | `cargo build --release -q -p <pkg>`, then return the binary's path or exit 2 |
+| `mpirun(n, argv, ...)` | run under `mpirun -np n`, retrying the over-subscribe spelling each OpenMPI generation wants |
+| `kv(line)` | split a `k=v k=v` result line into a dict |
+| `esc`, `txt`, the palette | the hand-built-SVG text primitives (no matplotlib in a gate) |
+| `document`, `panel_box`, `panel`, `footer`, `write_svg` | the multi-panel page layout the bench figures share |
+| `sx`, `sy`, `polyline_points` | linear data→pixel mapping for a single-axes figure |
+
+It lives in `tools/` and **not** under `examples/` for the reason in the
+section above: a helper directory there would be matched by the `examples/*`
+member glob and break `cargo metadata` for the whole workspace.
+
+Import it by putting the repo's `tools/` on `sys.path`, which every sweep can
+do from its own location:
+
+```python
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+from sweeplib import build_release, mpirun, kv, txt, document, panel, write_svg
+```
+
+What the *gates* are, and what the figure draws, stays in your `sweep.py`: that
+is the part that states your benchmark's claim, and it is not shareable.
