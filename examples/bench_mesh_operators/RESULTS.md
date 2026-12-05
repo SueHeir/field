@@ -676,6 +676,38 @@ a test result.
    added to `verify.rs` and `lib.rs` add no site to either file's pre-existing
    count.
 
+### Re-verified at the branch tip
+
+The block above was measured before the last commit on this branch, which
+formats the new test file and writes this section. Re-run afterwards, so that
+every number here belongs to the commit actually under review:
+
+```
+cargo test --workspace && cargo test --release --workspace
+                                      (mini-1, aarch64-apple-darwin, via mac-run)
+  -> TIP_MAC_EXIT=0; 58 suites, 360 passed, 0 failed, 20 ignored
+     (the two runs concatenated: 29 suites / 180 passed each, debug and release)
+python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64)
+  -> TIP_SWEEP_EXIT=0; CHECKS PASSED WITH 8 PINNED BAND MISSES
+     (22/30 pre-registered bands met)
+     results/operators.json    -> dcc3d6a8…329ac   (the committed value)
+     plots/mesh_operators.svg  -> 130c2e56…cdb6   (the committed value)
+     git status --porcelain (whole worktree, after the in-place overwrite) -> empty
+P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace  (elizabeth-hpc)
+  -> TIP_LOCAL_WS_EXIT=0; 29 suites, 180 passed, 0 failed, 10 ignored
+cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
+  -> CLIPPY_TIP_EXIT=0
+cargo fmt -p field_core -p bench_mesh_operators -- --check
+  -> exit 1, 116 sites — identical file-for-file *and* count-for-count to
+     `origin/main`'s 116; only line numbers shift. This branch adds none.
+python3 tools/registry.py check
+  -> REGISTRY_TIP_EXIT=0; 13 example directories, 13 fragments, 12 gates
+```
+
+All `mac-run` exit codes were read directly from `$?` with no pipe in between.
+**No digit moved at the tip either**, so the old-against-new comparison above
+stands as written at the commit being reviewed.
+
 ### What the closed-form unit tests add that the ladder cannot
 
 `crates/field_core/tests/operators_closed_form.rs` — 19 gates, every assertion an
