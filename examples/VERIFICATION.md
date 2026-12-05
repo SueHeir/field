@@ -1865,6 +1865,8 @@ anything outside this repo.
 | the same sweep on **mini-1** (Apple M6, aarch64, via `mac-run`) | `exit=0`, same verdict: `288 halo rows bitwise exact, 39 relaxation runs partition-invariant` |
 | `python3 examples/bench_halo_partition/sweep.py` (x86-64, job 6918) | `HALO_PARTITION_SWEEP_EXIT=0`, `ALL CHECKS PASSED` — the non-periodic plan is unaffected by the change |
 | `cargo clippy --all-targets -- -D warnings` (job 6921) | `CLIPPY_EXIT=0`; the same job's `cargo test --release` → `TEST_EXIT=0` |
+| `cargo build --release --workspace --all-targets` and `cargo test --release --workspace`, with `P4EST_PREFIX=$HOME/.local/p4est-validation` (job 6936) | `WS_BUILD_EXIT=0`, `WS_TEST_EXIT=0` — the `field_p4est` forest backend, whose own `HaloPlan` producer was left untouched, still builds and passes |
+| re-run on the rebased tree (job 6926) | `TEST_EXIT=0`, `SWEEP_EXIT=0`, and `git status --porcelain` empty after regenerating both `examples/INDEX.md` and the figure |
 | `dev_field_efvm` against this branch (x86-64, job 6911) | `BUILD_EXIT=0` (`--release --workspace --all-targets`), `TEST_EXIT=0` (`--release --workspace`), `VAL_EXIT=0` (`validation/run.sh smoke` → `ALL VALIDATIONS PASSED`) |
 
 Exit codes were captured directly from each process with no pipes. The two
