@@ -202,7 +202,11 @@ impl ForestMesh {
 
                         // `near` is the finer of the two leaves (either one when
                         // they are at the same level): the face *is* its side.
-                        let near = if leaves[a].level >= leaves[b].level { a } else { b };
+                        let near = if leaves[a].level >= leaves[b].level {
+                            a
+                        } else {
+                            b
+                        };
 
                         // `for_each_face` must visit every face exactly once. A
                         // 2:1 interface is genuinely four faces — one per fine
@@ -246,7 +250,8 @@ impl ForestMesh {
                         // transverse axes, which breaks `V = (1/3)∮x·n dA` by a
                         // refinement-proof 25% in a jump-adjacent fine leaf.
                         let mut centroid = leaves[near].center;
-                        centroid[axis] += if near == a { 0.5 } else { -0.5 } * leaves[near].size[axis];
+                        centroid[axis] +=
+                            if near == a { 0.5 } else { -0.5 } * leaves[near].size[axis];
 
                         if leaves[owner].level != leaves[other].level {
                             coarse_fine.push(CoarseFineFace {
@@ -556,14 +561,14 @@ mod tests {
         let mut n_jump = 0usize;
         m.for_each_face(&mut |f| {
             let axis = (0..3)
-                .max_by(|&i, &j| {
-                    f.area_normal[i]
-                        .abs()
-                        .total_cmp(&f.area_normal[j].abs())
-                })
+                .max_by(|&i, &j| f.area_normal[i].abs().total_cmp(&f.area_normal[j].abs()))
                 .unwrap();
             let (o, t) = (f.owner, f.other);
-            let fine = if m.cell_level(o) >= m.cell_level(t) { o } else { t };
+            let fine = if m.cell_level(o) >= m.cell_level(t) {
+                o
+            } else {
+                t
+            };
             if m.cell_level(o) != m.cell_level(t) {
                 n_jump += 1;
             }
@@ -613,11 +618,7 @@ mod tests {
         let mut side = vec![0.0f64; 6 * n];
         m.for_each_face(&mut |f| {
             let axis = (0..3)
-                .max_by(|&i, &j| {
-                    f.area_normal[i]
-                        .abs()
-                        .total_cmp(&f.area_normal[j].abs())
-                })
+                .max_by(|&i, &j| f.area_normal[i].abs().total_cmp(&f.area_normal[j].abs()))
                 .unwrap();
             let a = f.area_normal[axis].abs();
             let hi = f.area_normal[axis] > 0.0;
