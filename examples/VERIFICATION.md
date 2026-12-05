@@ -50,16 +50,18 @@ one layer below the width the plan refuses), and `sweep.py` gates that the probe
 is present on every multi-rank case and reaches deeper than the fixed
 `ng_ladder`. Deepest band reached: **`ng = 13`** against a fixed ladder of
 `{1,2,3}`. The sweep also became a **CI gate** (`.github/workflows/ci.yml`), so
-the rank ladder runs on every push and PR. Run on **three** hosts:
+the rank ladder runs on every push and PR. Run on **four** hosts:
 
 ```
 python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 28 s   (elizabeth-hpc, build queue, x86_64)
 python3 examples/bench_halo_partition/sweep.py   ->  ALL CHECKS PASSED, 7.27 s               (mini-1, via mac-run, aarch64)
-python3 examples/bench_halo_partition/sweep.py   ->  ALL CHECKS PASSED, 7.25 s               (mini-2, via mac-run, aarch64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 6.35 s  (mini-2, via mac-run, aarch64)
+CI step "Validation gate - bench_halo_partition" ->  green, ALL CHECKS PASSED   (GitHub Actions ubuntu-24.04, run 47474398474, 4 cores, over-subscribed)
 ```
 
-Every count identical on all three; `plots/halo_partition.svg` regenerates
-byte-identically on all three (`sha256 6752a720…`); all four advection digests
+Every count identical on all four, the over-subscribed CI runner included;
+`plots/halo_partition.svg` regenerates
+byte-identically on the three hosts it was checked on (`sha256 6752a720…`); all four advection digests
 unchanged from the previous revision, which is the expected result since `ng`
 changes how much halo moves, not the stencil.
 

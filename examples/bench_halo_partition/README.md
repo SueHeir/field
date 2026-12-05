@@ -464,13 +464,14 @@ that only ever refuses, or only ever accepts, is not testing the rule).
 ## Measured results
 
 **What was run, and where.** `python3 examples/bench_halo_partition/sweep.py`,
-on **2026-12-05**, on **three** hosts across **two** architectures:
+on **2026-12-05**, on **four** hosts across **two** architectures:
 
 | host | arch | MPI | result | upwind digest | box27 digest |
 |---|---|---|---|---|---|
 | elizabeth-hpc (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 28 s wall (46 s when the example had to be recompiled) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
 | mini-1 (`Elizabeths-Mac-Mini`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.27 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
 | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 6.35 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
+| GitHub Actions `ubuntu-24.04` (CI gate, 4 cores) | `x86_64-unknown-linux-gnu` | OpenMPI 4.1.6 | step green, `ALL CHECKS PASSED` (run **47474398474**) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
 
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
@@ -481,8 +482,11 @@ mini-1 figure is the sweep's own `ALL CHECKS PASSED` plus the fact that the
 own exit code was spoiled by a `git status` tacked onto the end of the remote
 command, since `mac-run` does not upload `.git`.
 
-**Every count below is identical on all three hosts**, and
-`plots/halo_partition.svg` regenerates **byte-identically** on all three
+**Every count below is identical on all four hosts** — including the CI runner,
+where the 3-, 4-, 6- and 8-rank rungs run **over-subscribed** on 4 cores and
+still reproduce elizabeth-hpc's digests bit for bit — and
+`plots/halo_partition.svg` regenerates **byte-identically** on the three hosts
+that were checked for it
 (`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`) —
 the figure deliberately draws no digest for that reason. The two *architectures*
 disagree on the digest values, which is the `sin`/`cos` and FMA difference the
