@@ -6,7 +6,7 @@
  "current": "examples/bench_stretched_ghost_geometry/results/ (this run)",
  "fields": 14256,
  "kind": "recorded-baseline",
- "run_id": "elizabeth-hpc/x86_64/9708381d8529",
+ "run_id": "elizabeth-hpc/x86_64/1195e29049e4",
  "summary": "identical to the recorded baseline over 1 cases, 14256 fields",
  "target": [
   "bench_stretched_ghost_geometry",

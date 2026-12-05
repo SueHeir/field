@@ -7,9 +7,22 @@ once from this branch. `proof/normalize.sh` strips the only two sources of
 per-run noise (OpenMPI's TCP-interface complaint, cargo's "Finished in 0.03s").
 
 Jobs: 7979 (pass A, before the records were committed), 7989 (pass B), 8008
-(pass C, with `results_arm64/` present), 8015 (pass D, final tree). The raw
-transcripts are not committed -- `bench_periodic_halo` alone is 5 700 lines of
-interleaved launcher stderr. The normalized diff below is the whole result.
+(pass C, with `results_arm64/` present), 8015 (pass D, final tree on base
+`caf0e40`), **8063** (pass E, after the rebase onto `80dbaaf`, with
+`BASE_REV=origin/main`). The raw transcripts are not committed --
+`bench_periodic_halo` alone is 5 700 lines of interleaved launcher stderr. The
+normalized diff below is the whole result.
+
+Pass E matters because `80dbaaf` is 12 commits newer and carries `+501/-52` in
+`crates/field_core/src/uniform.rs` (the `x_edges` grading work) -- the mesh
+geometry all three benchmarks measure. Its normalized diff is
+**character-identical** to the blocks below, checked by extracting them and
+diffing against the fresh transcripts rather than by reading them:
+
+    diff <(fenced blocks of this file) <(pass-E normalized diffs)   # no output
+
+and all 27 963 recorded fields still compared identical to records committed
+before the rebase. Only the three `crosscheck.json` `run_id` stamps moved.
 
 ## bench_mesh_identities
 
