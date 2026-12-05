@@ -6761,6 +6761,12 @@ derived, so they cannot drift apart.
 
 ### Measured, 2026-12-05 — three hosts, exit codes read directly
 
+Base `95e7e9d`. The whole arm set below was re-run on all three hosts **after**
+rebasing onto that commit (minis: `mac-run --host mini-1` / `mini-2`;
+elizabeth-hpc: queue job 8524), so no cell is inherited from an earlier base —
+`main` moved twice while this branch was open and the table is the state of the
+last base, not of the first.
+
 Every arm captured its exit status into a shell variable and echoed it; none was
 read through a pipe. `CFLAGS`, `CPPFLAGS`, `CXXFLAGS`, `LDFLAGS`,
 `LIBRARY_PATH` and `C_INCLUDE_PATH` were echoed at the top of each job and were
@@ -6769,12 +6775,12 @@ read through a pipe. `CFLAGS`, `CPPFLAGS`, `CXXFLAGS`, `LDFLAGS`,
 
 | arm | expected | mini-1 `Elizabeths-Mac-Mini` (aarch64-apple-darwin, rustc 1.100.1) | mini-2 `Elizabeths-Mac-Mini-2` (same) | elizabeth-hpc (x86_64-linux, rustc 1.96.1) |
 |---|---|---|---|---|
-| `cargo test --release --workspace --features mpi_backend` | 0 | **0**, 186 passed / 0 failed | **0**, 186 passed / 0 failed | **0**, 186 passed / 0 failed |
+| `cargo test --release --workspace --features mpi_backend` | 0 | **0**, 191 passed / 0 failed over 34 test binaries | **0**, same | **0**, same |
 | gate `p4est_crossrank_halo` | 0 | **0**, `1 passed, 0 failed, 0 skipped of 1` | **0**, same | **0**, same |
-| gate `crates/field_p4est/tests/mpi_two_rank_gate.py` (np = 1, 2, 4) | 0 | **0**, `np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS` | **0**, identical `RESULT` line | **0**, identical `RESULT` line (job 8436) |
-| `OMPI_HOME=<prefix>`, `MPI_HOME` unset | 0 | **0**, via `$OMPI_HOME/bin/mpicc --showme:*` | **0**, same | **0**, via the *prefix* form `$OMPI_HOME=/usr/lib/x86_64-linux-gnu/openmpi` (that directory has no `bin/mpicc`) |
+| gate `crates/field_p4est/tests/mpi_two_rank_gate.py` (np = 1, 2, 4) | 0 | **0**, `np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS` | **0**, identical `RESULT` line | **0**, identical `RESULT` line (job 8524) |
+| `OMPI_HOME=<prefix>`, `MPI_HOME` unset | 0 | **0**, via `$OMPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, `OMPI_HOME=/usr` → `$OMPI_HOME/bin/mpicc --showme:*` → `/usr/lib/x86_64-linux-gnu/openmpi/…` |
 | `OMPI_HOME=/nonexistent/ompi`, `MPI_HOME` unset | non-zero, naming `OMPI_HOME` | **101**, `$OMPI_HOME is set, but no usable MPI install can be derived` + three tried lines | **101**, same | **101**, same |
-| `MPICC` = wrapper supporting only `-show` | 0 | **0**, parsed `-I`/`-L` out of its `gcc …` line | **0**, same | not run |
+| `MPICC` = wrapper supporting only `-show` | 0 | **0**, parsed `-I`/`-L` out of its `gcc …` line → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, → `/usr/lib/x86_64-linux-gnu/openmpi/include:/usr/lib/x86_64-linux-gnu/openmpi/include/openmpi` and `…/openmpi/lib` |
 | default environment, no override set | 0 | **0**, `$MPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, `mpicc (PATH) --showme:*` → `/usr/lib/x86_64-linux-gnu/openmpi/…` — **byte-identical to the pre-change line**, which is the "elizabeth-hpc keeps working unchanged" check |
 
 p4est resolved as `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
@@ -6782,15 +6788,31 @@ p4est resolved as `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
 and as `P4EST_PREFIX=$HOME/.local/p4est-validation` on elizabeth-hpc, linking
 `static=p4est, static=sc` on all three.
 
+**The `mpi.h` acceptance check demonstrably bites, by accident.** The first
+version of the `-show` arm had its stand-in wrapper print
+`gcc -I<prefix>/include -L<prefix>/lib -lmpi` for `<prefix>` =
+`dirname(dirname($(command -v mpicc)))`. On the minis that is
+`~/compute/opt/openmpi` and the arm passed; on elizabeth-hpc it is `/usr`, and
+Debian keeps `mpi.h` under `/usr/lib/x86_64-linux-gnu/openmpi/include`, not
+`/usr/include`. The build script **rejected** that candidate — exit 101, naming
+`$MPICC` — rather than compiling the shim against an include path with no
+`mpi.h` in it (job 8493, `ARM_F_rc=101`). That is the probe behaving correctly
+on a wrong answer, which is the one thing the old Cellar fallback did not do;
+the arm was then corrected to echo the real wrapper's own `-I`/`-L`, which is
+what the table reports. The rejection is kept here because it is better
+evidence for the acceptance check than any arm written to test it.
+
 **Second consumer: `field_p4est` builds, the tier above it does not — and did
 not before this change either.** `dev_field_efvm`'s `mpi_backend` feature pulls
 `dep:field_p4est`, so it compiles this build script. Two disposable clones of
 `dev_field_efvm` (local HEAD `da60f9e`) were built on elizabeth-hpc with
 `--release --features mpi_backend`, differing in exactly one thing — the
-`../field/crates/*` path dependencies pointed at **this branch** in one and at
-**`dbff790`, the commit this branch is based on**, in the other, with `grass`
-pointed at `~/projects/grass` in both and a separate `CARGO_TARGET_DIR` each
-(job 8447):
+`../field/crates/*` path dependencies pointed at **this branch** (`e44360e`,
+this work before the final rebase onto `95e7e9d`; `git diff` of
+`crates/field_p4est/build.rs` between that rev and the final HEAD is empty, so
+the A/B tested the build script as it ships) in one and at **`95e7e9d`,
+`origin/main`**, in the other, with `grass` pointed at `~/projects/grass` in both and a separate
+`CARGO_TARGET_DIR` each (job 8512):
 
 - In **both** arms `field_p4est` itself compiled, printing
   `MPI from mpicc (PATH) --showme:*` and
@@ -6798,7 +6820,9 @@ pointed at `~/projects/grass` in both and a separate `CARGO_TARGET_DIR` each
 - In **both** arms the build then failed at **exit 101** in `cfd_solver`, with
   the same 15 errors (`MeshScheduleSet: ScheduleSet` not satisfied,
   `IntoScheduledSystem` not satisfied, one `E0308`) against today's
-  `~/projects/grass` checkout. The unique error sets are identical.
+  `~/projects/grass` checkout. The sorted sets of distinct error messages were
+  compared with `diff` and are **identical** (empty diff, rc 0); neither arm
+  produced a single error mentioning `field_p4est`.
 
 So the consumer obligation is **half met and honestly so**: the crate this
 change touches builds as a dependency of `dev_field_efvm`, and the change is
@@ -6807,10 +6831,18 @@ mpi_backend` does not currently build against the local GRASS checkout at all,
 so "and passes its gates" could not be demonstrated. That is a pre-existing
 GRASS/`cfd_solver` API drift, outside this goal's scope; FOLLOWUP.
 
-The other tiers the goal names — `dev_field_fem`, `dev_couple_*`,
-`dev_field_mr` — take `field_p4est` the same way and were **not** built here:
-**WITHHELD**, with a FOLLOWUP, because each needs its own checkout repointed and
-`dev_field_mr` is private.
+**The other tiers named for this change do not actually take `field_p4est`
+today — measured, not assumed.** Grepping every local `Cargo.toml` in
+`dev_field_fem`, `dev_field_lbm`, `dev_field_mr`, `dev_couple_dem_cfd`,
+`dev_couple_sph_cfd` and `dev_couple_matrix` for `field_p4est` returns nothing:
+each depends on `field_core` only (`dev_field_fem` and `dev_field_mr` by git
+branch `main`, the `dev_couple_*` repos by `path = "../field/crates/field_core"`).
+`dev_field_efvm` and its `crates/test_cfd` are the only consumers of
+`field_p4est` in the fleet. So those tiers **cannot** be affected by this change:
+they never compile this build script. They are the second consumers of the
+*capability* — a FIELD-level p4est mesh any of them could adopt — and naming
+them as current consumers of this file would have been wrong. Nothing about them
+is WITHHELD; there was nothing to run.
 
 ### Where this is weak
 
@@ -6822,14 +6854,16 @@ The other tiers the goal names — `dev_field_fem`, `dev_couple_*`,
 - **The `-show` arm used a stand-in, not MPICH.** Both minis and elizabeth-hpc
   run Open MPI, whose wrapper answers `--showme:` and therefore never reaches
   the `-show` parser. It was exercised by pointing `$MPICC` at a throwaway script
-  that exits 1 on `--showme:*` and prints
-  `gcc -I<prefix>/include -L<prefix>/lib -lmpi` on `-show`. That is how MPICH's
-  wrapper behaves, but it is not MPICH: no MPICH install exists on any fleet
-  host, so the real wrapper's output format is untested. FOLLOWUP.
+  that exits 1 on `--showme:*` and echoes the host's real `mpicc -show` line on
+  `-show`. That is the shape of MPICH's wrapper — a compiler name followed by
+  `-I`/`-L`/`-l` flags, no `--showme:` support — but it is not MPICH: no MPICH
+  install exists on any fleet host, so the real wrapper's exact output is
+  untested, and so is any wrapper that prints flags this parser does not
+  expect. FOLLOWUP.
 - **The two Mac arms ran on a warm remote `target/`.** `mac-run` keeps
-  `~/compute/work/<worktree>/target/`, so the workspace arm recompiled only
-  `field_p4est` and `p4est_crossrank_halo` (the two crates the build-script
-  change invalidates) and reported `Finished … in 0.39s`. The build script itself
+  `~/compute/work/<worktree>/target/`, so the workspace arm recompiled only the
+  crates the build-script change invalidates; the whole seven-arm job finished
+  in **8 s** of wall clock on mini-1. The build script itself
   re-ran on every arm — each one changes an environment variable the script
   declares in `rerun-if-env-changed`, and the chosen include/lib directories are
   echoed per arm — so the *discovery* is freshly measured each time even though

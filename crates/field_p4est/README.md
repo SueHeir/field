@@ -134,7 +134,8 @@ MPI line before the p4est failure, and one build tells you about both halves.
 
 #### Measured, on both Mac minis, 2026-12-05
 
-`auto/cfd-field-p4est-mpi-prefix-discovery-retry`. Every arm below ran through
+`auto/cfd-field-p4est-mpi-prefix-discovery-retry`, rebased on `95e7e9d`; the
+whole arm set was re-run on that base. Every arm below ran through
 `mac-run` with **no `CFLAGS`, `CPPFLAGS`, `CXXFLAGS`, `LDFLAGS`, `LIBRARY_PATH`
 or `C_INCLUDE_PATH` set** (each echoed `<unset>` at the top of the job) and with
 `pkg-config` reporting `command not found` on both hosts, so nothing in this
@@ -143,8 +144,8 @@ into shell variables and echoed, never through a pipe.
 
 | arm | mini-1 (`Elizabeths-Mac-Mini`) | mini-2 (`Elizabeths-Mac-Mini-2`) |
 |---|---|---|
-| `cargo test --release --workspace --features mpi_backend` | exit **0**, 186 passed / 0 failed | exit **0**, 186 passed / 0 failed |
-| gate `p4est_crossrank_halo` (`registry.py gates --only`) | exit **0**, `1 passed, 0 failed, 0 skipped of 1` | exit **0**, same |
+| `cargo test --release --workspace --features mpi_backend` | exit **0**, 191 passed / 0 failed | exit **0**, 191 passed / 0 failed |
+| gate `p4est_crossrank_halo` (`examples/p4est_crossrank_halo/sweep.py`) | exit **0**, `1 passed, 0 failed, 0 skipped of 1` | exit **0**, same |
 | gate `mpi_two_rank_gate.py` (np = 1, 2, 4) | exit **0**, `np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS` | exit **0**, byte-identical RESULT line |
 | `OMPI_HOME=~/compute/opt/openmpi`, `MPI_HOME` unset | exit **0**, chose `$OMPI_HOME/bin/mpicc --showme:*` | exit **0**, same |
 | `OMPI_HOME=/nonexistent/ompi`, `MPI_HOME` unset | exit **101**, panics `$OMPI_HOME is set, but no usable MPI install can be derived` | exit **101**, same |
@@ -162,12 +163,15 @@ backend builds, not that the feature flag switches anything. And the toolchain
 is the Macs' own stable (1.100.1), not elizabeth-hpc's 1.96.1 — see the
 elizabeth-hpc row in `examples/VERIFICATION.md` for the Linux arm.
 
-The `-show` arm is the only measurement of the `-show` parser anywhere: both
-minis run Open MPI, whose wrapper answers `--showme:` and so never reaches
-`-show`. It was exercised by pointing `$MPICC` at a throwaway shell script that
-exits 1 on `--showme:*` and prints `gcc -I<prefix>/include -L<prefix>/lib -lmpi`
-on `-show`, which is how MPICH's wrapper behaves. That is a stand-in for MPICH,
-not MPICH itself; no MPICH install exists on any fleet host to test against.
+The `-show` arm needs a stand-in: every fleet host runs Open MPI, whose wrapper
+answers `--showme:` and so never reaches `-show`. It was exercised by pointing
+`$MPICC` at a throwaway shell script that exits 1 on `--showme:*` and echoes the
+host's own `mpicc -show` line on `-show` — a compiler name followed by `-I`,
+`-L` and `-l` flags, which is the shape of MPICH's wrapper. That is a stand-in
+for MPICH, not MPICH itself; no MPICH install exists on any fleet host to test
+against. The same arm passes on elizabeth-hpc; see `examples/VERIFICATION.md`,
+which also records the earlier version of this stand-in being **rejected**
+there for naming an include directory with no `mpi.h` in it.
 
 ## Spatial queries: go through the brick map, never arithmetic
 
