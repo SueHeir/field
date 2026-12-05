@@ -1,0 +1,20 @@
+[package]
+name = "bench_geometry_revision"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Bitwise-identity and cost gates for FvMesh::geometry_revision and CachedGeometry: a geometry-derived array cached against the revision must give the same bits as recomputing it every step, and must cost a small fraction of one RK3-shaped face sweep."
+publish = false
+
+# Pure Rust: `field_core` + `field_amr`, no MPI, no p4est — so a bare
+# `cargo build` includes it and every case runs on the Macs. The p4est
+# ForestMesh's three in-place mutators are gated in
+# `crates/field_p4est/tests/geometry_revision.rs`, which cannot run on the Macs.
+[[bin]]
+name = "bench_geometry_revision"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }
