@@ -206,6 +206,7 @@ name = "field_transfer"
 version = "0.1.0"
 dependencies = [
  "field_core",
+ "grass_mpi",
 ]
 
 [[package]]

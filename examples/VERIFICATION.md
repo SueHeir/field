@@ -816,7 +816,7 @@ gate" finding two entries below.**
 `examples/bench_halo_partition` is FIELD's `UniformMesh` MPI gate, run over a
 rank ladder on a deliberately awkward **26 × 15 × 9** grid (non-cubic, and not
 evenly divisible by any rank count in the ladder, so every multi-rank case
-carries remainder partitions). Five modes:
+carries remainder partitions). Six modes:
 
 - **`parity`** — builds the mesh through the production plugin stack
   (`FieldRegistryPlugin` + `UniformMeshPlugin` + a live `MpiCommBackend` wired in
@@ -862,6 +862,21 @@ carries remainder partitions). Five modes:
   on the uniform `MeshHierarchy` ladder: `Σ V_c u_c` preserved by restriction and
   by prolongation, `R(P(x)) = x`, and `R = P*` under the volume-weighted inner
   products.
+- **`amrmpi`** — the same four identities across a **distributed** refinement
+  jump at 1, 2 and 4 ranks: one `ForestMesh` block per rank, slab-partitioned
+  along x over a global 8 × 5 × 4 base grid, with every integral, both inner
+  products and the `R(P(x))` maximum **all-reduced before the ratio**
+  (`field_transfer::identity::CommReduction`). It closes a correctness hole in
+  the checker as first landed: the four residuals are sums over a whole level, so
+  computed rank-locally they gate rank 0's subdomain and report PASS for a
+  distributed solver that is not conservative. The mode measures that directly —
+  it runs the identical transfer through both the reduced and the unreduced path
+  and gates the gap — on a construction that throws away 1/16 of every owned
+  coarse value above the global x midpoint, a region rank 0 does not own at more
+  than one rank. It also gates the leaf → parent recovery per rank
+  (`verify_leaf_parent_map`), collectively
+  (`verify_leaf_parent_map_reduced`) and globally (interior parent volumes
+  all-reducing to the domain volume, which no rank-local check can see).
 
 **Pass band** (`examples/bench_halo_partition/sweep.py`): halo —
 `face_exact == face_ghosts`, `face_unfilled == 0`, `outside_writes == 0`,
@@ -882,7 +897,15 @@ for both stencils, **and must differ** for the 27-point stencil on a face-only
 plan; AMR — all four identities `≤ 1e-13` relative. The sweep also fails if the
 ladder stops probing edge/corner ghosts, stops reaching a corner-producing
 decomposition, stops probing an over-wide ghost band, or stops probing the
-widest legal one (a vacuous gate is a failed gate).
+widest legal one (a vacuous gate is a failed gate). Distributed AMR
+(`amrmpi`) — all four **reduced** identities `≤ 1e-13` at 1, 2 and 4 ranks with
+the recovery accepted locally *and* collectively, the interior parent volumes
+all-reducing to the domain volume within `1e-13`, and the reduced residual
+identical on every rank (`comm_worst_spread == 0.0` exactly); plus the
+falsification rows, where the reduced check must **reject** the leaky
+construction at every rank count while at 2 and 4 ranks the unreduced one must
+have been fooled by it — and the reduced residual must not move with the rank
+count (`1e-9` relative).
 
 **Current result — measured, by running it** on **2026-12-05**. The original
 face-only ladder was run on **three** hosts: mini-2 and mini-1
@@ -919,6 +942,8 @@ architecture-independent. The figure deliberately draws no digest.
 | negative control: 27-point on `face_only` | 8 ranks `2,2,2`: **3,510 of 3,510** cells differ from serial, max \|Δ\| **2.034** | **PASS** (must differ) |
 | AMR, `forest_jump` | `0.0`, `0.0`, `8.9e-16`, `0.0` | **PASS** |
 | AMR, `hierarchy_uniform` | `1.0e-15`, `2.0e-15`, `1.8e-15`, `1.1e-15` | **PASS** |
+| AMR under MPI, `forest_slab` (1/2/4 ranks) | all four **reduced** residuals ≤ `2.0e-15` at every rank count; `comm_worst_spread = 0.0` exactly (every rank gets the same bits); the same mesh at every rung (363 interior leaves, 29 refined base cells); interior parent volumes all-reduce to the domain volume within `1.5e-15`; recovery accepted locally and collectively | **PASS** |
+| AMR under MPI, `forest_slab_leaky` (1/2/4 ranks) | the same transfer losing `4.633443e-2` of the cell integral above the global x midpoint: reduced residuals `4.633443e-2` / `2.653775e-1` / `4.676507e-2` and `recovery_comm_ok=false` at **all three** rank counts, while the **unreduced** check reports `serial_worst=5.818329e-16` → PASS at 2 ranks and `4.440892e-16` → PASS at 4 (`serial_worst_spread=2.653775e-1`), and correctly FAILs at 1 rank | **PASS** (the reduced check must reject it, and the unreduced one must be shown being fooled) |
 
 ![FIELD MPI correctness](bench_halo_partition/plots/halo_partition.svg)
 
