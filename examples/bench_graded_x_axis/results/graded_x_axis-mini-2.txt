@@ -1,0 +1,51 @@
+# bench_graded_x_axis raw output, macOS arm.
+#
+# MAC_RUN_HOST=Elizabeths-Mac-Mini-2   (mini-2, 192.168.4.28, Apple M6, 12 cores)
+# arch         aarch64-apple-darwin  (uname: Darwin 27.2.0, RELEASE_ARM64_T8152, arm64)
+# rustc        1.100.1 (20ddd0171 2026-11-25)
+# OpenMPI      mpirun (Open MPI) 5.0.11
+# python       3.9.6
+# run          2026-12-05, via ~/projects/fleet/bin/mac-run --host mini-2,
+#              from branch auto/cfd-field-graded-x-axis-ladder-bench on main 80dbaaf.
+# verdict      CHECKS PASSED, sweep.py exit 0, mac-run exit 0, wall 6 s cold
+#              (0 s on the warm re-run that produced this file).
+#
+# This is the file sweep.py wrote on the Mac, verbatim. Compared line by line
+# against graded_x_axis.txt (the elizabeth-hpc / x86_64-unknown-linux-gnu run):
+# 7 of 32 lines differ, and in exactly one field each -- digest_u, the digest of
+# the gathered *analytic scalar*. Masking digest_u makes the two files
+# byte-identical, digest_v (the gathered *cell-volume* field, i.e. the mesh
+# geometry) included. See README.md 'Linux vs macOS'.
+
+# bench_graded_x_axis raw output. Regenerate with sweep.py.
+# Host and arch are recorded in README.md next to the table; this
+# file is the untouched stdout of the four modes.
+
+CLOSURE case=x_only nx=48 ny=12 nz=8 ratio_x=1.12 volume_max_rel=0.000000e0 div_max_rel=4.144833e-14 patch_area_max_rel=6.938894e-16 sum_volume_rel=1.021405e-14 div_max_rel_one_x_width=1.615735e2
+CLOSURE case=x_and_y nx=48 ny=12 nz=8 ratio_x=1.12 volume_max_rel=0.000000e0 div_max_rel=3.404684e-14 patch_area_max_rel=3.469447e-16 sum_volume_rel=4.440892e-15 div_max_rel_one_x_width=1.615735e2
+LEGACY legacy_ghost_x_dev=5.371884e-4 first_cell_width=2.615624e-5 uniform_dx=1.041667e-3 inexpressible_width_ratio=3.982479e1
+RESULT mode=closure cases=2
+SPACING ratio=1 nx=48 width_max_rel=9.783840e-15 width_max_abs_over_l=2.038300e-16 centre_max_rel=1.387779e-16 first_width_rel=0.000000e0 extent_rel=2.220446e-16
+SPACING ratio=1.05 nx=48 width_max_rel=1.765003e-15 width_max_abs_over_l=6.938894e-17 centre_max_rel=2.775558e-16 first_width_rel=2.038575e-16 extent_rel=0.000000e0
+SPACING ratio=1.12 nx=48 width_max_rel=1.289638e-15 width_max_abs_over_l=1.387779e-16 centre_max_rel=2.775558e-16 first_width_rel=1.295344e-16 extent_rel=0.000000e0
+SPACING ratio=1.3 nx=48 width_max_rel=7.998806e-16 width_max_abs_over_l=6.938894e-17 centre_max_rel=1.387779e-16 first_width_rel=6.499030e-16 extent_rel=0.000000e0
+SPACING ratio=0.9 nx=48 width_max_rel=5.270592e-13 width_max_abs_over_l=3.749984e-16 centre_max_rel=4.163336e-16 first_width_rel=0.000000e0 extent_rel=0.000000e0
+RESULT mode=spacing cases=5
+HALO ranks=1 decomp=1,1,1 ng=2 face_ghosts=0 face_exact=0 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=1
+HALO ranks=2 decomp=2,1,1 ng=2 face_ghosts=192 face_exact=192 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=2
+HALO ranks=2 decomp=2,1,1 ng=2 face_ghosts=192 face_exact=192 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=2
+HALO ranks=4 decomp=4,1,1 ng=2 face_ghosts=192 face_exact=192 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=4
+HALO ranks=4 decomp=4,1,1 ng=2 face_ghosts=192 face_exact=192 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=4
+HALO ranks=4 decomp=2,2,1 ng=2 face_ghosts=480 face_exact=480 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=4
+HALO ranks=4 decomp=1,4,1 ng=2 face_ghosts=768 face_exact=768 face_unfilled=0 outside_writes=0 forward_max_err=0.000000e0 ghost_geom_max_dev=0.000000e0 spacing_max_dev=0.000000e0 digest_u=77123db0c940db5f digest_v=de9f8f8395aeeb23
+RESULT mode=halo ranks=4
+LADDER level=0 nf=1024 nc=128 restrict_integral_rel=4.544024e-16 prolong_integral_rel=9.070096e-16 rpx_max_abs=3.330669e-16 adjoint_rel=5.954581e-16 child_volume_spread=1.200000e-1 face_subset_max_rel=0.000000e0
+LADDER level=1 nf=128 nc=16 restrict_integral_rel=1.511683e-16 prolong_integral_rel=1.499746e-16 rpx_max_abs=3.330669e-16 adjoint_rel=1.535610e-16 child_volume_spread=2.544000e-1 face_subset_max_rel=0.000000e0
+LADDER level=2 nf=16 nc=4 restrict_integral_rel=0.000000e0 prolong_integral_rel=1.492729e-16 rpx_max_abs=2.220446e-16 adjoint_rel=0.000000e0 child_volume_spread=5.735194e-1 face_subset_max_rel=0.000000e0
+RESULT mode=ladder levels=3
