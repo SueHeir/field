@@ -11,8 +11,8 @@
  "current": "examples/bench_mesh_identities/results/ (this run)",
  "fields": 3980,
  "kind": "recorded-baseline",
- "run_id": "elizabeth-hpc/x86_64/1195e29049e4",
- "summary": "identical to the recorded baseline over 6 cases, 3980 fields",
+ "run_id": "elizabeth-hpc/x86_64/12625b2e1ac3",
+ "summary": "worst difference 1.000e+00 at mpi-r4-122/rows[5]/i3_cellcent: 0.0 vs 0.01251830635461 over 6 cases",
  "target": null,
  "target_keys": [
   "case",
@@ -20,7 +20,7 @@
   "ranks",
   "decomp"
  ],
- "unchanged": true,
+ "unchanged": false,
  "volatile": [
   "host",
   "arch",
