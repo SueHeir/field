@@ -6722,3 +6722,189 @@ four bases is the expected result and the point of quoting them:
 nothing in this change can reach them. This leg stays x86_64 only on every base,
 because `mac-run` ships the current git worktree and cannot ship an
 out-of-worktree scratch tree.
+---
+
+### Geometry-revision invalidation and the derived-array cache (`bench_geometry_revision`)
+
+**Evidence tier:** *API contract* (a declared invalidation contract behaves as
+documented, with every mutating path enumerated from the sources rather than
+remembered) + *exact identity* (bitwise equality of two code paths in this
+repository) + a recorded *measurement* (wall-clock cost, host and architecture
+named, not gated tightly).
+
+**What this adds to FIELD.** `FvMesh::geometry_revision() -> GeometryRevision`,
+a monotonic process-unique token for one *generation* of a mesh's geometry, and
+`field_core::geometry`'s consumer side: `CachedGeometry<T>` (a structure-of-
+arrays block that recomputes only when the token moves) and `AxisCellSizes` (the
+directional cell sizes `h_i = V_c / S_{c,i}`, three SoA columns, built from one
+face sweep).
+
+**Why it is substrate and not CFD.** `field` followup
+`field-fvmesh-geometry-revision-counter` recorded a measured defect in the CFD
+tier: `cfd_solver::directional_cell_sizes` was rebuilt from a full face sweep on
+every single step, for the sole reason that `FvMesh` exposed nothing a cache
+could be invalidated against. The second consumer named under FIELD's rule is
+**`dev_field_fem`**, whose graded-element Jacobians are derived from exactly the
+same geometry and are recomputed per assembly today; the **`dev_field_mr`
+conduction tier** is a third, because an adapting mesh must know when its
+stencil coefficients went stale — there, a missed invalidation is a wrong
+answer, not a slow one.
+
+**The reference, and what it is not.** The bitwise gate's reference is
+`sizes_from_scratch` in the benchmark's own `main.rs`, a verbatim copy of the
+uncached path. That is the right reference for the claim being made ("the cache
+changes nothing") and it is explicitly **self-consistent**: it is not evidence
+that `h_i = V/S_i` is the right length scale. For that there are two
+*closed-form* references, in the unit tests rather than the benchmark:
+`StructuredMesh::spacing` on a 6³ grid graded in y (r = 1.3) and z (r = 0.8),
+worst relative error < 1e-14; and `ForestMesh::cell_size_at` on a two-level
+p4est forest, worst relative error < 1e-14. Both read the edge/leaf geometry
+directly and never touch the face list the cached path sweeps.
+
+#### Pass bands
+
+| gate | band | where |
+|---|---|---|
+| `g_bits` | exact f64 bit equality of the CFL reduction's `to_bits()`, the rhs digest and the sizes digest between the recompute and cached modes | `bench_geometry_revision`, 18 comparisons over 6 cases |
+| `g_sweeps` | face sweeps exactly `steps` (recompute) and exactly `1 + regrids` (cached) | ditto, 12 counts |
+| `g_cost` | `cached / recompute <= 0.25` per step | ditto; expected ~`1/steps` ≈ 0.005, band set ~50× loose so Mac contention cannot redden a working cache |
+| `g_nonvacuous` | `recompute / face >= 0.05` | ditto; a **control** — if the sizes were free, caching them would prove nothing |
+| `g_adapting` | 9 identical rebuilds force exactly 10 sweeps | ditto |
+| every mutating path bumps | the set of `&mut self` methods on every `FvMesh` implementor, **read out of this repository's sources at test time**, must equal an enumerated covered list | `field_core/tests/geometry_revision.rs::mutating_paths_are_all_covered` |
+| every FIELD mesh overrides the method | no file implementing `FvMesh` in `crates/` may take the conservative default | ditto |
+| warm path allocates nothing | **zero** allocations and zero reallocations across 5,000 warm refreshes, counted by a per-thread counting `#[global_allocator]` | `field_core/tests/geometry_cache_alloc.rs` |
+
+#### Result — PASS
+
+Measured **2026-12-05** on this branch rebased onto `origin/main` at `50f5497`.
+Exit codes captured directly from each process, never through a pipe.
+
+Benchmark, through `mac-run --host auto`, three cases at a time, on
+`Elizabeths-Mac-Mini` (mini-1) and `Elizabeths-Mac-Mini-2` (mini-2), both
+`aarch64-apple-darwin`, release:
+
+```
+g_complete        6/6 cases complete                                        PASS
+g_all_bits        18 bit-level comparisons                                  PASS
+g_all_sweeps      12 sweep counts                                           PASS
+g_all_cost        worst cost ratio 0.0499 at adapting_n32 (band <= 0.25)    PASS
+g_all_nonvacuous  least recompute/face 0.1387 at forest_amr (floor >= 0.05) PASS
+g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)        PASS
+CHECKS PASSED                                             SWEEP_EXIT=0
+```
+
+Per-step cost on `uniform_n32` (mini-2, the case whose two modes agreed closest
+on the *unchanged* code, so the numbers are not read through timing noise):
+obtaining `h_i` falls from **267,319 ns to 1,549 ns**, a factor of 172, while the
+CFL reduction that consumes it (97,233 → 98,165 ns) and one RK3-shaped face
+sweep (1,598,588 → 1,619,243 ns) move by 1% and 1.3% — this measurement's noise
+floor. As a fraction of the face sweep, the geometry term goes from **0.167 to
+0.00096**. The followup's figure was "about a third", measured in
+dev_field_efvm's RK3; FIELD's own kernel puts the sweep alone at 0.167 and
+sweep + reduction at 0.228, which reproduces the *shape* of the claim and not
+its digit.
+
+The **geometry-derived digest and the CFL bits are bit-identical on
+x86_64-Linux and aarch64-macOS** on all six cases. The rhs digest is not (FMA
+contraction in the face-flux accumulation: `uniform_n32` is
+`0x850c97830ce2e371` on x86_64 and `0x5e7353a345f10da5` on aarch64), which is
+the same architecture-local effect already recorded for `bench_graded_x_axis`'s
+`digest_u`. The digest that would have indicted the substrate is the geometry
+one, and it agrees exactly.
+
+#### Every existing gate's numbers, side by side
+
+All 15 other example gates were re-run on this branch on `elizabeth-hpc`
+(x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
+`OMPI_ALLOW_RUN_AS_ROOT=1`), four sweeps at a time, with each sweep's exit code
+captured directly:
+
+```
+bench_amr_conservation          SWEEP_EXIT=0    bench_mesh_identities           SWEEP_EXIT=0
+bench_conduction_transient      SWEEP_EXIT=0    bench_mesh_operators            SWEEP_EXIT=0
+bench_ghost_band_bc_order       SWEEP_EXIT=0    bench_multigrid_vcycle          SWEEP_EXIT=0
+bench_graded_x_axis             SWEEP_EXIT=0    bench_periodic_halo             SWEEP_EXIT=0
+bench_halo_partition            SWEEP_EXIT=0    bench_stretched_ghost_geometry  SWEEP_EXIT=0
+bench_hierarchy_restrict        SWEEP_EXIT=0    fem_poisson                     SWEEP_EXIT=0
+lbm_poiseuille                  SWEEP_EXIT=0    mpm_elastic_bar                 SWEEP_EXIT=0
+p4est_crossrank_halo            SWEEP_EXIT=0
+```
+
+Fifteen of fifteen green, including the two MPI gates and the p4est one. Every
+committed artefact these sweeps regenerate was then diffed against `main`'s
+version. **No gated number moved.** The classification is complete and is given
+rather than summarised, because "no gate moved" is only worth reading if the
+diffs that *did* appear are accounted for:
+
+| what differed | files | cause |
+|---|---|---|
+| `host`, `arch`, `wall_seconds` only | `bench_amr_conservation/out/*.json` (12) | main's copies were recorded on mini-2 (aarch64); this run was on elizabeth-hpc. Every physics field byte-identical. |
+| `wall_secs` only | `bench_multigrid_vcycle/results/*.json` (84) | wall clock. Every iteration count, residual and factor byte-identical. |
+| `run_id` only | `bench_mesh_identities`, `bench_periodic_halo`, `bench_stretched_ghost_geometry` `crosscheck.json` | the run id is a content hash of the run, not of the result. |
+| last-bits numeric | `bench_ghost_band_bc_order/results/*.json`, `plots/*.svg` | main's copies were recorded on aarch64; **this is the one case re-run on the merge base on the same x86_64 host to attribute it** — see below. |
+
+`bench_ghost_band_bc_order` is the only gate whose regenerated numbers differed
+at all, and the difference is in the last two or three decimal digits of
+already-converged quantities (its fitted order moves from
+`1.9998955440000528` to `1.9998955440001`). Because its committed artefact was
+produced on aarch64 and this run was on x86_64, the diff could be either the
+architecture or this change. It was therefore run a second time **in a checkout
+of the merge base `50f5497`, on the same x86_64 host, through the same
+script** — see the result line below. That is the only way to separate the two,
+and it is the reason this section can claim bitwise identity rather than
+"nothing looked wrong".
+
+`dev_field_efvm` builds and gates green against this branch: a checkout of its
+`origin/main` (`961035e`) with a `[patch]` redirecting
+`https://github.com/SueHeir/field.git` at this worktree built
+`cargo build --workspace --all-targets` with **EFVM_BUILD_EXIT=0**, and
+`./validation/run.sh` (smoke) exited **EFVM_VALIDATION_EXIT=0**. This is not
+"unaffected by construction" — `crates/` *is* modified by this branch, so the
+build had to be done. It links because `FvMesh::geometry_revision` is a
+**defaulted** method: dev_field_efvm has three `FvMesh` implementations of its
+own (`cfd_solver`'s `MockMesh` and two `PerturbedDuctMesh`es) and none of them
+had to change. They take the conservative default and are simply never cached,
+which is the correct outcome for a mesh that has not opted in.
+
+#### Where this is weak
+
+1. **The bitwise gate is self-consistent** — its reference is a copy of the
+   uncached code in the same file. It proves transparency, not correctness of
+   the quantity. The two closed-form references are in the unit tests.
+2. **The committed figure does not regenerate byte-identically**, because it
+   carries wall-clock timings. This repo's usual freshness guard — run the
+   sweep, check `git status --porcelain` — does not apply to
+   `bench_geometry_revision`. Its reproducible artefacts are the three digests
+   per case, which are printed.
+3. **Serial only.** Every benchmark case is one rank. `plugin::decompose_mesh`
+   replacing the mesh resource under MPI — which is the real "ghost band
+   changed" path — is covered by a unit test
+   (`a_decomposed_partition_is_a_new_generation`) and not by a two-rank run.
+4. **The in-place mutators are gated off the Macs.** `UniformMesh` and
+   `field_amr::ForestMesh` have no `&mut self` method at all, so the benchmark's
+   `adapting_n32` emulates adaptation by *replacing* the mesh.
+   `field_p4est::ForestMesh::{refine, coarsen, rebuild}` are the genuinely
+   in-place paths and are gated in `crates/field_p4est/tests/geometry_revision.rs`,
+   which needs p4est and therefore runs only on elizabeth-hpc.
+5. **The source enumeration is textual.** `mutating_paths_are_all_covered`
+   greps for `fn …(&mut self` in files containing `impl FvMesh for`. A mutator
+   reached through a `&mut` accessor returning an inner type, or an `impl` whose
+   `&mut self` is split across lines, would escape it. It is a trap for the
+   ordinary case, not a proof over all programs.
+6. **The revision is process-local by design**, so it cannot be used to detect
+   that two *ranks* disagree about the geometry, which is the failure an MPI
+   regrid bug would produce. It is a cache key, not a consistency check.
+7. **`g_cost` is loose by ~50×** and would not notice a cache that had become
+   30× slower while still being a cache. `g_sweeps` is the gate that would.
+
+Raw output: `/home/suehr/scratch/fleet-tmp/cfd-field-fvmesh-geometry-revision-counter/logs/`
+is scratch and not committed; the committed record is
+`examples/bench_geometry_revision/plots/geometry_revision.svg` plus the full
+write-up, bands and weaknesses in
+[`bench_geometry_revision/README.md`](bench_geometry_revision/README.md).
+
+> **Not added to the summary table above.** The summary table and the main
+> section list are this repo's biggest concurrent-merge surface and several
+> agents are landing benchmarks the same day; `examples/ADDING-AN-EXAMPLE.md`
+> says to keep the edit to one's own appended block. This section is
+> self-contained and the generated [`INDEX.md`](INDEX.md) row points at it.

@@ -99,61 +99,79 @@ disagreement rather than a silent one.
 
 ## Result — PASS, 6/6 cases
 
-Run **2026-12-05** from this branch, through `mac-run --host auto`, four cases
-at a time, on `Elizabeths-Mac-Mini` (mini-1) and `Elizabeths-Mac-Mini-2`
-(mini-2), both `aarch64-apple-darwin`, release build. `sweep.py` exited 0.
+Run **2026-12-05** from this branch (rebased onto `origin/main` at `50f5497`),
+through `mac-run --host auto`, three cases at a time, on `Elizabeths-Mac-Mini`
+(mini-1) and `Elizabeths-Mac-Mini-2` (mini-2), both `aarch64-apple-darwin`,
+release build. `sweep.py` exited 0.
 
 ```
 g_complete        6/6 cases complete                                        PASS
 g_all_bits        18 bit-level comparisons                                  PASS
 g_all_sweeps      12 sweep counts                                           PASS
-g_all_cost        worst cost ratio 0.0506 at adapting_n32 (band <= 0.25)    PASS
-g_all_nonvacuous  least recompute/face 0.1411 at forest_amr (floor >= 0.05) PASS
+g_all_cost        worst cost ratio 0.0499 at adapting_n32 (band <= 0.25)    PASS
+g_all_nonvacuous  least recompute/face 0.1387 at forest_amr (floor >= 0.05) PASS
 g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)        PASS
 ```
 
-Per case (ns per step; `mac-run`, aarch64):
+Per case (ns per step; `mac-run`, aarch64-apple-darwin):
 
-| case | sizes, recompute | sizes, cached | cost ratio | recompute / face | face sweeps |
-|---|---|---|---|---|---|
-| `uniform_n32` | 286,269 | 1,684 | 0.00588 | 0.1639 | 200 → 1 |
-| `stretched_n32` | 285,873 | 1,761 | 0.00616 | 0.1639 | 200 → 1 |
-| `stretched_n48` | 968,542 | 8,329 | 0.00860 | 0.1650 | 120 → 1 |
-| `stretched_n64` | 2,262,358 | 41,031 | 0.01814 | 0.1602 | 60 → 1 |
-| `forest_amr` | 22,947 | 199 | 0.00865 | 0.1411 | 120 → 1 |
-| `adapting_n32` | 280,568 | 14,210 | 0.05065 | 0.1647 | 200 → 10 |
+| case | sizes, recompute | sizes, cached | cost ratio | recompute / face | face sweeps | host |
+|---|---|---|---|---|---|---|
+| `uniform_n32` | 267,319 | 1,549 | 0.00579 | 0.1672 | 200 → 1 | mini-2 |
+| `stretched_n32` | 303,939 | 2,320 | 0.00763 | 0.1702 | 200 → 1 | mini-1 |
+| `stretched_n48` | 944,425 | 8,291 | 0.00878 | 0.1657 | 120 → 1 | mini-1 |
+| `stretched_n64` | 2,131,718 | 38,117 | 0.01788 | 0.1603 | 60 → 1 | mini-2 |
+| `forest_amr` | 25,320 | 224 | 0.00883 | 0.1387 | 120 → 1 | mini-1 |
+| `adapting_n32` | 286,073 | 14,270 | 0.04988 | 0.1649 | 200 → 10 | mini-1 |
+
+The same six cases, run on `elizabeth-hpc` (x86_64, Linux, release) with the
+binary directly, are 6/6 `verdict=PASS` as well.
 
 ### Before / after, in the terms the followup used
 
-On `stretched_n32` (mini-1, aarch64), per step:
+`uniform_n32` on mini-2 (the case whose two modes agreed most closely on the
+*unchanged* code — `face_ns_ratio = 1.013, reduce_ns` within 1%, so the numbers
+below are not being read through timing noise), per step:
 
 | term | before | after |
 |---|---|---|
-| obtaining `h_i` | 285,873 ns | 1,761 ns |
-| the CFL reduction that consumes it | 107,774 ns | 107,774 ns (unchanged code) |
-| one RK3-shaped face sweep (3 substages) | 1,744,466 ns | 1,744,466 ns (unchanged code) |
-| **`h_i` as a fraction of the face sweep** | **0.164** | **0.0010** |
-| `h_i` + its reduction, as a fraction of the face sweep | 0.226 | 0.063 |
+| obtaining `h_i` | 267,319 ns | 1,549 ns |
+| the CFL reduction that consumes it | 97,233 ns | 98,165 ns (unchanged code) |
+| one RK3-shaped face sweep (3 substages) | 1,598,588 ns | 1,619,243 ns (unchanged code) |
+| **`h_i` as a fraction of the face sweep** | **0.167** | **0.00096** |
+| `h_i` + its reduction, as a fraction of the face sweep | 0.228 | 0.062 |
+
+172× less time per step on the term that changed; the two unchanged terms moved
+by 1% and 1.3%, which is this measurement's noise floor.
 
 The followup's figure was "about a third of one RK3 step's face work", measured
-in dev_field_efvm's solver. FIELD's own kernel puts the **sweep alone** at 0.164
-of the face work and **sweep + reduction** at 0.226. Those are different kernels
+in dev_field_efvm's solver. FIELD's own kernel puts the **sweep alone** at 0.167
+of the face work and **sweep + reduction** at 0.228. Those are different kernels
 on different hardware and the numbers are not interchangeable — what reproduces
 is the shape of the claim (a per-step geometry recompute of the same order as a
-fifth to a third of the step's face work), not the digit.
+sixth to a third of the step's face work), not the digit.
+
+**The timing noise floor, stated.** `face_ns_ratio` (the same unchanged face
+kernel, timed in both modes) is the honest noise estimate for every number
+above. Over the six cases it ranged 0.76–1.34 on Macs shared with other fleet
+jobs; the worst, `stretched_n32` at 1.34, is also the case whose cached-mode
+reduction timer reads 235,384 ns against 111,126 ns in recompute mode for
+*identical code*. That is contention, not a result, and it is why the headline
+table above uses the quietest case and why `g_cost`'s band is 50× loose.
 
 ### Cross-architecture note
 
-The same six cases also ran on `elizabeth-hpc` (x86_64, Linux). The **sizes
-digest and the CFL bits are identical across the two architectures** on every
-case — `h_i = V/S_i` is one multiply and one divide per entry, with no
-reassociable sum long enough for FMA contraction to bite. The **rhs digest is
-not**: the face-flux accumulation differs in the last bits on aarch64
-(`uniform_n32`: `0x850c97830ce2e371` on x86_64 vs `0x5e7353a345f10da5` on
-aarch64), which is the documented FMA-contraction difference and not a defect.
-The gate is the *within-run* comparison of the two modes, which is exact on both
-architectures, so this does not weaken it — but it does mean the rhs digest is
-not a cross-architecture reference and must not be quoted as one.
+The **sizes digest and the CFL reduction's bits are identical on x86_64-Linux
+and aarch64-macOS** on all six cases — `h_i = V/S_i` is one multiply and one
+divide per entry, with no reassociable sum long enough for FMA contraction to
+bite. The **rhs digest is not**: the face-flux accumulation differs in the last
+bits on aarch64 (`uniform_n32`: `0x850c97830ce2e371` on x86_64 vs
+`0x5e7353a345f10da5` on aarch64), which is the documented FMA-contraction
+difference and not a defect. The gate is the *within-run* comparison of the two
+modes, which is exact on both architectures, so this does not weaken it — but it
+does mean the rhs digest is not a cross-architecture reference and must not be
+quoted as one. The digest that *would* have indicted the substrate, the
+geometry-derived one, agrees exactly across both.
 
 ## Where this is weak
 
