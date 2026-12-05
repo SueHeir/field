@@ -24,7 +24,8 @@
 //! 2. The fast O(log P) [`ForestGrid::owner_rank_at`] agrees with the
 //!    O(trees) partition walk it replaced, which shares no code with it.
 //! 3. A resolved leaf's `tree_id` — p4est's own `which_tree` — equals the
-//!    map's answer for the point that resolved it.
+//!    map's answer for the point that resolved it, and the integer reduction
+//!    resolves the same leaf as the float vertex-bbox search it replaced.
 //! 4. The point reduction is half-open on every axis, and the
 //!    owner/leaf-search biconditional holds at exact faces.
 
@@ -183,11 +184,19 @@ fn map_agrees_with_p4est_vertex_query_for_every_tree() {
     }
 }
 
-/// Points strictly inside cells, laid out so every root tree gets several.
+/// Points strictly inside leaves, laid out so every root tree gets several.
+///
+/// The fractions avoid every multiple of `1/2^MAX_LEVEL`, so no probe lands on
+/// a leaf face at any level this forest can reach. That matters: a point
+/// evaluated as *exactly* `origin + v*scale` on a non-dyadic brick is a
+/// half-ulp tie between two adjacent cells, and which side it falls on depends
+/// on the basis the containment test uses. The tie is gated on its own in
+/// `exact_leaf_face_is_a_tie_between_adjacent_cells`; it has no business
+/// contaminating the oracle comparison, whose claim is about cell interiors.
 fn interior_probes(grid: &ForestGrid) -> Vec<[f64; 3]> {
     let extent = grid.layout().tree_extent();
     let org = origin();
-    let fracs = [0.1, 0.5, 0.9];
+    let fracs = [0.07, 0.43, 0.81];
     let mut out = Vec::new();
     for cz in 0..TREES[2] {
         for cy in 0..TREES[1] {
@@ -237,6 +246,16 @@ fn fast_owner_query_matches_the_partition_walk_it_replaced() {
 
         // The biconditional the convention exists for, on every rank.
         let leaf = grid.find_leaf_at(point[0], point[1], point[2]);
+
+        // The integer reduction resolves the same leaf as p4est's own vertex
+        // arithmetic did. These points are strictly inside cells, where the two
+        // bases must agree exactly; the half-ulp tie the two can have is only
+        // available *on* a face, and is covered separately below.
+        assert_eq!(
+            leaf,
+            grid.find_leaf_at_by_vertex_bbox(point[0], point[1], point[2]),
+            "integer reduction and vertex-bbox leaf search disagree at {point:?}"
+        );
         assert_eq!(
             leaf.is_some(),
             owner == rank,
@@ -348,4 +367,95 @@ fn point_reduction_is_half_open_on_every_axis() {
             "the partition walk's owner {walk} of {face:?} owns no touching cell"
         );
     }
+}
+
+/// What happens *on* an exact cell face, measured rather than asserted away.
+///
+/// A point computed as `origin + v*scale` on a brick whose origin and extent
+/// are not binary-exact is a half-ulp tie: [`ForestGrid::find_leaf_at`] divides
+/// the affine map out and can reduce it to just below `v`, while
+/// [`ForestGrid::find_leaf_at_by_vertex_bbox`] compares against the rounded
+/// product and finds it `>= v`. On this 3×5×2 brick the level-1 face at
+/// `x = -0.45 + 0.5*0.3` is such a point, and the two bases *do* pick different
+/// leaves there.
+///
+/// Neither is wrong — both leaves touch the point. What must hold, and is
+/// asserted here, is that
+///
+/// 1. the two leaves are face-adjacent across that axis (not arbitrary), and
+/// 2. [`ForestGrid::owner_rank_at`] still agrees with
+///    [`ForestGrid::find_leaf_at`], because those two share the reduction.
+///
+/// (2) is the invariant a coupling consumer depends on, and it is exactly what
+/// the float-vs-float arrangement could not promise.
+#[test]
+fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
+    let mut grid = refined_grid();
+    let rank = grid.mpirank() as i32;
+    let extent = grid.layout().tree_extent();
+    let org = origin();
+
+    let mut ties = 0usize;
+    // Faces at every level this forest reaches, on every axis, inside tree 0.
+    for axis in 0..3 {
+        for half in 1..(1 << MAX_LEVEL) {
+            let frac = half as f64 / (1 << MAX_LEVEL) as f64;
+            let mut point = [
+                org[0] + 0.37 * extent[0],
+                org[1] + 0.37 * extent[1],
+                org[2] + 0.37 * extent[2],
+            ];
+            point[axis] = org[axis] + frac * extent[axis];
+
+            let owner = grid.owner_rank_at(point).expect("interior face has an owner");
+            let fast = grid.find_leaf_at(point[0], point[1], point[2]);
+            let bbox = grid.find_leaf_at_by_vertex_bbox(point[0], point[1], point[2]);
+
+            // (2) The invariant, unconditionally.
+            assert_eq!(
+                fast.is_some(),
+                owner == rank,
+                "rank {rank}: owner {owner} disagrees with find_leaf_at at face {point:?}"
+            );
+
+            // (1) When the bases differ, the two leaves must be face-adjacent
+            //     across `axis` and overlap on the other two.
+            if let (Some(a), Some(b)) = (fast, bbox) {
+                if a == b {
+                    continue;
+                }
+                ties += 1;
+                let (la, lb) = (grid.leaves()[a], grid.leaves()[b]);
+                let gap = (la.center[axis] - lb.center[axis]).abs();
+                let touch = 0.5 * (la.size[axis] + lb.size[axis]);
+                assert!(
+                    (gap - touch).abs() < 1e-12 * touch.max(1.0),
+                    "tie at {point:?} picked leaves {a} and {b} that are not \
+                     face-adjacent across axis {axis}: centres {} and {}, gap \
+                     {gap} vs touching distance {touch}",
+                    la.center[axis],
+                    lb.center[axis]
+                );
+                for other in 0..3 {
+                    if other == axis {
+                        continue;
+                    }
+                    let overlap = 0.5 * (la.size[other] + lb.size[other])
+                        - (la.center[other] - lb.center[other]).abs();
+                    assert!(
+                        overlap > 0.0,
+                        "tie at {point:?} picked leaves that do not overlap on axis {other}"
+                    );
+                }
+            }
+        }
+    }
+
+    // The tie is real on this brick; if it ever stops being real the comment
+    // above is stale and should be rewritten rather than quietly kept.
+    assert!(
+        ties > 0,
+        "no exact-face tie occurred on a non-dyadic brick; the documented \
+         difference between the two containment bases no longer exists"
+    );
 }

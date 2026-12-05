@@ -162,6 +162,12 @@ extern "C" {
         out: *mut AmrFaceNeighbors,
     );
     fn amr_forest_search_point(f: *const AmrForest, x: f64, y: f64, z: f64) -> i64;
+    fn amr_forest_search_point_by_vertex_bbox(
+        f: *const AmrForest,
+        x: f64,
+        y: f64,
+        z: f64,
+    ) -> i64;
     fn amr_forest_owner_rank(f: *const AmrForest, x: f64, y: f64, z: f64) -> c_int;
     fn amr_forest_owner_rank_by_partition_walk(
         f: *const AmrForest,
@@ -609,6 +615,28 @@ impl ForestGrid {
     /// invariant rather than a coincidence of two floating-point paths.
     pub fn find_leaf_at(&mut self, x: f64, y: f64, z: f64) -> Option<usize> {
         let r = unsafe { amr_forest_search_point(self.handle, x, y, z) };
+        if r < 0 { None } else { Some(r as usize) }
+    }
+
+    /// The reference leaf search: the float basis [`Self::find_leaf_at`] used
+    /// before the brick map, building each visited quadrant's physical bounding
+    /// box from `p8est_qcoord_to_vertex` — including one per root tree, since
+    /// without the map there is no way to know which tree can contain the point.
+    ///
+    /// Same half-open convention and, for any point not within an ulp of a cell
+    /// face, the same leaf. Kept because it shares no code with the fast path:
+    /// `tests/brick_tree_map.rs` asserts the two resolve the same leaf on 810
+    /// interior points of a non-dyadic 3×5×2 brick, and
+    /// `examples/point_query_cost.rs` times both.
+    ///
+    /// Prefer [`Self::find_leaf_at`]. The two bases can disagree for a point
+    /// *exactly* on a face of a non-dyadic brick — this one compares against
+    /// `origin + v*scale`, the fast path divides the affine map out — and that
+    /// is a half-ulp tie between adjacent cells, not a defect in either. The
+    /// invariant that matters is that [`Self::find_leaf_at`] and
+    /// [`Self::owner_rank_at`] share their reduction, so *they* cannot disagree.
+    pub fn find_leaf_at_by_vertex_bbox(&mut self, x: f64, y: f64, z: f64) -> Option<usize> {
+        let r = unsafe { amr_forest_search_point_by_vertex_bbox(self.handle, x, y, z) };
         if r < 0 { None } else { Some(r as usize) }
     }
 
