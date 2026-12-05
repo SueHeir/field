@@ -70,7 +70,19 @@ REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 CONFIG = os.path.join(HERE, "config.toml")
 PLOTS_DIR = os.path.join(HERE, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "stretched_ghost_geometry.svg")
+# The committed record of every gated row, and the recorded baseline every
+# re-run is diffed against. See `tools/benchcompare.py`.
+RESULTS_DIR = os.path.join(HERE, "results")
+# A second architecture's copy of the same records: reported, never gated.
+# results/ is x86-64 Linux (the CI platform); this is aarch64 Darwin.
+ARCH_DIR = os.path.join(HERE, "results_arm64")
+# Outside results/, which is loaded wholesale as the record set.
+CROSSCHECK = os.path.join(HERE, "crosscheck.json")
+# What a record pair must agree on before its numbers are worth diffing.
+TARGET_KEYS = ("bench", "gate", "rungs")
 BIN = "bench_stretched_ghost_geometry"
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+import benchcompare  # noqa: E402
 
 # ───────────────────────── the ladder ─────────────────────────
 
@@ -508,6 +520,31 @@ def main():
     exe = build()
     failures, notes = [], []
     rows = run_gate(exe, failures, notes)
+
+    # ── record comparators (tools/benchcompare.py) ──────────────────────────
+    # Until now this sweep gated its rows and threw them away, so "the numbers
+    # did not move" was a claim about a figure and a console line, not about
+    # anything committed. The rows are now persisted exactly as the gates read
+    # them -- no re-derivation, so the gate output above is untouched by
+    # construction -- and the committed copy is the recorded baseline each
+    # re-run is diffed against, field by field.
+    #
+    # `numify` because the rows are parsed from the binary's `k=v` stdout, so
+    # every field arrives as a string and only the numeric path can tell a
+    # last-bit difference from a real one. `rungs` is a target key, not a
+    # result: a ladder silently shortened is a different measurement, not a
+    # smaller one.
+    #
+    # A *refusal* joins `failures`: a comparison that could not be performed
+    # must never be quieter than one that ran and passed.
+    records = {"geom": {"bench": BIN, "gate": "geom", "rungs": len(LADDER),
+                        "rows": rows}}
+    failures += benchcompare.compare_and_report(
+        records, RESULTS_DIR, target_keys=TARGET_KEYS, repo_root=REPO_ROOT,
+        arch_dir=ARCH_DIR, crosscheck=CROSSCHECK, set_target=BIN,
+        transform=benchcompare.numify,
+    )
+
     write_plot(rows, bool(failures))
 
     print()
