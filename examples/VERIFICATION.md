@@ -6782,14 +6782,35 @@ p4est resolved as `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
 and as `P4EST_PREFIX=$HOME/.local/p4est-validation` on elizabeth-hpc, linking
 `static=p4est, static=sc` on all three.
 
-**Second consumer, measured.** `dev_field_efvm`'s `mpi_backend` feature pulls
-`dep:field_p4est`, so it compiles this build script. A disposable clone of
-`dev_field_efvm` with its three `../field/crates/*` path dependencies repointed
-at this branch built `--release --features mpi_backend` on elizabeth-hpc; the
-result is recorded with the goal. The other tiers the goal names —
-`dev_field_fem`, `dev_couple_*`, `dev_field_mr` — take `field_p4est` the same
-way and were **not** built here: WITHHELD, with a FOLLOWUP, because each needs
-its own checkout repointed and `dev_field_mr` is private.
+**Second consumer: `field_p4est` builds, the tier above it does not — and did
+not before this change either.** `dev_field_efvm`'s `mpi_backend` feature pulls
+`dep:field_p4est`, so it compiles this build script. Two disposable clones of
+`dev_field_efvm` (local HEAD `da60f9e`) were built on elizabeth-hpc with
+`--release --features mpi_backend`, differing in exactly one thing — the
+`../field/crates/*` path dependencies pointed at **this branch** in one and at
+**`dbff790`, the commit this branch is based on**, in the other, with `grass`
+pointed at `~/projects/grass` in both and a separate `CARGO_TARGET_DIR` each
+(job 8447):
+
+- In **both** arms `field_p4est` itself compiled, printing
+  `MPI from mpicc (PATH) --showme:*` and
+  `p4est from P4EST_PREFIX=$HOME/.local/p4est-validation`.
+- In **both** arms the build then failed at **exit 101** in `cfd_solver`, with
+  the same 15 errors (`MeshScheduleSet: ScheduleSet` not satisfied,
+  `IntoScheduledSystem` not satisfied, one `E0308`) against today's
+  `~/projects/grass` checkout. The unique error sets are identical.
+
+So the consumer obligation is **half met and honestly so**: the crate this
+change touches builds as a dependency of `dev_field_efvm`, and the change is
+provably not what breaks that repo — but `dev_field_efvm --features
+mpi_backend` does not currently build against the local GRASS checkout at all,
+so "and passes its gates" could not be demonstrated. That is a pre-existing
+GRASS/`cfd_solver` API drift, outside this goal's scope; FOLLOWUP.
+
+The other tiers the goal names — `dev_field_fem`, `dev_couple_*`,
+`dev_field_mr` — take `field_p4est` the same way and were **not** built here:
+**WITHHELD**, with a FOLLOWUP, because each needs its own checkout repointed and
+`dev_field_mr` is private.
 
 ### Where this is weak
 
