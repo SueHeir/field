@@ -6776,38 +6776,43 @@ directly and never touch the face list the cached path sweeps.
 
 #### Result — PASS
 
-Measured **2026-12-05** on this branch rebased onto `origin/main` at `50f5497`.
+Measured **2026-12-05** on this branch rebased onto `origin/main` at `95e7e9d`
+(the benchmark and the test suites were re-run on that base after the rebase;
+the side-by-side gate comparison below was first established on the previous
+base `50f5497` and re-run on `95e7e9d`).
 Exit codes captured directly from each process, never through a pipe.
 
-Benchmark, through `mac-run --host auto`, three cases at a time. The scheduler
-placed all six on `Elizabeths-Mac-Mini` (mini-1), `aarch64-apple-darwin`,
-release — mini-2 was busy with other fleet work, so this ladder is single-host:
+Benchmark, through `mac-run --host auto`, three cases at a time, on
+`Elizabeths-Mac-Mini` (mini-1) and `Elizabeths-Mac-Mini-2` (mini-2), both
+`aarch64-apple-darwin`, release. This is the run the committed figure is from:
 
 ```
 g_complete        6/6 cases complete                                        PASS
 g_all_bits        18 bit-level comparisons                                  PASS
 g_all_sweeps      12 sweep counts                                           PASS
-g_all_cost        worst cost ratio 0.0495 at adapting_n32 (band <= 0.25)    PASS
-g_all_nonvacuous  least recompute/face 0.1510 at forest_amr (floor >= 0.05) PASS
+g_all_cost        worst cost ratio 0.0473 at adapting_n32 (band <= 0.25)    PASS
+g_all_nonvacuous  least recompute/face 0.1389 at forest_amr (floor >= 0.05) PASS
 g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)        PASS
 CHECKS PASSED                                             SWEEP_EXIT=0
 ```
 
-Per-step cost on `uniform_n32` (the case whose two modes agreed closest on the
-*unchanged* code — `face_ns_ratio = 0.9967` — so the numbers are not read
-through timing noise): obtaining `h_i` falls from **258,412 ns to 1,524 ns**, a
-factor of 170, while the CFL reduction that consumes it (94,383 → 93,678 ns) and
-one RK3-shaped face sweep (1,538,864 → 1,533,725 ns) move by 0.8% and 0.3% —
-this measurement's noise floor. As a fraction of the face sweep, the geometry
-term goes from **0.168 to 0.00099**. The followup's figure was "about a third",
-measured in dev_field_efvm's RK3; FIELD's own kernel puts the sweep alone at
-0.168 and sweep + reduction at 0.229, which reproduces the *shape* of the claim
-and not its digit. Three independent sittings of the ladder put `recompute/face`
-on the two 32³ cases at 0.164, 0.167 and 0.168; that stability, not any single
-number, is what the fraction claim rests on. The worst per-case timing noise
-seen was `face_ns_ratio = 0.69` on `stretched_n48` — the same unchanged kernel
-timed 4.97 ms in one mode and 7.19 ms in the other on a contended Mac, which is
-why `g_cost`'s band is 50× loose and why the headline uses the quietest case.
+Per-step cost on `stretched_n32` (mini-2, the quietest case of this sitting —
+`face_ns_ratio = 0.9827`, the two modes' reduction timers within 2.2% — so the
+numbers are not read through timing noise): obtaining `h_i` falls from
+**268,974 ns to 1,433 ns**, a factor of 188, while the CFL reduction that
+consumes it (98,259 → 96,155 ns) and one RK3-shaped face sweep
+(1,599,388 → 1,571,734 ns) move by 2.1% and 1.7% — this measurement's noise
+floor. As a fraction of the face sweep, the geometry term goes from **0.168 to
+0.00091**. The followup's figure was "about a third", measured in
+dev_field_efvm's RK3; FIELD's own kernel puts the sweep alone at 0.168 and
+sweep + reduction at 0.230, which reproduces the *shape* of the claim and not
+its digit. Four independent sittings of the ladder — two bases, both Macs, and
+x86_64 — put `recompute/face` on the two 32³ cases at 0.164, 0.167, 0.168 and
+0.168; that stability, not any single number, is what the fraction claim rests
+on. The worst per-case timing noise seen across those sittings was
+`face_ns_ratio = 0.69`, the same unchanged kernel timed 4.97 ms in one mode and
+7.19 ms in the other on a contended Mac, which is why `g_cost`'s band is 50×
+loose and why the headline uses the quietest case.
 
 The **geometry-derived digest and the CFL bits are bit-identical on
 x86_64-Linux and aarch64-macOS** on all six cases. The rhs digest is not (FMA
@@ -6817,12 +6822,45 @@ the same architecture-local effect already recorded for `bench_graded_x_axis`'s
 `digest_u`. The digest that would have indicted the substrate is the geometry
 one, and it agrees exactly.
 
+#### Test suites and lints
+
+Exit codes captured directly from each process (never through a pipe, which
+would report the pipe's status and has already produced one false green in this
+project):
+
+```
+cargo test --release --workspace        elizabeth-hpc, x86_64, with p4est
+                                        214 passed / 0 failed over 38 targets
+                                        RB2_WS_TEST_EXIT=0
+cargo clippy --release -p field_core -p field_amr -p field_p4est
+             -p field_transfer -p bench_geometry_revision
+             --all-targets -- -D warnings
+                                        RB2_CLIPPY_EXIT=0
+cargo test --release                    mini-1, aarch64-apple-darwin (no p4est
+                                        on the Macs, so default members only)
+                                        201 passed / 0 failed over 31 targets
+                                        MAC_TEST_EXIT=0
+```
+
+22 of those tests are new: 16 in `field_core/tests/geometry_revision.rs`, 3 in
+`field_core/tests/geometry_cache_alloc.rs`, 3 in
+`field_p4est/tests/geometry_revision.rs`.
+
+**One honest red, pre-existing and not touched.**
+`cargo clippy --release --workspace --all-targets -- -D warnings` exits 101, on
+four lints that are all in `examples/bench_conduction_transient/`
+(`too_many_arguments`, `excessive_precision`, `manual_is_multiple_of`,
+`needless_range_loop`) and none in any file this change touches. It is red on
+the merge base for the same reason. This is recorded rather than quietly
+narrowed to the crates that pass.
+
 #### Every existing gate's numbers, side by side
 
 All 15 other example gates were re-run on this branch on `elizabeth-hpc`
 (x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
-`OMPI_ALLOW_RUN_AS_ROOT=1`), four sweeps at a time, with each sweep's exit code
-captured directly:
+`OMPI_ALLOW_RUN_AS_ROOT=1`), three to four sweeps at a time, with each sweep's
+exit code captured directly — **twice: once on base `50f5497` and again after
+the rebase onto `95e7e9d`, with the same result both times**:
 
 ```
 bench_amr_conservation          SWEEP_EXIT=0    bench_mesh_identities           SWEEP_EXIT=0
@@ -6866,9 +6904,11 @@ cmp base/…/plots/ghost_band_bc_order.svg     head/…/plots/ghost_band_bc_orde
 **Bit-identical between the merge base and this branch.** The merge base
 also produces *exactly the same set* of dirty paths against `main`'s committed
 copies as this branch does — the twelve `bench_amr_conservation` JSONs
-(host/arch/wall only) and these two files, and nothing else. So the residual
-diff is the architecture and not this change, and that is a measurement rather
-than an argument from "the diff only adds a struct field".
+(host/arch/wall only) and these two files, and nothing else. The post-rebase
+re-run on `95e7e9d` produced a `ghost_band_bc_order.json` byte-identical to
+both of them again. So the residual diff is the architecture and not this
+change, and that is a measurement rather than an argument from "the diff only
+adds a struct field".
 
 `dev_field_efvm` builds and gates green against this branch: a checkout of its
 `origin/main` (`961035e`) with a `[patch]` redirecting
