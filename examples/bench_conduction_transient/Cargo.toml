@@ -1,0 +1,18 @@
+[package]
+name = "bench_conduction_transient"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Transient-conduction verification gate for FIELD: analytic heat-equation cases, convergence ladders, maximum principle, enthalpy conservation, rank-ladder reproducibility."
+publish = false
+
+[[bin]]
+name = "bench_conduction_transient"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_transfer = { path = "../../crates/field_transfer" }
+grass_app.workspace = true
+grass_mpi.workspace = true

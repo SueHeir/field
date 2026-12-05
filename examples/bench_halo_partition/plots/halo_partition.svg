@@ -170,11 +170,9 @@
 <circle cx="180.5" cy="830.0" r="4" fill="#7c3aed" fill-opacity="0.9"/>
 <circle cx="193.5" cy="830.0" r="4" fill="#d97706" fill-opacity="0.9"/>
 <text x="54" y="860.6666666666666" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="end" font-weight="normal">hierarchy_stretch_1.12</text>
-<circle cx="850.4" cy="856.7" r="4" fill="#2563eb" fill-opacity="0.9"/>
-<text x="857.3708112267477" y="860.6666666666666" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#2563eb" text-anchor="start" font-weight="normal">2.1e-04</text>
+<circle cx="165.6" cy="856.7" r="4" fill="#2563eb" fill-opacity="0.9"/>
 <circle cx="152.4" cy="856.7" r="4" fill="#16a34a" fill-opacity="0.9"/>
-<circle cx="869.3" cy="856.7" r="4" fill="#7c3aed" fill-opacity="0.9"/>
-<text x="876.2518253103316" y="860.6666666666666" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="8" fill="#7c3aed" text-anchor="start" font-weight="normal">4.4e-04</text>
+<circle cx="171.4" cy="856.7" r="4" fill="#7c3aed" fill-opacity="0.9"/>
 <circle cx="193.5" cy="856.7" r="4" fill="#d97706" fill-opacity="0.9"/>
 <circle cx="970" cy="804" r="4" fill="#2563eb"/>
 <text x="980" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">restrict_integral_rel</text>
@@ -184,5 +182,5 @@
 <text x="980" y="840" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">adjoint_rel</text>
 <circle cx="970" cy="852" r="4" fill="#d97706"/>
 <text x="980" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">rpx_max_abs</text>
-<text x="24" y="890" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">left of the dashed line = inside the round-off band; the stretched-grid hierarchy row is a recorded defect, not a gate</text>
+<text x="24" y="890" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">left of the dashed line = inside the round-off band; every row is gated, the stretched-grid hierarchy included (at 1e-14)</text>
 </svg>

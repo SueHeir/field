@@ -1,0 +1,168 @@
+{
+  "mode": "case-c",
+  "title": "3-D product solution on a stretched mesh",
+  "tier": "analytic solution (separable mode, cell-averaged)",
+  "reference": "The product of three one-dimensional solutions solves the three-dimensional equation on a rectangular parallelepiped (Carslaw & Jaeger, 2nd ed. 1959, Ch. I \"General Theory\"; chapter title verified against the publisher's table of contents, section and equation numbers NOT verified). Verified here by substitution instead -- see mode selfcheck and the README.",
+  "alpha": 1.00000000000000000e0,
+  "t_end": 2.00000000000000004e-2,
+  "decay_factor": 5.53122233914294381e-1,
+  "stretch_map": "g(xi) = xi - (A/2pi) sin(2 pi xi), A = 0.6, applied to y and z (UniformMesh carries a single dx, so x is the built-in uniform control)",
+  "uniform_order_pass": true,
+  "pass": true,
+  "variants": [
+    {
+      "variant": "uniform",
+      "stretch_amp": 0.00000000000000000e0,
+      "fitted_order": 1.92281049303108542e0,
+      "fit_r2": 9.99942019049916642e-1,
+      "pairwise_orders": [
+        1.89199661107743733e0,
+        1.92705355337742934e0,
+        1.94982554791564522e0
+      ],
+      "order_band": [
+        1.85000000000000009e0,
+        2.14999999999999991e0
+      ],
+      "order_pass": true,
+      "withheld_n": [],
+      "rungs": [
+        {
+          "n": 16,
+          "h_nominal": 6.25000000000000000e-2,
+          "h_min_stretched_axis": 6.25000000000000000e-2,
+          "h_max_stretched_axis": 6.25000000000000000e-2,
+          "stretch_ratio_max_over_min": 1.00000000000000000e0,
+          "dt": 2.43902439024390257e-5,
+          "dt_bound": "h3",
+          "steps": 820,
+          "l2": 3.28698896834941478e-4,
+          "linf": 9.16335150915936758e-4,
+          "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+          "ghost_spacing_max_rel_dev": 0.00000000000000000e0
+        },
+        {
+          "n": 24,
+          "h_nominal": 4.16666666666666644e-2,
+          "h_min_stretched_axis": 4.16666666666666297e-2,
+          "h_max_stretched_axis": 4.16666666666667407e-2,
+          "stretch_ratio_max_over_min": 1.00000000000000266e0,
+          "dt": 7.23327305605786627e-6,
+          "dt_bound": "h3",
+          "steps": 2765,
+          "l2": 1.52627988676651332e-4,
+          "linf": 4.28930185739084813e-4,
+          "interior_spacing_max_rel_dev": 1.83186799063150514e-15,
+          "ghost_spacing_max_rel_dev": 5.32907051820075613e-15
+        },
+        {
+          "n": 32,
+          "h_nominal": 3.12500000000000000e-2,
+          "h_min_stretched_axis": 3.12500000000000000e-2,
+          "h_max_stretched_axis": 3.12500000000000000e-2,
+          "stretch_ratio_max_over_min": 1.00000000000000000e0,
+          "dt": 3.05157155935306704e-6,
+          "dt_bound": "h3",
+          "steps": 6554,
+          "l2": 8.76739442310838369e-5,
+          "linf": 2.47084334955016693e-4,
+          "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+          "ghost_spacing_max_rel_dev": 0.00000000000000000e0
+        },
+        {
+          "n": 48,
+          "h_nominal": 2.08333333333333322e-2,
+          "h_min_stretched_axis": 2.08333333333332593e-2,
+          "h_max_stretched_axis": 2.08333333333333703e-2,
+          "stretch_ratio_max_over_min": 1.00000000000000533e0,
+          "dt": 9.04200009042000119e-7,
+          "dt_bound": "h3",
+          "steps": 22119,
+          "l2": 3.97670439385420211e-5,
+          "linf": 1.12297615773138126e-4,
+          "interior_spacing_max_rel_dev": 3.49720252756925572e-15,
+          "ghost_spacing_max_rel_dev": 1.24900090270329890e-14
+        }
+      ]
+    },
+    {
+      "variant": "stretched_yz",
+      "stretch_amp": 5.99999999999999978e-1,
+      "fitted_order": 1.96818423618992822e0,
+      "fit_r2": 9.99985647291452340e-1,
+      "pairwise_orders": [
+        1.95223447711974285e0,
+        1.97098470489392619e0,
+        1.98162672563618458e0
+      ],
+      "order_band": [
+        1.50000000000000000e0,
+        2.29999999999999982e0
+      ],
+      "order_pass": true,
+      "withheld_n": [],
+      "rungs": [
+        {
+          "n": 16,
+          "h_nominal": 6.25000000000000000e-2,
+          "h_min_stretched_axis": 2.59564240598336715e-2,
+          "h_max_stretched_axis": 9.90435759401662175e-2,
+          "stretch_ratio_max_over_min": 3.81576351626306742e0,
+          "dt": 2.43902439024390257e-5,
+          "dt_bound": "h3",
+          "steps": 820,
+          "l2": 1.06677910356445965e-3,
+          "linf": 4.29560403574369420e-3,
+          "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+          "ghost_spacing_max_rel_dev": 8.55451445904810701e-15
+        },
+        {
+          "n": 24,
+          "h_nominal": 4.16666666666666644e-2,
+          "h_min_stretched_axis": 1.69512684300323624e-2,
+          "h_max_stretched_axis": 6.63820649033009524e-2,
+          "stretch_ratio_max_over_min": 3.91605295953502974e0,
+          "dt": 7.23327305605786627e-6,
+          "dt_bound": "h3",
+          "steps": 2765,
+          "l2": 4.83396022876197767e-4,
+          "linf": 2.01897382639859568e-3,
+          "interior_spacing_max_rel_dev": 1.83186799063150514e-15,
+          "ghost_spacing_max_rel_dev": 1.30989964462858424e-14
+        },
+        {
+          "n": 32,
+          "h_nominal": 3.12500000000000000e-2,
+          "h_min_stretched_axis": 1.26202465410460984e-2,
+          "h_max_stretched_axis": 4.98797534589539016e-2,
+          "stretch_ratio_max_over_min": 3.95235967036974722e0,
+          "dt": 3.05157155935306704e-6,
+          "dt_bound": "h3",
+          "steps": 6554,
+          "l2": 2.74189445980648719e-4,
+          "linf": 1.15951868245600664e-3,
+          "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+          "ghost_spacing_max_rel_dev": 1.75943159432625424e-14
+        },
+        {
+          "n": 48,
+          "h_nominal": 2.08333333333333322e-2,
+          "h_min_stretched_axis": 8.36900011646287377e-3,
+          "h_max_stretched_axis": 3.32976665502038305e-2,
+          "stretch_ratio_max_over_min": 3.97869113237352456e0,
+          "dt": 9.04200009042000119e-7,
+          "dt_bound": "h3",
+          "steps": 22119,
+          "l2": 1.22773203777847012e-4,
+          "linf": 5.23652221655845906e-4,
+          "interior_spacing_max_rel_dev": 3.49720252756925572e-15,
+          "ghost_spacing_max_rel_dev": 1.24900090270329890e-14
+        }
+      ]
+    }
+  ],
+  "host": "elizabeth-hpc",
+  "arch": "x86_64-linux",
+  "wall_seconds": 4.07539452119999979e1,
+  "max_secs": 3.00000000000000000e2
+}

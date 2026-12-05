@@ -28,7 +28,7 @@
 //! rank's local interior extent on an axis it has a neighbour across. See
 //! [`crate::halo`] for both.
 
-use crate::halo::{HaloLink, HaloPlan, HaloPlanError, HaloTopology};
+use crate::halo::{HaloLink, HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology};
 use crate::mesh::{BoundarySide, CartesianMesh, Face, FvMesh, StructuredMesh, Vec3};
 use std::fmt;
 
@@ -71,6 +71,236 @@ impl Default for UniformMeshConfig {
     }
 }
 
+/// Where a geometry feature ended up after being snapped onto a mesh line, and
+/// how far it had to move to get there. Produced by
+/// [`UniformMeshConfig::snap_to_face`] / [`UniformMeshConfig::snap_to_interior_face`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FaceSnap {
+    /// Index of the face in that axis's edge array (`0 ..= n`, so `n + 1`
+    /// possible values for `n` cells).
+    pub index: usize,
+    /// The face coordinate the feature was moved to. This is exactly an element
+    /// of the edge array, so a solver comparing a cell centroid against it
+    /// splits the mesh at a face with no half-cell ambiguity.
+    pub coord: f64,
+    /// `coord - requested`, in units of the cell that contained the requested
+    /// coordinate — the residual geometric error the snap could not remove.
+    /// `0.0` when the feature already sat on a face.
+    ///
+    /// **Report this.** It is the one number that says how much the mesh moved
+    /// the geometry, it changes between resolutions (a feature can be exactly on
+    /// a face at one `n` and half a cell off at the next), and a convergence
+    /// study that does not state it can read an order from a moving geometry.
+    pub offset_cells: f64,
+}
+
+impl UniformMeshConfig {
+    /// Geometrically stretched cell edges over `[lo, hi]`: `n + 1` edges whose
+    /// widths form a geometric sequence of common ratio `ratio`, renormalised so
+    /// the total extent is exactly `hi - lo` and the far edge is pinned exactly
+    /// to `hi` so the domain length carries no accumulated drift.
+    ///
+    /// `ratio > 1` clusters cells at `lo` (the usual wall-normal boundary-layer
+    /// grading); `ratio < 1` clusters them at `hi`; `ratio == 1.0` degenerates to
+    /// the uniform spacing the mesh builds when no edge array is given, computed
+    /// by the same `lo + i·(hi - lo)/n` expression so it is *bitwise* the
+    /// uniform axis rather than merely close to it.
+    ///
+    /// This is the one construction every wall-resolved consumer needs and every
+    /// one of them had hand-rolled: it was duplicated in two `field_core` test
+    /// modules, in `examples/bench_halo_partition`, and (as the algebraically
+    /// identical `height·(e^{a j/n} − 1)/(e^a − 1)` form, with `ratio = e^{a/n}`)
+    /// in `dev_field_efvm`'s Blasius plate. `dev_field_fem` needs exactly this to
+    /// grade elements towards a wall for its element Jacobians, and
+    /// `dev_field_lbm`'s wall-resolved cases need it too; neither can build one
+    /// today without restating it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `n == 0` (a zero-cell axis has no edges to stretch — see
+    /// [`DecompositionError::ZeroCellAxis`]) or if `ratio` is not finite and
+    /// positive.
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// let e = UniformMeshConfig::geometric_edges(4, 0.0, 1.0, 2.0);
+    /// assert_eq!(e.len(), 5);
+    /// assert_eq!(e[0], 0.0);
+    /// assert_eq!(e[4], 1.0); // far edge pinned exactly
+    /// // Widths double: 1/15, 2/15, 4/15, 8/15.
+    /// assert!((e[1] - 1.0 / 15.0).abs() < 1e-15);
+    /// // ratio 1.0 is bitwise the uniform axis.
+    /// assert_eq!(UniformMeshConfig::geometric_edges(4, 0.0, 1.0, 1.0), vec![0.0, 0.25, 0.5, 0.75, 1.0]);
+    /// ```
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    pub fn geometric_edges(n: usize, lo: f64, hi: f64, ratio: f64) -> Vec<f64> {
+        assert!(n >= 1, "geometric_edges: n must be >= 1, got {n}");
+        assert!(
+            ratio.is_finite() && ratio > 0.0,
+            "geometric_edges: ratio must be finite and > 0, got {ratio}"
+        );
+        if ratio == 1.0 {
+            return (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect();
+        }
+        let mut w = Vec::with_capacity(n);
+        let mut s = 1.0f64;
+        let mut tot = 0.0f64;
+        for _ in 0..n {
+            w.push(s);
+            tot += s;
+            s *= ratio;
+        }
+        let mut e = Vec::with_capacity(n + 1);
+        let mut x = lo;
+        e.push(x);
+        for wi in &w {
+            x += (hi - lo) * wi / tot;
+            e.push(x);
+        }
+        // Pin the far edge exactly so the domain length carries no drift.
+        let last = e.len() - 1;
+        e[last] = hi;
+        e
+    }
+
+    /// `self` with [`y_edges`](Self::y_edges) set to a geometric grading of
+    /// common ratio `ratio` over this config's own `ny` and y bounds — the
+    /// per-axis form of [`geometric_edges`](Self::geometric_edges), so a caller
+    /// cannot pass an `n` or a bound that disagrees with the mesh it is building.
+    ///
+    /// # Panics
+    ///
+    /// Same conditions as [`geometric_edges`](Self::geometric_edges).
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// let cfg = UniformMeshConfig { ny: 32, bounds_hi: [1.0, 0.05, 1.0], ..Default::default() }
+    ///     .geometric_y_edges(1.12);
+    /// let e = cfg.y_edges.as_ref().unwrap();
+    /// assert_eq!(e.len(), 33);
+    /// assert_eq!(e[32], 0.05);
+    /// ```
+    #[must_use]
+    pub fn geometric_y_edges(mut self, ratio: f64) -> Self {
+        self.y_edges =
+            Some(Self::geometric_edges(self.ny, self.bounds_lo[1], self.bounds_hi[1], ratio));
+        self
+    }
+
+    /// `self` with [`z_edges`](Self::z_edges) set to a geometric grading of
+    /// common ratio `ratio` over this config's own `nz` and z bounds. The z
+    /// companion of [`geometric_y_edges`](Self::geometric_y_edges).
+    ///
+    /// # Panics
+    ///
+    /// Same conditions as [`geometric_edges`](Self::geometric_edges).
+    #[must_use]
+    pub fn geometric_z_edges(mut self, ratio: f64) -> Self {
+        self.z_edges =
+            Some(Self::geometric_edges(self.nz, self.bounds_lo[2], self.bounds_hi[2], ratio));
+        self
+    }
+
+    /// Cell edges along `axis` (`0 = x`, `1 = y`, `2 = z`) exactly as the mesh
+    /// will build them: the explicit [`y_edges`](Self::y_edges) /
+    /// [`z_edges`](Self::z_edges) when given, otherwise the uniform split of the
+    /// bounding box. `n + 1` entries.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `axis > 2`, if that axis has zero cells, or if an explicit edge
+    /// array has the wrong length (the same assertion the mesh builder makes).
+    #[must_use]
+    #[allow(clippy::cast_precision_loss)]
+    pub fn axis_edges(&self, axis: usize) -> Vec<f64> {
+        assert!(axis < 3, "axis must be 0, 1 or 2, got {axis}");
+        let n = [self.nx, self.ny, self.nz][axis];
+        assert!(n >= 1, "axis {axis} has zero cells; it has no edges");
+        let user = match axis {
+            1 => self.y_edges.as_ref(),
+            2 => self.z_edges.as_ref(),
+            _ => None,
+        };
+        if let Some(e) = user {
+            assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
+            return e.clone();
+        }
+        let (lo, hi) = (self.bounds_lo[axis], self.bounds_hi[axis]);
+        (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect()
+    }
+
+    /// Snap `coord` onto the nearest cell face on `axis`, reporting where it
+    /// landed and how far it moved ([`FaceSnap`]).
+    ///
+    /// This is the "a geometry feature must land on a mesh line" guard, written
+    /// once. A cell-centred scheme can only place a feature it treats as a
+    /// discontinuity — a plate leading edge, a step, a material interface, the
+    /// start of a Dirichlet patch — on a cell *face*: whichever cell's centroid
+    /// first falls past the requested coordinate is the first cell on the far
+    /// side, so the effective feature position is the face below that centroid.
+    /// A nominal coordinate that is not a face therefore sits up to half a cell
+    /// from where the solver actually puts it, with no error raised anywhere.
+    ///
+    /// MEASURED, and why this exists: in `dev_field_efvm`'s Blasius flat plate
+    /// the leading edge is the origin of every `sqrt(Re_x)` scaling, so an
+    /// unsnapped `x_le` carries a relative error `dx/(2x)` in `x` — ±1.8 % at the
+    /// first station on one rung of its grid ladder and exactly 0 on two others,
+    /// which is a *resolution-dependent* geometry shift and was enough to drive
+    /// the observed convergence order of `delta*` negative. `dev_field_fem` needs
+    /// the same guard to put an element boundary on a material interface, and
+    /// `dev_field_lbm` to place a wall on a lattice link.
+    ///
+    /// Works on a stretched axis as well as a uniform one: the search is over the
+    /// actual edge array, and `offset_cells` is normalised by the width of the
+    /// cell that contained `coord`, so it is comparable across resolutions.
+    /// A `coord` outside the domain clamps to the nearer end face.
+    ///
+    /// # Panics
+    ///
+    /// Panics under the same conditions as [`axis_edges`](Self::axis_edges).
+    ///
+    /// ```
+    /// use field_core::UniformMeshConfig;
+    /// // 10 cells over [0, 1]: dx = 0.1. A feature at 0.34 belongs on x = 0.3.
+    /// let cfg = UniformMeshConfig { nx: 10, ..Default::default() };
+    /// let s = cfg.snap_to_face(0, 0.34);
+    /// assert_eq!(s.index, 3);
+    /// assert!((s.coord - 0.3).abs() < 1e-15);
+    /// assert!((s.offset_cells - -0.4).abs() < 1e-12); // moved 0.4 of a cell down
+    /// // Already on a face: no movement at all.
+    /// assert_eq!(cfg.snap_to_face(0, 0.5).offset_cells, 0.0);
+    /// ```
+    #[must_use]
+    pub fn snap_to_face(&self, axis: usize, coord: f64) -> FaceSnap {
+        let edges = self.axis_edges(axis);
+        snap_in_edges(&edges, coord, 0, edges.len() - 1)
+    }
+
+    /// [`snap_to_face`](Self::snap_to_face) restricted to the *interior* faces of
+    /// `axis`, i.e. `1 ..= n - 1`: the feature is guaranteed to have at least one
+    /// cell on each side of it.
+    ///
+    /// Use this when the scheme needs cells on both sides — an upstream symmetry
+    /// run-in before a plate, a cell to one-side-difference across an interface.
+    /// Snapping to face `0` or `n` would leave the feature coincident with a
+    /// domain boundary, where the ghost band and not the interior supplies the
+    /// other side.
+    ///
+    /// # Panics
+    ///
+    /// Panics under the conditions of [`axis_edges`](Self::axis_edges), and
+    /// additionally if the axis has fewer than 2 cells (there is no interior
+    /// face to snap to).
+    #[must_use]
+    pub fn snap_to_interior_face(&self, axis: usize, coord: f64) -> FaceSnap {
+        let edges = self.axis_edges(axis);
+        let n = edges.len() - 1;
+        assert!(n >= 2, "axis {axis} has {n} cell(s); no interior face exists");
+        snap_in_edges(&edges, coord, 1, n - 1)
+    }
+}
+
 /// Structured Cartesian grid resource.
 pub struct UniformMesh {
     /// Interior cell counts (local to this rank).
@@ -105,6 +335,8 @@ pub struct UniformMesh {
     pos: [i32; 3],
     /// Which neighbour directions `halo` covers.
     topology: HaloTopology,
+    /// Which axes `halo` wraps periodically.
+    periodicity: HaloPeriodicity,
     /// Precomputed static halo pattern.
     halo: HaloPlan,
     /// Precomputed per-cell axis neighbours (flat, `6·n_cells_total`), indexed
@@ -130,13 +362,36 @@ impl UniformMesh {
             .unwrap_or_else(|e| panic!("UniformMesh::from_config_with: {e}"))
     }
 
+    /// Build a single-process mesh with both halo opt-ins.
+    ///
+    /// Unlike [`from_config_with`](Self::from_config_with), the periodicity is
+    /// **not** latent on a single-process mesh: a periodic axis on a `[1,1,1]`
+    /// process grid wraps onto this rank itself, so the plan carries
+    /// [`HaloPlan::local_copies`] and a serial periodic run fills its ghosts
+    /// correctly with no communicator at all.
+    ///
+    /// # Panics
+    ///
+    /// Panics with the [`DecompositionError`] message when `ng` exceeds a global
+    /// extent on a periodic axis (the self-wrap would pack from the opposite
+    /// ghost band), or on a zero-cell axis.
+    pub fn from_config_periodic(
+        cfg: &UniformMeshConfig,
+        topology: HaloTopology,
+        periodicity: HaloPeriodicity,
+    ) -> Self {
+        Self::try_from_config_decomposed_periodic(cfg, [1, 1, 1], [0, 0, 0], topology, periodicity)
+            .unwrap_or_else(|e| panic!("UniformMesh::from_config_periodic: {e}"))
+    }
+
     /// Build this rank's local partition for the given process-grid layout.
     ///
     /// # Panics
     ///
-    /// Panics with the [`HaloPlanError`] message when the partition cannot carry
-    /// a halo plan — `ng` wider than the local interior on an axis with a
-    /// neighbour. Use [`try_from_config_decomposed`](Self::try_from_config_decomposed)
+    /// Panics with the [`DecompositionError`] message when the partition cannot
+    /// be built — `ng` wider than the local interior on an axis with a
+    /// neighbour, or a zero-cell axis. Use
+    /// [`try_from_config_decomposed`](Self::try_from_config_decomposed)
     /// to handle that collectively instead of aborting one rank.
     pub fn from_config_decomposed(
         cfg: &UniformMeshConfig,
@@ -147,9 +402,11 @@ impl UniformMesh {
             .unwrap_or_else(|e| panic!("UniformMesh::from_config_decomposed: {e}"))
     }
 
-    /// Build this rank's local partition, returning [`HaloPlanError`] instead of
-    /// panicking when the requested ghost band is wider than this rank's interior
-    /// on an axis it has a neighbour across.
+    /// Build this rank's local partition, returning a [`DecompositionError`]
+    /// instead of panicking when the requested ghost band is wider than this
+    /// rank's interior on an axis it has a neighbour across
+    /// ([`DecompositionError::HaloPlan`]), or when an axis has no cells at all
+    /// ([`DecompositionError::ZeroCellAxis`]).
     ///
     /// Under MPI this is the entry point to prefer: the refusal is a *local*
     /// property (remainder partitions give ranks different extents), so a caller
@@ -159,7 +416,7 @@ impl UniformMesh {
         cfg: &UniformMeshConfig,
         decomp: [i32; 3],
         pos: [i32; 3],
-    ) -> Result<Self, HaloPlanError> {
+    ) -> Result<Self, DecompositionError> {
         Self::try_from_config_decomposed_with(cfg, decomp, pos, HaloTopology::FaceOnly)
     }
 
@@ -173,7 +430,46 @@ impl UniformMesh {
         decomp: [i32; 3],
         pos: [i32; 3],
         topology: HaloTopology,
-    ) -> Result<Self, HaloPlanError> {
+    ) -> Result<Self, DecompositionError> {
+        Self::try_from_config_decomposed_periodic(
+            cfg,
+            decomp,
+            pos,
+            topology,
+            HaloPeriodicity::NONE,
+        )
+    }
+
+    /// Build this rank's local partition with both halo opt-ins: an explicit
+    /// [`HaloTopology`] and an explicit [`HaloPeriodicity`].
+    ///
+    /// On an axis marked periodic the process-grid neighbour lookup **wraps**, so
+    /// the ranks at the two ends of that axis become neighbours, every ghost cell
+    /// on the axis has an owner, and the faces on it stop being physical
+    /// boundaries ([`FvMesh::for_each_face`] emits no `patch` there, so no boundary
+    /// condition is applied on top of the halo). When the axis is not split
+    /// (`decomp[axis] == 1`) the wrapped owner is *this* rank and the block lands
+    /// in [`HaloPlan::local_copies`] instead of in a message — which is what makes
+    /// a single-rank or pencil-decomposed periodic run work.
+    ///
+    /// The ghost **geometry** on a wrapped axis is still the extrapolated image
+    /// band, not the owner's coordinate, which is what a periodic ghost must be:
+    /// the cell at `x = -dx/2` is the image of the cell at `x = L - dx/2`, one
+    /// period to the left. The *values* exchanged are the owner's, bitwise.
+    ///
+    /// Fallible for the same reasons as
+    /// [`try_from_config_decomposed`](Self::try_from_config_decomposed), plus
+    /// one the wrap adds: a periodic axis has a neighbour across it even when the
+    /// process grid does not split it, so `ng` wider than that axis's local
+    /// interior is refused there too (it would self-wrap out of the interior
+    /// block into the opposite ghost band).
+    pub fn try_from_config_decomposed_periodic(
+        cfg: &UniformMeshConfig,
+        decomp: [i32; 3],
+        pos: [i32; 3],
+        topology: HaloTopology,
+        periodicity: HaloPeriodicity,
+    ) -> Result<Self, DecompositionError> {
         let global_n = [cfg.nx, cfg.ny, cfg.nz];
         let lo = cfg.bounds_lo;
         let hi = cfg.bounds_hi;
@@ -181,6 +477,23 @@ impl UniformMesh {
         // One copy of the base/remainder split, shared with every caller that
         // has to address the global field (see [`extent_offset`]).
         let (local_n, offset) = extent_offset(global_n, decomp, pos);
+
+        // A zero-cell axis — `nx/ny/nz = 0` in the config, or a `decomp` finer
+        // than the cell count, which hands the trailing positions nothing — has
+        // no cell edges, so the edge array below degenerates to one entry and
+        // `build_local_arrays` indexes `[1]` and `[n_global - 1]` off it. That
+        // used to be an index panic inside the substrate; name it instead.
+        for axis in 0..3 {
+            if global_n[axis] == 0 || local_n[axis] == 0 {
+                return Err(DecompositionError::ZeroCellAxis {
+                    axis,
+                    global: global_n,
+                    decomp,
+                    pos,
+                });
+            }
+        }
+
         let dx = (hi[0] - lo[0]) / global_n[0] as f64;
 
         let ng = cfg.ng;
@@ -255,24 +568,26 @@ impl UniformMesh {
 
         let rank_of =
             |px: i32, py: i32, pz: i32| -> i32 { px * (np[1] * np[2]) + py * np[2] + pz };
+        // Face neighbours. `-1` means "physical boundary on that side", which is
+        // what `for_each_face` tags a BC face from — so a periodic axis must
+        // *not* be -1 there even when the process grid does not split it: the
+        // wrapped owner is this rank, the face is interior to the period, and a
+        // boundary condition applied on top of the halo would be wrong.
         let mut neighbor = [[-1i32; 2]; 3];
-        if pos[0] > 0 {
-            neighbor[0][0] = rank_of(pos[0] - 1, pos[1], pos[2]);
-        }
-        if pos[0] < np[0] - 1 {
-            neighbor[0][1] = rank_of(pos[0] + 1, pos[1], pos[2]);
-        }
-        if pos[1] > 0 {
-            neighbor[1][0] = rank_of(pos[0], pos[1] - 1, pos[2]);
-        }
-        if pos[1] < np[1] - 1 {
-            neighbor[1][1] = rank_of(pos[0], pos[1] + 1, pos[2]);
-        }
-        if pos[2] > 0 {
-            neighbor[2][0] = rank_of(pos[0], pos[1], pos[2] - 1);
-        }
-        if pos[2] < np[2] - 1 {
-            neighbor[2][1] = rank_of(pos[0], pos[1], pos[2] + 1);
+        for axis in 0..3usize {
+            for (side, step) in [(0usize, -1i32), (1usize, 1i32)] {
+                let q = pos[axis] + step;
+                let q = if q >= 0 && q < np[axis] {
+                    q
+                } else if periodicity.axis(axis) {
+                    q.rem_euclid(np[axis])
+                } else {
+                    continue;
+                };
+                let mut p = pos;
+                p[axis] = q;
+                neighbor[axis][side] = rank_of(p[0], p[1], p[2]);
+            }
         }
 
         let mut mesh = UniformMesh {
@@ -294,6 +609,7 @@ impl UniformMesh {
             decomp,
             pos,
             topology,
+            periodicity,
             halo: HaloPlan::empty(),
             axis_nbr: Vec::new(),
         };
@@ -305,6 +621,11 @@ impl UniformMesh {
     /// Which neighbour directions this mesh's halo plan covers.
     pub fn halo_topology(&self) -> HaloTopology {
         self.topology
+    }
+
+    /// Which axes this mesh's halo plan wraps periodically.
+    pub fn halo_periodicity(&self) -> HaloPeriodicity {
+        self.periodicity
     }
 
     /// This rank's process-grid shape and position (`[1,1,1]`, `[0,0,0]` serial).
@@ -344,14 +665,37 @@ impl UniformMesh {
     /// on every axis, so `send_cells[k]` on this rank is `recv_cells[k]` on the
     /// neighbour's mirrored link. On an `off = 0` axis the two ranks share a
     /// process-grid position and therefore an extent, so the block shapes match.
-    /// The six face links come out in exactly the order and index order they had
-    /// when the plan was face-only by construction.
+    /// With no periodic axis the six face links come out in exactly the order and
+    /// index order they had when the plan was face-only by construction; a
+    /// periodic plan re-sorts the links (see below) and does not promise that
+    /// order.
+    ///
+    /// # The periodic wrap
+    ///
+    /// With a [`HaloPeriodicity`] axis the neighbour lookup wraps, which adds two
+    /// cases the non-periodic plan never had:
+    ///
+    /// - **The wrapped owner is this rank** (every non-zero axis of `off` is
+    ///   unsplit). Then there is no message: the ghost band on the `off` side is
+    ///   filled from this rank's own interior layers on the `-off` side, as a
+    ///   [`HaloLocalCopy`].
+    /// - **Two or more links to the same peer.** `decomp[axis] == 2` makes a
+    ///   rank's low and high neighbours on that axis the *same* rank; a 2x2 grid
+    ///   with [`HaloTopology::Full26`] can put four of a rank's links on one peer.
+    ///   The exchange matches untagged buffers by post order, so the links are
+    ///   sorted by [`link_order_key`] — the unordered direction pair, then the
+    ///   bitmask of axes the link wrapped on. Both are equal at the two ends of a
+    ///   link and the pair together is injective over the links to one peer, so
+    ///   "the `k`-th link from `a` to `b` pairs with the `k`-th from `b` to `a`"
+    ///   holds. See [`link_order_key`] for the proof sketch.
     ///
     /// Returns [`HaloPlanError::GhostBandWiderThanInterior`] when `ng` exceeds
     /// this rank's interior extent on an axis it has a neighbour across: the send
     /// indices for that axis would run past the interior block into the opposite
     /// ghost band, so the rank would send ghost cells as owned data with matching
-    /// buffer sizes and no error anywhere.
+    /// buffer sizes and no error anywhere. A periodic axis has a neighbour across
+    /// it even when the process grid does not split it, so the refusal covers the
+    /// self-wrap too.
     fn try_build_halo_plan(&self) -> Result<HaloPlan, HaloPlanError> {
         let ng = self.ng;
         let n = [self.ni, self.nj, self.nk];
@@ -362,6 +706,8 @@ impl UniformMesh {
             }
             // Only a direction we actually exchange on can mis-pack; an axis with
             // no neighbour contributes no link, so a thin serial axis is fine.
+            // `self.neighbor` already carries the periodic wrap, including a
+            // self-wrap, so a thin *periodic* axis is caught here too.
             let nb = self.neighbor[axis].iter().copied().find(|&r| r >= 0);
             if let Some(neighbor) = nb {
                 return Err(HaloPlanError::GhostBandWiderThanInterior {
@@ -373,12 +719,13 @@ impl UniformMesh {
             }
         }
 
-        let mut links = Vec::new();
-        for off in link_offsets(self.topology) {
-            let Some(rank) = self.neighbor_rank(off) else {
-                continue;
-            };
-            // Per-axis block: (send start, recv start, length) in raw indices.
+        let me = self.pos[0] * (self.decomp[1] * self.decomp[2])
+            + self.pos[1] * self.decomp[2]
+            + self.pos[2];
+
+        // Per-axis block of one direction: (send start, recv start, length) in
+        // raw indices. `off = 0` on an axis spans the whole interior.
+        let block = |off: [i32; 3]| -> [(usize, usize, usize); 3] {
             let mut blk = [(0usize, 0usize, 0usize); 3];
             for a in 0..3 {
                 blk[a] = match off[a] {
@@ -387,8 +734,14 @@ impl UniformMesh {
                     _ => (ng, ng, n[a]),
                 };
             }
-            // Nest the first non-zero axis outermost, then cyclically — which for
-            // a face direction is the traversal the face-only plan always used.
+            blk
+        };
+        // Enumerate one direction's send and recv index lists. Nests the first
+        // non-zero axis outermost, then cyclically — which for a face direction
+        // is the traversal the face-only plan always used, and which is the same
+        // nesting the peer's `-off` link uses (same first non-zero position).
+        let enumerate = |off: [i32; 3]| -> (Vec<usize>, Vec<usize>) {
+            let blk = block(off);
             let p0 = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
             let (p1, p2) = ((p0 + 1) % 3, (p0 + 2) % 3);
             let count = blk[0].2 * blk[1].2 * blk[2].2;
@@ -401,39 +754,82 @@ impl UniformMesh {
                         t[p0] = t0;
                         t[p1] = t1;
                         t[p2] = t2;
-                        send.push(self.raw_idx(
-                            blk[0].0 + t[0],
-                            blk[1].0 + t[1],
-                            blk[2].0 + t[2],
-                        ));
-                        recv.push(self.raw_idx(
-                            blk[0].1 + t[0],
-                            blk[1].1 + t[1],
-                            blk[2].1 + t[2],
-                        ));
+                        send.push(self.raw_idx(blk[0].0 + t[0], blk[1].0 + t[1], blk[2].0 + t[2]));
+                        recv.push(self.raw_idx(blk[0].1 + t[0], blk[1].1 + t[1], blk[2].1 + t[2]));
                     }
                 }
             }
-            links.push(HaloLink { rank, send_cells: send, recv_cells: recv });
-        }
+            (send, recv)
+        };
 
-        Ok(HaloPlan::new(links, self.topology))
+        let mut keyed: Vec<(u32, HaloLink)> = Vec::new();
+        let mut local_copies = Vec::new();
+        for off in link_offsets(self.topology) {
+            let Some((rank, wrapped)) = self.neighbor_rank_wrapped(off) else {
+                continue;
+            };
+            if rank == me {
+                // Self-wrap: this rank owns the block. The ghost band on the
+                // `off` side is filled from the interior layers on the `-off`
+                // side — the send block of the mirrored direction, which is what
+                // the peer would have sent if it had been another rank.
+                let neg = [-off[0], -off[1], -off[2]];
+                let (src, _) = enumerate(neg);
+                let (_, dst) = enumerate(off);
+                debug_assert_eq!(src.len(), dst.len());
+                local_copies.push(HaloLocalCopy { src_cells: src, dst_cells: dst });
+                continue;
+            }
+            let (send, recv) = enumerate(off);
+            keyed.push((
+                link_order_key(off, wrapped),
+                HaloLink { rank, send_cells: send, recv_cells: recv },
+            ));
+        }
+        // Stable sort by the both-ends-equal key, so every channel is enumerated
+        // in the same relative order on both of its ends.
+        //
+        // Only needed when an axis wraps: without the wrap, distinct directions
+        // land on distinct process-grid positions and therefore distinct ranks,
+        // so every channel holds exactly one link and any order is already
+        // consistent. Skipping the sort there keeps the non-periodic plan's link
+        // order *exactly* what it has always been — the six face links first, in
+        // `link_offsets` order — which two unit tests and the bench's recorded
+        // link listing pin.
+        if self.periodicity.any() {
+            keyed.sort_by_key(|&(k, _)| k);
+        }
+        let links = keyed.into_iter().map(|(_, l)| l).collect();
+
+        Ok(HaloPlan::new_periodic(links, local_copies, self.topology, self.periodicity))
     }
 
-    /// Rank at process-grid position `pos + off`, or `None` when that position is
-    /// outside the process grid (a physical domain boundary in that direction).
-    /// Uses the same `rank = px·npy·npz + py·npz + pz` ordering as
-    /// [`rank_position`], so for a face direction it agrees with `self.neighbor`.
-    fn neighbor_rank(&self, off: [i32; 3]) -> Option<i32> {
+    /// Rank at process-grid position `pos + off`, wrapping on the axes this mesh
+    /// marks periodic, together with the bitmask of axes the lookup actually
+    /// wrapped on. `None` when the position leaves the grid on a non-periodic
+    /// axis (a physical domain boundary in that direction).
+    ///
+    /// The returned rank may be this rank's own — a periodic axis the process
+    /// grid does not split wraps onto itself. The caller turns that into a
+    /// [`HaloLocalCopy`] rather than a message.
+    fn neighbor_rank_wrapped(&self, off: [i32; 3]) -> Option<(i32, u32)> {
         let mut p = [0i32; 3];
+        let mut wrapped = 0u32;
         for a in 0..3 {
             let q = self.pos[a] + off[a];
-            if q < 0 || q >= self.decomp[a] {
+            if q >= 0 && q < self.decomp[a] {
+                p[a] = q;
+            } else if self.periodicity.axis(a) {
+                p[a] = q.rem_euclid(self.decomp[a]);
+                wrapped |= 1 << a;
+            } else {
                 return None;
             }
-            p[a] = q;
         }
-        Some(p[0] * (self.decomp[1] * self.decomp[2]) + p[1] * self.decomp[2] + p[2])
+        Some((
+            p[0] * (self.decomp[1] * self.decomp[2]) + p[1] * self.decomp[2] + p[2],
+            wrapped,
+        ))
     }
 
     /// Precompute the six axis neighbours of every cell as raw flat indices, in
@@ -720,6 +1116,43 @@ impl CartesianMesh for UniformMesh {
     }
 }
 
+/// Sort key that puts a rank's halo links to one peer in an order **both ends of
+/// each link agree on**, which is what the exchange needs: it posts untagged
+/// `Isend`/`Irecv` pairs, and MPI matches those by post order, so two links to
+/// the same peer would otherwise deliver each other's data.
+///
+/// The key is `(canonical direction pair, bitmask of axes this link wrapped on)`.
+/// Two facts make it work, and both are needed:
+///
+/// 1. **It is equal at the two ends of a link.** A link this rank makes in
+///    direction `off` is the same link the peer makes in direction `-off`. The
+///    direction code canonicalises `off` and `-off` to the same value by flipping
+///    the sign so the first non-zero component is `+1`. The wrap mask is equal
+///    too: if `pos[a] + off[a]` left the grid on axis `a`, the peer's coordinate
+///    there is the wrapped one, and stepping back by `-off[a]` leaves the grid
+///    again — and if it did *not* leave the grid, the peer's step back lands on
+///    `pos[a]`, inside it. So this rank wrapped on `a` iff the peer did.
+/// 2. **It is injective over the links to one peer.** Two links to one peer with
+///    the same direction code are `off` and `-off`. For every axis with
+///    `off[a] != 0`, at least one of the two must wrap (otherwise
+///    `pos[a] + off[a]` and `pos[a] - off[a]` are both in the grid and differ, so
+///    the two targets are different ranks). Both wrap on `a` only when
+///    `decomp[a] == 1` — and if *every* non-zero axis of `off` has
+///    `decomp[a] == 1`, the target is this rank itself and the block is a
+///    [`HaloLocalCopy`], not a link. So any genuine pair of links to one peer has
+///    an axis where exactly one of them wrapped, and their masks differ.
+///
+/// With no periodic axis the mask is always 0, so the key degenerates to the
+/// direction code, every peer has exactly one link, and the sort is a harmless
+/// permutation of [`link_offsets`] order.
+fn link_order_key(off: [i32; 3], wrapped: u32) -> u32 {
+    let first = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
+    let sign = if off[first] < 0 { -1 } else { 1 };
+    #[allow(clippy::cast_sign_loss)]
+    let code = (0..3).fold(0u32, |acc, a| acc * 3 + (sign * off[a] + 1) as u32);
+    code * 8 + wrapped
+}
+
 /// Neighbour directions a plan of this topology links, in a fixed order: the six
 /// axis faces first (`-x, +x, -y, +y, -z, +z` — the order the face-only plan has
 /// always emitted), then, for [`HaloTopology::Full26`], the 12 edge and 8 corner
@@ -767,6 +1200,42 @@ fn bracket_centers(p: f64, arr: &[f64]) -> Option<(usize, f64)> {
     Some((lo, t))
 }
 
+/// Nearest face to `coord` among `edges[min_index ..= max_index]`, with the
+/// displacement expressed in cells. Shared by
+/// [`UniformMeshConfig::snap_to_face`] and
+/// [`UniformMeshConfig::snap_to_interior_face`]; `edges` must be monotone
+/// increasing with at least two entries.
+fn snap_in_edges(edges: &[f64], coord: f64, min_index: usize, max_index: usize) -> FaceSnap {
+    let n = edges.len() - 1;
+    debug_assert!(min_index <= max_index && max_index <= n);
+    let mut index = min_index;
+    let mut best = (edges[min_index] - coord).abs();
+    for (i, &e) in edges.iter().enumerate().take(max_index + 1).skip(min_index + 1) {
+        let d = (e - coord).abs();
+        if d < best {
+            best = d;
+            index = i;
+        }
+    }
+    // Normalise by the width of the cell that *contained* `coord` (the end cell
+    // if it was outside), so `offset_cells` is a fraction of a local cell and
+    // stays comparable across resolutions and across stretched axes.
+    let mut host = n - 1;
+    for (c, &e_hi) in edges.iter().enumerate().skip(1) {
+        if coord < e_hi {
+            host = c - 1;
+            break;
+        }
+    }
+    let w = edges[host + 1] - edges[host];
+    let delta = edges[index] - coord;
+    FaceSnap {
+        index,
+        coord: edges[index],
+        offset_cells: if w > 0.0 { delta / w } else { 0.0 },
+    }
+}
+
 /// Error returned by the fallible mesh decomposition entry points.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecompositionError {
@@ -779,6 +1248,36 @@ pub enum DecompositionError {
         /// Global cell counts used to constrain the process grid.
         global: [usize; 3],
     },
+    /// An axis ends up with **zero** interior cells on this rank, either because
+    /// the config itself asks for zero cells on it, or because the process grid
+    /// splits it into more parts than it has cells.
+    ///
+    /// A zero-cell axis has no cell edges, so everything downstream of it is
+    /// degenerate: the edge array is a single value (or, for a zero-cell *global*
+    /// axis built from the bounding box, a single `NaN`), the spacing the ghost
+    /// band is extrapolated from does not exist, and the mesh's volumes and
+    /// centroids are meaningless. Before this variant existed,
+    /// [`UniformMesh::try_from_config_decomposed_with`] walked into that case and
+    /// **panicked** with an index underflow deep inside its local-array builder —
+    /// a backtrace into substrate internals instead of a named error naming the
+    /// axis. [`factor_decomposition`] never produces such a grid
+    /// ([`TooManyRanks`](Self::TooManyRanks)), but a caller is free to pass a
+    /// hand-written `decomp` straight to the mesh builder, and `nx`/`ny`/`nz`
+    /// come from user TOML where `0` is just another integer.
+    ZeroCellAxis {
+        /// Axis (0 = x, 1 = y, 2 = z) that has no cells.
+        axis: usize,
+        /// Global interior cell counts from the config.
+        global: [usize; 3],
+        /// Process-grid shape that was requested.
+        decomp: [i32; 3],
+        /// This rank's position in that process grid.
+        pos: [i32; 3],
+    },
+    /// The partition is addressable, but it cannot carry a halo plan — see
+    /// [`HaloPlanError`]. Wrapped rather than flattened so the halo module stays
+    /// the single owner of that refusal and its fields.
+    HaloPlan(HaloPlanError),
 }
 
 impl fmt::Display for DecompositionError {
@@ -791,11 +1290,26 @@ impl fmt::Display for DecompositionError {
                 f,
                 "cannot decompose {size} ranks over grid {global:?}: too many ranks for the cell count"
             ),
+            DecompositionError::ZeroCellAxis { axis, global, decomp, pos } => write!(
+                f,
+                "zero-cell axis {axis}: global cells {global:?} over process grid {decomp:?} \
+                 at position {pos:?} leaves this rank no interior cells on that axis, so it \
+                 has no cell edges and no spacing"
+            ),
+            // Forward verbatim: `from_config_decomposed`'s panic message, and
+            // every caller that already prints this, must not change wording.
+            DecompositionError::HaloPlan(e) => write!(f, "{e}"),
         }
     }
 }
 
 impl std::error::Error for DecompositionError {}
+
+impl From<HaloPlanError> for DecompositionError {
+    fn from(e: HaloPlanError) -> Self {
+        DecompositionError::HaloPlan(e)
+    }
+}
 
 /// Factor `size` MPI ranks into a balanced 3D process grid `[npx, npy, npz]`,
 /// MPI_Dims_create-style: distribute the prime factors of `size` to whichever axis
@@ -937,6 +1451,250 @@ mod tests {
             y_edges: None,
             z_edges: None,
         }
+    }
+
+    // ── geometric edge grading (the one copy of the stretch construction) ──
+
+    #[test]
+    fn geometric_edges_at_ratio_one_is_bitwise_the_uniform_axis() {
+        // The degenerate case has to be *exactly* uniform, not nearly uniform:
+        // a consumer that grades with a configurable ratio and sweeps it down to
+        // 1.0 must land on the same mesh the no-edge-array path builds, or its
+        // "uniform" control row is a different grid from the uniform run.
+        for n in [1usize, 2, 3, 7, 10, 64] {
+            let got = UniformMeshConfig::geometric_edges(n, -0.25, 1.75, 1.0);
+            #[allow(clippy::cast_precision_loss)]
+            let want: Vec<f64> =
+                (0..=n).map(|i| -0.25 + (i as f64) * (1.75 - -0.25) / (n as f64)).collect();
+            assert_eq!(got, want, "n = {n}: ratio 1.0 must be bitwise uniform");
+        }
+        // And bitwise equal to what the mesh itself builds with no edge array.
+        let graded = UniformMeshConfig { ny: 10, ..cfg() }.geometric_y_edges(1.0);
+        let m_graded = UniformMesh::from_config(&graded);
+        let m_plain = UniformMesh::from_config(&cfg());
+        for c in 0..m_plain.n_cells_total() {
+            assert_eq!(m_graded.cell_centroid(c), m_plain.cell_centroid(c), "cell {c}");
+            assert_eq!(m_graded.cell_volume(c), m_plain.cell_volume(c), "cell {c}");
+        }
+    }
+
+    #[test]
+    fn geometric_edges_span_the_requested_extent_exactly() {
+        // Both ends exact — the near edge because it is pushed first, the far
+        // edge because it is pinned. Everything downstream (bounds checks, a
+        // consumer comparing a wall coordinate against `bounds_hi`) relies on
+        // the total extent carrying no accumulated drift, which the naive
+        // cumulative sum does not give at ratio != 1.
+        for &(n, lo, hi) in &[(1usize, 0.0, 1.0), (8, 0.0, 0.05), (33, -2.0, 7.5), (64, 1.0, 1.1)]
+        {
+            for &ratio in &[0.5, 0.88, 1.0, 1.12, 1.5, 3.0] {
+                let e = UniformMeshConfig::geometric_edges(n, lo, hi, ratio);
+                assert_eq!(e.len(), n + 1, "n = {n} must give n+1 edges");
+                assert_eq!(e[0], lo, "n = {n} ratio = {ratio}: near edge");
+                assert_eq!(e[n], hi, "n = {n} ratio = {ratio}: far edge");
+            }
+        }
+    }
+
+    #[test]
+    fn geometric_edges_are_strictly_monotone_with_the_requested_ratio() {
+        // Monotone is the invariant `UniformMesh` depends on: a non-monotone edge
+        // array gives a negative cell volume, which nothing checks.
+        for &ratio in &[0.5, 0.88, 1.0, 1.12, 1.5, 3.0] {
+            let n = 40usize;
+            let e = UniformMeshConfig::geometric_edges(n, 0.0, 2.0, ratio);
+            for j in 0..n {
+                assert!(
+                    e[j + 1] > e[j],
+                    "ratio = {ratio} edge {j}: {} -> {} is not increasing",
+                    e[j],
+                    e[j + 1]
+                );
+            }
+            // And the widths really are in the requested ratio (up to the far
+            // edge, which is pinned and therefore absorbs the round-off).
+            for j in 0..n - 2 {
+                let (a, b) = (e[j + 1] - e[j], e[j + 2] - e[j + 1]);
+                assert!(
+                    (b / a - ratio).abs() < 1e-12,
+                    "ratio = {ratio} cells {j},{}: width ratio {} != {ratio}",
+                    j + 1,
+                    b / a
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_per_axis_graders_use_the_configs_own_counts_and_bounds() {
+        let base = UniformMeshConfig {
+            ny: 24,
+            nz: 12,
+            bounds_lo: [0.0, -1.0, 2.0],
+            bounds_hi: [1.0, 0.5, 9.0],
+            ..cfg()
+        };
+        let c = base.clone().geometric_y_edges(1.1).geometric_z_edges(0.9);
+        let y = c.y_edges.as_ref().expect("y_edges set");
+        let z = c.z_edges.as_ref().expect("z_edges set");
+        assert_eq!(y.len(), 25);
+        assert_eq!(z.len(), 13);
+        assert_eq!((y[0], y[24]), (-1.0, 0.5));
+        assert_eq!((z[0], z[12]), (2.0, 9.0));
+        assert_eq!(*y, UniformMeshConfig::geometric_edges(24, -1.0, 0.5, 1.1));
+        assert_eq!(*z, UniformMeshConfig::geometric_edges(12, 2.0, 9.0, 0.9));
+        // And the mesh accepts them (the n+1 length assertion is the thing a
+        // hand-rolled call gets wrong).
+        let _ = UniformMesh::from_config(&c);
+    }
+
+    // ── face snapping: "a geometry feature must land on a mesh line" ──
+
+    #[test]
+    fn snapping_puts_a_feature_on_the_nearest_face_and_reports_the_offset() {
+        // 10 uniform cells over [0, 1]: dx = 0.1.
+        let c = UniformMeshConfig { nx: 10, ..cfg() };
+        // Already a face: no movement, and the index is that face.
+        for (i, want) in [(0usize, 0.0), (5, 0.5), (10, 1.0)] {
+            let s = c.snap_to_face(0, want);
+            assert_eq!(s.index, i, "coord {want}");
+            assert_eq!(s.offset_cells, 0.0, "coord {want} should not move");
+            assert!((s.coord - want).abs() < 1e-15);
+        }
+        // Below the midpoint snaps down, above snaps up, and the offset is the
+        // signed movement in cells.
+        let down = c.snap_to_face(0, 0.34);
+        assert_eq!(down.index, 3);
+        assert!((down.offset_cells - -0.4).abs() < 1e-12, "{}", down.offset_cells);
+        let up = c.snap_to_face(0, 0.36);
+        assert_eq!(up.index, 4);
+        assert!((up.offset_cells - 0.4).abs() < 1e-12, "{}", up.offset_cells);
+        // Never further than half a cell, for any coordinate in the domain.
+        for k in 0..=1000 {
+            #[allow(clippy::cast_precision_loss)]
+            let x = (k as f64) / 1000.0;
+            let s = c.snap_to_face(0, x);
+            assert!(
+                s.offset_cells.abs() <= 0.5 + 1e-12,
+                "x = {x} moved {} cells",
+                s.offset_cells
+            );
+            assert!(s.index <= 10);
+        }
+        // Outside the domain clamps to the nearer end face.
+        assert_eq!(c.snap_to_face(0, -3.0).index, 0);
+        assert_eq!(c.snap_to_face(0, 4.0).index, 10);
+    }
+
+    #[test]
+    fn snapping_follows_a_stretched_axis_and_the_interior_form_keeps_a_cell_each_side() {
+        let c = UniformMeshConfig { ny: 16, ..cfg() }.geometric_y_edges(1.2);
+        let e = c.y_edges.clone().expect("graded");
+        // Snapping to an edge value returns that edge exactly, cell widths and
+        // all — this is the property the caller needs, since it then compares a
+        // cell centroid against `coord`.
+        for (j, &want) in e.iter().enumerate() {
+            let s = c.snap_to_face(1, want);
+            assert_eq!(s.index, j, "edge {j} = {want}");
+            assert_eq!(s.coord, want);
+            assert_eq!(s.offset_cells, 0.0);
+        }
+        // A coordinate just inside a wide far cell still snaps to that cell's
+        // nearer face, and the offset is a fraction of the *local* (wide) cell.
+        let mid = 0.5 * (e[14] + e[15]);
+        let s = c.snap_to_face(1, mid);
+        assert!(s.index == 14 || s.index == 15);
+        assert!(s.offset_cells.abs() <= 0.5 + 1e-12, "{}", s.offset_cells);
+        // The interior form never lands on a domain boundary face.
+        assert_eq!(c.snap_to_interior_face(1, -5.0).index, 1);
+        assert_eq!(c.snap_to_interior_face(1, 5.0).index, 15);
+        // It agrees with the unrestricted form everywhere the latter is interior.
+        let open = c.snap_to_face(1, mid);
+        assert_eq!(c.snap_to_interior_face(1, mid), open);
+    }
+
+    // ── zero-cell axes: a named error, not an index panic ──
+
+    #[test]
+    fn a_zero_cell_config_axis_is_a_named_error_not_a_panic() {
+        // `nx/ny/nz` come from user TOML, where 0 is just another integer. The
+        // edge array for a zero-cell axis has a single entry, which the
+        // local-array builder indexes `[1]` and `[n_global - 1]` off.
+        for axis in 0..3usize {
+            let mut c = cfg();
+            match axis {
+                0 => c.nx = 0,
+                1 => c.ny = 0,
+                _ => c.nz = 0,
+            }
+            let got = UniformMesh::try_from_config_decomposed_with(
+                &c,
+                [1, 1, 1],
+                [0, 0, 0],
+                HaloTopology::FaceOnly,
+            );
+            assert_eq!(
+                got.err(),
+                Some(DecompositionError::ZeroCellAxis {
+                    axis,
+                    global: [c.nx, c.ny, c.nz],
+                    decomp: [1, 1, 1],
+                    pos: [0, 0, 0],
+                }),
+                "axis {axis} with zero cells must be refused, not panic"
+            );
+        }
+    }
+
+    #[test]
+    fn a_decomp_finer_than_the_cell_count_is_a_named_error_not_a_panic() {
+        // 3 cells on y over 5 ranks: positions 0,1,2 own one cell each and
+        // positions 3,4 own none. `factor_decomposition` never builds this grid
+        // (it returns `TooManyRanks`), but nothing stops a caller handing a
+        // hand-written `decomp` straight to the mesh builder, and that path used
+        // to reach the degenerate local arrays.
+        let c = UniformMeshConfig { nx: 8, ny: 3, nz: 8, ng: 1, ..cfg() };
+        for p in 0..3 {
+            assert!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 5, 1], [0, p, 0]).is_ok(),
+                "position {p} owns a cell and must still build"
+            );
+        }
+        for p in 3..5 {
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 5, 1], [0, p, 0]).err(),
+                Some(DecompositionError::ZeroCellAxis {
+                    axis: 1,
+                    global: [8, 3, 8],
+                    decomp: [1, 5, 1],
+                    pos: [0, p, 0],
+                }),
+                "position {p} owns no cells"
+            );
+        }
+        // Same on z, and with ng = 0 — the case the halo-plan refusal cannot
+        // catch, because a zero-wide ghost band never mis-packs, so before this
+        // variant it built a silently degenerate zero-cell mesh.
+        let c0 = UniformMeshConfig { nx: 8, ny: 8, nz: 3, ng: 0, ..cfg() };
+        assert_eq!(
+            UniformMesh::try_from_config_decomposed(&c0, [1, 1, 5], [0, 0, 4]).err(),
+            Some(DecompositionError::ZeroCellAxis {
+                axis: 2,
+                global: [8, 8, 3],
+                decomp: [1, 1, 5],
+                pos: [0, 0, 4],
+            })
+        );
+        // The error prints the axis and the grid, not a backtrace.
+        let msg = DecompositionError::ZeroCellAxis {
+            axis: 1,
+            global: [8, 3, 8],
+            decomp: [1, 5, 1],
+            pos: [0, 4, 0],
+        }
+        .to_string();
+        assert!(msg.contains("zero-cell axis 1"), "{msg}");
+        assert!(msg.contains("[1, 5, 1]"), "{msg}");
     }
 
     #[test]
@@ -1254,14 +2012,14 @@ mod tests {
                 Ok(_) => panic!("ng = 3 on a 2-cell rank must be refused"),
                 Err(e) => assert_eq!(
                     e,
-                    HaloPlanError::GhostBandWiderThanInterior {
+                    DecompositionError::HaloPlan(HaloPlanError::GhostBandWiderThanInterior {
                         axis: 2,
                         ng: 3,
                         extent: 2,
                         // rank = pz for this process grid; the lo-side neighbour
                         // is reported first.
                         neighbor: p - 1,
-                    }
+                    })
                 ),
             }
         }
@@ -1286,6 +2044,229 @@ mod tests {
         .is_err());
     }
 
+    /// Global integer index of raw cell `cell` on a mesh whose interior starts at
+    /// global `offset` — the only address two ranks agree on, and an *exact*
+    /// comparison, unlike a centroid.
+    fn global_ijk(m: &UniformMesh, offset: [usize; 3], cell: usize) -> [i64; 3] {
+        let t = m.total_dims();
+        let ng = m.n_ghost() as i64;
+        let kr = (cell % t[2]) as i64;
+        let jr = ((cell / t[2]) % t[1]) as i64;
+        let ir = (cell / (t[1] * t[2])) as i64;
+        [ir - ng + offset[0] as i64, jr - ng + offset[1] as i64, kr - ng + offset[2] as i64]
+    }
+
+    #[test]
+    fn the_full26_direction_list_is_six_faces_twelve_edges_eight_corners_matched_in_pairs() {
+        let offs = link_offsets(HaloTopology::Full26);
+        assert_eq!(offs.len(), 26);
+        let mut uniq = offs.clone();
+        uniq.sort_unstable();
+        uniq.dedup();
+        assert_eq!(uniq.len(), 26, "each direction must be emitted exactly once");
+        let by_class = |n: usize| {
+            offs.iter().filter(|o| o.iter().filter(|&&d| d != 0).count() == n).count()
+        };
+        assert_eq!(by_class(0), 0, "the zero direction is not a link");
+        assert_eq!(by_class(1), 6, "six axis faces");
+        assert_eq!(by_class(2), 12, "twelve edges");
+        assert_eq!(by_class(3), 8, "eight corners");
+        // The producer contract rests on every direction being matched by its
+        // negation: that is what guarantees the neighbour builds the mirrored
+        // block for the same pair of ranks.
+        for o in &offs {
+            assert!(offs.contains(&[-o[0], -o[1], -o[2]]), "{o:?} has no mirrored direction");
+        }
+        // The face-only list is the first six entries of the full one, in order.
+        let face = link_offsets(HaloTopology::FaceOnly);
+        assert_eq!(face.len(), 6);
+        assert_eq!(&face[..], &offs[..6]);
+    }
+
+    #[test]
+    fn full26_emits_one_link_per_direction_with_the_right_rank_and_block_volume() {
+        // Interior rank of a 3x3x3 process grid, with a *different* local extent
+        // on each axis, so a face block cannot be mistaken for an edge block by
+        // coincidence of shape.
+        let c = UniformMeshConfig { nx: 12, ny: 9, nz: 15, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let pos = [1, 1, 1];
+        let m =
+            UniformMesh::try_from_config_decomposed_with(&c, decomp, pos, HaloTopology::Full26)
+                .unwrap();
+        let n = m.dims();
+        let ng = m.n_ghost();
+        assert_eq!(n, [4, 3, 5], "the three axes must have distinct extents");
+        let plan = m.halo_plan();
+        assert_eq!(plan.links.len(), 26);
+        // An interior rank has every direction, so link k is direction k.
+        for (off, l) in link_offsets(HaloTopology::Full26).iter().zip(plan.links.iter()) {
+            let expect_rank = (pos[0] + off[0]) * (decomp[1] * decomp[2])
+                + (pos[1] + off[1]) * decomp[2]
+                + (pos[2] + off[2]);
+            assert_eq!(l.rank, expect_rank, "direction {off:?} links the wrong rank");
+            // Block volume: ng layers on each non-zero axis, the whole interior
+            // extent on each zero axis.
+            let vol: usize = (0..3).map(|a| if off[a] == 0 { n[a] } else { ng }).product();
+            assert_eq!(l.send_cells.len(), vol, "send volume for direction {off:?}");
+            assert_eq!(l.recv_cells.len(), vol, "recv volume for direction {off:?}");
+        }
+        // Distinct ranks matter: `halo_exchange_forward_all` does one blocking
+        // `sendrecv_f64` per link, so two links to the same rank would be two
+        // unordered messages on the same pair.
+        let mut ranks: Vec<i32> = plan.links.iter().map(|l| l.rank).collect();
+        ranks.sort_unstable();
+        ranks.dedup();
+        assert_eq!(ranks.len(), 26, "26 links must go to 26 distinct ranks");
+        assert!(!ranks.contains(&m_rank(pos, decomp)), "no rank links itself");
+    }
+
+    /// `rank = px*(npy*npz) + py*npz + pz`, the ordering `UniformMesh` uses.
+    fn m_rank(pos: [i32; 3], decomp: [i32; 3]) -> i32 {
+        pos[0] * (decomp[1] * decomp[2]) + pos[1] * decomp[2] + pos[2]
+    }
+
+    #[test]
+    fn full26_links_partition_the_remotely_owned_ghost_region_at_every_process_position() {
+        // All 27 positions of a 3x3x3 process grid: interior, face, edge and
+        // corner ranks, over a grid divisible by nothing so extents differ.
+        let c = UniformMeshConfig { nx: 11, ny: 8, nz: 10, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let global = [c.nx, c.ny, c.nz];
+        // The expectation below assumes the ghost band reaches the *immediate*
+        // neighbour and no further, which holds exactly when ng <= the thinnest
+        // interior extent anywhere in the process grid. `UniformMesh` cannot
+        // express a two-hop halo, so a config that needed one is not a case this
+        // test is entitled to make claims about.
+        for p in 0..3 {
+            let (e, _) = extent_offset(global, decomp, [p, p, p]);
+            assert!(e.iter().all(|&x| x >= c.ng), "ng must not outrun any extent: {e:?}");
+        }
+        for px in 0..3 {
+            for py in 0..3 {
+                for pz in 0..3 {
+                    let pos = [px, py, pz];
+                    let m = UniformMesh::try_from_config_decomposed_with(
+                        &c,
+                        decomp,
+                        pos,
+                        HaloTopology::Full26,
+                    )
+                    .unwrap();
+                    let (extent, offset) = extent_offset(global, decomp, pos);
+                    let ng = m.n_ghost();
+                    let t = m.total_dims();
+                    // Independent expectation, built from the global index and
+                    // not from the plan: a ghost cell has a remote owner exactly
+                    // when its global index is inside the global domain.
+                    let mut expect: Vec<usize> = Vec::new();
+                    for ir in 0..t[0] {
+                        for jr in 0..t[1] {
+                            for kr in 0..t[2] {
+                                let raw = [ir, jr, kr];
+                                let mut in_domain = true;
+                                let mut local = true;
+                                for a in 0..3 {
+                                    let g = raw[a] as i64 - ng as i64 + offset[a] as i64;
+                                    if g < 0 || g >= global[a] as i64 {
+                                        in_domain = false;
+                                    }
+                                    if raw[a] < ng || raw[a] >= ng + extent[a] {
+                                        local = false;
+                                    }
+                                }
+                                if in_domain && !local {
+                                    expect.push(m.idx_raw(ir, jr, kr));
+                                }
+                            }
+                        }
+                    }
+                    expect.sort_unstable();
+                    let plan = m.halo_plan();
+                    let mut got: Vec<usize> =
+                        plan.links.iter().flat_map(|l| l.recv_cells.clone()).collect();
+                    let n_got = got.len();
+                    got.sort_unstable();
+                    let mut uniq = got.clone();
+                    uniq.dedup();
+                    assert_eq!(
+                        uniq.len(),
+                        n_got,
+                        "pos {pos:?}: a ghost cell is written by more than one link, so a \
+                         forward exchange double-writes it and a reverse exchange \
+                         double-counts it"
+                    );
+                    assert_eq!(
+                        got, expect,
+                        "pos {pos:?}: the links must fill exactly the ghosts with a remote owner"
+                    );
+                    for l in &plan.links {
+                        assert_eq!(l.send_cells.len(), l.recv_cells.len(), "pos {pos:?}");
+                        assert!(
+                            l.send_cells.iter().all(|&x| m.is_local_cell(x)),
+                            "pos {pos:?}: a send index is not an interior cell"
+                        );
+                        assert!(
+                            l.recv_cells.iter().all(|&x| !m.is_local_cell(x)),
+                            "pos {pos:?}: a recv index is not a ghost cell"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mirrored_links_agree_on_the_global_cell_index_in_both_directions() {
+        // Strengthens `mirrored_links_agree_cell_for_cell_in_every_direction`,
+        // which compares centroids to 1e-12: here the comparison is on the
+        // integer global index, so it is exact. That is what the positional f64
+        // buffer in `halo_exchange_forward_all` actually requires — a
+        // permuted-but-same-length ordering passes the size assert and delivers
+        // wrong-neighbour values. The *reverse* pairing is checked too, since
+        // `halo_exchange_reverse_all` swaps the send/recv roles.
+        let c = UniformMeshConfig { nx: 11, ny: 7, nz: 9, ng: 2, ..cfg() };
+        let decomp = [3, 3, 3];
+        let pos = [1, 1, 1];
+        let global = [c.nx, c.ny, c.nz];
+        let (_, my_off) = extent_offset(global, decomp, pos);
+        for off in link_offsets(HaloTopology::Full26) {
+            let other = [pos[0] + off[0], pos[1] + off[1], pos[2] + off[2]];
+            let (_, nb_off) = extent_offset(global, decomp, other);
+            let (me, nb) = mirrored(&c, decomp, pos, off, HaloTopology::Full26);
+            let mine = me
+                .halo_plan()
+                .links
+                .iter()
+                .find(|l| l.rank == m_rank(other, decomp))
+                .expect("a link to the neighbour in this direction");
+            let theirs = nb
+                .halo_plan()
+                .links
+                .iter()
+                .find(|l| l.rank == m_rank(pos, decomp))
+                .expect("the mirrored link back");
+            assert_eq!(mine.send_cells.len(), theirs.recv_cells.len(), "{off:?}");
+            assert_eq!(mine.recv_cells.len(), theirs.send_cells.len(), "{off:?}");
+            for (k, (&sc, &rc)) in mine.send_cells.iter().zip(theirs.recv_cells.iter()).enumerate()
+            {
+                assert_eq!(
+                    global_ijk(&me, my_off, sc),
+                    global_ijk(&nb, nb_off, rc),
+                    "forward direction {off:?}, element {k}"
+                );
+            }
+            for (k, (&rc, &sc)) in mine.recv_cells.iter().zip(theirs.send_cells.iter()).enumerate()
+            {
+                assert_eq!(
+                    global_ijk(&me, my_off, rc),
+                    global_ijk(&nb, nb_off, sc),
+                    "reverse direction {off:?}, element {k}"
+                );
+            }
+        }
+    }
+
     #[test]
     #[should_panic(expected = "halo plan refused")]
     fn the_infallible_entry_point_panics_rather_than_corrupting() {
@@ -1294,29 +2275,6 @@ mod tests {
     }
 
     // ── stretched-mesh ghost geometry ──
-
-    /// Geometrically stretched cell edges over `[lo, hi]` with ratio `q`, the far
-    /// edge pinned exactly so the domain length carries no drift. The same
-    /// construction `examples/bench_halo_partition` uses for its stretched cases.
-    fn stretched_edges(n: usize, lo: f64, hi: f64, q: f64) -> Vec<f64> {
-        let mut w = Vec::with_capacity(n);
-        let (mut s, mut tot) = (1.0f64, 0.0f64);
-        for _ in 0..n {
-            w.push(s);
-            tot += s;
-            s *= q;
-        }
-        let mut e = Vec::with_capacity(n + 1);
-        let mut x = lo;
-        e.push(x);
-        for wi in &w {
-            x += (hi - lo) * wi / tot;
-            e.push(x);
-        }
-        let last = e.len() - 1;
-        e[last] = hi;
-        e
-    }
 
     /// Which process-grid position along one axis owns global cell `g` — the
     /// inverse of the pencil split in `try_from_config_decomposed_with`.
@@ -1353,8 +2311,8 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            y_edges: Some(stretched_edges(NY, 0.0, 1.0, 1.12)),
-            z_edges: Some(stretched_edges(NZ, 0.0, 1.0, 0.88)),
+            y_edges: Some(UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12)),
+            z_edges: Some(UniformMeshConfig::geometric_edges(NZ, 0.0, 1.0, 0.88)),
         };
         let global_n = [NX, NY, NZ];
 
@@ -1457,7 +2415,7 @@ mod tests {
         // physical boundary is the only one that ever extrapolates and the numbers
         // it gets do not depend on how wide its own slab happens to be.
         const NY: usize = 20;
-        let edges = stretched_edges(NY, 0.0, 1.0, 1.12);
+        let edges = UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12);
         let c = UniformMeshConfig {
             nx: 8,
             ny: NY,
@@ -1604,7 +2562,7 @@ mod tests {
         // The old rule's deviation is reported in the assert message; the new
         // rule's must be exactly zero.
         const NY: usize = 15;
-        let edges = stretched_edges(NY, 0.0, 0.75, 1.12);
+        let edges = UniformMeshConfig::geometric_edges(NY, 0.0, 0.75, 1.12);
         let c = UniformMeshConfig {
             nx: 26,
             ny: NY,

@@ -1,0 +1,24 @@
+# Per-example registry fragment — see `examples/ADDING-AN-EXAMPLE.md`.
+#
+# Backfilled 2026-12-05 by the bench_amr_conservation goal, not by this
+# benchmark's author: `bench_mesh_identities` landed after the per-bench
+# registry did, with no fragment, which makes `tools/registry.py check` -- a CI
+# gate -- fail for every branch, not just its own. The content below is read off
+# this example's Cargo.toml, its sweep.py and its existing VERIFICATION.md
+# heading; nothing about the benchmark itself is changed.
+
+[bench]
+name    = "bench_mesh_identities"
+summary = "Exact geometric-metric identities for FIELD's finite-volume mesh substrate: face-area closure, volume sums and centroid placement against closed form (identity checks only; no convergence ladder, no MMS)."
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Mesh metrics against closed form (`bench_mesh_identities`)"
+
+[gate]
+script = "sweep.py"
+# Measured at 1.19 s on an Apple M6 with a warm build cache (recorded in
+# examples/VERIFICATION.md); the margin is for a cold release build on CI.
+timeout_minutes = 15
+needs_p4est = false

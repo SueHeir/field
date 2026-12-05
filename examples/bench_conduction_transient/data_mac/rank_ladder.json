@@ -1,0 +1,125 @@
+{
+  "mode": "rank-ladder",
+  "tier": "decomposition invariance",
+  "ladder": [
+    1,
+    2,
+    4,
+    8
+  ],
+  "digests": {
+    "1": "2edc5cc3492cacd6",
+    "2": "2edc5cc3492cacd6",
+    "4": "2edc5cc3492cacd6",
+    "8": "2edc5cc3492cacd6"
+  },
+  "reference_ranks": 1,
+  "bitwise_identical": true,
+  "mismatched": {},
+  "runs": [
+    {
+      "mode": "ranks",
+      "title": "decomposition invariance of a transient conduction run",
+      "tier": "decomposition invariance",
+      "ranks": 1,
+      "decomp": [
+        1,
+        1,
+        1
+      ],
+      "n": 25,
+      "stretch_amp": 0.6,
+      "halo_topology": "FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)",
+      "steps": 300,
+      "dt": 2.0610643204358574e-05,
+      "t_end": 0.006183192961307572,
+      "digest_hex": "2edc5cc3492cacd6",
+      "total_enthalpy": 0.21489118431738363,
+      "l2_vs_analytic": 0.00024563625290248035,
+      "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
+      "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
+      "host": "Elizabeths-Mac-Mini-2",
+      "arch": "aarch64-macos",
+      "wall_seconds": 0.027686917,
+      "max_secs": 300.0
+    },
+    {
+      "mode": "ranks",
+      "title": "decomposition invariance of a transient conduction run",
+      "tier": "decomposition invariance",
+      "ranks": 2,
+      "decomp": [
+        2,
+        1,
+        1
+      ],
+      "n": 25,
+      "stretch_amp": 0.6,
+      "halo_topology": "FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)",
+      "steps": 300,
+      "dt": 2.0610643204358574e-05,
+      "t_end": 0.006183192961307572,
+      "digest_hex": "2edc5cc3492cacd6",
+      "total_enthalpy": 0.21489118431738544,
+      "l2_vs_analytic": 0.00024563625290248035,
+      "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
+      "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
+      "host": "Elizabeths-Mac-Mini-2",
+      "arch": "aarch64-macos",
+      "wall_seconds": 0.025479667,
+      "max_secs": 300.0
+    },
+    {
+      "mode": "ranks",
+      "title": "decomposition invariance of a transient conduction run",
+      "tier": "decomposition invariance",
+      "ranks": 4,
+      "decomp": [
+        2,
+        2,
+        1
+      ],
+      "n": 25,
+      "stretch_amp": 0.6,
+      "halo_topology": "FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)",
+      "steps": 300,
+      "dt": 2.0610643204358574e-05,
+      "t_end": 0.006183192961307572,
+      "digest_hex": "2edc5cc3492cacd6",
+      "total_enthalpy": 0.2148911843173836,
+      "l2_vs_analytic": 0.00024563625290248035,
+      "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
+      "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
+      "host": "Elizabeths-Mac-Mini-2",
+      "arch": "aarch64-macos",
+      "wall_seconds": 0.03085825,
+      "max_secs": 300.0
+    },
+    {
+      "mode": "ranks",
+      "title": "decomposition invariance of a transient conduction run",
+      "tier": "decomposition invariance",
+      "ranks": 8,
+      "decomp": [
+        2,
+        2,
+        2
+      ],
+      "n": 25,
+      "stretch_amp": 0.6,
+      "halo_topology": "FaceOnly (7-point stencil, ng = 1, no diagonal ghost read)",
+      "steps": 300,
+      "dt": 2.0610643204358574e-05,
+      "t_end": 0.006183192961307572,
+      "digest_hex": "2edc5cc3492cacd6",
+      "total_enthalpy": 0.21489118431738374,
+      "l2_vs_analytic": 0.00024563625290248035,
+      "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
+      "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
+      "host": "Elizabeths-Mac-Mini-2",
+      "arch": "aarch64-macos",
+      "wall_seconds": 0.036173958,
+      "max_secs": 300.0
+    }
+  ]
+}

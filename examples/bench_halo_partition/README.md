@@ -34,15 +34,45 @@ here.** The first revision of this bench recorded them:
    used to **skip** those cases rather than trigger the corruption; it now runs
    them and gates the refusal, plus a 492-combination refusal matrix.
 
-One measured limitation is still open and still only recorded: the ghost band's
-*geometry* is extrapolated rather than sliced from the global edge array. The
-widest-band rows added in the third revision push that deviation from `3.2e-02`
-to `1.6e-01` of a length unit on a stretched grid, because the extrapolation
-error accumulates per ghost layer — a sharper measurement of the same defect.
+**A third defect, found later and in the same constructor, is now gated by a
+`field_core` unit test rather than here.** `nx/ny/nz` come from user TOML, and a
+`decomp` handed straight to `try_from_config_decomposed_with` can be finer than
+the cell count, which leaves the trailing process-grid positions with no cells at
+all. Either way the axis has no cell edges, and the local-array builder indexed
+`[1]` and `[n_global - 1]` off a one-element edge array — an index panic with a
+backtrace into substrate internals rather than a named error. It is now
+`DecompositionError::ZeroCellAxis`, naming the axis, the global counts, the
+process grid and the rank position. The `ng = 0` form was not even reachable by
+the halo-plan refusal above — a zero-wide ghost band never mis-packs — so that
+case used to build a silently degenerate zero-cell mesh. Making it a *named*
+error meant giving the fallible constructors one error type:
+`try_from_config_decomposed[_with]` now return `DecompositionError`, with the
+halo refusal wrapped as `DecompositionError::HaloPlan(..)` so `halo.rs` stays the
+single owner of that variant and its fields. `from_config_decomposed`'s panic
+message is forwarded verbatim and is unchanged. This bench's refusal matrix never
+splits an axis finer than its cell count (26x15x9 against at most 8 parts), so it
+sees no `ZeroCellAxis` — and it now fails loudly if it ever does, which is the
+guard that the matrix is still testing what it claims to.
+
+**The limitation this README used to carry as open is closed.** The third
+revision recorded one: the ghost band's *geometry* was extrapolated from the
+local end spacing rather than sliced from the global edge array, so a ghost's
+`cell_centroid` disagreed with its owner's by up to `1.6e-01` of a length unit
+on a stretched grid (`3.2e-02` over the `ng <= 3` rows alone), growing with the
+band width. `UniformMesh` now slices every ghost edge it can out of the global
+edge array and extrapolates only outside the physical domain, where no owner
+exists, so **every row of this ladder reports `ghost_geom_max_dev = 0.000e+00`,
+uniform and stretched alike** — the sweep's own recorded-deviation note now
+prints zeros. That landed in `field_core` as
+`cfd-field-stretched-ghost-and-restriction-retry`, which also made
+`MeshHierarchy::restrict` volume-weighted; `examples/VERIFICATION.md` records
+both with before/after numbers. **This paragraph, and three other numbers
+further down, were left stale by that change and are corrected in the
+fourth-revision note under *Measured results*.**
 
 ### What changed in `field_core`
 
-Both fixes are generic mesh-substrate machinery with no physics in them.
+Every one of these is generic mesh-substrate machinery with no physics in it.
 
 | item | what it is |
 |---|---|
@@ -50,7 +80,12 @@ Both fixes are generic mesh-substrate machinery with no physics in them.
 | `halo::HaloPlan::topology` / `::covers_diagonals()` | a plan says which neighbour directions it covers, so a generic consumer can ask. A serial plan covers everything (it has no cross-rank ghost at all) |
 | `halo::HaloPlan::require_diagonal_coverage(consumer)` | the "refuse loudly" guard: panics at setup, naming the consumer, rather than letting it read stale diagonals for a whole run |
 | `halo::HaloPlanError::GhostBandWiderThanInterior` | the refusal, naming the axis, `ng`, this rank's extent and the neighbour that would have received the mis-packed data |
-| `UniformMesh::try_from_config_decomposed[_with]` | fallible construction; `from_config_decomposed` keeps its signature and panics with the same message |
+| `UniformMesh::try_from_config_decomposed[_with]` | fallible construction, returning `DecompositionError`; `from_config_decomposed` keeps its signature and panics with the same message |
+| `uniform::DecompositionError::ZeroCellAxis` | the zero-cell-axis refusal, naming the axis, the global counts, the process grid and this rank's position |
+| `uniform::DecompositionError::HaloPlan` | wraps `HaloPlanError` so one error type covers both ways a partition can be unbuildable; `Display` forwards verbatim |
+| `UniformMeshConfig::geometric_edges` / `::geometric_y_edges` / `::geometric_z_edges` | the geometric boundary-layer stretch, once. Widths in a common ratio, total extent exact, far edge pinned, `ratio == 1.0` bitwise the uniform axis |
+| `UniformMeshConfig::axis_edges` | the edge array for an axis exactly as the mesh will build it — explicit `y_edges`/`z_edges` when given, the uniform split otherwise |
+| `UniformMeshConfig::snap_to_face` / `::snap_to_interior_face` / `FaceSnap` | snap a geometry feature onto the nearest (or nearest interior) cell face and report the displacement **in cells** |
 | `UniformMeshPlugin::with_halo_topology` | the opt-in through the plugin stack. Deliberately *not* a `UniformMeshConfig`/TOML field: a scheme that reads diagonals needs them in every run, so a user should not be able to configure it wrongly — and adding a field to `UniformMeshConfig` would break every downstream struct literal (`dev_field_efvm` has 17 of them) |
 | `field_p4est`'s plan | now *declares* `HaloTopology::Full26`, which is true of a `P8EST_CONNECT_FULL` ghost layer (`crates/field_p4est/csrc/shim.c`) |
 
@@ -81,7 +116,8 @@ move is physics; every input is a mesh, a global index, or a closure.
 | `field_core::invariance` | `gather_cells_to_root`, `digest_f64`, `GlobalFieldSummary`, `partition_digest`, `global_index` | the gather-to-rank-zero-in-global-index-order path out of `run_advect`, and the FNV-1a-style digest over raw IEEE-754 bytes |
 | `field_core::uniform` | `extent_offset` | the base/remainder partition split, restated here *and* inside `UniformMesh::try_from_config_decomposed_with`. Now one copy, called by both |
 | `field_core::verify` | `CellOracle`, `analytic_scalar`, `analytic_vec3`, `POISON`, `prefill_interior_and_poison`, `HaloGeometry`, `GhostClass`, `tally_ghosts`, `GhostTally`, `ghost_centroid_deviation`, `interior_spacing_deviation` | the whole halo verification harness: the `Oracle` and its `centre`, the two non-symmetric analytic fields, the poison prefill, and the ghost classifier that labels a ghost face / edge / corner by how many axes it lies outside the interior on |
-| `field_transfer::identity` | `TransferIdentityCheck`, `Level`, `TransferIdentities`, `ParentGrid`, `recover_leaf_parents`, `verify_leaf_parent_map` | the AMR transfer identity checker (restriction and prolongation conserving the cell integral, `R(P(x)) == x`, the volume-weighted adjointness test) together with the geometric leaf-to-parent recovery and its `restrict(1) == 1` and volume-tiling self-checks |
+| `field_transfer::identity` | `TransferIdentityCheck`, `Level`, `TransferIdentities`, `ParentGrid`, `recover_leaf_parents`, `verify_leaf_parent_map`, and (gate 6) `IdentityReduction`, `CommReduction`, `SerialReduction`, `verify_leaf_parent_map_reduced` | the AMR transfer identity checker (restriction and prolongation conserving the cell integral, `R(P(x)) == x`, the volume-weighted adjointness test) together with the geometric leaf-to-parent recovery and its `restrict(1) == 1` and volume-tiling self-checks |
+| `field_core::uniform` | `UniformMeshConfig::geometric_edges`, `::geometric_y_edges`, `::geometric_z_edges`, `::axis_edges`, `::snap_to_face`, `::snap_to_interior_face`, `FaceSnap` | `global_edges`, the geometric-stretch edge generator this bench used for its stretched pass. It was the **fourth** copy of the same construction (two `field_core` test modules, this bench, and `dev_field_efvm`'s Blasius plate in the algebraically identical `e^{a j/n}` parameterisation). The promoted version is bitwise the one this bench had, including the `ratio == 1.0` early return, so the stretched rows and the AMR stretched row below are unchanged |
 
 **The second consumers, named** — this is the FIELD rule ("useful for me, and
 useful for someone else"), so each promoted piece has to be wanted by a tier
@@ -106,11 +142,32 @@ other than CFD:
   same four facts checked, not a convergence study that a non-conservative
   restriction would pass.
 
-Two things deliberately did **not** move. `global_edges` (the geometric-stretch
-edge generator) stays local: it is already recorded as a separate promotion
-candidate targeting `UniformMeshConfig`, and doing it here would collide. And
-the digest **multiplier is kept bit-identical** to the one this bench has always
-used — one hex digit longer than the canonical FNV-64 prime — and documented as
+`global_edges` has now moved too (the promotion candidate the previous revision
+recorded and deferred): it is `UniformMeshConfig::geometric_edges`, with the
+per-axis `geometric_y_edges` / `geometric_z_edges` forms that take `n` and the
+bounds from the config instead of from the caller, so the `n + 1` length
+assertion the mesh makes cannot be violated by a hand-rolled call. The bench's
+two call sites are now one builder call each, and the two identical copies in
+`field_core`'s own test modules are gone. **It is bitwise the same
+construction** — same accumulation order, same far-edge pinning, same
+`ratio == 1.0` early return — so every stretched row and the AMR stretched
+residual below are unchanged, which is checked rather than asserted (see
+*Measured results*).
+
+Alongside it went the other half of the same job: `snap_to_face` /
+`snap_to_interior_face`, the "a geometry feature must land on a mesh line"
+guard. A cell-centred scheme can only put a feature it treats as a
+discontinuity on a cell *face*, so a nominal coordinate that is not a face sits
+up to half a cell from where the solver actually puts it with no error raised
+anywhere. `FaceSnap` reports the face index, the exact face coordinate, and the
+displacement **in cells** — the number a convergence study has to state, because
+a feature can be exactly on a face at one resolution and half a cell off at the
+next. `dev_field_efvm`'s Blasius plate measured that: an unsnapped leading edge
+was ±1.8 % of `x` at its first station on one rung of its ladder and exactly 0
+on two others, enough to drive the observed order of `delta*` negative.
+
+One thing deliberately did **not** move: the digest **multiplier is kept
+bit-identical** to the one this bench has always used — one hex digit longer than the canonical FNV-64 prime — and documented as
 such in `field_core::invariance`, because the whole value of a bitwise gate is
 that its reference numbers do not move. Every digest in this README is
 unchanged.
@@ -132,6 +189,7 @@ mpirun -np 8 $B halo    $C --decomp 2,2,2 --stretch-y --topology full26
 mpirun -np 8 $B advect  $C --decomp 2,2,2 --out /tmp/u.f64
 mpirun -np 8 $B advect  $C --decomp 2,2,2 --stencil box27 --topology full26
 $B amr    $C                                # serial; creates no communicator
+mpirun -np 4 $B amrmpi $C                   # distributed AMR transfer identities
 $B refuse $C                                # serial; the refusal matrix
 ```
 
@@ -430,7 +488,16 @@ recovered geometrically (`ForestMesh` keeps it private) and is itself checked:
 `restrict(1) == 1` on every populated base cell, and the summed leaf volumes must
 tile the ghost-inclusive base grid to `1e-12`.
 
-**Recorded, not gated:** `hierarchy_stretch_1.12`. See the measured results.
+**Recorded, not gated:** `hierarchy_stretch_1.12`. It *was* FIELD's recorded
+non-conservative case; `629ab09` ("the multigrid restriction actually
+volume-weighted", merged before this revision) fixed it, and both sweeps run for
+gate 6 below confirm it on two architectures: `restrict_integral_rel`
+`6.025517e-16`, `adjoint_rel` `7.556895e-16`, agreeing to every digit with the
+value `examples/VERIFICATION.md` already records for that fix. The row stays
+un-gated — `sweep.py` reports the change loudly rather than failing on an
+improvement — but the `2.09e-4` / `4.36e-4` figures further down this file are
+from before that fix and are kept only as the dated record of the runs that
+produced them.
 
 **Honest weaknesses.**
 
@@ -439,10 +506,18 @@ tile the ghost-inclusive base grid to `1e-12`.
   agreement with an outside reference. It is still sharp — the identities are
   exact in closed form and nothing about them was fitted — but it is not
   validation.
-- It is **serial**. Both transfer operators are rank-local by construction
-  (`hierarchy.rs` says so explicitly: cross-rank coarsening is out of scope), so
-  there is nothing multi-rank here to gate, and a future genuinely distributed
-  coarsening would need a new gate.
+- It is **serial**, and that was a hole, not merely a limitation: the four
+  identities are sums over a whole level, so running the checker on a
+  partitioned mesh would have gated rank 0's subdomain and reported PASS for a
+  distributed solver that is not conservative at all. That is what **gate 6**
+  below closes; this gate stays serial on purpose (one rank, no launcher), and
+  now says so through the type system — it calls
+  `TransferIdentityCheck::run_serial`, which is the unreduced path spelled out.
+- The *operators* here are still rank-local by construction (`hierarchy.rs` says
+  so explicitly: cross-rank coarsening is out of scope). Gate 6 distributes the
+  *mesh*, one block per rank, which is the pattern a block-adaptive AMR solver
+  actually runs; a transfer whose stencil crosses a rank boundary (cross-rank
+  coarsening) is still not covered by either gate.
 - `field_amr::ForestMesh` is a two-level, statically refined, single-rank
   demonstrator. Dynamic regridding and p4est-backed forests are not covered.
 - Conservation is checked on the *interior*; the ghost band's contribution is
@@ -488,6 +563,102 @@ that only ever refuses, or only ever accepts, is not testing the rule).
   (no neighbour, no link, nothing to mis-pack). That is a choice, not an
   oversight: refusing it would break single-rank runs with deep stencils on small
   grids.
+
+## Gate 6 — the AMR transfer identities under MPI (`amrmpi`, 1 / 2 / 4 ranks)
+
+**Tier:** exact identity, plus a falsification.
+
+### The hole this closes
+
+Gate 4 runs the four identities through `field_transfer::identity`, and every
+one of them is a **sum over a whole level**: `Σ V_c (R u)_c` against
+`Σ V_f u_f`, `⟨P x, y⟩_V` against `⟨x, R y⟩_V`. On a mesh partitioned across
+ranks a rank can only form its own partial sum, and a ratio of partial sums is
+the residual of a different, smaller problem — the subdomain that formed it. As
+first landed, the checker computed exactly that and said PASS, so a distributed
+AMR solver losing mass anywhere outside rank 0's block would have been gated
+green.
+
+Three changes close it, in `field_transfer::identity`:
+
+- `IdentityReduction` — `sum_f64`, `max_f64`, `any`, `n_ranks`: the four
+  reductions the identities need, with no mention of MPI, so a tier with its own
+  communicator can implement it;
+- `CommReduction` / `SerialReduction` — the `grass_mpi` all-reduce and the
+  identity. `TransferIdentityCheck::run` now **takes** a reduction and
+  all-reduces both integrals, both inner products and the `R(P(x))` maximum
+  *before* any ratio is formed; the unreduced path has to be asked for by name
+  (`run_serial`), so a distributed call site cannot get it by default;
+- `verify_leaf_parent_map_reduced` — the same fix for the recovery's verdict.
+  Its two self-checks are each correct per rank; `Ok(())` on rank 0 is not.
+
+### The mesh, and the construction that falsifies the serial check
+
+One `field_amr::ForestMesh` block per rank, slab-partitioned along x over a
+global **8 × 5 × 4** base grid (`amr.mpi_base`), with the refined cell set keyed
+on the *global* base index — so at 1, 2 and 4 ranks it is the **same mesh**:
+**363** interior leaves and **29** refined base cells at every rank count, which
+the sweep gates. Each rank recovers its own leaf → base map geometrically
+(`ParentGrid` is per-rank, origin and all), and the gate requires the interior
+parent volumes to all-reduce to the domain volume — the one statement that the
+ranks' blocks tile the domain, which no rank-local check can make.
+
+Two operator pairs run over that mesh:
+
+| case | restriction | prolongation |
+|---|---|---|
+| `forest_slab` | `ForestMesh::restrict_to_base`, unmodified | `prolong_from_base` |
+| `forest_slab_leaky` | the same, then **1/16 of every owned coarse value above the global x midpoint is thrown away** | `prolong_from_base` |
+
+At more than one rank that damaged region belongs entirely to ranks other than
+0, so rank 0's own subdomain is *exactly* conservative. The ghost ring is left
+undamaged deliberately: a ghost is a copy a halo exchange would have brought
+from its owner, this mode exchanges nothing, and leaving it alone keeps rank 0's
+view of its own data completely clean — which is the point.
+
+### Pass band
+
+- `forest_slab`: all four **reduced** identities `≤ 1e-13`, at 1, 2 and 4 ranks;
+  the recovery accepted both locally and collectively; interior parent volumes
+  all-reducing to the domain volume within `1e-13` relative; and
+  `comm_worst_spread == 0.0` **exactly** — every rank must receive the same
+  residual, because an all-reduce hands every rank one result.
+- `forest_slab_leaky` is gated as a **falsification**: the reduced check must
+  report FAIL and the reduced recovery must reject it at every rank count; at 2
+  and 4 ranks some rank's *unreduced* check must have reported PASS
+  (`local_pass_somewhere=true`) and the unreduced verdict must vary between
+  ranks (`serial_worst_spread > 0`), or the construction is not probing the hole;
+  at 1 rank the unreduced check must **catch** it, since the defect is then
+  inside the only rank's own subdomain.
+- The reduced residual of the leaky case must agree across the rank ladder to
+  `1e-9` relative: the size of the defect is a property of the construction, not
+  of the decomposition. (Relative, not bitwise — it is a sum in a different order
+  at each rank count.)
+
+### Honest weaknesses
+
+- Like gate 4 this is **self-consistent**: both operators and the volumes come
+  from FIELD. The identities are exact algebra and nothing is fitted, but no
+  outside reference is involved.
+- The transfer is still **rank-local per block**: every leaf's parent is on the
+  leaf's own rank. A transfer whose stencil crosses a rank boundary (cross-rank
+  coarsening, a refinement patch straddling a seam) is not covered by this gate
+  either — what is now covered is that the *identities* are global even when the
+  mesh is not. Prolongation is never damaged in the leaky case, so the
+  prolongation integral is a control, not a probe.
+- The partition is a 1-D slab along x, and the ladder is 1/2/4 ranks: the x
+  extent of the base grid must divide by the rank count so the mesh is the same
+  mesh at each rung. No remainder partitions and no 2-D/3-D process grid here,
+  unlike the `halo` and `advect` ladders.
+- The reduction order of `MPI_Allreduce` is not specified, so the reduced
+  residuals are **not** claimed to be bitwise reproducible across rank counts —
+  only within the relative band above. At one rank the all-reduce is a copy, so
+  the reduced numbers there are bit-identical to the serial ones, which is what
+  keeps gate 4's committed values from moving.
+- The defect injected is a smooth multiplicative loss. A defect that cancels in
+  the global sum but is locally wrong (a conservative *mis-placement* of mass)
+  is invisible to all four identities, reduced or not; that is a property of the
+  identities, and gate 4's README section already says so.
 
 ## What this bench does not cover
 
@@ -550,6 +721,80 @@ adjointness residual `4.355878e-4`, which is the point of having moved the
 identity checker rather than rewritten it — the *recorded non-conservative* case
 is produced by exactly the code that produces the passing ones.
 
+**Re-run for the geometric-edge promotion (2026-12-05, fourth revision).**
+Replacing this bench's local `global_edges` with
+`UniformMeshConfig::geometric_edges` / `::geometric_y_edges`, and routing the
+refusal matrix through the new `DecompositionError`, changed **nothing** in the
+output — and that is not asserted, it is *differenced*: the same `sweep.py` was
+run on elizabeth-hpc on the pre-change tree (`73bb9ab`, extracted with
+`git archive` into a scratch directory) and on this branch, and the two runs
+agree line for line over all **308** emitted `PARITY` / `HALO` / `REFUSE` /
+`ADVECT` / `AMR` / `RESULT` records plus every summary paragraph, including
+`plots/halo_partition.svg` **byte for byte**.
+
+| quantity | this branch | pre-change tree `73bb9ab` | committed in this README before |
+|---|---|---|---|
+| `SWEEP_EXIT` / last line | `0` / `ALL CHECKS PASSED` | `0` / `ALL CHECKS PASSED` | same |
+| upwind digest | `cc45a2eebc24d3f4` | `cc45a2eebc24d3f4` | same |
+| `box27` on `full26` digest | `43036fef2c5774f6` | `43036fef2c5774f6` | same |
+| negative control digest | `6ae981b07bf5a8fd` | `6ae981b07bf5a8fd` | same |
+| halo / refuse / advect / AMR / parity counts | 196 / 492 / 22 / 3 / 4 | 196 / 492 / 22 / 3 / 4 | same |
+| diagonal ghosts, `full26` / `face_only` | 50488 / 0 | 50488 / 0 | same |
+| widest legal band reached | `ng = 13` | `ng = 13` | same |
+| AMR `hierarchy_stretch_1.12`, restrict / adjoint | `6.025517e-16` / `7.556895e-16` | `6.025517e-16` / `7.556895e-16` | **`2.093420e-4` / `4.355878e-4` — stale** |
+| recorded ghost-geometry deviation, uniform / stretched | `0.000e+00` / `0.000e+00` | `0.000e+00` / `0.000e+00` | **`3.2e-02` / `1.6e-01` — stale** |
+| `sha256` of `plots/halo_partition.svg` | `f1f94c4fb2bcd4cc787b71e9e8a5f2f8e0b8f3cb6124e002b6fea751f412e754` | **identical** | **`6752a720cc…` — stale** |
+
+Re-run on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`,
+OpenMPI 5.0.11) through `mac-run`: `exit=0 host=mini-2 wall=13s`,
+`SWEEP_EXIT=0`, `ALL CHECKS PASSED`, the same summary line, and all three
+aarch64 digests exactly as committed — `01fa499138cb92c0` (upwind),
+`0dadffa51ff61025` (`box27` on `full26`), `ce6296fb3790a7a2` (negative control).
+`plots/halo_partition.svg` comes out **byte-identical to elizabeth-hpc's**, which
+it can because the figure draws no digest. mini-1 was at its `mac-run` slot cap
+for the whole window, so only one Mac was used.
+
+The three "stale" entries are **not** a change made here. They are the
+`cfd-field-stretched-ghost-and-restriction-retry` fix landing in `field_core`
+without this README and the committed SVG being regenerated: the pre-change tree
+reproduces the new numbers exactly, so the drift predates this branch. They are
+corrected above and the figure is regenerated here, because a committed artefact
+that the code no longer produces is worse than no artefact. `sweep.py` itself
+still prints `RECORDED DEFECT CHANGED: the stretched-grid hierarchy now
+conserves the cell integral … update examples/VERIFICATION.md and this README` —
+it is *designed* not to fail on an improvement, and retiring that branch of it
+(the recorded-defect constant it carries) is left as a follow-up rather than
+folded into this change.
+
+The historical tables above are left as they were: each records what a *past*
+run produced, and the `2.093420e-4` / `4.355878e-4` and `sha256 6752a720…`
+values in them were true of the tree those runs were made on.
+
+Gate-wise this branch is green on elizabeth-hpc:
+`cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition
+--all-targets -- -D warnings` → exit `0`;
+`RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive
+-p field_transfer --lib` (the `missing_docs` docs-coverage gate) → exit `0`;
+`cargo test --release` → exit `0`, **110 passed, 0 failed, 7 ignored** (99 and
+`field_core`'s 68 lib tests on `origin/main`; `field_core` now has 76 lib tests
+and 11 doctests, 5 of them running), and
+`P4EST_PREFIX=~/.local/p4est-validation cargo test --release --workspace` → exit
+`0`, **114 passed, 0 failed, 8 ignored**. Downstream, a scratch `dev_field_efvm`
+repointed at this branch builds all targets in release (exit 0) and passes
+`validation/run.sh smoke` → `ALL VALIDATIONS PASSED (mode=smoke)`, exit 0, with
+the MUSCL leg's fitted order `2.064`. The clippy gate needed one unrelated fix to be green at all: clippy
+1.96 rejects a `&dyn Fn(..)` parameter in a `field_core` test helper under
+`clippy::type_complexity`, and the pre-change tree fails that check identically
+(`cargo clippy --release -p field_core --all-targets -- -D warnings` → exit
+`101` on `73bb9ab`), so the gate's previously recorded `exit 0` predates the
+current toolchain. A type alias fixes it; no behaviour changes. `main` had
+already recorded this independently (`examples/VERIFICATION.md`, the
+`auto/cfd-field-corner-ghost-halo-26` entry, "Two pre-existing failures this run
+surfaced, and did not fix" — the other one being this very plot). That entry
+also notes a **second** clippy lint that only the Macs' newer clippy 1.100.0
+emits (`clippy::manual_slice_fill` in `field_core::operator`); it is **not**
+fixed here, so the exit 0 above is elizabeth-hpc's toolchain only.
+
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
 label. The `SWEEP_EXIT=0` values above are `$?` echoed by the job that ran it —
@@ -562,10 +807,14 @@ command, since `mac-run` does not upload `.git`.
 **Every count below is identical on all four hosts** — including the CI runner,
 where the 3-, 4-, 6- and 8-rank rungs run **over-subscribed** on 4 cores and
 still reproduce elizabeth-hpc's digests bit for bit — and
-`plots/halo_partition.svg` regenerates **byte-identically** on the three hosts
-that were checked for it
-(`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`) —
-the figure deliberately draws no digest for that reason. The two *architectures*
+`plots/halo_partition.svg` regenerated **byte-identically** on the three hosts
+that were checked for it at the time
+(`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`;
+the committed figure is now
+`sha256 f1f94c4fb2bcd4cc787b71e9e8a5f2f8e0b8f3cb6124e002b6fea751f412e754`,
+regenerated after the stretched-ghost/restriction fix moved the AMR stretched
+row — see the fourth-revision note above) — the figure deliberately draws no
+digest for that reason. The two *architectures*
 disagree on the digest values, which is the `sin`/`cos` and FMA difference the
 band is explicitly scoped to exclude; all four digests
 (`cc45a2eebc24d3f4` / `43036fef2c5774f6` on x86-64, `01fa499138cb92c0` /
@@ -573,6 +822,56 @@ band is explicitly scoped to exclude; all four digests
 this bench on the same hosts, so adding the widest-band rows changed nothing
 about either trajectory — as it should not, since `ng` affects only how much
 halo is exchanged, not the stencil.
+
+### Gate 6 re-run (2026-12-05): the distributed AMR identities
+
+`sweep.py` was run twice for this revision, once per architecture, and the two
+agree on every number in this subsection:
+
+| host | arch | MPI | result | upwind digest | box27 digest | plot `sha256` |
+|---|---|---|---|---|---|---|
+| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` | `0dadffa51ff61025` | `f1f94c4f…`, i.e. the committed bytes |
+| elizabeth-hpc (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | — |
+
+**Both digest pairs are unchanged** from the tables above, as are all four
+AMR-identity rows and every count in the summary line (196 halo cases, 50,488
+diagonal ghosts, 3,510 negative-control cells, 492 refusal combinations, 3 serial
+AMR cases, 4 parity rank counts). The summary line gains exactly one clause —
+*6 distributed AMR transfer cases at 1/2/4 ranks* — and nothing else moved. The
+committed figure is **byte-identical** before and after this change: mini-2's
+sweep regenerated `sha256 f1f94c4f…`, which is exactly what is already committed
+(`3d832b8` on `main` regenerated it from `6752a720…` when `629ab09`'s
+restriction fix moved the `hierarchy_stretch_1.12` markers inside the band). No
+panel was added for this gate, deliberately: the figure's content is then
+unchanged by this change, and the new gate is reported in the output lines, the
+tables above and `sweep.py`'s summary line instead (see the follow-up).
+
+| case | ranks | reduced (`comm_*`) residuals: restrict / prolong / `R(P(x))` / adjoint | rank-0 unreduced `serial_worst` | verdicts (serial → comm) | status |
+|---|---:|---|---|---|---|
+| `forest_slab` | 1 | `4.0e-16`, `2.0e-15`, `8.9e-16`, `3.5e-16` | `2.0e-15` | PASS → PASS | **PASS** |
+| `forest_slab` | 2 | `4.0e-16`, `4.0e-16`, `8.9e-16`, `1.7e-16` | `5.8e-16` | PASS → PASS | **PASS** |
+| `forest_slab` | 4 | `0.0`, `4.0e-16`, `8.9e-16`, `3.5e-16` | `4.4e-16` | PASS → PASS | **PASS** |
+| `forest_slab_leaky` | 1 | `4.633443e-2`, `4.0e-16`, `2.653775e-1`, `4.676507e-2` | `2.653775e-1` | FAIL → FAIL | **PASS** (caught) |
+| `forest_slab_leaky` | 2 | `4.633443e-2`, `4.0e-16`, `2.653775e-1`, `4.676507e-2` | **`5.818329e-16`** | **PASS** → FAIL | **PASS** (false PASS exhibited) |
+| `forest_slab_leaky` | 4 | `4.633443e-2`, `4.0e-16`, `2.653775e-1`, `4.676507e-2` | **`4.440892e-16`** | **PASS** → FAIL | **PASS** (false PASS exhibited) |
+
+Read the last two rows as the whole point of this gate. The transfer is the
+*same* transfer in all three leaky rows — it loses **4.63 %** of the cell
+integral, has an `R(P(x))` error of **0.27** and is adjoint to its prolongation
+only to **4.68 %** — and the all-reduced checker says so identically at 1, 2 and
+4 ranks (`comm_worst_spread = 0.0` exactly in every row: every rank gets the same
+bits). The *unreduced* checker reports `5.8e-16` at 2 ranks and `4.4e-16` at 4,
+i.e. **PASS**, because the damaged half of the domain is owned by ranks rank 0
+knows nothing about; `serial_worst_spread = 2.653775e-1` is the same verdict
+disagreeing between ranks. At 1 rank it has nowhere to hide and the two paths
+agree to the last bit — which is also why gate 4's committed numbers do not move.
+
+The recovery behaves the same way: at 2 and 4 ranks `recovery_local_ok=true` on
+rank 0 while `recovery_comm_ok=false`, so `restrict(1) != 1` on a rank 0 cannot
+see is caught only by `verify_leaf_parent_map_reduced`. The mesh is identical at
+every rank count (**363** interior leaves, **29** refined base cells, interior
+parent volumes all-reducing to the domain volume within `1.5e-15`), which the
+sweep gates so that the comparison across the ladder stays honest.
 
 | gate | tier | result | band | status |
 |---|---|---|---|---|
@@ -586,6 +885,8 @@ halo is exchanged, not the stencil.
 | partition invariance, `box27` on `full26` | decomposition invariance, bitwise | 11 decompositions, all digest `43036fef2c5774f6`, 0 cells differ | identical bytes to the single-rank run | **PASS** |
 | negative control: `box27` on `face_only` | falsification | 8 ranks at `2,2,2`: **3,510 of 3,510** cells differ from serial, max \|Δ\| = **2.034e+00** (digest `6ae981b07bf5a8fd` vs `43036fef2c5774f6` on x86-64; `ce6296fb3790a7a2` vs `0dadffa51ff61025` on aarch64) | must **differ** | **PASS** |
 | AMR transfer | exact identity | `forest_jump`: `0.0`, `0.0`, `8.9e-16`, `0.0`. `hierarchy_uniform`: `1.0e-15`, `2.0e-15`, `1.8e-15`, `1.1e-15` | ≤ `1e-13` relative | **PASS** |
+| AMR transfer under MPI, `forest_slab` | exact identity (reduced) | 1/2/4 ranks, all four reduced residuals ≤ `2.0e-15`; `comm_worst_spread = 0.0`; 363 interior leaves and 29 refined base cells at every rank count; interior parent volumes all-reduce to the domain volume within `1.5e-15` | ≤ `1e-13` relative, spread exactly `0.0` | **PASS** |
+| AMR transfer under MPI, `forest_slab_leaky` | falsification | the same transfer, losing `4.633443e-2` of the integral where rank 0 cannot see it: rejected by the reduced check at 1, 2 and 4 ranks; reported as `5.8e-16` → **PASS** by the unreduced check at 2 ranks and `4.4e-16` → **PASS** at 4 | reduced must FAIL everywhere; unreduced must be fooled at >1 rank and must catch it at 1 | **PASS** |
 
 ### Diagonal ghosts: the defect, and the opt-in that fixes it
 

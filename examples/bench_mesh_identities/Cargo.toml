@@ -1,0 +1,21 @@
+[package]
+name = "bench_mesh_identities"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Exact geometric-metric identities for FIELD's finite-volume mesh substrate (identity checks only; no convergence ladder, no MMS)."
+publish = false
+
+# Pure Rust: `field_core` + `field_amr` only, so this builds in a bare clone with
+# no hand-provisioned C library beyond the OpenMPI every FIELD example already
+# needs, and it is therefore a workspace *default* member. The p4est forest is
+# deliberately NOT exercised here (see README.md, "What this does not cover").
+[[bin]]
+name = "bench_mesh_identities"
+path = "src/main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }
+grass_mpi.workspace = true

@@ -15,7 +15,7 @@
 //!     .start();
 //! ```
 
-use crate::halo::HaloTopology;
+use crate::halo::{HaloPeriodicity, HaloTopology};
 use crate::uniform::{factor_decomposition, rank_position};
 use crate::{FieldRegistry, FvMesh, UniformMesh, UniformMeshConfig};
 use grass_app::prelude::*;
@@ -64,13 +64,19 @@ pub struct UniformMeshPlugin {
     pub config: UniformMeshConfig,
     /// Which neighbour directions the decomposed mesh's halo plan covers.
     pub halo_topology: HaloTopology,
+    /// Which axes the halo plan wraps periodically.
+    pub halo_periodicity: HaloPeriodicity,
 }
 
 impl UniformMeshPlugin {
     /// Creates the plugin from a mesh configuration, with a face-only halo plan
     /// (six axis-face slabs — the historical behaviour).
     pub fn new(config: UniformMeshConfig) -> Self {
-        Self { config, halo_topology: HaloTopology::FaceOnly }
+        Self {
+            config,
+            halo_topology: HaloTopology::FaceOnly,
+            halo_periodicity: HaloPeriodicity::NONE,
+        }
     }
 
     /// Request a halo [`HaloTopology`] for the decomposed mesh. Physics that
@@ -91,6 +97,32 @@ impl UniformMeshPlugin {
         self.halo_topology = topology;
         self
     }
+
+    /// Request a periodic halo wrap on the given axes ([`HaloPeriodicity`]).
+    ///
+    /// On a wrapped axis the ranks at the two ends of the process grid become
+    /// neighbours, every ghost cell on the axis has an owner (possibly this rank
+    /// itself, when the axis is not split), and the faces on that axis stop being
+    /// physical boundaries — so no boundary condition is applied on top of the
+    /// halo.
+    ///
+    /// ```rust,ignore
+    /// // A streamwise-periodic channel, wall-normal walls kept physical.
+    /// app.add_plugins(
+    ///     UniformMeshPlugin::new(grid)
+    ///         .with_halo_topology(HaloTopology::Full26)
+    ///         .with_halo_periodicity(HaloPeriodicity::on([true, false, true])),
+    /// );
+    /// ```
+    ///
+    /// Like [`with_halo_topology`](Self::with_halo_topology) this belongs to the
+    /// tier that owns the problem, not to the user's TOML: the wrap has to agree
+    /// with the boundary conditions, and a run where it does not is wrong rather
+    /// than merely misconfigured.
+    pub fn with_halo_periodicity(mut self, periodicity: HaloPeriodicity) -> Self {
+        self.halo_periodicity = periodicity;
+        self
+    }
 }
 
 impl Plugin for UniformMeshPlugin {
@@ -98,10 +130,17 @@ impl Plugin for UniformMeshPlugin {
         // Config is stashed as a resource so the setup systems can read it; the
         // mesh starts single-process and is replaced once the rank grid is known.
         app.add_resource(self.config.clone());
-        // The single-process mesh carries the requested topology, so the
-        // `PreSetup` decomposition system can read it back off the mesh it
-        // replaces and does not need a second resource.
-        app.add_resource(UniformMesh::from_config_with(&self.config, self.halo_topology));
+        // The single-process mesh carries the requested topology *and*
+        // periodicity, so the `PreSetup` decomposition system can read both back
+        // off the mesh it replaces and does not need a second resource. Unlike
+        // the topology, the periodicity is already live on the single-process
+        // mesh: a periodic axis wraps onto this rank, so a serial run gets its
+        // periodic ghosts from `HaloPlan::local_copies`.
+        app.add_resource(UniformMesh::from_config_periodic(
+            &self.config,
+            self.halo_topology,
+            self.halo_periodicity,
+        ));
         app.add_setup_system(decompose_mesh, ScheduleSetupSet::PreSetup);
         // `resize_fields` is mesh-type-generic (it only needs `n_cells_total`), so
         // a future `ForestMeshPlugin` reuses it as `resize_fields::<ForestMesh>`.
@@ -135,11 +174,13 @@ fn decompose_mesh(
     let pos = rank_position(rank, decomp);
     comm.set_processor_grid(decomp, pos);
     let topology = mesh.halo_topology();
+    let periodicity = mesh.halo_periodicity();
     // A refusal here is per-rank (remainder partitions give different extents),
     // so the message names the rank: an aborting rank in an MPI job is otherwise
     // hard to attribute.
-    *mesh = UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology)
-        .unwrap_or_else(|e| panic!("rank {rank} of {size}: {e}"));
+    *mesh =
+        UniformMesh::try_from_config_decomposed_periodic(&cfg, decomp, pos, topology, periodicity)
+            .unwrap_or_else(|e| panic!("rank {rank} of {size}: {e}"));
 }
 
 /// `Setup`: size every registered field to the (now-final) mesh cell count, once.

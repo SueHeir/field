@@ -35,12 +35,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_conduction_transient"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "field_transfer",
+ "grass_app",
+ "grass_mpi",
+]
+
+[[package]]
 name = "bench_halo_partition"
 version = "0.1.0"
 dependencies = [
  "field_amr",
  "field_core",
  "field_transfer",
+ "grass_app",
+ "grass_io",
+ "grass_mpi",
+ "serde",
+]
+
+[[package]]
+name = "bench_mesh_identities"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+ "grass_mpi",
+]
+
+[[package]]
+name = "bench_periodic_halo"
+version = "0.1.0"
+dependencies = [
+ "field_core",
  "grass_app",
  "grass_io",
  "grass_mpi",
@@ -214,6 +244,7 @@ name = "field_transfer"
 version = "0.1.0"
 dependencies = [
  "field_core",
+ "grass_mpi",
 ]
 
 [[package]]

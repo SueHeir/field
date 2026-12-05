@@ -66,12 +66,18 @@ Homebrew that is installed but not on `PATH` is common in non-login shells and
 used to be indistinguishable from no Homebrew at all.
 
 It also discovers MPI, which `csrc/shim.c` needs for `<mpi.h>`. In order:
-`mpicc --showme:incdirs` / `--showme:libdirs`, then `MPI_HOME` or `MPICC` read
-as a prefix, then `mpicc -show`, then `pkg-config ompi`, then
-`/opt/homebrew/Cellar/open-mpi/5.0.9`. A candidate is accepted only if `mpi.h`
-is really reachable through the include directories it reports. Nothing needs
-to be set when `mpicc` is on `PATH`; for an MPI in a private directory set
-`MPI_HOME=<prefix>` or `MPICC=<prefix>/bin/mpicc`.
+`$MPICC` then `$MPI_HOME` (each read as a wrapper to interrogate — `mpicc
+--showme:incdirs` / `--showme:libdirs`, then `mpicc -show` — and then as a bare
+`<prefix>/include` + `<prefix>/lib`), then `mpicc` on `PATH` the same two ways,
+then `pkg-config ompi`, then `/opt/homebrew/Cellar/open-mpi/5.0.9`. A candidate
+is accepted only if `mpi.h` is really reachable through the include directories
+it reports. Nothing needs to be set when `mpicc` is on `PATH`; for an MPI in a
+private directory set `MPI_HOME=<prefix>` or `MPICC=<prefix>/bin/mpicc`. Either
+variable set to something unusable is **fatal**, naming the variable, exactly as
+`P4EST_PREFIX` is — falling through would compile the shim against a different
+MPI than the one named, which surfaces as a corrupt run rather than a build
+error. See [`crates/field_p4est/README.md`](crates/field_p4est/README.md) for
+the full policy.
 
 They are still full workspace members sharing the one `Cargo.lock`, and CI
 builds and tests them with `--workspace`. (`ci.yml` also sets an explicit
@@ -98,9 +104,22 @@ usable prefix on that box is a source build at `$HOME/.local/p4est-validation`:
 P4EST_PREFIX=$HOME/.local/p4est-validation cargo test --workspace
 ```
 
-Neither Mac mini has p4est at all yet, so `field_p4est` cannot be built there
-regardless of `P4EST_PREFIX`; its MPI discovery does succeed there, from
-`mpicc --showme:*` under `~/compute/opt/openmpi-5.0.11`.
+Both Mac minis now carry a source-built p4est 2.8.7 under
+`~/compute/opt/p4est-2.8.7` (installed 2026-12-04), so `field_p4est` does build
+and test there:
+
+```sh
+P4EST_PREFIX=~/compute/opt/p4est-2.8.7 cargo test -p field_p4est
+```
+
+4 tests pass on each mini, measured 2026-12-05 via `mac-run`. The prefix has to
+be named on those hosts: neither has a `pkg-config` binary and `~/compute/opt`
+is not one of the standard prefixes, so an unset `P4EST_PREFIX` fails there with
+the full list of locations tried. MPI, by contrast, needs nothing set —
+`~/compute/env.sh` exports `MPI_HOME=~/compute/opt/openmpi`, whose wrapper
+reports `~/compute/opt/openmpi-5.0.11/include`, and with `MPI_HOME` and `MPICC`
+both unset the `mpicc`-on-`PATH` probe reports the same two directories. That is
+exactly the case the old `pkg-config`-then-Cellar order got wrong.
 
 ### Developing against a local GRASS checkout
 
@@ -124,6 +143,23 @@ else, which is how the standalone build broke before.
 While the patch is active `cargo` drops the pinned GRASS entries from
 `Cargo.lock`. That edit must not be committed — it would unpin GRASS for
 everyone. `git checkout -- Cargo.lock` after removing the override.
+
+## Examples and benchmarks
+
+[`examples/INDEX.md`](examples/INDEX.md) is a generated index of every example
+directory: its gate, whether a bare `cargo build` includes it, and a link to its
+write-up in [`examples/VALIDATION.md`](examples/VALIDATION.md) or
+[`examples/VERIFICATION.md`](examples/VERIFICATION.md).
+
+Adding one touches only its own `examples/<name>/` directory — the workspace
+member lists are globs, CI discovers the gates, and the index is generated.
+[`examples/ADDING-AN-EXAMPLE.md`](examples/ADDING-AN-EXAMPLE.md) is the
+procedure; `tools/registry.py` is the tool:
+
+```sh
+python3 tools/registry.py gates    # run every committed gate, as CI does
+python3 tools/registry.py check    # registry invariants + index freshness
+```
 
 ## What a FIELD App looks like
 

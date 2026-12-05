@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run FIELD's MPI-correctness ladder and regenerate the committed plot.
 
-Five gates, each with its own pass band (see README.md):
+Six gates, each with its own pass band (see README.md):
 
   parity  the GRASS plugin path builds the same partition and the same halo
           index lists as a direct `from_config_decomposed` call.
@@ -25,25 +25,60 @@ Five gates, each with its own pass band (see README.md):
           makes the diagonal coverage load-bearing.
   amr     prolongation/restriction conserve the cell integral and are adjoint to
           round-off across a real refinement jump.
+  amrmpi  the same four identities across a *distributed* refinement jump (one
+          ForestMesh block per rank) at 1, 2 and 4 ranks, all-reduced before the
+          ratio — plus the falsification that makes the reduction load-bearing: a
+          restriction that loses 1/16 of the integral in a region rank 0 does not
+          own, which the rank-local checker reports as PASS and the comm-aware
+          one rejects.
 
-One outcome is *recorded, not gated*: `MeshHierarchy::restrict` is not
-conservative on a stretched grid. It is printed loudly, and the script says so if
-it ever changes — it does not fail on an improvement.
+Nothing here is recorded-but-ungated any more. Two outcomes used to be: the
+ghost band's geometry disagreed with its owner's on a stretched axis, and
+`MeshHierarchy::restrict` was not conservative on one. Both are fixed in the
+substrate, so both became gates (`ghost_geom_max_dev == 0.0` exactly on every
+row; the stretched hierarchy's conservation and adjointness below 1e-14) and an
+opposite regression now fails the sweep instead of printing a paragraph asking
+for a doc update on every run.
 
 No third-party Python is used (no numpy, no matplotlib): the plot is written as
 hand-built SVG so it regenerates byte-identically.
+
+The scaffolding -- the release build, the `mpirun` over-subscribe retry
+ladder, the `k=v` parser, and the SVG page/panel primitives -- is shared with
+the other sweeps in `tools/sweeplib.py`. Only the gates and the figure's
+content are local to this file.
 """
 
 import math
 import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+
+from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
+    AMBER,
+    BLUE,
+    GREEN,
+    GRID,
+    INK,
+    PURPLE,
+    RED,
+    build_release,
+    document,
+    footer,
+    kv,
+    mpirun,
+    panel,
+    panel_box,
+    txt,
+    write_svg,
+)
+
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "halo_partition.svg")
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
@@ -75,67 +110,22 @@ HALO_RE = re.compile(r"^HALO (.*)$", re.M)
 REFUSE_RE = re.compile(r"^REFUSE (.*)$", re.M)
 ADVECT_RE = re.compile(r"^ADVECT (.*)$", re.M)
 AMR_RE = re.compile(r"^AMR (.*)$", re.M)
+AMRMPI_RE = re.compile(r"^AMRMPI (.*)$", re.M)
 PARITY_RE = re.compile(r"^PARITY (.*)$", re.M)
 
 # Bands. Nothing here is fitted to the output: 0.0 is exact bitwise equality and
 # 1e-13 is a fixed round-off allowance on a relative floating-point identity.
 EXACT = 0.0
 ROUNDOFF = 1.0e-13
-
-
-def kv(line):
-    out = {}
-    for tok in line.split():
-        if "=" in tok:
-            k, v = tok.split("=", 1)
-            out[k] = v
-    return out
-
-
-def sh(cmd, **kwargs):
-    print("+", " ".join(cmd), flush=True)
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kwargs)
+# The tighter band for the two AMR identities the volume-weighted restriction
+# fixed (see gate 4). One decade inside ROUNDOFF, not fitted to the measurement.
+STRETCH_BAND = 1.0e-14
 
 
 def build():
-    sh(["cargo", "build", "--release", "-q", "-p", "bench_halo_partition"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "bench_halo_partition")
-    if not os.path.exists(exe):
-        print(f"CHECKS FAILED: binary not found at {exe}")
-        sys.exit(2)
-    return exe
-
-
-def mpirun(nranks, argv):
-    """Run under mpirun, retrying with the oversubscribe spelling each OpenMPI
-    generation wants if the launcher complains about slots."""
-    if shutil.which("mpirun") is None:
-        print("CHECKS FAILED: mpirun not on PATH")
-        sys.exit(2)
-    attempts = [[], ["--oversubscribe"], ["--map-by", ":OVERSUBSCRIBE"]]
-    last = None
-    for extra in attempts:
-        cmd = ["mpirun"] + extra + ["-np", str(nranks)] + argv
-        print("+", " ".join(cmd), flush=True)
-        proc = subprocess.run(
-            cmd, cwd=REPO_ROOT, check=False, capture_output=True, text=True
-        )
-        last = proc
-        combined = proc.stdout + proc.stderr
-        if proc.returncode != 0 and (
-            "not enough slots" in combined or "There are not enough slots" in combined
-        ):
-            continue
-        break
-    print(last.stdout, end="")
-    if last.stderr:
-        # The MPI launcher is chatty about TCP interfaces on this box; keep the
-        # noise out of the transcript but never hide a real diagnostic.
-        for line in last.stderr.splitlines():
-            if "btl_tcp" in line or "Unable to find reachable pairing" in line:
-                continue
-            print(line, file=sys.stderr)
-    return last
+    """This example's release binary. `sweeplib.build_release` echoes the cargo
+    line and refuses to continue if the binary is not there afterwards."""
+    return build_release("bench_halo_partition")
 
 
 def run_amr(exe):
@@ -147,6 +137,27 @@ def run_amr(exe):
         print("CHECKS FAILED: amr mode exited non-zero")
         sys.exit(1)
     return [kv(m) for m in AMR_RE.findall(proc.stdout)]
+
+
+# Rank counts for the distributed AMR identities. The global base grid's x
+# extent (`amr.mpi_base[0] = 8`) must divide by each of them, so that the mesh is
+# the *same* mesh at every rank count and the reduced residuals are comparable
+# across the ladder.
+AMRMPI_RANKS = [1, 2, 4]
+
+# How closely the reduced residual of the leaky construction must agree across
+# rank counts. The size of the defect is a property of the construction, not of
+# the decomposition, so the reduced number must be the same at 1, 2 and 4 ranks
+# — but it is a sum in a different order each time, so the band is a relative
+# round-off allowance rather than bitwise.
+AMRMPI_INVARIANCE_REL = 1.0e-9
+
+
+def run_amrmpi(exe, nranks):
+    proc = mpirun(nranks, [exe, "amrmpi", CONFIG])
+    if proc.returncode != 0:
+        return None, [kv(m) for m in AMRMPI_RE.findall(proc.stdout)]
+    return proc, [kv(m) for m in AMRMPI_RE.findall(proc.stdout)]
 
 
 def main():
@@ -362,26 +373,46 @@ def main():
     )
 
     data_rows = face_only_data + full26_data
-    geom_uniform = max(
-        [float(r["ghost_geom_max_dev"]) for r in data_rows if r["stretch_y"] == "false"]
-        or [0.0]
-    )
-    geom_stretch = max(
-        [float(r["ghost_geom_max_dev"]) for r in data_rows if r["stretch_y"] == "true"]
-        or [0.0]
-    )
+    # ── gate 2b: ghost geometry is partition-invariant, bitwise ──
+    #
+    # This used to be a RECORDED GEOMETRY DEVIATION note, printed loudly and
+    # gated on nothing: `UniformMesh` extrapolated the ghost band's edges from
+    # the *local* end spacing instead of slicing the global edge array, so a
+    # ghost's `cell_centroid` disagreed with its owner's by up to 1.6e-01 of a
+    # length unit on a 1.12-stretched axis. The constructor now slices the global
+    # edge array wherever the ghost has an owner, which makes the agreement
+    # exact, so the measurement became a gate: an opposite regression now fails
+    # the sweep instead of printing a paragraph asking for a doc update.
+    #
+    # The band is exactly 0.0 and not a tolerance on purpose. A ghost's edges and
+    # its owner's are now the same two f64s combined by the same expression, so
+    # anything other than bitwise equality means they stopped being that — which
+    # is the defect, not round-off.
+    geom_offenders = [
+        (r, float(r["ghost_geom_max_dev"]))
+        for r in data_rows
+        if float(r["ghost_geom_max_dev"]) != EXACT
+    ]
+    for r, v in geom_offenders:
+        failures.append(
+            f"halo ranks={r['ranks']} decomp={r['decomp']} ng={r['ng']} "
+            f"topology={r['topology']} stretch_y={r['stretch_y']}: "
+            f"ghost_geom_max_dev = {v:.3e} != 0. A ghost cell's own "
+            "FvMesh::cell_centroid must be bitwise what its owner computes for the "
+            "same global cell — UniformMesh slices both out of the same global edge "
+            "array. A non-zero value means the ghost band is being extrapolated "
+            "from local spacing again, which makes every quantity a solver derives "
+            "from ghost geometry depend on the decomposition."
+        )
     notes.append(
-        "RECORDED GEOMETRY DEVIATION (not a gate): a ghost cell's own "
-        "FvMesh::cell_centroid differs from the value its owner computes for the "
-        f"same global cell by up to {geom_uniform:.3e} with uniform cell edges and "
-        f"{geom_stretch:.3e} with y stretched by {1.12}. UniformMesh extrapolates "
-        "the ghost band's edges from the local spacing instead of slicing the "
-        "global edge array, so ghost geometry is rank-dependent in the last bits "
-        "(uniform) or materially (stretched). Every value this bench exchanges is "
-        "bitwise exact because the oracle is a function of the global cell index; "
-        "a solver that derives a quantity from a *ghost* centroid or spacing "
-        "would not inherit that guarantee. Interior spacing is exact "
-        "(spacing_max_dev == 0 everywhere), which is gated above."
+        f"GHOST GEOMETRY (gated at exactly 0.0): over {len(data_rows)} halo rows, "
+        "uniform and stretched, a ghost cell's own FvMesh::cell_centroid is "
+        "bitwise equal to the value its owner computes for the same global cell, "
+        f"and {len(geom_offenders)} row(s) deviate. Interior spacing is exact on "
+        "the same rows (spacing_max_dev == 0, gated above). This was a recorded "
+        "defect of up to 1.6e-01 on a 1.12-stretched axis before the ghost band "
+        "was sliced from the global edge array; it is a gate now, so the opposite "
+        "regression fails rather than prints."
     )
 
     # ── gate 3: partition invariance, for both stencils ──
@@ -488,8 +519,20 @@ def main():
 
     # ── gate 4: AMR transfer ──
     amr_rows = run_amr(exe)
+    # Every case is gated, including the stretched hierarchy.
+    #
+    # The stretched row used to be *excluded* from the loop below and reported as
+    # a RECORDED DEFECT instead: `MeshHierarchy::restrict` documented itself as "a
+    # volume-weighted mean; with equal child volumes it is the plain mean" but
+    # implemented the plain mean unconditionally, so unequal children broke both
+    # conservation and adjointness. It is genuinely volume-weighted now, and the
+    # measured values on the stretched ladder are ~6e-16 and ~8e-16 — a factor of
+    # ten inside the band below. The branch that printed "RECORDED DEFECT
+    # CHANGED: ... update examples/VERIFICATION.md and this README" therefore
+    # fired on *every* run, asking for a doc update that had already happened.
+    # Both numbers are gates now, so the regression that would reintroduce the
+    # defect fails the sweep instead of printing a request.
     for r in amr_rows:
-        gated = not r["case"].startswith("hierarchy_stretch")
         for key in (
             "restrict_integral_rel",
             "prolong_integral_rel",
@@ -497,31 +540,38 @@ def main():
             "adjoint_rel",
         ):
             val = float(r[key])
-            if gated and val > ROUNDOFF:
+            if val > ROUNDOFF:
                 failures.append(f"amr {r['case']}: {key} = {val:.3e} > {ROUNDOFF:.1e}")
     stretch = [r for r in amr_rows if r["case"].startswith("hierarchy_stretch")]
     if not stretch:
         failures.append("the stretched-grid hierarchy case did not run")
     else:
         st = stretch[0]
-        if float(st["restrict_integral_rel"]) > ROUNDOFF:
-            notes.append(
-                "RECORDED DEFECT (not a gate): on a stretched grid "
-                f"MeshHierarchy::restrict loses {float(st['restrict_integral_rel']):.3e} "
-                "of the cell integral and is adjoint to prolongation only to "
-                f"{float(st['adjoint_rel']):.3e}. crates/field_core/src/hierarchy.rs "
-                "documents the operator as 'a volume-weighted mean; with equal child "
-                "volumes it is the plain mean' but implements the plain mean "
-                "unconditionally, so unequal children break both identities. "
-                "field_amr::ForestMesh::restrict_to_base, which is genuinely "
-                "volume-weighted, is exact on the same test."
-            )
-        else:
-            notes.append(
-                "RECORDED DEFECT CHANGED: the stretched-grid hierarchy now conserves "
-                "the cell integral. MeshHierarchy::restrict appears to have been made "
-                "volume-weighted — update examples/VERIFICATION.md and this README."
-            )
+        # A tighter band than ROUNDOFF for the two identities the volume weighting
+        # fixed, so this row cannot drift back a decade and still pass. Not fitted
+        # to the output: 1e-14 is two orders above the ~6e-16 measured and two
+        # below the 1e-13 generic allowance, i.e. it is the generic band less one
+        # decade, chosen because a volume-weighted restriction on a 1.12-graded
+        # ladder has no reason to be worse than that.
+        for key in ("restrict_integral_rel", "adjoint_rel"):
+            val = float(st[key])
+            if val > STRETCH_BAND:
+                failures.append(
+                    f"amr {st['case']}: {key} = {val:.3e} > {STRETCH_BAND:.0e}. "
+                    "MeshHierarchy::restrict must be volume-weighted; the plain "
+                    "mean breaks cell-integral conservation and adjointness to "
+                    "prolongation whenever the children have unequal volumes, "
+                    "which is every stretched grid."
+                )
+        notes.append(
+            "STRETCHED HIERARCHY (gated, was a recorded defect): on a 1.12-graded "
+            f"ladder MeshHierarchy::restrict conserves the cell integral to "
+            f"{float(st['restrict_integral_rel']):.3e} and is adjoint to "
+            f"prolongation to {float(st['adjoint_rel']):.3e}, both gated below "
+            f"{STRETCH_BAND:.0e}. Before the operator was made volume-weighted "
+            "these were the two numbers this script printed as a defect it would "
+            "not fail on; they are now gates, so the opposite regression fails."
+        )
 
     # ── gate 5: the refusal matrix (serial, no launcher) ──
     proc = subprocess.run(
@@ -550,6 +600,129 @@ def main():
             failures.append(
                 "refuse mode: no refused combination would have mis-packed anything, "
                 "so the matrix is not probing the defect"
+            )
+
+    # ── gate 6: the same four identities, distributed and all-reduced ──
+    #
+    # Two things are gated here and they are different. The `forest_slab` rows
+    # are the positive gate: a real distributed refinement jump satisfies all
+    # four identities to round-off at 1, 2 and 4 ranks, and every rank gets the
+    # same verdict. The `forest_slab_leaky` rows are the *falsification*: the
+    # same mesh with a restriction that loses 1/16 of the integral where rank 0
+    # cannot see it. The reduced check must reject it at every rank count, and at
+    # 2 and 4 ranks some rank's unreduced check must have been fooled — otherwise
+    # the construction is not probing the hole the reduction exists to close.
+    amrmpi_rows = []
+    leaky_reduced = {}
+    for nranks in AMRMPI_RANKS:
+        proc, rows = run_amrmpi(exe, nranks)
+        if proc is None or len(rows) != 2:
+            failures.append(f"amrmpi at {nranks} rank(s): non-zero exit or missing rows")
+            amrmpi_rows.extend(rows)
+            continue
+        for r in rows:
+            amrmpi_rows.append(r)
+            if r["status"] != "PASS":
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): the binary's own gate failed"
+                )
+            # The ranks' blocks must tile the global domain, which is a fact no
+            # rank-local check can see.
+            if float(r["volume_rel"]) > ROUNDOFF:
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): interior parent volumes sum to "
+                    f"{float(r['volume_rel']):.3e} away from the domain volume"
+                )
+            # Every rank must receive the same reduced verdict, exactly.
+            if float(r["comm_worst_spread"]) != EXACT:
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): the reduced residual differs "
+                    f"between ranks by {float(r['comm_worst_spread']):.3e}"
+                )
+            # The problem must be the same problem at every rank count.
+            if int(r["n_leaf_global"]) != int(amrmpi_rows[0]["n_leaf_global"]) or int(
+                r["refined_global"]
+            ) != int(amrmpi_rows[0]["refined_global"]):
+                failures.append(
+                    f"amrmpi {r['case']} at {nranks} rank(s): the distributed mesh is not the "
+                    "same mesh as at one rank "
+                    f"({r['n_leaf_global']} leaves / {r['refined_global']} refined vs "
+                    f"{amrmpi_rows[0]['n_leaf_global']} / {amrmpi_rows[0]['refined_global']})"
+                )
+            if r["case"] == "forest_slab":
+                for key in (
+                    "comm_restrict_integral_rel",
+                    "comm_prolong_integral_rel",
+                    "comm_rpx_max_abs",
+                    "comm_adjoint_rel",
+                ):
+                    if float(r[key]) > ROUNDOFF:
+                        failures.append(
+                            f"amrmpi forest_slab at {nranks} rank(s): {key} = "
+                            f"{float(r[key]):.3e} > {ROUNDOFF:.1e}"
+                        )
+                if r["recovery_comm_ok"] != "true" or r["recovery_local_ok"] != "true":
+                    failures.append(
+                        f"amrmpi forest_slab at {nranks} rank(s): the leaf -> parent recovery "
+                        "was rejected"
+                    )
+            else:
+                leaky_reduced[nranks] = float(r["comm_restrict_integral_rel"])
+                if r["comm_verdict"] != "FAIL":
+                    failures.append(
+                        f"amrmpi forest_slab_leaky at {nranks} rank(s): the comm-aware check "
+                        "accepted a non-conservative restriction"
+                    )
+                if r["recovery_comm_ok"] != "false":
+                    failures.append(
+                        f"amrmpi forest_slab_leaky at {nranks} rank(s): the reduced leaf -> "
+                        "parent recovery accepted an operator with restrict(1) != 1"
+                    )
+                if nranks > 1:
+                    if r["serial_verdict"] != "PASS" or r["local_pass_somewhere"] != "true":
+                        failures.append(
+                            f"amrmpi forest_slab_leaky at {nranks} rank(s): the rank-local "
+                            "check was not fooled, so this row is not probing the hole"
+                        )
+                    if float(r["serial_worst_spread"]) <= 0.0:
+                        failures.append(
+                            f"amrmpi forest_slab_leaky at {nranks} rank(s): the rank-local "
+                            "verdict does not vary between ranks"
+                        )
+                elif r["serial_verdict"] != "FAIL":
+                    failures.append(
+                        "amrmpi forest_slab_leaky at 1 rank: the unreduced check must catch a "
+                        "defect inside the only rank's own subdomain"
+                    )
+    # The size of the defect is a property of the construction, so the reduced
+    # residual must not depend on how the mesh was split.
+    if len(leaky_reduced) == len(AMRMPI_RANKS):
+        ref = leaky_reduced[AMRMPI_RANKS[0]]
+        for nranks, val in leaky_reduced.items():
+            if ref == 0.0 or abs(val - ref) / ref > AMRMPI_INVARIANCE_REL:
+                failures.append(
+                    f"amrmpi forest_slab_leaky: the reduced restriction residual moved with the "
+                    f"rank count ({val:.17e} at {nranks} vs {ref:.17e} at {AMRMPI_RANKS[0]})"
+                )
+    if amrmpi_rows:
+        fooled = [
+            r
+            for r in amrmpi_rows
+            if r["case"] == "forest_slab_leaky"
+            and int(r["ranks"]) > 1
+            and r["serial_verdict"] == "PASS"
+        ]
+        if fooled:
+            notes.append(
+                "FALSIFICATION (gated): a restriction that loses "
+                f"{float(fooled[0]['comm_restrict_integral_rel']):.3e} of the cell integral in "
+                "the half of the domain rank 0 does not own is reported as "
+                f"serial_worst={float(fooled[0]['serial_worst']):.3e} -> PASS by the rank-local "
+                "checker on "
+                + ", ".join(f"{r['ranks']} ranks" for r in fooled)
+                + f", and as comm_worst={float(fooled[0]['comm_worst']):.3e} -> FAIL by the "
+                "all-reduced one. That gap is the correctness hole "
+                "field_transfer::identity::IdentityReduction closes, measured."
             )
 
     write_plot(
@@ -594,67 +767,35 @@ def main():
         f"negative control differs in {nc_ndiff} cells, "
         f"{refuse_row['checked'] if refuse_row else 0} refusal-matrix combinations, "
         f"{len(amr_rows)} AMR transfer cases, "
+        f"{len(amrmpi_rows)} distributed AMR transfer cases at "
+        f"{'/'.join(str(n) for n in AMRMPI_RANKS)} ranks, "
         f"{len(parity)} plugin-parity rank counts"
     )
 
 
 # ───────────────────────── plotting (hand-built SVG) ─────────────────────────
-
-INK = "#334155"
-GRID = "#e2e8f0"
-BLUE = "#2563eb"
-GREEN = "#16a34a"
-AMBER = "#d97706"
-RED = "#dc2626"
-PURPLE = "#7c3aed"
-
-
-def esc(s):
-    return (
-        str(s)
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
-
-
-def txt(x, y, s, size=11, color=INK, anchor="start", weight="normal"):
-    return (
-        f'<text x="{x}" y="{y}" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" '
-        f'font-size="{size}" fill="{color}" text-anchor="{anchor}" '
-        f'font-weight="{weight}">{esc(s)}</text>'
-    )
+#
+# The palette, `esc`/`txt`, the page scaffold (`document`), the panel frames
+# (`panel_box`/`panel`), the footnote and the writer all come from
+# `tools/sweeplib.py`. What is drawn inside each panel is this benchmark's
+# claim, so it stays here.
 
 
 def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
-    os.makedirs(PLOTS_DIR, exist_ok=True)
     W, H = 1200, 900
-    p = []
-    p.append(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-        f'viewBox="0 0 {W} {H}">'
-    )
-    p.append(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
-    p.append(
-        txt(24, 34, "FIELD bench_halo_partition — MPI correctness", size=19,
-            weight="bold")
-    )
-    status = "FAIL" if failed else "PASS"
-    p.append(txt(W - 24, 34, status, size=19, color=RED if failed else GREEN,
-                 anchor="end", weight="bold"))
-    p.append(
-        txt(24, 54,
-            "26x15x9 grid; every band is exact bitwise equality or a fixed 1e-13 "
-            "round-off allowance, not a fitted tolerance",
-            size=11, color="#64748b")
+    p = document(
+        W, H,
+        "FIELD bench_halo_partition — MPI correctness",
+        "26x15x9 grid; every band is exact bitwise equality or a fixed 1e-13 "
+        "round-off allowance, not a fitted tolerance",
+        failed,
     )
 
     # ── panel 1: partition invariance, both stencils ──
-    x0, y0, x1, y1 = 60, 100, W - 250, 300
-    p.append(txt(24, 86, "1 — partition invariance: gathered interior field vs the "
-                         "single-rank run, per stencil", size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 100, 300)
+    p += panel(x0, y0, x1, y1,
+               "1 — partition invariance: gathered interior field vs the "
+               "single-rank run, per stencil")
     n = max(len(advect_rows), 1)
     step = (x1 - x0) / n
     groups = []
@@ -702,12 +843,10 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
                  color=PURPLE))
 
     # ── panel 2: ghost coverage by class and topology ──
-    x0, y0, x1, y1 = 60, 382, W - 250, 560
-    p.append(txt(24, 368, "2 — ghost coverage by class, summed over the ladder: "
-                          "face-only plan vs 26-neighbour plan", size=13,
-                 weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 382, 560)
+    p += panel(x0, y0, x1, y1,
+               "2 — ghost coverage by class, summed over the ladder: "
+               "face-only plan vs 26-neighbour plan")
 
     def tot(topology, key):
         return sum(
@@ -771,11 +910,9 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
                  f"{extra['ladder_max_ng']})", size=9, color="#64748b"))
 
     # ── panel 3: the refusal path and the negative control ──
-    x0, y0, x1, y1 = 60, 642, W - 250, 726
-    p.append(txt(24, 628, "3 — the two defects this bench now gates, not just "
-                          "measures", size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 642, 726)
+    p += panel(x0, y0, x1, y1,
+               "3 — the two defects this bench now gates, not just measures")
     rf = extra["refuse"] or {}
     tiles = [
         (f"{extra['refused_cases']}", "ladder cases with a ghost band wider than a "
@@ -811,12 +948,10 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
                  color="#64748b"))
 
     # ── panel 4: AMR transfer identities on a log scale ──
-    x0, y0, x1, y1 = 60, 790, W - 250, 870
-    p.append(txt(24, 776, "4 — AMR transfer identities (relative, log scale); the "
-                          "dashed line is the 1e-13 round-off band",
-                 size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 790, 870)
+    p += panel(x0, y0, x1, y1,
+               "4 — AMR transfer identities (relative, log scale); the dashed "
+               "line is the 1e-13 round-off band")
     lo_e, hi_e = -17.0, -2.0
 
     def lx(v):
@@ -841,7 +976,8 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
         for k, col in keys:
             v = float(r[k])
             cx = lx(v)
-            bad = v > ROUNDOFF and not r["case"].startswith("hierarchy_stretch")
+            # Every row is gated now, the stretched hierarchy included.
+            bad = v > ROUNDOFF
             p.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4" fill="{col}" '
                      f'fill-opacity="{0.9 if not bad else 1.0}"/>')
             if v > ROUNDOFF:
@@ -849,14 +985,11 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
     for j, (k, col) in enumerate(keys):
         p.append(f'<circle cx="{x1+20}" cy="{y0+14+j*16}" r="4" fill="{col}"/>')
         p.append(txt(x1 + 30, y0 + 18 + j * 16, k, size=9, color="#64748b"))
-    p.append(txt(24, H - 10,
-                 "left of the dashed line = inside the round-off band; the "
-                 "stretched-grid hierarchy row is a recorded defect, not a gate",
-                 size=9, color="#64748b"))
-    p.append("</svg>")
-    with open(PLOT_PATH, "w") as f:
-        f.write("\n".join(p) + "\n")
-    print(f"wrote {os.path.relpath(PLOT_PATH, REPO_ROOT)}")
+    p.append(footer(H,
+                    "left of the dashed line = inside the round-off band; every "
+                    "row is gated, the stretched-grid hierarchy included (at "
+                    "1e-14)"))
+    write_svg(PLOT_PATH, p)
 
 
 if __name__ == "__main__":

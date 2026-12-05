@@ -1,13 +1,25 @@
 [workspace]
 resolver = "2"
+# Globs, deliberately: adding `examples/bench_<name>/` makes it a workspace
+# member with **no edit to this file**. That is the point — a hand-maintained
+# member list is the single biggest merge-conflict surface in this repo when
+# several agents add benchmarks at once. See `examples/ADDING-AN-EXAMPLE.md`.
+#
+# Cargo's member globs skip plain files (so `examples/VALIDATION.md` is fine)
+# but *error* on a matched directory with no `Cargo.toml`. So every directory
+# directly under `examples/` must be a cargo package; `tools/registry.py check`
+# asserts that with a readable message instead of a cargo manifest error.
 members = [
+    "crates/*",
+    "examples/*",
     "crates/field_core",
     "crates/field_derive",
     "crates/field_amr",
     "crates/field_p4est",
     "crates/field_transfer",
-    "examples/bench_amr_conservation",
+    "examples/bench_conduction_transient",
     "examples/bench_halo_partition",
+    "examples/bench_mesh_identities",
     "examples/fem_poisson",
     "examples/lbm_poiseuille",
     "examples/matrixfree_laplacian",
@@ -30,13 +42,27 @@ members = [
 #
 # They remain full workspace members, so `--workspace` (what CI runs) still
 # builds and tests them, and they share this workspace's single Cargo.lock.
+# `examples/bench_*` is a glob too, so a new benchmark joins the default set
+# without editing this file either. The crate entries stay explicit because the
+# default set is exactly "everything that needs no hand-provisioned C library",
+# and a glob cannot express "all crates except field_p4est". The four
+# non-`bench_` example names below are legacy: new work goes in
+# `examples/bench_<name>/` (the DIRT layout), so that list is closed.
+#
+# The one case that still needs an edit here: a benchmark that links a
+# hand-provisioned C library (today, p4est) must be removed from the default
+# set by name. `tools/registry.py check` fails with that instruction if a
+# default member depends on `field_p4est`, so the trap is loud rather than a
+# red "bare clone" CI step whose cause is unobvious.
 default-members = [
     "crates/field_core",
     "crates/field_derive",
     "crates/field_amr",
     "crates/field_transfer",
-    "examples/bench_amr_conservation",
+    "examples/bench_*",
+    "examples/bench_conduction_transient",
     "examples/bench_halo_partition",
+    "examples/bench_mesh_identities",
     "examples/fem_poisson",
     "examples/lbm_poiseuille",
     "examples/matrixfree_laplacian",

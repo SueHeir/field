@@ -38,6 +38,13 @@ import xml.sax.saxutils
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+
+# The build scaffolding is shared, not copied: see tools/sweeplib.py for why
+# (the hand-written copies of `sh()` and `build()` had begun to drift). What
+# this sweep still owns is its ladder, its gate and its figure.
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+from sweeplib import build_release  # noqa: E402  (after the sys.path fix-up)
+
 SWEEP_DIR = os.path.join(SCRIPT_DIR, "sweep")
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 CONVERGENCE_PLOT = os.path.join(PLOTS_DIR, "l2_convergence.svg")
@@ -57,11 +64,6 @@ RESULT_RE = re.compile(
 )
 
 
-def sh(cmd, **kw):
-    print("+", " ".join(cmd))
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kw)
-
-
 def config_for(n):
     return (
         "[grid]\n"
@@ -72,15 +74,6 @@ def config_for(n):
         "bounds_lo = [0.0, 0.0, 0.0]\n"
         "bounds_hi = [1.0, 1.0, 1.0]\n"
     )
-
-
-def build():
-    sh(["cargo", "build", "--release", "-q", "-p", "fem_poisson"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "fem_poisson")
-    if not os.path.exists(exe):
-        print(f"CHECKS FAILED: binary not found at {exe}")
-        sys.exit(2)
-    return exe
 
 
 def run_ladder(exe):
@@ -296,7 +289,7 @@ def write_convergence_plot(results, ok):
 
 
 def main():
-    exe = build()
+    exe = build_release("fem_poisson")
     results = run_ladder(exe)
     ok = gate(results)
     write_convergence_plot(results, ok)
