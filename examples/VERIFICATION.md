@@ -2366,7 +2366,26 @@ cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
                                                                 10 min 58 s wall; committed as out_x86/;
                                                                 bit-identical to out/ over all 924
                                                                 numeric fields of all 12 cases
+
+# the gate script itself, on all three Python versions the fleet actually runs
+python3 examples/.../sweep.py --no-run  (3.14.4, hpc)   exit 0  ALL GATES PASSED
+                      "          "     (3.12.13, hpc)   exit 0  ALL GATES PASSED
+                      "          "     (3.9.6, mini-2)  SWEEP_NORUN_EXIT=0  ALL GATES PASSED
+                                                                3.9.6 is the version CI-adjacent hosts
+                                                                and the minis have; the cross-arch
+                                                                comparator prints the same
+                                                                "924 numeric fields ... bit-identical"
+                                                                line on all three
 ```
+
+The cross-architecture comparator's own failure paths were exercised rather than
+argued, by perturbing a copy of `out_x86/`: a changed number reports the exact
+field path and its relative difference, a dropped key / a type change / a
+truncated `samples` array each report `inf` with the reason, a missing case file
+reports `11/12` and names it, and an absent `out_x86/` prints a skip line. All
+six leave the fourteen gates passing — which is the design: a reporting
+diagnostic must not be able to fail the gate it is attached to, nor to raise
+inside it.
 
 The downstream check was re-run too, on the pushed branch rather than the
 working tree:
