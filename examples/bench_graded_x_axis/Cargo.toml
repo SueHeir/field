@@ -1,0 +1,16 @@
+[package]
+name = "bench_graded_x_axis"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Gate for FIELD's x-axis mesh grading: per-cell volume/face closure, the grading law, multi-rank ghost exactness, and the restrict/prolong pair on an x-graded ladder."
+publish = false
+
+[[bin]]
+name = "bench_graded_x_axis"
+path = "src/main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+grass_mpi.workspace = true

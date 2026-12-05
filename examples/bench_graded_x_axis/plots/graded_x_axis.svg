@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1000" viewBox="0 0 1180 1000">
+<rect width="1180" height="1000" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">FIELD x-axis mesh grading</text>
+<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">closure / grading law / ghost exactness at 1-2-4 ranks / x-graded restrict-prolong. Dots on the floor line are exactly zero (bitwise).</text>
+<text x="24" y="76" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">1. every residual on one log10 axis</text>
+<rect x="60" y="90" width="870" height="240" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="324.4186046511628" x2="930" y2="324.4186046511628" stroke="#e2e8f0"/>
+<text x="52" y="328.4186046511628" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-18</text>
+<line x1="60" y1="290.93023255813955" x2="930" y2="290.93023255813955" stroke="#e2e8f0"/>
+<text x="52" y="294.93023255813955" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-15</text>
+<line x1="60" y1="257.4418604651163" x2="930" y2="257.4418604651163" stroke="#e2e8f0"/>
+<text x="52" y="261.4418604651163" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-12</text>
+<line x1="60" y1="223.95348837209303" x2="930" y2="223.95348837209303" stroke="#e2e8f0"/>
+<text x="52" y="227.95348837209303" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-9</text>
+<line x1="60" y1="190.46511627906978" x2="930" y2="190.46511627906978" stroke="#e2e8f0"/>
+<text x="52" y="194.46511627906978" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="60" y1="156.97674418604652" x2="930" y2="156.97674418604652" stroke="#e2e8f0"/>
+<text x="52" y="160.97674418604652" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="123.48837209302326" x2="930" y2="123.48837209302326" stroke="#e2e8f0"/>
+<text x="52" y="127.48837209302326" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<line x1="60" y1="90.0" x2="930" y2="90.0" stroke="#e2e8f0"/>
+<text x="52" y="94.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e3</text>
+<circle cx="103.5" cy="324.4186046511628" r="4" fill="#2563eb" fill-opacity="0.75"/>
+<circle cx="103.5" cy="324.4186046511628" r="4" fill="#2563eb" fill-opacity="0.75"/>
+<text x="942" y="106" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">cell_volume vs edge product</text>
+<circle cx="190.5" cy="272.8743400518261" r="4" fill="#16a34a" fill-opacity="0.75"/>
+<circle cx="190.5" cy="273.827979797472" r="4" fill="#16a34a" fill-opacity="0.75"/>
+<text x="942" y="123" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">Gauss closure, per cell</text>
+<circle cx="277.5" cy="292.7018762437132" r="4" fill="#7c3aed" fill-opacity="0.75"/>
+<circle cx="277.5" cy="296.06221107903195" r="4" fill="#7c3aed" fill-opacity="0.75"/>
+<text x="942" y="140" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">boundary patch area</text>
+<circle cx="364.5" cy="298.64072813606936" r="4" fill="#d97706" fill-opacity="0.75"/>
+<circle cx="364.5" cy="303.8646669413875" r="4" fill="#d97706" fill-opacity="0.75"/>
+<circle cx="364.5" cy="300.5043314074072" r="4" fill="#d97706" fill-opacity="0.75"/>
+<circle cx="364.5" cy="303.8646669413875" r="4" fill="#d97706" fill-opacity="0.75"/>
+<circle cx="364.5" cy="295.68525304483" r="4" fill="#d97706" fill-opacity="0.75"/>
+<text x="942" y="157" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">spacing vs grading law (/L)</text>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<circle cx="451.5" cy="324.4186046511628" r="4" fill="#334155" fill-opacity="0.75"/>
+<text x="942" y="174" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">ghost value vs global oracle</text>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<circle cx="538.5" cy="324.4186046511628" r="4" fill="#0891b2" fill-opacity="0.75"/>
+<text x="942" y="191" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#0891b2" text-anchor="start" font-weight="normal">ghost geometry vs oracle</text>
+<circle cx="625.5" cy="294.7541512576098" r="4" fill="#be185d" fill-opacity="0.75"/>
+<circle cx="625.5" cy="300.0897406979907" r="4" fill="#be185d" fill-opacity="0.75"/>
+<circle cx="625.5" cy="324.4186046511628" r="4" fill="#be185d" fill-opacity="0.75"/>
+<text x="942" y="208" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#be185d" text-anchor="start" font-weight="normal">restrict integral loss</text>
+<circle cx="712.5" cy="293.4435214065286" r="4" fill="#65a30d" fill-opacity="0.75"/>
+<circle cx="712.5" cy="300.013608205276" r="4" fill="#65a30d" fill-opacity="0.75"/>
+<circle cx="712.5" cy="324.4186046511628" r="4" fill="#65a30d" fill-opacity="0.75"/>
+<text x="942" y="225" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#65a30d" text-anchor="start" font-weight="normal">adjointness</text>
+<circle cx="799.5" cy="98.8367985181007" r="4" fill="#dc2626" fill-opacity="0.75"/>
+<circle cx="799.5" cy="98.8367985181007" r="4" fill="#dc2626" fill-opacity="0.75"/>
+<text x="942" y="242" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">FALSIFIED: one x width</text>
+<circle cx="886.5" cy="159.9892841751033" r="4" fill="#dc2626" fill-opacity="0.75"/>
+<text x="942" y="259" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">FALSIFIED: legacy ghost band</text>
+<text x="60" y="346" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">each column is one quantity; one dot per case/rung</text>
+<text x="24" y="386" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">2. cell width along x, by grading ratio</text>
+<rect x="60" y="400" width="870" height="200" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="571.4285714285714" x2="930" y2="571.4285714285714" stroke="#e2e8f0"/>
+<text x="52" y="575.4285714285714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-5</text>
+<line x1="60" y1="514.2857142857142" x2="930" y2="514.2857142857142" stroke="#e2e8f0"/>
+<text x="52" y="518.2857142857142" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="457.1428571428571" x2="930" y2="457.1428571428571" stroke="#e2e8f0"/>
+<text x="52" y="461.1428571428571" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="400.0" x2="930" y2="400.0" stroke="#e2e8f0"/>
+<text x="52" y="404.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<polyline points="60.0,456.1297847451182 78.51063829787233,456.1297847451182 97.02127659574468,456.1297847451182 115.53191489361701,456.1297847451182 134.04255319148936,456.1297847451182 152.55319148936172,456.1297847451182 171.06382978723403,456.1297847451182 189.5744680851064,456.1297847451182 208.08510638297872,456.1297847451182 226.59574468085106,456.1297847451182 245.10638297872342,456.1297847451182 263.6170212765958,456.1297847451182 282.12765957446805,456.1297847451182 300.63829787234044,456.1297847451182 319.1489361702128,456.1297847451182 337.6595744680851,456.1297847451182 356.17021276595744,456.1297847451182 374.68085106382983,456.1297847451182 393.1914893617021,456.1297847451182 411.70212765957444,456.1297847451182 430.21276595744683,456.1297847451182 448.7234042553191,456.1297847451182 467.2340425531915,456.1297847451182 485.74468085106383,456.1297847451182 504.2553191489361,456.1297847451182 522.7659574468084,456.1297847451182 541.2765957446809,456.1297847451182 559.7872340425532,456.1297847451182 578.2978723404256,456.1297847451182 596.8085106382979,456.1297847451182 615.3191489361702,456.1297847451182 633.8297872340426,456.1297847451182 652.3404255319149,456.1297847451182 670.8510638297872,456.1297847451182 689.3617021276597,456.1297847451182 707.8723404255319,456.1297847451182 726.3829787234042,456.1297847451182 744.8936170212767,456.1297847451182 763.4042553191489,456.1297847451182 781.9148936170212,456.1297847451182 800.4255319148937,456.1297847451182 818.936170212766,456.1297847451182 837.4468085106382,456.1297847451182 855.9574468085107,456.1297847451182 874.468085106383,456.1297847451182 892.9787234042553,456.1297847451182 911.4893617021277,456.1297847451182 930.0,456.1297847451182" fill="none" stroke="#64748b" stroke-width="1.8"/>
+<text x="942" y="416" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">ratio 1.0</text>
+<polyline points="60.0,490.0140857492145 78.51063829787233,488.8032686595037 97.02127659574468,487.59245156979296 115.53191489361701,486.3816344800822 134.04255319148936,485.17081739037144 152.55319148936172,483.9600003006607 171.06382978723403,482.7491832109499 189.5744680851064,481.5383661212392 208.08510638297872,480.32754903152846 226.59574468085106,479.1167319418177 245.10638297872342,477.90591485210695 263.6170212765958,476.69509776239624 282.12765957446805,475.4842806726855 300.63829787234044,474.2734635829747 319.1489361702128,473.06264649326397 337.6595744680851,471.8518294035532 356.17021276595744,470.64101231384245 374.68085106382983,469.43019522413175 393.1914893617021,468.219378134421 411.70212765957444,467.00856104471023 430.21276595744683,465.7977439549995 448.7234042553191,464.5869268652888 467.2340425531915,463.376109775578 485.74468085106383,462.16529268586726 504.2553191489361,460.9544755961565 522.7659574468084,459.74365850644574 541.2765957446809,458.532841416735 559.7872340425532,457.3220243270242 578.2978723404256,456.11120723731347 596.8085106382979,454.90039014760276 615.3191489361702,453.689573057892 633.8297872340426,452.47875596818125 652.3404255319149,451.2679388784705 670.8510638297872,450.0571217887598 689.3617021276597,448.846304699049 707.8723404255319,447.63548760933827 726.3829787234042,446.4246705196275 744.8936170212767,445.21385342991675 763.4042553191489,444.00303634020605 781.9148936170212,442.7922192504953 800.4255319148937,441.58140216078453 818.936170212766,440.3705850710738 837.4468085106382,439.159767981363 855.9574468085107,437.9489508916523 874.468085106383,436.73813380194156 892.9787234042553,435.5273167122308 911.4893617021277,434.31649962252004 930.0,433.1056825328093" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+<text x="942" y="433" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">ratio 1.05</text>
+<polyline points="60.0,547.5671257603469 78.51063829787233,544.7546673220509 97.02127659574468,541.9422088837548 115.53191489361701,539.1297504454587 134.04255319148936,536.3172920071626 152.55319148936172,533.5048335688665 171.06382978723403,530.6923751305704 189.5744680851064,527.8799166922743 208.08510638297872,525.0674582539782 226.59574468085106,522.2549998156821 245.10638297872342,519.4425413773861 263.6170212765958,516.6300829390899 282.12765957446805,513.8176245007938 300.63829787234044,511.0051660624978 319.1489361702128,508.1927076242016 337.6595744680851,505.38024918590554 356.17021276595744,502.5677907476095 374.68085106382983,499.7553323093134 393.1914893617021,496.94287387101724 411.70212765957444,494.1304154327212 430.21276595744683,491.31795699442506 448.7234042553191,488.505498556129 467.2340425531915,485.6930401178329 485.74468085106383,482.8805816795368 504.2553191489361,480.0681232412407 522.7659574468084,477.25566480294464 541.2765957446809,474.4432063646485 559.7872340425532,471.63074792635246 578.2978723404256,468.81828948805634 596.8085106382979,466.0058310497602 615.3191489361702,463.19337261146416 633.8297872340426,460.38091417316804 652.3404255319149,457.568455734872 670.8510638297872,454.75599729657586 689.3617021276597,451.94353885827974 707.8723404255319,449.1310804199837 726.3829787234042,446.31862198168756 744.8936170212767,443.5061635433915 763.4042553191489,440.6937051050954 781.9148936170212,437.8812466667993 800.4255319148937,435.0687882285032 818.936170212766,432.25632979020713 837.4468085106382,429.443871351911 855.9574468085107,426.6314129136149 874.468085106383,423.81895447531883 892.9787234042553,421.0064960370227 911.4893617021277,418.19403759872665 930.0,415.38157916043053" fill="none" stroke="#16a34a" stroke-width="1.8"/>
+<text x="942" y="450" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">ratio 1.12</text>
+<polyline points="60.0,702.4678958657086 78.51063829787233,695.9568471624608 97.02127659574468,689.4457984592129 115.53191489361701,682.9347497559652 134.04255319148936,676.4237010527173 152.55319148936172,669.9126523494695 171.06382978723403,663.4016036462217 189.5744680851064,656.890554942974 208.08510638297872,650.3795062397261 226.59574468085106,643.8684575364782 245.10638297872342,637.3574088332305 263.6170212765958,630.8463601299826 282.12765957446805,624.3353114267347 300.63829787234044,617.824262723487 319.1489361702128,611.3132140202392 337.6595744680851,604.8021653169914 356.17021276595744,598.2911166137435 374.68085106382983,591.7800679104957 393.1914893617021,585.2690192072479 411.70212765957444,578.7579705040001 430.21276595744683,572.2469218007523 448.7234042553191,565.7358730975045 467.2340425531915,559.2248243942566 485.74468085106383,552.7137756910088 504.2553191489361,546.202726987761 522.7659574468084,539.6916782845132 541.2765957446809,533.1806295812653 559.7872340425532,526.6695808780175 578.2978723404256,520.1585321747697 596.8085106382979,513.6474834715219 615.3191489361702,507.13643476827406 633.8297872340426,500.6253860650263 652.3404255319149,494.11433736177844 670.8510638297872,487.60328865853063 689.3617021276597,481.0922399552828 707.8723404255319,474.581191252035 726.3829787234042,468.0701425487872 744.8936170212767,461.5590938455394 763.4042553191489,455.0480451422916 781.9148936170212,448.5369964390438 800.4255319148937,442.02594773579597 818.936170212766,435.5148990325481 837.4468085106382,429.0038503293003 855.9574468085107,422.4928016260525 874.468085106383,415.9817529228047 892.9787234042553,409.47070421955686 911.4893617021277,402.95965551630906 930.0,396.44860681306125" fill="none" stroke="#7c3aed" stroke-width="1.8"/>
+<text x="942" y="467" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">ratio 1.3</text>
+<polyline points="60.0,417.0433078903167 78.51063829787233,419.658021636641 97.02127659574468,422.2727353829653 115.53191489361701,424.8874491292896 134.04255319148936,427.5021628756139 152.55319148936172,430.1168766219382 171.06382978723403,432.7315903682625 189.5744680851064,435.34630411458676 208.08510638297872,437.96101786091106 226.59574468085106,440.5757316072354 245.10638297872342,443.19044535355965 263.6170212765958,445.80515909988395 282.12765957446805,448.41987284620825 300.63829787234044,451.03458659253255 319.1489361702128,453.64930033885685 337.6595744680851,456.26401408518115 356.17021276595744,458.87872783150544 374.68085106382983,461.4934415778297 393.1914893617021,464.108155324154 411.70212765957444,466.7228690704783 430.21276595744683,469.3375828168026 448.7234042553191,471.9522965631269 467.2340425531915,474.5670103094512 485.74468085106383,477.1817240557755 504.2553191489361,479.7964378020997 522.7659574468084,482.4111515484241 541.2765957446809,485.0258652947483 559.7872340425532,487.6405790410726 578.2978723404256,490.2552927873969 596.8085106382979,492.8700065337212 615.3191489361702,495.4847202800455 633.8297872340426,498.0994340263698 652.3404255319149,500.7141477726941 670.8510638297872,503.3288615190184 689.3617021276597,505.94357526534264 707.8723404255319,508.55828901166694 726.3829787234042,511.1730027579913 744.8936170212767,513.7877165043155 763.4042553191489,516.4024302506399 781.9148936170212,519.0171439969641 800.4255319148937,521.6318577432884 818.936170212766,524.2465714896127 837.4468085106382,526.861285235937 855.9574468085107,529.4759989822612 874.468085106383,532.0907127285856 892.9787234042553,534.7054264749099 911.4893617021277,537.3201402212342 930.0,539.9348539675584" fill="none" stroke="#d97706" stroke-width="1.8"/>
+<text x="942" y="484" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">ratio 0.9</text>
+<text x="60" y="616" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">x cell index (0 = the impingement wall)  -  width in m, log10</text>
+<text x="24" y="656" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">3. ghost exactness and digest invariance</text>
+<rect x="60" y="670" width="870" height="230" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="82" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">case</text>
+<text x="182" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">decomp</text>
+<text x="272" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">face ghosts</text>
+<text x="372" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">exact</text>
+<text x="442" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">unfilled</text>
+<text x="522" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">outside</text>
+<text x="602" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">ghost geom dev</text>
+<text x="732" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">digest(u)</text>
+<text x="862" y="690" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">digest(V)</text>
+<text x="82" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">1 serial</text>
+<text x="182" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">1,1,1</text>
+<text x="272" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="372" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="442" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="712" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="82" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">2 auto</text>
+<text x="182" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">2,1,1</text>
+<text x="272" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="372" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="442" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="736" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="82" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">2 x-split</text>
+<text x="182" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">2,1,1</text>
+<text x="272" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="372" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="442" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="760" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="82" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">4 auto</text>
+<text x="182" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">4,1,1</text>
+<text x="272" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="372" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="442" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="784" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="82" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">4 x-pencil</text>
+<text x="182" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">4,1,1</text>
+<text x="272" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="372" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">192</text>
+<text x="442" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="808" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="82" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">4 xy</text>
+<text x="182" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">2,2,1</text>
+<text x="272" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">480</text>
+<text x="372" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">480</text>
+<text x="442" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="832" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="82" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">4 y-pencil</text>
+<text x="182" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">1,4,1</text>
+<text x="272" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">768</text>
+<text x="372" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">768</text>
+<text x="442" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="522" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0</text>
+<text x="602" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">0.000000e0</text>
+<text x="732" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">f6400ae141</text>
+<text x="862" y="856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">de9f8f8395</text>
+<text x="60" y="916" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">every digest must equal the 1-rank one exactly; green = all of that row's gates met</text>
+<text x="24" y="990" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">bench_graded_x_axis - 48x12x8 over [0,0.05]x[0,0.4]x[0,0.3], x on geometric edges of ratio 1.12 clustering at the wall. Bands and host in examples/bench_graded_x_axis/README.md.</text>
+</svg>
