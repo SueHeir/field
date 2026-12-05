@@ -117,36 +117,51 @@ MPI is probed **before** p4est deliberately: p4est is the dependency more often
 missing, so probing MPI first means a host without p4est still prints a verified
 MPI line before the p4est failure, and one build tells you about both halves.
 
-## Tests, and the multi-rank one
+## Tests, and the multi-rank gate
 
-`cargo test -p field_p4est` runs four libtest tests (1 lib + 2 in
-`tests/forest_mesh.rs` + 1 in `tests/partition_directory.rs`) and one
-custom-harness target, `tests/mpi_two_rank.rs`, which libtest does not count.
+`cargo test -p field_p4est` runs four libtest tests: 1 in the lib, 2 in
+`tests/forest_mesh.rs` and 1 in `tests/partition_directory.rs`. That is this
+crate's **serial** coverage and it is all of it.
 
-That target is `harness = false` on purpose. `ForestGrid::new` calls `MPI_Init`
-when nothing else has, and `field_p4est::finalize()` owns the matching
-`MPI_Finalize` — but libtest owns `main` and ends the process itself, so no
-`#[test]` function can be the last thing to run. A libtest binary from this
-crate under `mpirun -np 2` therefore passes on every rank and still makes
-`mpirun` exit **1** (`prterun`: "this process called init, but exited without
-calling finalize"), which silently turns any exit-code gate into a false
-failure. `tests/mpi_two_rank.rs` owns its own `main` so it can finalize; on a
-*failed* check it exits 101 **without** finalising, because `MPI_Finalize` is
+The multi-rank gate is not here. It used to be: `tests/mpi_two_rank.rs`, a
+`harness = false` target, with `tests/mpi_two_rank_gate.py` next to it to gate
+the real result under `mpirun`. On **2026-12-05** both moved to
+`examples/bench_p4est_mpi/`, because the script was run by nothing — FIELD's CI
+discovers gates from the `[gate]` block of each `examples/*/bench.toml` (one
+step, `python3 tools/registry.py gates`), and a crate test has no fragment, so
+the gate could not be discovered and the defect it closes could come back
+silently.
+
+The `harness = false` reason still applies and is why the replacement is a
+`[[bin]]` rather than a test: `ForestGrid::new` calls `MPI_Init` when nothing
+else has, and `field_p4est::finalize()` owns the matching `MPI_Finalize` — but
+libtest owns `main` and ends the process itself, so no `#[test]` function can be
+the last thing to run. A libtest binary from this crate under `mpirun -np 2`
+therefore passes on every rank and still makes `mpirun` exit **1** (`prterun`:
+"this process called init, but exited without calling finalize"), which silently
+turns any exit-code gate into a false failure. On a *failed* check the
+replacement exits 101 **without** finalising, because `MPI_Finalize` is
 collective and finalising after an abandoned check can deadlock instead of
 failing.
 
-Gate it on its real multi-rank result with
+Run the gate with
 
 ```sh
-python3 crates/field_p4est/tests/mpi_two_rank_gate.py
+python3 tools/registry.py gates --only bench_p4est_mpi   # exactly as CI does
+python3 examples/bench_p4est_mpi/sweep.py                # or directly
 ```
 
-which runs that binary at `np = 1` and `np = 2` and checks `mpirun`'s exit code,
-every rank's own `status=`, and the rank-summed quantities (leaf volumes against
-the domain volume, leaf counts against p4est's global count, halo recv/send
-against p4est's ghost/mirror counts, and the global leaf count identical at both
-rank counts). Evidence and bands: `examples/VERIFICATION.md`, "The multi-rank
-p4est gate".
+which runs that binary at `np = 1, 2, 3, 4, 6, 8` and checks `mpirun`'s exit
+code, every rank's own `status=`, the rank-summed quantities (leaf volumes
+against the domain volume, leaf counts against p4est's global count, halo
+recv/send against p4est's per-peer ghost/mirror counts, the global leaf count
+identical at every rung) **and** that `halo_exchange_forward`,
+`halo_exchange_forward_all` and `halo_exchange_reverse_all` move the owner's
+values — every received ghost bit-identical to its owner, every reverse
+accumulation equal to its own value plus one contribution per mirroring link.
+Bands, measured numbers and honest weaknesses:
+`examples/bench_p4est_mpi/README.md` and `examples/VERIFICATION.md`, "The
+multi-rank p4est gate, in CI, over a rank ladder, with values".
 
 ## License
 

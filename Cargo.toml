@@ -42,24 +42,47 @@ members = [
 #
 # They remain full workspace members, so `--workspace` (what CI runs) still
 # builds and tests them, and they share this workspace's single Cargo.lock.
-# `examples/bench_*` is a glob too, so a new benchmark joins the default set
-# without editing this file either. The crate entries stay explicit because the
-# default set is exactly "everything that needs no hand-provisioned C library",
-# and a glob cannot express "all crates except field_p4est". The four
+# `examples/bench_*` is matched by globs too, so a new benchmark joins the
+# default set without editing this file either -- including a p4est one, which
+# is why that glob is written as the two-pattern pair below. The crate entries
+# stay explicit because the default set is exactly "everything that needs no
+# hand-provisioned C library", and `crates/*` cannot express "all crates except
+# field_p4est" (the same subtraction problem, with no prefix to key on). The four
 # non-`bench_` example names below are legacy: new work goes in
 # `examples/bench_<name>/` (the DIRT layout), so that list is closed.
 #
-# The one case that still needs an edit here: a benchmark that links a
-# hand-provisioned C library (today, p4est) must be removed from the default
-# set by name. `tools/registry.py check` fails with that instruction if a
-# default member depends on `field_p4est`, so the trap is loud rather than a
-# red "bare clone" CI step whose cause is unobvious.
+# A benchmark that links a hand-provisioned C library (today, p4est) must stay
+# out of the default set. `tools/registry.py check` fails if a default member
+# depends on `field_p4est`, so the trap is loud rather than a red "bare clone"
+# CI step whose cause is unobvious. Name it `bench_p4est_<thing>` and the
+# globs below keep it out with no edit to this file; the legacy
+# `examples/p4est_crossrank_halo` is kept out by not carrying the `bench_`
+# prefix at all.
 default-members = [
     "crates/field_core",
     "crates/field_derive",
     "crates/field_amr",
     "crates/field_transfer",
-    "examples/bench_*",
+    # "every `bench_` example except the p4est ones", spelled as two globs
+    # because cargo's `default-members` has no way to subtract a name from a
+    # glob -- measured 2026-12-05: adding `examples/bench_p4est_mpi/` made it a
+    # default member through the old single `examples/bench_*` glob, and
+    # `tools/registry.py check` then failed it for depending on `field_p4est`
+    # (correctly: a bare `cargo build` in a fresh clone must not need p4est).
+    #
+    #   examples/bench_[!p]*   every bench_ example whose name does not start p
+    #   examples/bench_p[!4]*  ... and those that do, unless the next char is 4
+    #
+    # so `bench_periodic_halo` is in and `bench_p4est_mpi` is out, and a future
+    # p4est benchmark named `bench_p4est_<thing>` is out automatically. The
+    # convention this encodes: **a benchmark that links p4est is named
+    # `bench_p4...`**. The alternative was to drop the glob and list every
+    # benchmark by name, which would have re-created the merge-conflict surface
+    # the glob exists to remove, and would silently exclude benchmarks other
+    # agents are adding right now. The one name this does not cover is a
+    # directory called exactly `examples/bench_p`.
+    "examples/bench_[!p]*",
+    "examples/bench_p[!4]*",
     "examples/bench_conduction_transient",
     "examples/bench_halo_partition",
     "examples/bench_mesh_identities",

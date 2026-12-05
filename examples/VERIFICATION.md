@@ -439,7 +439,7 @@ entry all **run**:
 | `field_p4est` lib | 1 | forest layout tree extent |
 | `field_p4est` `tests/forest_mesh.rs` | 2 | real p4est forest closure + conservation; single-rank ghost plumbing no-op |
 | `field_p4est` `tests/partition_directory.rs` | 1 | coupling ownership directory (valid serially and under `mpirun`) |
-| `field_p4est` `tests/mpi_two_rank.rs` | **0 counted, 1 target** (added 2026-12-05) | the multi-rank gate. `harness = false`, so `cargo test` runs it but libtest reports no count for it — see "The multi-rank p4est gate" at the end of this file |
+| `field_p4est` `tests/mpi_two_rank.rs` | **removed 2026-12-05** (was 0 counted, 1 target) | the multi-rank gate. It was `harness = false` so `cargo test` ran it, but it only meant anything under `mpirun`, and the python script that gated its real multi-rank result was discovered by nothing. Both moved to `examples/bench_p4est_mpi/`, where `tools/registry.py gates` finds the gate like every other one — see "The multi-rank p4est gate, in CI, over a rank ladder, with values" at the end of this file. `cargo test --workspace` therefore runs one test *target* fewer and the same number of counted tests |
 | `field_transfer` lib | 8 | CIC partition of unity, mass/count/density conservation, constant + linear gather exactness, scatter/gather adjointness, out-of-domain handling |
 | `field_derive` lib | 0 | proc-macro crate; covered indirectly via `tests/derive.rs` |
 | 6 example binaries | 0 | examples carry no `#[test]`; their gates are `assert!`/`sweep.py` exit codes |
@@ -2436,6 +2436,16 @@ provenance:
 ## The multi-rank p4est gate: `mpirun`'s exit code now means what it says
 
 Added **2026-12-05**, branch `auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`.
+
+> **The two files this section describes moved on 2026-12-05**, branch
+> `auto/cfd-field-p4est-mpi-gate-ci-rank-ladder`, because nothing ran the gate:
+> `tests/mpi_two_rank.rs` → `examples/bench_p4est_mpi/main.rs` (a plain
+> `[[bin]]`, same `main`-owning reason) and `tests/mpi_two_rank_gate.py` →
+> `examples/bench_p4est_mpi/sweep.py`. Everything measured below still stands
+> and is kept as the record of the defect and its first fix; the rank ladder,
+> the halo value exchange and the CI wiring are in *"The multi-rank p4est gate,
+> in CI, over a rank ladder, with values (`bench_p4est_mpi`)"* at the end of
+> this file, which also supersedes the first two weaknesses listed here.
 Tier: **API contract + exact identity** (no numerics beyond exact geometric
 closure). Every exit code below was read directly from the process that produced
 it — `echo $?` on the line after the command, never through a pipe.
@@ -2593,3 +2603,297 @@ worth recording because the partition itself is p4est's choice, not this gate's.
   `amfid`/`syspolicyd`), which needs a local login or reboot and cannot be fixed
   by an agent. The aarch64 half of this entry is therefore **mini-2 only**, not
   both minis, and the goal's "verify on both minis" is only half met.
+
+## The multi-rank p4est forest, in CI, over a rank ladder, with values (added 2026-12-05)
+
+### The multi-rank p4est gate, in CI, over a rank ladder, with values (`bench_p4est_mpi`)
+
+Added **2026-12-05**, branch `auto/cfd-field-p4est-mpi-gate-ci-rank-ladder`.
+Tier: **verification** — exact internal identities plus a rank-independent
+analytic oracle. No external experiment and no independent numerical reference,
+so this is not validation. Full write-up, bands and weaknesses:
+[`examples/bench_p4est_mpi/README.md`](bench_p4est_mpi/README.md).
+
+#### The verification hole this closes
+
+`crates/field_p4est/tests/mpi_two_rank_gate.py` existed, passed on elizabeth-hpc
+and on mini-2 (recorded above), and **was run automatically by nothing**. CI
+discovers gates from the `[gate]` block of each `examples/*/bench.toml` — one
+step, `python3 tools/registry.py gates` — and a python script next to a crate
+test has no fragment to be discovered from. A worker reported that hole twice.
+A gate nobody runs cannot stop the defect it was written for from coming back,
+so the gate is an `examples/bench_<name>/` benchmark now:
+
+| was | is now |
+|---|---|
+| `crates/field_p4est/tests/mpi_two_rank.rs`, `harness = false` test target | `examples/bench_p4est_mpi/main.rs`, plain `[[bin]]` |
+| `crates/field_p4est/tests/mpi_two_rank_gate.py`, discovered by nothing | `examples/bench_p4est_mpi/sweep.py`, discovered by `tools/registry.py gates` |
+| `[[test]]` block in `crates/field_p4est/Cargo.toml` | gone; the comment there records why |
+
+**The discovery actually happening**, elizabeth-hpc, 2026-12-05 — this is the
+same command `.github/workflows/ci.yml`'s "Validation gates" step runs, with no
+`--only`, so the group line below is the CI step picking the new gate up:
+
+```
+$ time python3 tools/registry.py gates            # elizabeth-hpc, job 7458
+::: PASS bench_conduction_transient (exit 0)
+::: PASS bench_halo_partition (exit 0)
+::: FAIL bench_mesh_identities (exit 1)
+::group::gate bench_p4est_mpi (examples/bench_p4est_mpi/sweep.py)
+$ python3 examples/bench_p4est_mpi/sweep.py
+::endgroup::
+::: PASS bench_p4est_mpi (exit 0)
+::: PASS bench_periodic_halo (exit 0)
+::: PASS fem_poisson (exit 0)
+::: PASS lbm_poiseuille (exit 0)
+::: PASS mpm_elastic_bar (exit 0)
+::: PASS p4est_crossrank_halo (exit 0)
+=== 9 passed, 1 failed, 0 skipped of 10 ===
+real    2m40.085s
+```
+
+Two things in that transcript are worth stating plainly rather than leaving to
+be inferred.
+
+**`bench_mesh_identities` FAIL is pre-existing and is not this change.** Its own
+README records the identical numbers (`i3_vol = 6.327160e-01`,
+`i3_cellcent = 1.251831e-02` on the `stretched mpi-r4-122` arm) as a deliberate,
+honestly-recorded FAIL on `main`, so the gates step is red on `main` already and
+for that reason. Every other gate, including the new one, passes.
+
+**The new gate costs the CI step almost nothing.** All ten gates together are
+**2 m 40 s** of wall clock on elizabeth-hpc with a warm `target/`, against the
+step's `timeout-minutes: 30`; `bench_p4est_mpi` alone is **3 s** for the whole
+six-rung ladder once its release binary exists (job 7443, 11:47:21 → 11:47:24).
+Its `bench.toml` declares `timeout_minutes = 15` as a cap on a cold build, not a
+budget. No change to the workflow's own timeout was needed, and none was made.
+
+One root-`Cargo.toml` edit was unavoidable and is worth recording, because the
+repo's own docs said it was impossible. `default-members` carried the glob
+`examples/bench_*`, and `examples/bench_p4est_mpi/` matches it — so the new
+benchmark became a default member and `tools/registry.py check` failed it,
+correctly, for depending on `field_p4est` (a bare `cargo build` in a fresh clone
+must not need p4est). Cargo has no way to subtract a name from a glob, and
+`ADDING-AN-EXAMPLE.md` concluded from that that such a benchmark "must be
+removed from `default-members` by name" — which cannot be done. **Measured**:
+`examples/bench_[!p]*` + `examples/bench_p[!4]*` is accepted by cargo and
+resolves to every `bench_` example except those starting `bench_p4`, keeping
+`bench_periodic_halo` in and `bench_p4est_mpi` out, with no edit needed for any
+future non-p4est benchmark. The convention it encodes — *a benchmark that links
+p4est is named `bench_p4...`* — is written down in that file and in the root
+`Cargo.toml`.
+
+#### Measured: the rank ladder, elizabeth-hpc
+
+`python3 examples/bench_p4est_mpi/sweep.py`, build-queue job **7443**,
+x86_64-linux, OpenMPI 4.1.6 wrappers, rustc 1.96.1,
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, **3 s wall** with the release
+binary already built. `LOCAL_GATE_EXIT=0`, `ALL CHECKS PASSED`,
+`rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS`. **This host only** —
+the aarch64 arm is WITHHELD, see the weaknesses below.
+
+| np | `mpirun` exit | Σ leaves (global) | Σ volume | Σ ghosts = Σ recv | Σ mirrors = Σ send | links | asym. links | c/f faces | cross-rank refinement faces |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | 2256 (2256) | 0.25 | 0 | 0 | 0 | 0 | 704 | 0 |
+| 2 | 0 | 2256 (2256) | 0.25 | 296 | 296 | 2 | 0 | 704 | 0 |
+| 3 | 0 | 2256 (2256) | 0.25 | 904 | 904 | 6 | 0 | 624 | 160 |
+| 4 | 0 | 2256 (2256) | 0.25 | 624 | 624 | 12 | 0 | 704 | 0 |
+| 6 | 0 | 2256 (2256) | 0.25 | 1546 | 1546 | 30 | 20 | 564 | 280 |
+| 8 | 0 | 2256 (2256) | 0.25 | 1668 | 1668 | 50 | 40 | 500 | 408 |
+
+Per-cell geometric closure is `worst_closure=0.000e0` on **every rank at every
+rung**.
+
+#### Measured: the values the halo actually moved
+
+Owned cells filled from a rank-independent analytic function of cell centroid;
+every ghost poisoned with `-9.87654321e30` first. Five columns per ghost —
+`halo_exchange_forward` on a single-column store, plus `halo_exchange_forward_all`
+on a two-store registry (scalar + 3-vector, four interleaved `f64` per cell) —
+and one reverse column through `halo_exchange_reverse_all`.
+
+| np | ghost columns checked | bit-exact | still poisoned | local cells clobbered | worst forward error | reverse accumulations | reverse mismatches | worst reverse error | `ghost_spread` |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0 | 0 | 0 | 0 | `0.000e0` | 0 | 0 | `0.000e0` | — |
+| 2 | 1480 | 1480 | 0 | 0 | `0.000e0` | 296 | 0 | `0.000e0` | 9.953125 |
+| 3 | 4520 | 4520 | 0 | 0 | `0.000e0` | 828 | 0 | `0.000e0` | 11.140625 |
+| 4 | 3120 | 3120 | 0 | 0 | `0.000e0` | 560 | 0 | `0.000e0` | 6.926758 |
+| 6 | 7730 | 7730 | 0 | 0 | `0.000e0` | 1214 | 0 | `0.000e0` | 8.760742 |
+| 8 | 8340 | 8340 | 0 | 0 | `0.000e0` | 1218 | 0 | `0.000e0` | 6.562500 |
+
+Band: `|error| <= 1e-13` (round-off on an O(10) field), **and** bit-exact.
+Measured: exactly zero everywhere, 25 190 ghost columns across the ladder, every
+one of them bit-identical to its owner's value. The bit-exact half of the band
+is sound because the analytic field has exactly one evaluation site per cell
+(three `want_*` tables) and a ghost's centroid is its owner's centroid
+bit-for-bit — see the README for why a design that re-derived the expectation at
+the comparison site could not honestly gate exactness. `ghost_spread` is the
+range of the analytic scalar over the ghosts actually exchanged, gated `> 0`
+above np = 1: a permuted-but-same-length pairing passes `exchange_batch`'s size
+assertions silently, and only a field that distinguishes the cells catches it.
+
+This is the first time `halo_exchange_reverse_all` has run on a `field_p4est`
+forest at all, and the first time either driver has run on one above np = 2. It
+closes `field-p4est-reverse-and-registry-halo-gate` (VALIDATION.md).
+
+#### Measured: everything else that had to stay true
+
+elizabeth-hpc, build-queue jobs **7472** and **7505**, x86_64-linux, rustc
+1.96.1. Every exit code read with `echo $?` on the line after the command or
+through `${PIPESTATUS[0]}`, never from a pipe's tail.
+
+| what | result |
+|---|---|
+| `cargo build` with **`P4EST_PREFIX` unset**, default members only (the bare-clone gate CI runs first) | `BARE_BUILD_EXIT=0` |
+| `cargo test` with `P4EST_PREFIX` unset, default members only | exit 0 |
+| `cargo build --workspace --all-targets`, `P4EST_PREFIX` set | `WS_BUILD_EXIT=0` |
+| `cargo test --workspace` | `WS_TEST_EXIT=0`, **140 passed, 0 failed** over 26 test-result lines (job 7505) |
+| `cargo clippy --release -p bench_p4est_mpi --all-targets -- -D warnings` | `CLIPPY_EXIT=0` |
+| `python3 tools/registry.py check` | `CHECK_EXIT=0` — 11 example directories, 11 fragments, 10 gates, INDEX.md fresh |
+| the same with `FIELD_TOML_BACKEND=fallback` (the reader the Macs' python 3.9 takes) | `CHECK_FALLBACK_EXIT=0`, `toml reader: minitoml` |
+| `python3 tools/test_minitoml.py` | `MINITOML_EXIT=0`, 17 tests — both readers agree on every committed fragment, including the new one |
+
+The bare-clone row is the one that had to be measured rather than reasoned,
+because this change rewrote the `default-members` glob. It is also why the
+`cargo test --workspace` count is worth stating: `field_p4est` now contributes
+one test *target* fewer (the `harness = false` one is gone) and the same number
+of counted tests, since libtest never counted it.
+
+#### Two pre-existing defects the ladder exposed
+
+Neither is gated here, for the same reason the earlier section left the
+closed-boundary case ungated: a benchmark that fails on a defect it does not own
+stops being useful. Both are `src/` issues reported as follow-ups.
+
+1. **`owner_rank_at` disagrees with `find_leaf_at` on an interior leaf corner.**
+   At the domain centre `[0.5, 0.5, 0.125]` — a corner shared by eight level-3
+   leaves — the global directory answered rank 2 while p4est's own rank-local
+   `find_leaf_at` found the leaf on rank 3, at `np = 4`; the same split appeared
+   at `np = 6` and `np = 8` (job **7440**). At `np = 1, 2, 3` the Morton cut
+   falls elsewhere and they agree, which is why only a ladder could find it.
+   This is the same family as the already-recorded closed-boundary case but at
+   an *interior* point, so "stay off the domain boundary" is not a sufficient
+   workaround for a coupling consumer. The gate's probes are now odd multiples
+   of 1/64, a half-cell offset from every leaf boundary at every level on this
+   forest.
+2. **`HaloLink`'s "both lists have equal length" is false on a forest.** At
+   `np = 6`, rank 3's link to rank 0 carries **53 sends and 42 recvs** and rank
+   0's link to rank 3 the mirror image; at `np = 8`, 40 of 50 links are
+   asymmetric. The exchange is nevertheless correct — every value above is
+   bit-exact at those rungs — because `exchange_batch` requires this rank's send
+   size to equal the *peer's* recv size for the same link, not its own. The
+   equality assertion inherited from the old gate was a wrong check that
+   survived only because it had never run above np = 2. It is replaced by a
+   strictly stronger and true one: each link's recv count must be exactly
+   p4est's ghost count from that peer, its send count exactly p4est's mirror
+   count to it, and every peer p4est exchanges with must have exactly one link.
+   `asym_links` is reported, not gated — per-link asymmetry is a property of how
+   p4est cut the forest.
+
+#### Honest weaknesses
+
+- **`np = 8` was not oversubscribed on either host it ran on.** elizabeth-hpc
+  has 32 cores and a Mac mini 12, so `-np 8` fits in physical cores on both and
+  `sweeplib.mpirun`'s first, flagless attempt succeeds. The over-subscription
+  path — the `--oversubscribe` / `--map-by :OVERSUBSCRIBE` retry ladder plus the
+  `OMPI_MCA_*` fallbacks in `bench.toml` — is exercised **only on a CI runner
+  with fewer than 8 cores**, and the WITHHELD path has never been produced by a
+  real launcher refusal: it is coded and reasoned, not provoked. The goal asked
+  for an honest record of a host that cannot oversubscribe 8 ranks; the honest
+  record is that neither host had to.
+- **The coarse/fine face total is not compared across the full ladder.** Such a
+  face straddling a rank seam is held by both its ranks and would be
+  double-counted, so the comparison is made only when
+  `cross_rank_refinement_faces == 0` at every rung. On this forest that fails
+  from np = 3 up, so across the ladder the check is skipped and a note printed.
+  The np = 1 / 2 / 4 subset satisfies it and agrees at 704; the gate does not
+  currently exploit that.
+- **One forest, static.** One brick, one refinement criterion, levels 1–3,
+  refined once before the mesh is built. Nothing re-partitions mid-run, so
+  `ForestMesh::rebuild`'s halo plan is untested at every rank count.
+- **Serial coverage of `field_p4est` is one test target lighter.** Removing the
+  `[[test]]` block means `cargo test --workspace` no longer runs that binary at
+  all; what remains for the crate is `tests/forest_mesh.rs`,
+  `tests/partition_directory.rs` and the lib tests. The np = 1 rung of this gate
+  covers the same serial assertions, but only when the gate runs, which needs
+  p4est and `mpirun` — a bare `cargo test` no longer touches them.
+- **The aarch64 arm of this entry is WITHHELD. Every number above is
+  x86_64-linux only.** `mac-run --host mini-2 --wait 4200` was launched at
+  **11:47** to run `tools/registry.py check`, `tools/registry.py gates --only
+  bench_p4est_mpi` and `cargo test --release --workspace` on mini-2, and it
+  never got a slot: `mac-run --status` reported `mini-2 OK active=4/4` (and at
+  times `5/4` and `6/4`, other fleet workers having raised `--slots`) on every
+  poll for **104 minutes**, and `mini-1 BAD cargo -V failed/hung: timeout`
+  throughout — the wedged-launcher mode the `mac-fleet` skill documents, which
+  needs a local login and cannot be fixed by an agent. The job was killed
+  before this goal finished rather than left queued, and nothing of this goal
+  ever ran on a Mac; `~/compute/work/field-fleet-cfd-field-p4est-mpi-gate-ci-rank-ladder/`
+  on mini-2 is a predecessor goal's copy, not a run of this one.
+
+  This is recorded as WITHHELD rather than inferred from the earlier np = 1 /
+  np = 2 mini-2 run, which did pass but tested neither the ladder nor any value
+  exchange. What is specifically unverified on aarch64: the four new rungs
+  (np = 3, 4, 6, 8), the bit-exactness of all 25,190 ghost columns, the reverse
+  accumulation, and the per-link tie-back to p4est's per-peer counts. The
+  bit-exact band is the part most likely to behave differently there — FMA
+  contraction and libm differ from x86_64 — although the design argument for it
+  (one evaluation site per cell, within one binary on one machine) does not
+  depend on the architecture. Re-running the gate on a mini is a cheap
+  follow-up; it is a scheduling failure, not a code finding.
+
+#### Collision with `origin/main`, and what a merger must do
+
+**This branch is based on `c74de9b` and `origin/main` has since moved to
+`5c1dc20`.** Two of the commits it gained touch exactly the two files this
+change deletes:
+
+| commit on `origin/main` | what it does |
+|---|---|
+| `ed57cf2` *field_p4est: owner_rank_at answers about the same cell find_leaf_at does* | rewrites `amr_forest_owner_rank` in `crates/field_p4est/csrc/shim.c` to use the **same half-open `[qlo, qhi)` containment rule** as the leaf search, plus `ForestGrid::cell_size_at_level`, and documents the convention on `ForestPartitionDirectory::owner_rank` / `overlapping_ranks` |
+| `ad84df8` *field_p4est: the mini-2 numbers, and the gate docstring's rank ladder* | the measured numbers for the above |
+
+Between them they add **113 lines to `crates/field_p4est/tests/mpi_two_rank.rs`**
+(a `BOUNDARY_PROBES` list of the eight domain corners and six face centres, an
+`on_upper_boundary` helper, an `eps = 0.25 · cell_size_at_level(3)` offset probe
+and a `boundary_owners=` field on the result line) and **110 lines to
+`crates/field_p4est/tests/mpi_two_rank_gate.py`** (the cross-rank comparison of
+those owners). A rebase of this branch onto `5c1dc20` therefore reports
+`CONFLICT (modify/delete)` on both files.
+
+**The correct resolution is to take the delete and port their additions into
+`examples/bench_p4est_mpi/`** — `BOUNDARY_PROBES`, `on_upper_boundary`, the
+`eps` offset probe and the `boundary_owners=` field into `main.rs`, and the
+cross-rank owner comparison into `sweep.py`. The move in this change and the
+defect fix in theirs are independent and both wanted; nothing in either
+contradicts the other. It was not done here: the collision surfaced with under
+40 minutes of this goal's budget left, and merging 220 lines of another
+benchmark's checks without re-running the ladder would have been worse than
+saying so. A follow-up asks for it, and until it is done **`origin/main`'s
+boundary-probe coverage is not in `bench_p4est_mpi`.**
+
+**One finding above is probably already fixed by `ed57cf2` and must be
+re-measured before being treated as open.** The interior-leaf-corner
+disagreement this ladder found at `np = 4, 6, 8` was precisely a containment-rule
+mismatch between `owner_rank_at` and `find_leaf_at`, and that is what `ed57cf2`
+changed. The measurement here (job 7440) was taken on `c74de9b`, where the old
+rule was still in place, so it is a true record of that tree and not of
+`origin/main`. The probe list in `main.rs` — odd multiples of 1/64, a half-cell
+offset from every leaf boundary — stays either way: it is the right choice for a
+gate that is not about the directory, and `origin/main`'s own boundary probes
+are the thing that should gate the corners once ported.
+
+#### Fleet-side note: the `mac-fleet` skill's p4est line is stale
+
+`~/.claude/skills/mac-fleet/SKILL.md` still sends "the p4est-backed crates
+(`field_p4est`, `--features mpi_backend` paths that need p4est; no p4est on the
+Macs yet)" to `qsub` instead of the Macs. That parenthetical has been wrong
+since **2026-12-04**: both minis carry a source-built p4est 2.8.7 under
+`~/compute/opt/p4est-2.8.7` (symlinked `~/compute/opt/p4est`), and
+`~/compute/env.sh` — which `mac-run` sources before every job — exports
+`P4EST_PREFIX` for it, as this repo's own README already documents — and
+`field_p4est`'s build script reports exactly that when it runs there. So the
+right place for this gate is a Mac, with nothing set on the `mac-run` command
+line; that it did not run on one this session is slot contention (see the
+WITHHELD weakness above), not a missing p4est. The skill lives outside every
+repo worktree, so a worker cannot fix it; it needs a fleet-side edit or it will
+keep steering AMR work off the Macs.

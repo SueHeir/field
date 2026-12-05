@@ -153,6 +153,18 @@ jobs:
       #     containerised runner, not a loosening of the gate: -np 2 fits in
       #     the runner's core count, and allow-run-as-root is inert for the
       #     non-root `runner` user.
+      #   * `bench_p4est_mpi` (added 2026-12-05) declares `needs_p4est = true`
+      #     and the same MCA set plus `mpi_yield_when_idle`. Its ladder goes to
+      #     8 ranks on a 4-core runner, so np = 6 and np = 8 are genuinely
+      #     over-subscribed *here* and nowhere else the gate has run (a Mac
+      #     mini has 12 cores, elizabeth-hpc 32) -- this runner is the only
+      #     machine that exercises `sweeplib.mpirun`'s over-subscribe retry
+      #     ladder at all. A rung the launcher still refuses is recorded
+      #     WITHHELD rather than passed or band-widened, except at np = 1 and
+      #     np = 2, which are mandatory. It needed no edit to this file: it is
+      #     discovered from its own `bench.toml`, which is the whole reason it
+      #     was moved out of `crates/field_p4est/tests/`, where the identical
+      #     gate existed and ran nowhere.
       #
       # `--allow-skip-p4est` is deliberately NOT passed: with the
       # `P4EST_PREFIX` this step sets, a gate that cannot find p4est is a
