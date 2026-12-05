@@ -48,7 +48,10 @@ struct Lcg(u64);
 impl Lcg {
     fn next_unit(&mut self) -> f64 {
         // Numerical Recipes' 64-bit LCG constants; we only need the high bits.
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((self.0 >> 11) as f64) / ((1u64 << 53) as f64)
     }
 }
@@ -127,8 +130,9 @@ fn main() {
         ];
         let radius = 0.25 * (hi[0] - lo[0]);
         grid.refine(max_level, |cx, cy, cz, h| {
-            let r = ((cx - centre[0]).powi(2) + (cy - centre[1]).powi(2) + (cz - centre[2]).powi(2))
-                .sqrt();
+            let r =
+                ((cx - centre[0]).powi(2) + (cy - centre[1]).powi(2) + (cz - centre[2]).powi(2))
+                    .sqrt();
             r < radius && h > 0.5 * extent / (1 << max_level) as f64
         });
 
@@ -193,7 +197,10 @@ fn main() {
         );
 
         assert_eq!(acc, acc_walk, "the two owner queries summed differently");
-        assert!(acc_leaf >= -(points as i64), "leaf search accumulator sanity");
+        assert!(
+            acc_leaf >= -(points as i64),
+            "leaf search accumulator sanity"
+        );
 
         println!(
             "  {:>5} {:>6} {:>8} {:>13.1} {:>13.1} {:>7.1}x {:>12.1} {:>13.1} {:>7.1}x {:>8}",

@@ -157,7 +157,10 @@ fn map_agrees_with_p4est_vertex_query_for_every_tree() {
         );
         // The same answer through the shim's table directly, not the Rust copy.
         assert_eq!(grid.brick_tree_at_cell(cell), Some(tree));
-        assert!(cells_seen.insert(cell), "cell {cell:?} claimed by two trees");
+        assert!(
+            cells_seen.insert(cell),
+            "cell {cell:?} claimed by two trees"
+        );
     }
     assert_eq!(cells_seen.len(), n, "the map is not onto the brick's cells");
 
@@ -280,7 +283,9 @@ fn fast_owner_query_matches_the_partition_walk_it_replaced() {
                  says {:?}",
                 grid.tree_at_point(point)
             );
-            let cell = grid.brick_cell_at(point).expect("interior point has a cell");
+            let cell = grid
+                .brick_cell_at(point)
+                .expect("interior point has a cell");
             assert_eq!(map.cell_of_tree(tree_id), Some(cell));
         }
     }
@@ -306,10 +311,17 @@ fn point_reduction_is_half_open_on_every_axis() {
             org[2] + 0.5 * extent[2],
         ];
         p[axis] = hi[axis];
-        assert_eq!(grid.brick_cell_at(p), None, "{p:?} is on the upper boundary");
+        assert_eq!(
+            grid.brick_cell_at(p),
+            None,
+            "{p:?} is on the upper boundary"
+        );
         assert_eq!(grid.owner_rank_at(p), None);
         p[axis] = org[axis];
-        assert!(grid.brick_cell_at(p).is_some(), "{p:?} is on the lower boundary");
+        assert!(
+            grid.brick_cell_at(p).is_some(),
+            "{p:?} is on the lower boundary"
+        );
         assert!(grid.owner_rank_at(p).is_some());
     }
 
@@ -341,7 +353,9 @@ fn point_reduction_is_half_open_on_every_axis() {
             org[2] + 0.5 * extent[2],
         ];
         face[axis] = org[axis] + 1.0 * extent[axis];
-        let owner = grid.owner_rank_at(face).expect("interior face has an owner");
+        let owner = grid
+            .owner_rank_at(face)
+            .expect("interior face has an owner");
         assert_eq!(
             grid.find_leaf_at(face[0], face[1], face[2]).is_some(),
             owner == rank,
@@ -353,18 +367,17 @@ fn point_reduction_is_half_open_on_every_axis() {
         for sx in [-1.0, 1.0] {
             for sy in [-1.0, 1.0] {
                 for sz in [-1.0, 1.0] {
-                    let nudged = [
-                        face[0] + sx * eps,
-                        face[1] + sy * eps,
-                        face[2] + sz * eps,
-                    ];
+                    let nudged = [face[0] + sx * eps, face[1] + sy * eps, face[2] + sz * eps];
                     if let Some(r) = grid.owner_rank_at(nudged) {
                         touching.insert(r);
                     }
                 }
             }
         }
-        assert!(touching.contains(&owner), "owner {owner} of {face:?} owns no touching cell");
+        assert!(
+            touching.contains(&owner),
+            "owner {owner} of {face:?} owns no touching cell"
+        );
         let walk = grid
             .owner_rank_at_by_partition_walk(face)
             .expect("the partition walk also finds an owner on an interior face");
@@ -439,7 +452,9 @@ fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
             ];
             point[axis] = org[axis] + frac * extent[axis];
 
-            let owner = grid.owner_rank_at(point).expect("interior face has an owner");
+            let owner = grid
+                .owner_rank_at(point)
+                .expect("interior face has an owner");
             let fast = grid.find_leaf_at(point[0], point[1], point[2]);
             let bbox = grid.find_leaf_at_by_vertex_bbox(point[0], point[1], point[2]);
 
