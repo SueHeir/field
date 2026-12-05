@@ -368,6 +368,7 @@ fn mutating_paths_are_all_covered() {
     }
 
     let mut found: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut missing_override: Vec<String> = Vec::new();
     let mut mesh_files = 0usize;
     for entry in walk(&root.join("crates")) {
         let text = match std::fs::read_to_string(&entry) {
@@ -386,6 +387,9 @@ fn mutating_paths_are_all_covered() {
             .unwrap_or(&entry)
             .to_string_lossy()
             .replace('\\', "/");
+        if !text.contains("fn geometry_revision") {
+            missing_override.push(rel.clone());
+        }
         for line in text.lines() {
             let t = line.trim_start();
             if !t.starts_with("fn ") && !t.starts_with("pub fn ") {
@@ -410,6 +414,19 @@ fn mutating_paths_are_all_covered() {
         mesh_files >= 4,
         "expected at least the four FvMesh implementations in this repo, scanned {mesh_files} \
          files — the scan is broken, not the code"
+    );
+
+    // `FvMesh::geometry_revision` has a conservative default (UNTRACKED, i.e.
+    // never cached) so that implementors outside this repository are not broken
+    // by it. FIELD's own meshes must not take that default: an uncached FIELD
+    // mesh is a silent performance regression nobody would notice. Every file
+    // that implements `FvMesh` here must therefore also implement the method.
+    assert!(
+        missing_override.is_empty(),
+        "FvMesh implementation(s) in this repository that do not override \
+         geometry_revision(): {missing_override:?}\n\
+         They would silently fall back to UNTRACKED and never be cached. Store a \
+         GeometryRevisionCounter and return its get()."
     );
 
     let covered: BTreeSet<(String, String)> = COVERED_MUTATORS

@@ -25,7 +25,7 @@
 //! consumer that recomputes whenever the token moves can never read a stale
 //! array.
 //!
-//! Three properties make that usable:
+//! Four properties make that usable:
 //!
 //! 1. **Process-unique, not per-mesh.** Tokens come from one process-wide
 //!    dispenser ([`GeometryRevisionCounter::new`]), so *constructing* a mesh also
@@ -37,7 +37,12 @@
 //! 2. **Conservative, never optimistic.** A mutating operation must bump even if
 //!    it turns out to have changed nothing. A spurious invalidation costs one
 //!    recompute; a missed one is a wrong answer.
-//! 3. **Opaque and process-local.** The numeric value depends on allocation
+//! 3. **Safe by default.** [`FvMesh::geometry_revision`]'s default returns
+//!    [`GeometryRevision::UNTRACKED`], which this module treats as *always
+//!    stale*. A mesh that has not opted in is therefore never cached: slow,
+//!    never wrong. A default that returned a fixed token would instead make
+//!    every mesh that forgot to override it look permanently unchanged.
+//! 4. **Opaque and process-local.** The numeric value depends on allocation
 //!    order and is *not* reproducible across ranks or runs. Never put a
 //!    revision in a digest, a checkpoint, an output file, or anything compared
 //!    between ranks. It is a cache key and nothing else.
@@ -101,9 +106,10 @@ pub struct GeometryRevision(u64);
 impl GeometryRevision {
     /// The sentinel for a mesh that does **not** track its geometry revision.
     ///
-    /// A mesh may return this (an adapter around a foreign mesh library, say)
-    /// and stay correct: [`CachedGeometry`] treats an untracked revision as
-    /// "always stale" and recomputes on every call. It is slow, never wrong.
+    /// This is [`FvMesh::geometry_revision`]'s default, and what an adapter
+    /// around a foreign mesh library should return. A mesh that reports it stays
+    /// correct: [`CachedGeometry`] treats an untracked revision as "always
+    /// stale" and recomputes on every call. Slow, never wrong.
     pub const UNTRACKED: GeometryRevision = GeometryRevision(0);
 
     /// Take the next revision from the process-wide dispenser.
