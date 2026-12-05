@@ -52,6 +52,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_graded_x_axis"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "grass_mpi",
+]
+
+[[package]]
 name = "bench_halo_partition"
 version = "0.1.0"
 dependencies = [
