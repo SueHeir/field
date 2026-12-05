@@ -527,12 +527,26 @@ present):
 aarch64-apple-darwin, rustc 1.100.1, via `mac-run`), both with `P4EST_PREFIX`
 unset and **no p4est installed at all**:
 
-| Case | Expected | Result (identical on both) |
+| Case | Expected | Result (identical on both minis) |
 |---|---|---|
 | M1 | `cargo build` (default members) unaffected | rc 0 |
 | M2 | `cargo test` (default members) unaffected | rc 0, 14 test binaries ok |
-| M3 | `cargo build -p field_p4est` fails with the ordered probe list | rc 101; list includes `/usr/local`, `/usr`, `/Users/suehr/.local`, `/opt/homebrew`, `/opt/local`, both `brew --prefix` forms and the toy-cfd path |
-| M4 | with a placeholder prefix at `$HOME/.local`, the probe selects it | rc 101 *after* selecting it: `p4est from standard prefix …/fake-home/.local (libs: static=p4est, sc)` |
+| M3 | `cargo build -p field_p4est` fails with the ordered probe list | rc 101; the list names, in order, `P4EST_PREFIX: unset`, the failed `pkg-config p4est` call, `/usr/local`, `/usr`, `/Users/suehr/.local`, `/opt/homebrew`, `/opt/local`, both `brew --prefix` forms, and the toy-cfd path resolved absolutely to `/Users/suehr/compute/work/toy-cfd/third_party/p4est-install` — then the three install recipes |
+| M4 | with a placeholder prefix at `$HOME/.local`, the probe selects it | rc 101 *after* selecting it: `p4est from standard prefix /Users/suehr/p4est-probe-fake-home/.local (libs: static=p4est, sc)`, then `shim.c:7:10: fatal error: 'mpi.h' file not found` — the pre-existing MPI defect below, not a discovery failure |
+
+Measured on both hosts in this form: `MAC SUMMARY Elizabeths-Mac-Mini: M1=0
+M2=0 M3=101 M4=101` and `MAC SUMMARY Elizabeths-Mac-Mini-2: M1=0 M2=0 M3=101
+M4=101`.
+
+A harness trap worth recording, because it first produced a *false negative*
+that looked like a discovery bug: `MAC_RUN_WORKDIR` is **relative** to the
+remote `$HOME`, so staging M4's fake prefix at `$MAC_RUN_WORKDIR/fake-home` and
+exporting that as `HOME` hands the build script a relative `HOME`; `$HOME/.local`
+then resolves against the build script's CWD and matches nothing, and the probe
+correctly reports "no p4est install found". The code was right and the test was
+wrong. Stage such a prefix at an absolute path, and pin `CARGO_HOME` and
+`RUSTUP_HOME` as well, since redirecting `HOME` otherwise detaches rustup and
+the build fails before the probe is ever reached.
 
 **Honest read / where this is weak.**
 
@@ -545,13 +559,17 @@ unset and **no p4est installed at all**:
   which stages exactly that directory shape and builds and links against it.
 - Neither mini has p4est, so macOS discovery is proven only for *selection*
   (case M4, placeholder files), not for a real compile and link. Case M4 also
-  exposes a **separate, pre-existing defect**: with p4est found, the shim still
-  fails at `mpi.h`, because `pkg-config` is absent on the minis and the MPI half
-  of the script then falls back to a hard-coded
+  exposes a **separate, pre-existing defect** that this change does not fix:
+  once p4est *is* found, the shim fails at `shim.c:7` on `mpi.h`, because
+  `pkg-config` is absent on the minis (`pkg-config: NONE`) and the MPI half of
+  the script then falls back to a hard-coded
   `/opt/homebrew/Cellar/open-mpi/5.0.9` while the minis' OpenMPI lives in
-  `~/compute/opt/openmpi`. field_p4est therefore still cannot build on a Mac
-  even once p4est is installed. Out of scope for this change; recorded here and
-  filed as a follow-up.
+  `~/compute/opt/openmpi`. So `field_p4est` still cannot build on a Mac even
+  after `brew install p4est`: the p4est half of the probe is fixed, the MPI
+  half's *fallback* is not. Out of scope here (the goal is the p4est prefix),
+  recorded as a follow-up. Note this is why M4's expected outcome is a non-zero
+  exit: the case proves the probe *chose* correctly, and `mpi.h` is as far as
+  any Mac build can currently get.
 - `brew --prefix` was never exercised against a *reachable* Homebrew. On the
   minis `/opt/homebrew/bin/brew` exists and is executable, but it is not on
   `PATH` in the `mac-run` job environment, and the build script invokes plain
@@ -581,7 +599,7 @@ unset and **no p4est installed at all**:
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini | ran them, exit codes captured directly (queue jobs 6171 and 6183; `mac-run` on mini-1 and mini-2) | the `/usr` distro layout is staged from the package's file list, not installed; macOS discovery proven for selection only (no p4est on the minis); `brew --prefix` never met a populated Homebrew |
+| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini | ran them all, exit codes captured directly, no pipes (queue jobs 6171 and 6183; `mac-run --host mini-1` / `--host mini-2`, `MAC SUMMARY ... M1=0 M2=0 M3=101 M4=101` on both) | the `/usr` distro layout is staged from the package's file list, not installed; macOS discovery proven for selection only (no p4est on the minis); `brew --prefix` never met a populated Homebrew |
 | CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on all 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch (run 47457017284, 2m17s); **FAIL on `main`** since 2026-11-28 — `mpi` 0.8.0 will not compile on the ubuntu-26.04 image | ran the workflow, read the logs | runner pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break; `mpi_backend` never built explicitly |
 
 ## What is not verified
