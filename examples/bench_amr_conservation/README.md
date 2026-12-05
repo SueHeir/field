@@ -147,7 +147,17 @@ timesteps and 6e5 cells of the finest rung.
 | G10 | `audit_restrict_integral_rel` | **≤ 1e-13** | relative |
 | G11 | `audit_rpx_max_abs` | **≤ 1e-13** | absolute, on an O(1) probe field |
 | G12 | positivity | `min_rho > 0`, `min_p > 0` at every sample | a drift measured on a run that went negative means nothing |
-| G13 | refined-leg `energy_drift` / `noref` at the same h | **≤ 10×** | the goal's actual question: *does turning refinement on cost conservation?* A factor of 10 on a round-off quantity is noise; the pre-fix ratio was **8.2e+13** |
+| G13 | refined-leg `energy_drift` / `max(noref, 1e-16)` at the same h | **≤ 10×** | the goal's actual question: *does turning refinement on cost conservation?* A factor of 10 on a round-off quantity is noise; the pre-fix ratio was **8.2e+13** |
+
+The `1e-16` floor in G13's divisor is the round-off scale of a compensated
+reduction of O(1) normalised values. Without it a control that conserves
+*exactly* — `uniform_n64` already reaches `0.0` for both mass and energy — would
+divide by zero and FAIL the gate precisely when the mesh is perfect. Below that
+floor a ratio carries no information and G1's absolute `1e-11` band, five orders
+of magnitude tighter than anything the ratio could catch, is the binding check.
+It changes no committed number: every `noref` control in `out/` sits at 1.5e-16
+to 1.7e-16, so every ratio printed below is what it was before the floor existed.
+A `NaN` control still fails the gate.
 
 No band was widened to make anything pass. G9 and G11 were originally violated
 at n = 64 by their own summation error and probe scaling; the **diagnostics** were
@@ -403,10 +413,12 @@ remains an estimate with roughly 3x headroom over the one loaded-x86
 measurement, not a measurement on the runner itself.
 
 **Load matters more than the hardware spread suggests.** The same `noref_n64`
-case, same binary, same mini-2, took **124.5 s** when the fleet had ~10 other
-agents working, against the 81 s above — 1.5x from load alone. None of the wall
-times in this README is a clean hardware measurement, and none of them should be
-read as a comparison between hosts.
+case, same binary, same mini-2, has now been measured three times: **80.7 s**
+(the committed `out/`), **124.5 s** with ~10 other fleet agents working, and
+**89.1 s** on the 2026-12-05 re-verification run with mini-2 at 4/4 `mac-run`
+slots. A 1.5x spread from load alone. None of the wall times in this README is a
+clean hardware measurement, and none of them should be read as a comparison
+between hosts.
 
 Do **not** run two `mac-run` jobs from the same worktree against the same Mac
 concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)

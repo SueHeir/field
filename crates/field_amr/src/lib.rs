@@ -20,8 +20,9 @@
 //!
 //! **What that does and does not buy you, measured.** The emission above makes
 //! the *interior* face list telescope exactly: the discrete divergence identity
-//! `Δ(Σ_c V_c U_c) + ∮ F·dA dt = 0` holds to round-off (2e-14 over 10^3 steps of
-//! a Mach-400 blast across a 2:1 jump — `examples/bench_amr_conservation`). It
+//! `Δ(Σ_c V_c U_c) + ∮ F·dA dt = 0` holds to round-off (worst 2.6e-16 over a
+//! 158-700-step ladder of a Mach-412-to-602 blast across a 2:1 jump —
+//! `examples/bench_amr_conservation`, `div_resid`). It
 //! is **not**, on its own, enough for a conservative *simulation*, and this crate
 //! shipped a defect that proved it: the ghost band did not mirror refinement, so
 //! a refined coarse cell at a domain or rank boundary presented 4 fine sub-faces
@@ -149,10 +150,14 @@ impl ForestMesh {
         // flux, and a closed box silently stops conserving.
         //
         // That was measured, not assumed: `examples/bench_amr_conservation`
-        // reports 64 aliased ghosts / 256 aliased boundary faces on the
-        // boundary-refined leg before this mirroring, with the whole energy drift
-        // accounted for by flux through the slip walls, while the discrete
-        // divergence identity (the hanging-face emission) held to 2e-14.
+        // reports 104 / 416 / 1,624 aliased ghosts (and 4x as many aliased
+        // boundary faces) on the boundary-refined leg of its n = 16 / 32 / 64
+        // ladder before this mirroring, with the whole energy drift accounted
+        // for by flux through the slip walls (`wall_energy_leak` equal to
+        // `energy_drift` to every printed digit: 1.220e-2 / 5.193e-3 /
+        // 2.588e-3), while the discrete divergence identity -- the hanging-face
+        // emission -- held to 1.4e-16 throughout. The emission was never the
+        // defect; the ghost band was. See that example's `out_prefix/`.
         //
         // The split is always the full 2x2x2 so the leaf volumes keep tiling the
         // base grid exactly — `restrict_to_base` / `prolong_from_base` and the
@@ -510,7 +515,9 @@ mod tests {
         // slot. The BC's last write won, the other three faces saw another
         // cell's state, and a closed box leaked mass and energy through its
         // walls (measured: 3.2e-2 of total energy on `dev_field_efvm`'s Sedov
-        // blast, 2.1e-3 in 23 steps in `examples/bench_amr_conservation`).
+        // blast over 2657 steps, and 1.220e-2 over the 158 steps of
+        // `examples/bench_amr_conservation`'s `ref_boundary_n16` leg -- see its
+        // committed `out_prefix/`).
         //
         // `cfg()` is the configuration that triggered it: `ncz == 1`, so every
         // refined cell is a z-boundary cell.

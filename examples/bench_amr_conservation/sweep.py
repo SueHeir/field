@@ -72,6 +72,17 @@ BANDS = {
 # G10: a refined leg's worst energy drift against the unrefined-forest control
 # at the same finest h.
 AMR_VS_CONTROL = 10.0
+# ...divided by `max(control_drift, CONTROL_FLOOR)`. The control is a compensated
+# reduction of an exact identity, so it can legitimately land on *exactly* 0.0
+# (`uniform_n64` already does for both mass and energy). Dividing by that gives
+# `inf` and fails a gate precisely when conservation is perfect, which is a
+# false alarm, not a defect. The floor is the round-off scale of the quantity
+# itself -- a compensated sum of O(1) normalised values -- so below it a ratio
+# means nothing and the absolute band (G1, 1e-11, five orders of magnitude
+# tighter than anything this gate would catch) is the binding check. This
+# changes no committed number: every `noref` control in `out/` sits at
+# 1.5e-16 to 1.7e-16, above the floor, so every printed ratio is unchanged.
+CONTROL_FLOOR = 1.0e-16
 
 
 def case_name(leg, n):
@@ -490,7 +501,8 @@ def main():
             d = cases.get(case_name(leg, n))
             if d is None:
                 continue
-            ratios.append((f"{leg}_n{n}", worst(d, "energy_drift") / c if c > 0 else float("inf")))
+            ratios.append((f"{leg}_n{n}",
+                           worst(d, "energy_drift") / max(c, CONTROL_FLOOR)))
     worst_ratio = max((r for _, r in ratios), default=float("inf"))
     gate(f"G refined/control energy drift <= {AMR_VS_CONTROL:g}x",
          worst_ratio <= AMR_VS_CONTROL,

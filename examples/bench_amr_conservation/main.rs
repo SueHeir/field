@@ -17,7 +17,7 @@
 //!
 //! # What is measured
 //!
-//! A strong blast (pressure ratio 1e5, peak Mach reported per case) in a closed
+//! A strong blast (pressure ratio 1e6, peak Mach reported per case) in a closed
 //! box with slip walls on all six sides, driven across a 2:1 refinement jump.
 //! The box is closed, so **total mass and total energy are exactly conserved by
 //! the continuum problem and by any conservative discretisation of it**; total
