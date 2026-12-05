@@ -200,13 +200,15 @@ struct Case {
 }
 
 fn uniform(n: usize, stretch: bool) -> Box<dyn FvMesh> {
-    let mut c = UniformMeshConfig::default();
-    c.nx = n;
-    c.ny = n;
-    c.nz = n;
-    c.ng = 1;
-    c.bounds_lo = [0.0, 0.0, 0.0];
-    c.bounds_hi = [1.0, 1.0, 1.0];
+    let mut c = UniformMeshConfig {
+        nx: n,
+        ny: n,
+        nz: n,
+        ng: 1,
+        bounds_lo: [0.0, 0.0, 0.0],
+        bounds_hi: [1.0, 1.0, 1.0],
+        ..Default::default()
+    };
     if stretch {
         c = c.geometric_y_edges(1.03).geometric_z_edges(0.98);
     }

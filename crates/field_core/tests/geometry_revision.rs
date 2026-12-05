@@ -28,14 +28,15 @@ use field_core::{
 };
 
 fn cfg(n: usize, ng: usize) -> UniformMeshConfig {
-    let mut c = UniformMeshConfig::default();
-    c.nx = n;
-    c.ny = n;
-    c.nz = n;
-    c.ng = ng;
-    c.bounds_lo = [0.0, 0.0, 0.0];
-    c.bounds_hi = [1.0, 1.0, 1.0];
-    c
+    UniformMeshConfig {
+        nx: n,
+        ny: n,
+        nz: n,
+        ng,
+        bounds_lo: [0.0, 0.0, 0.0],
+        bounds_hi: [1.0, 1.0, 1.0],
+        ..Default::default()
+    }
 }
 
 // ───────────────────────── the revision itself ─────────────────────────
@@ -149,9 +150,8 @@ fn a_stale_cache_is_never_read() {
 
     let filled: Vec<f64> = cache
         .cells_with(&m1, |m, mut cols| {
-            let col = cols.column_mut(0);
-            for c in 0..col.len() {
-                col[c] = m.cell_volume(c);
+            for (c, slot) in cols.column_mut(0).iter_mut().enumerate() {
+                *slot = m.cell_volume(c);
             }
         })
         .column(0)
@@ -161,9 +161,10 @@ fn a_stale_cache_is_never_read() {
 
     // A different mesh of the *same shape*: the only thing that can tell them
     // apart is the revision.
-    let mut c2 = cfg(4, 1);
-    c2.bounds_hi = [2.0, 1.0, 1.0];
-    let m2 = UniformMesh::from_config(&c2);
+    let m2 = UniformMesh::from_config(&UniformMeshConfig {
+        bounds_hi: [2.0, 1.0, 1.0],
+        ..cfg(4, 1)
+    });
     assert_eq!(m1.n_cells_total(), m2.n_cells_total());
 
     assert!(!cache.is_valid_for(&m2));
@@ -172,9 +173,8 @@ fn a_stale_cache_is_never_read() {
     // And the refresh path recomputes rather than returning it.
     let refreshed: Vec<f64> = cache
         .cells_with(&m2, |m, mut cols| {
-            let col = cols.column_mut(0);
-            for c in 0..col.len() {
-                col[c] = m.cell_volume(c);
+            for (c, slot) in cols.column_mut(0).iter_mut().enumerate() {
+                *slot = m.cell_volume(c);
             }
         })
         .column(0)
@@ -288,10 +288,9 @@ fn axis_cell_sizes_reproduce_structured_spacing_on_a_stretched_grid() {
             for k in 0..nk {
                 let cell = mesh.idx(i, j, k);
                 let want = [mesh.spacing(0, i), mesh.spacing(1, j), mesh.spacing(2, k)];
-                for axis in 0..3 {
+                for (axis, w) in want.iter().enumerate() {
                     let got = sizes.column(axis)[cell];
-                    let rel = ((got - want[axis]) / want[axis]).abs();
-                    worst = worst.max(rel);
+                    worst = worst.max(((got - w) / w).abs());
                 }
             }
         }

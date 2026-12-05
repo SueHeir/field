@@ -53,12 +53,13 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 fn mesh(n: usize) -> UniformMesh {
-    let mut c = UniformMeshConfig::default();
-    c.nx = n;
-    c.ny = n;
-    c.nz = n;
-    c.ng = 1;
-    UniformMesh::from_config(&c)
+    UniformMesh::from_config(&UniformMeshConfig {
+        nx: n,
+        ny: n,
+        nz: n,
+        ng: 1,
+        ..Default::default()
+    })
 }
 
 #[test]
@@ -96,9 +97,8 @@ fn a_reserved_cache_does_not_allocate_even_on_the_first_fill() {
     let r0 = reallocs();
     cache.cells_with(&m, |mesh, mut cols| {
         for axis in 0..3 {
-            let col = cols.column_mut(axis);
-            for c in 0..col.len() {
-                col[c] = mesh.cell_centroid(c)[axis];
+            for (c, slot) in cols.column_mut(axis).iter_mut().enumerate() {
+                *slot = mesh.cell_centroid(c)[axis];
             }
         }
     });
