@@ -167,21 +167,41 @@ committed from the Linux arm.
 ### Hosts
 
 Every number in this file was measured on 2026-12-05, on **three hosts across
-two architectures**, all on the same base: `main` at **3f42048**.
+two architectures**, all on the same base: `main` at **dbff790**.
 
-`main` moved under this branch while it was open — from **80dbaaf** (the commit
-that landed `x_edges`) to **3f42048** — so the branch was rebased onto 3f42048
-and **every arm was re-measured there**, rather than any arm being carried over
-on the older base. That the rebase could not have moved a number is also
-checkable rather than asserted:
-`git diff --stat 80dbaaf 3f42048 -- crates/ tools/sweeplib.py tools/registry.py`
-is **empty** — everything between the two bases is other benchmarks' records
-plus the new `tools/benchcompare.py`.
+`main` moved under this branch **twice** while it was open — from **80dbaaf**
+(the commit that landed `x_edges`) to **3f42048**, and then on to **dbff790** —
+and **every arm was re-measured on each new base**, rather than any arm being
+carried over on an older one. The two moves are not equivalent, and the
+difference is worth stating because the second is exactly the case where
+carrying a number over would have been wrong:
+
+- `git diff --stat 80dbaaf 3f42048 -- crates/ tools/sweeplib.py tools/registry.py`
+  is **empty**. Everything between those two bases is other benchmarks' records
+  plus the new `tools/benchcompare.py`, so that rebase could not have moved a
+  number.
+- `git diff --stat 3f42048 dbff790 -- crates/` is **not** empty: 108 lines in
+  `crates/field_core/src/hierarchy.rs` and one in `crates/field_core/src/verify.rs`.
+  `38eca70` adds `MeshHierarchy::try_from_base_decomposed` (purely additive — no
+  existing code path is edited) and `8c22281` adds the four missing
+  `x_edges: None,` literals. `hierarchy.rs` is the file this bench's `ladder`
+  mode exercises, so re-measuring on dbff790 is load-bearing here rather than
+  ceremonial.
+
+It came back **inert, measured rather than inferred**: the mini-2 raw record on
+dbff790 is byte-identical, all 32 lines including every `LADDER` row, to the
+mini-2 record measured on 3f42048 — which was in turn byte-identical to the
+80dbaaf run. The decomposed `MeshHierarchy` moved no gated number on this
+bench.
 
 - **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, python 3.14.4),
-  through the local build queue (`qsub -q build`) — **PASS, exit 0**, 14 s wall
-  including the release build. Raw output: `results/graded_x_axis.txt`. The
-  committed `plots/graded_x_axis.svg` is this run.
+  through the local build queue (`qsub -q build`, job 8391) — **PASS, exit 0**,
+  52 s wall for `cargo build --release` over the whole workspace *plus* the
+  gate. `cargo build --release` on its own exited **0** on this base, which is
+  the retraction recorded under
+  [The base was red](#the-base-was-red-and-main-has-since-fixed-it). Raw
+  output: `results/graded_x_axis.txt`. The committed `plots/graded_x_axis.svg`
+  is this run.
 - **mini-1**, `MAC_RUN_HOST=Elizabeths-Mac-Mini` (Apple M6, 12 cores,
   `aarch64-apple-darwin`, Darwin 27.2.0 arm64, rustc 1.100.1, OpenMPI 5.0.11,
   python 3.9.6), through `~/projects/fleet/bin/mac-run --host mini-1` —
@@ -189,7 +209,7 @@ plus the new `tools/benchcompare.py`.
   host in its header: `results/graded_x_axis-mini-1.txt`.
 - **mini-2**, `MAC_RUN_HOST=Elizabeths-Mac-Mini-2` (same hardware and
   toolchain), through `mac-run --host mini-2` — **CHECKS PASSED**, `sweep.py`
-  exit 0, `mac-run` exit 0. Raw output:
+  exit 0, `mac-run` exit 0, 3 s wall off a warm sccache. Raw output:
   `results/graded_x_axis-mini-2.txt`.
 
 **The two Macs reproduce each other exactly.** The mini-1 and mini-2 raw files
@@ -198,15 +218,21 @@ statement than "both passed": it says the 4-rank ladder's gathered-field digests
 are a property of the architecture and toolchain, not of the individual machine,
 so a future one-host disagreement is a real signal rather than noise. An earlier
 mini-2 run on the 80dbaaf base produced the same file byte for byte as the
-3f42048 re-run, which is the rebase-inertness claim above, measured.
+3f42048 re-run, and the 3f42048 run the same file byte for byte as the dbff790
+re-run, which is the rebase-inertness claim above, measured on all three
+bases.
 
 `python3 tools/registry.py gates --only bench_graded_x_axis` — the exact
 command CI runs — is **PASS (exit 0)** on elizabeth-hpc, and `git status
---porcelain` came back **empty** immediately afterwards. That is the stronger
-claim: `sweep.py` rewrote both `results/graded_x_axis.txt` and
-`plots/graded_x_axis.svg` in place and reproduced them byte-for-byte, so the
-committed artefacts are exactly what this tree regenerates rather than a
-snapshot of some earlier tree.
+--porcelain` immediately afterwards named **neither artefact**: `sweep.py`
+rewrote both `results/graded_x_axis.txt` and `plots/graded_x_axis.svg` in place
+and reproduced them byte-for-byte, so the committed artefacts are exactly what
+this tree regenerates rather than a snapshot of some earlier tree. On the
+3f42048 run that status was literally empty; on the dbff790 re-run (job 8391)
+it listed the two documentation files this sitting was mid-edit on
+(`examples/INDEX.md`, `examples/bench_graded_x_axis/README.md`) and nothing
+else — which is the same claim, stated honestly rather than by stopping the
+clock at a convenient moment.
 
 That check is **architecture-local, and only CI's architecture is clean.** Run
 the same gate on either Mac and the tree would *not* come back clean: the
@@ -226,13 +252,22 @@ elizabeth-hpc and a Mac. The host therefore matters here only for
 floating-point reproducibility — but it is recorded anyway, in every raw file's
 header, because the fleet rule is to record it for any number from a Mac.
 
-### The base is red, and it is not this branch
+### The base was red, and `main` has since fixed it
 
-`cargo build --release` and `cargo test --release -p field_core --lib` both
-**fail on `origin/main` itself** — checked on both 80dbaaf and 3f42048 — before
-this branch touches anything. The 3f42048 check was run on a **pristine tree
-with none of this branch in it** (`git archive origin/main | tar -x` into a
-scratch directory, then build), so it cannot be an artefact of the worktree:
+**Status on the base this is measured on (dbff790): green, and that is a
+retraction.** Earlier revisions of this record reported the base as red and
+carried it as a FOLLOWUP. `8c22281` landed on `main` on 2026-12-05 and added
+the four missing `x_edges: None,` literals, so the finding is resolved
+upstream rather than still outstanding. The history is kept below because the
+measurement happened and a reader comparing this record against an older copy
+of it should be able to see which way it moved.
+
+On **80dbaaf and 3f42048**, `cargo build --release` and
+`cargo test --release -p field_core --lib` both **failed on `origin/main`
+itself**, before this branch touched anything. The 3f42048 check was run on a
+**pristine tree with none of this branch in it** (`git archive origin/main |
+tar -x` into a scratch directory, then build), so it was not an artefact of the
+worktree:
 
 ```text
 cargo build --release                       -> BUILD_RC=101
@@ -255,28 +290,41 @@ error):
 | `examples/bench_amr_conservation/main.rs:797` | `fdbfbe7` |
 | `examples/bench_ghost_band_bc_order/src/main.rs:174` | `b40f25e` |
 
-Each needs one line, `x_edges: None,`, and no case of theirs changes (they
+Each needed one line, `x_edges: None,`, and no case of theirs changed (they
 grade y and/or z, or nothing). `git diff origin/main -- crates/ examples/bench_amr_conservation examples/bench_ghost_band_bc_order`
-is **empty** for this branch, so none of it is this branch's doing, and this
-branch cannot fix it: the goal is examples-only and three of the four sites
-belong to `field_core` or to another agent's benchmark. It is a FOLLOWUP.
+was **empty** for this branch, so none of it was this branch's doing, and this
+branch could not fix it: the goal is examples-only and three of the four sites
+belong to `field_core` or to another agent's benchmark. It was reported as a
+FOLLOWUP, and `8c22281` — a different goal, on `main` — made exactly those four
+one-line additions. All four sites carry `x_edges: None,` on dbff790, and the
+whole-workspace release build is green there (below), so **this branch no
+longer carries that FOLLOWUP**.
 
-What *is* green on that base, measured here:
+Green on the base this is measured on, dbff790:
 
 ```text
-cargo build --release -p bench_graded_x_axis            -> exit 0
+cargo build --release          (the whole workspace)    -> exit 0   job 8391
 cargo clippy --release -p bench_graded_x_axis --all-targets -- -D warnings
-                                                        -> exit 0
+                                                        -> exit 0   job 8398
+cargo test --release -p field_core --lib   -> 102 passed, 0 failed   job 8398
+  ... including hierarchy::tests::
+      the_transfer_pair_is_conservative_and_adjoint_on_an_x_graded_ladder -> ok
 cargo test --release -p field_transfer                  -> 21 passed, 0 failed
 cargo test --release -p field_core --test derive        ->  6 passed, 0 failed
 cargo test --release -p field_core --test periodic_halo_ladder
                                                         ->  9 passed, 0 failed
 cargo test --release -p field_core --test solve_primitives
                                                         ->  1 passed, 0 failed
-cargo test --release -p field_core            (lib tests) -> DOES NOT COMPILE,
-                                                             pre-existing, above
+                                                            (the four: job 8400)
 python3 tools/registry.py gates --only bench_graded_x_axis -> PASS, exit 0
 ```
+
+The third line is the one that moved. On 80dbaaf and 3f42048 that command did
+not compile; on dbff790 it passes, and the single test the goal names as this
+bench's in-crate counterpart —
+`the_transfer_pair_is_conservative_and_adjoint_on_an_x_graded_ladder` — passes
+with it, so the in-crate identity and this examples-side gate are now green on
+one base at the same time.
 
 `dev_field_efvm` is **unaffected by construction**: it depends on
 `../field/crates/field_core` by path, and this branch's diff contains no
