@@ -209,7 +209,8 @@ extents rather than from either level.
 | `i2_cond` / `i2_rel` | ROUNDOFF / DEFECT | `V = (1/3) ∮ x·n dA` from the **stored** centroids and areas |
 | `i3_side_area`, `i3_missing_sides` | ROUNDOFF / EXACT | every side of every owned leaf carries records, summing to its exact area |
 | `i3_side_cent_flat`, `i3_side_cent_jump` | DEFECT | the area-weighted mean of a side's stored centroids is the side's exact centre, reported separately for jump-adjacent sides so an AMR defect cannot hide in a global max |
-| `cf_antisym`, `pair_antisym` | EXACT | **normal antisymmetry**: the two views of an unordered pair, and the coarse and fine views of a jump side, sum to `0.0` bit for bit — no tolerance |
+| `cf_antisym`, `pair_antisym` | EXACT | the two views of an unordered pair, and the coarse and fine views of a jump side, sum to `0.0` bit for bit. **Constructive, not measured** — see weakness 7 |
+| `cf_antisym_oracle` | ROUNDOFF | **normal antisymmetry, measured**: the fine sub-faces of a jump side, summed with the sign that points *out of the coarse leaf*, equal `+A·ê_out` with both `A` and `ê_out` from the coarse leaf's **analytic** box. Sign, axis and magnitude in one residual, against an instrument that never reads the mesh |
 | `cf_telescope` | ROUNDOFF | the sub-faces of a jump side total the coarse leaf's analytic side area |
 | `cf_ratio_bad`, `cf_subfaces_*`, `cf_ratio_max` | EXACT | sub-faces per jump side = (size ratio)², for ratio 2, 4 and 8 |
 | `cf_reflux_missing`, `cf_reflux_extra`, `cf_reflux_level_bad` | EXACT | `for_each_face`'s jump faces and `AdaptiveMesh::for_each_coarse_fine_face` are the same multiset, with `level(coarse) < level(fine)` |
@@ -287,6 +288,20 @@ substrate:
 6. **8:1 is as deep as a single jump goes here.** `MAX_DEPTH` is 8 and the rule
    is `% 2^(lmax − l)`, with no case distinction, so nothing special happens at
    16:1 — but nothing tests it either.
+7. **`cf_antisym` and `pair_antisym` are constructive identities, not
+   measurements, and are gated as regression guards only.** `ForestMesh` stores
+   **one** record per physical face and a consumer reads it from both sides with
+   opposite signs, so "the other side's view is the exact negation" is `-x` —
+   true in IEEE for any value whatsoever, including a wrong one. Those two keys
+   would go red only if the mesh began emitting both orientations of a pair with
+   values that are not exact negations (which `pair_reversed` also watches), so
+   they are worth gating and worth not overselling. The antisymmetry content that
+   a refinement jump can actually get *wrong* is carried by `cf_antisym_oracle`
+   (sign, axis and magnitude of a whole jump side against the analytic coarse
+   box), by `i1_closure` (`Σ ± A n̂ = 0` around each closed leaf, where the two
+   signs must cancel against *different* records), and by `orientation_bad` (the
+   stored sign points owner→other). The cross-rank half — two ranks each holding
+   one side of a jump — is weakness 1 and is not tested here at all.
 
 ## Measured results
 

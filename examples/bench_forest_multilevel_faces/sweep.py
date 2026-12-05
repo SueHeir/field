@@ -72,6 +72,7 @@ ROUNDOFF_KEYS = [
     "area_balance_oracle",
     "volume_tiling",
     "cf_telescope",
+    "cf_antisym_oracle",
     "transfer_rp",
 ]
 
@@ -221,7 +222,7 @@ def render(rows, all_checks, failed):
     cases = list(CASES)
     # ── panel 1: residuals, log scale ──
     y0, y1 = 110, 400
-    x0, x1 = sweeplib.panel_box(W, y0, y1)
+    x0, _, x1, _ = sweeplib.panel_box(W, y0, y1)
     parts += sweeplib.panel(x0, y0, x1, y1, "Residuals (log10), one column per mesh")
     lo, hi = -18.0, -6.0
     for e in range(-18, -5, 2):
@@ -241,6 +242,7 @@ def render(rows, all_checks, failed):
         ("i3_side_area", sweeplib.GREEN),
         ("i3_side_cent_jump", sweeplib.PURPLE),
         ("cf_telescope", RED),
+        ("cf_antisym_oracle", sweeplib.INK),
         ("area_balance", MUTED),
     ]
     import math
@@ -262,7 +264,7 @@ def render(rows, all_checks, failed):
 
     # ── panel 2: structural counts ──
     y0b, y1b = 470, 700
-    x0b, x1b = sweeplib.panel_box(W, y0b, y1b)
+    x0b, _, x1b, _ = sweeplib.panel_box(W, y0b, y1b)
     parts += sweeplib.panel(x0b, y0b, x1b, y1b,
                             "Structure: emitted faces vs the oracle, and the jump ladder")
     cols = ["levels", "faces", "faces_oracle", "emit_mismatch", "pair_mult_max",
