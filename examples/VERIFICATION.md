@@ -586,10 +586,15 @@ axis, and that red was the only thing keeping FIELD's CI *Validation gates* step
 failing.
 
 The residuals were exactly `1.15² − 1 = 0.3225` on a y-split and
-`1.15²/0.9² − 1 = 0.632716` on a y+z split: a `ratio^ng` discrepancy per split
-stretched axis with `ng = 2`, the signature of comparing a *geometric* edge slice
-against a *linear* extrapolation over two cells — nothing but that produces a
-clean power of the stretch ratio. `bench_mesh_identities`' analytic ghost-box
+`1.15²/0.9² − 1 = 0.632716` on a y+z split. A linear extrapolation gives the
+`k`-th ghost the end cell's own width where the truth is that width graded `k`
+cells further on, so the relative width error is a clean power of the ratio
+(`r^k − 1` low side, `r^−k − 1` high side) and relative volume errors multiply
+across axes: at `ng = 2` that is `1.15²` for a y-low ghost and `1.15²/0.9²` for
+a y-low/z-high corner. Nothing but a geometric-against-linear comparison
+produces powers of the stretch ratio on the nose, which is what identifies the
+comparison rather than the mesh as the fault. `bench_mesh_identities`' analytic
+ghost-box
 model (`src/main.rs::StructuredSpec::boxes`) built the ghost band as
 `interior[0] − k·d_left`, which is **verbatim the rule `field_core` used before
 commit `629ab09`** ("make stretched-mesh ghost geometry partition-invariant").

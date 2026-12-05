@@ -206,12 +206,22 @@ on regression" bought.
 Two architectures, by the convention `tools/benchcompare.py` fixes for this
 directory: `results/*.json`, `plots/mesh_identities.svg` and `crosscheck.json`
 come from **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1, `build` queue) — the
-platform CI gates on — and `results_arm64/*.json` from a **Mac mini**
+platform CI gates on — and `results_arm64/*.json` from **`mini-2`**
 (aarch64 Darwin, current stable rustc) via `mac-run`. Both arms ran the CI entry
 point, `python3 tools/registry.py gates --only bench_mesh_identities`, so what is
 recorded here is the gate and not a hand-driven invocation of `sweep.py`. The
 whole sweep is seconds-cheap by design — six processes, the largest four ranks —
 so it can never be the arm of a goal that runs out of wall clock.
+
+**One host short of what was intended, and said rather than hidden.**
+`results_arm64/` previously came from `mini-1`; it now comes from `mini-2`
+because `mini-1` was at its `mac-run` slot limit with other agents' jobs for the
+whole measurement window (`mac-run --status` → `OK active=4/4`, repeatedly, over
+about an hour) and never got a slot. So this revision has **two** hosts and two
+architectures, not three, and the aarch64 arm is one machine. `mini-2` ran the
+full six-case sweep twice, before and after the final doc edits, and reproduced
+`results_arm64/` byte for byte the second time; four of its six files differ
+from `mini-1`'s previous copy in the `host` string alone.
 
 **The gate passes on both architectures and the two records are bit-identical**
 over every compared field; the cross-architecture comparator reports that rather
@@ -327,11 +337,15 @@ mpi-r4-122  stretched/{base,translate,dilate2,dilate1p3,shrink}
 
 **The derivation, which is what identifies the stale side.** The residuals are
 exactly `1.15² − 1 = 0.3225` on the y-split grid and `1.15²/0.9² − 1 =
-0.632716` when y and z are both split — a `r^ng − 1` discrepancy per split
-stretched axis, with `ng = 2`. A relative volume error that is a clean power of
-the stretch ratio can only come from comparing a *geometric* edge slice against
-a *linear* extrapolation across the same `ng` cells; nothing else produces
-`r^ng` on the nose. `src/main.rs`'s ghost-box model built the band as
+0.632716` when y and z are both split. A linear extrapolation gives the `k`-th
+ghost the end cell's own width where the truth is that width graded `k` cells
+further on, so the relative *width* error is a clean power of the ratio —
+`r^k − 1` on the low side, `r^−k − 1` on the high side — and relative *volume*
+errors multiply across axes. At `ng = 2` that is `1.15²` on the `2,2,1` grid (a
+y-low ghost) and `1.15²/0.9²` on `1,2,2` (y-low and z-high in one corner cell),
+to the last printed digit. Nothing but a geometric-against-linear comparison
+produces powers of the ratio on the nose, which is what says the comparison, not
+the mesh, is at fault. `src/main.rs`'s ghost-box model built the band as
 `interior[0] − k·d_left`, which is **verbatim the rule `field_core` used before
 commit `629ab09`** ("make stretched-mesh ghost geometry partition-invariant").
 That commit changed the substrate to slice every ghost edge out of the *global*

@@ -209,12 +209,16 @@ impl StructuredSpec {
             // *rank-local* end spacing (`interior[0] - k·d_left`), which is the
             // rule `field_core` abandoned in `629ab09`. On a uniform axis the
             // two agree to within a rounding step; on a geometric one the
-            // extrapolation is linear while the grid is not, so a ghost width
-            // came out short by exactly `r^ng - 1` relative on each split
-            // stretched axis — `1.15² − 1 = 0.3225` on the y-split `2,2,1` grid
-            // and `1.15²/0.9² − 1 = 0.632716` with y and z both split on
-            // `1,2,2`, with `ng = 2`. That was 20 red `i3_vol` / `i3_cellcent`
-            // rows, and it was the *oracle* that was stale, not the substrate.
+            // extrapolation is linear while the grid is not, so the `k`-th
+            // ghost got the end cell's own width where the truth is that width
+            // graded `k` cells further on. The relative width error is
+            // therefore a clean power of the ratio — `r^k - 1` on the low side,
+            // `r^-k - 1` on the high side — and relative *volume* errors
+            // multiply across axes. At `ng = 2` that is the measured
+            // `1.15² − 1 = 0.3225` on the `2,2,1` grid (a y-low ghost) and
+            // `1.15²/0.9² − 1 = 0.632716` on `1,2,2` (y-low and z-high at
+            // once). 20 red `i3_vol` / `i3_cellcent` rows, and it was the
+            // *oracle* that was stale, not the substrate.
             let edge_at = |g: i64| -> f64 {
                 if (0..=n_g).contains(&g) {
                     // In range: slice it. The owner slices the identical f64.
