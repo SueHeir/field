@@ -13,6 +13,14 @@ which is the whole reason the ladder can be run this way.
     python3 examples/bench_mesh_operators/sweep.py --jobs 8
     python3 examples/bench_mesh_operators/sweep.py --only forest
 
+`mac-run` is used only when it is **usable**, which is tested by running a
+trivial job through it rather than by looking for the file — see
+`probe_mac_run()`. An unusable `mac-run` falls back to `--local`, and **every**
+run prints a `--- dispatch ---` block saying which path it took and why, so a
+transcript can never leave that ambiguous. The same two fields are written into
+`results/operators.json` under `dispatch`, and the dispatch line is drawn on the
+committed SVG.
+
 Every band in `BANDS` and every row in `PRE_GATES` is a transcription of the
 table in README.md, which was committed **before the first production run**.
 Widening one of them to make a run pass is the one thing that would make this
@@ -48,7 +56,12 @@ import sweeplib  # noqa: E402
 from sweeplib import AMBER, BLUE, GREEN, GRID, INK, MUTED, PURPLE, RED, kv, txt  # noqa: E402
 
 PKG = "bench_mesh_operators"
-MAC_RUN = os.path.expanduser("~/projects/fleet/bin/mac-run")
+# Overridable so the fallback path can be *tested* rather than asserted: point
+# `BENCH_MAC_RUN` at a stub that exits 64 or 75 and the gate must notice and run
+# locally. It is also the hook for a host that keeps the fleet scripts
+# elsewhere.
+MAC_RUN = os.environ.get(
+    "BENCH_MAC_RUN", os.path.expanduser("~/projects/fleet/bin/mac-run"))
 
 # ─────────────────────────── the ladder ───────────────────────────
 #
@@ -210,11 +223,148 @@ PRE_GATES = [
 GRADE_SLOPE_BAND = (0.90, 1.10)
 
 
+# ─────────────────── is `mac-run` usable, not merely present? ───────────────────
+#
+# The defect this replaces, found 2026-12-05: the gate dispatched to `mac-run`
+# whenever the file merely **existed** (`os.access(MAC_RUN, os.X_OK)`). `mac-run`
+# ships the *current git worktree*, so when the gate is run from a directory that
+# is not inside one -- an unpacked tarball, an rsync'd staging copy, a CI
+# checkout with no `.git`, a `pip`-style vendored tree -- every invocation dies
+# at its own `git rev-parse --show-toplevel` with
+#
+#     mac-run: not inside a git worktree          (exit 64)
+#
+# before any Rust ran. All 18 cases then came back `rc=64` with no `MESH` line,
+# `ladder()` found no rungs, `fit_slope()` returned `None`, and the gate printed
+#
+#     uniform/div/stored/all/linf   n/a  band [+1.85,+2.15]  pred +2  FAIL
+#     ...
+#     - uniform/div/stored/all/linf: observed order undefined, ...
+#
+# and exited 1. That output is **indistinguishable from a real loss of
+# convergence**: a committed FIELD gate reading red for a harness fault is the
+# exact confusion the validation standard exists to prevent. (Transcript of the
+# reproduction in RESULTS.md, "The harness fault this gate used to report as a
+# numerical failure".)
+#
+# So probe *usability*: ask the fleet for host health, then actually run a
+# trivial job and look at the exit status. Unusable -> fall back to `--local`,
+# which for this bench is not a compromise at all (18 cases of pure arithmetic,
+# the whole ladder is seconds after the build).
+
+# How long the probe job may wait for a free Mac slot. Deliberately much shorter
+# than SLOT_WAIT_SECS: the probe answers "is the remote path working?", and a
+# fleet so saturated that no slot frees up in this window is one where running
+# 18 cases locally is faster than queueing for it anyway.
+PROBE_WAIT_SECS = int(os.environ.get("BENCH_MAC_RUN_PROBE_WAIT", "300"))
+
+# Exit codes `mac-run` uses for itself rather than passing through from the
+# command (documented in ~/.claude/skills/mac-fleet/SKILL.md and in mac-run's
+# own header). Each one means "the remote path is not available", never "the
+# benchmark failed".
+MAC_RUN_OWN_CODES = {
+    64: "usage/environment fault -- this is what `mac-run` exits when the "
+        "working directory is not inside a git worktree, which it must be "
+        "because it ships the worktree",
+    75: "no usable Mac: both unreachable/unhealthy, or no free slot in the "
+        f"{PROBE_WAIT_SECS}s the probe waits",
+    255: "ssh connection failed or dropped",
+}
+
+
+def mac_run_hosts() -> tuple[list[str], list[str], str]:
+    """`mac-run --status` -> `(ok_hosts, bad_lines, raw)`.
+
+    `--status` prints one line per Mac, `OK`/`BAD`/`DOWN` in the second field,
+    and exits 0 whatever it finds -- so the states have to be read out of the
+    text, not out of the exit code.
+    """
+    try:
+        p = subprocess.run([MAC_RUN, "--status"], cwd=REPO_ROOT,
+                           capture_output=True, text=True, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return [], [f"--status did not complete: {exc!r}"], ""
+    ok, bad = [], []
+    for line in p.stdout.splitlines():
+        f = line.split()
+        if len(f) < 2:
+            continue
+        host, state = f[0], f[1]
+        if state == "OK":
+            ok.append(host)
+        elif state in ("BAD", "DOWN"):
+            bad.append(f"{host} {state}: {' '.join(f[2:]) or 'no reason given'}")
+    return ok, bad, p.stdout.strip()
+
+
+def probe_mac_run() -> tuple[bool, str, int | None]:
+    """Is `mac-run` *usable* from here? -> `(usable, why, probe_rc)`.
+
+    Three questions, cheapest first, and the answer to any one of them is
+    final:
+
+    1. Is the file there and executable at all?
+    2. Does `mac-run --status` report at least one Mac `OK`? Every Mac `BAD`
+       (the documented wedged-launcher state: `cargo -V failed/hung`) or `DOWN`
+       means no remote host can start a binary.
+    3. Does a **trivial job actually run**? `mac-run -- true` exercises the
+       whole path the cases use -- the git-worktree check, host selection, the
+       rsync, the ssh, the remote shell -- and costs one `true`. Only exit 0
+       counts as usable; `mac-run`'s own codes (64/75/255) are harness faults,
+       and any other non-zero is one too, because `true` cannot fail.
+    """
+    if not os.access(MAC_RUN, os.X_OK):
+        return False, f"no executable mac-run at {MAC_RUN}", None
+
+    ok, bad, _ = mac_run_hosts()
+    if not ok:
+        detail = "; ".join(bad) if bad else "mac-run --status reported no hosts"
+        return False, f"no Mac reports OK ({detail})", None
+
+    cmd = [MAC_RUN, "--host", "auto", "--wait", str(PROBE_WAIT_SECS),
+           "--", "true"]
+    print("+ probe:", " ".join(cmd), flush=True)
+    try:
+        p = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True,
+                           timeout=PROBE_WAIT_SECS + 600)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"probe job did not complete: {exc!r}", None
+
+    rc = p.returncode
+    if rc == 0:
+        return True, f"probe job ran (mac-run --status: OK on {', '.join(ok)})", 0
+    why = MAC_RUN_OWN_CODES.get(
+        rc, "the probe job `true` exited non-zero, so the remote path is broken")
+    tail = (p.stderr or p.stdout or "").strip().splitlines()
+    tail = tail[-1] if tail else "no output"
+    return False, f"probe job exited {rc}: {why} [{tail}]", rc
+
+
+def report_dispatch(local: bool, why: str, probe_rc: int | None) -> None:
+    """Print, on **every** run, which path was taken and why.
+
+    The point is that a future reader of a transcript or of
+    `results/operators.json` can tell a local run from a remote one without
+    having to reconstruct it. Before this existed, a run that silently lost the
+    Macs looked exactly like a run that never had them -- and a run whose cases
+    all died in `mac-run` looked exactly like a numerical failure.
+    """
+    print("--- dispatch ---")
+    print(f"  path     {'LOCAL (this host)' if local else 'REMOTE (mac-run --host auto)'}")
+    print(f"  why      {why}")
+    print(f"  mac-run  {MAC_RUN}"
+          + ("" if os.access(MAC_RUN, os.X_OK) else "  (absent or not executable)"))
+    if probe_rc is not None:
+        print(f"  probe rc {probe_rc}")
+    if local and probe_rc in MAC_RUN_OWN_CODES:
+        print("  NOTE     this is a HARNESS fault, not a numerical result. The "
+              "ladder below ran locally;")
+        print("           the orders it reports are real and are gated "
+              "exactly as a remote run's are.")
+    print(flush=True)
+
+
 # ────────────────────────── running the cases ──────────────────────────
-
-def have_mac_run() -> bool:
-    return os.access(MAC_RUN, os.X_OK)
-
 
 def prebuild(local: bool) -> None:
     """Build the binary once per host, before any case runs.
@@ -449,17 +599,18 @@ def bandpanel(parts, x0, y0, x1, y1, rows):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--local", action="store_true",
-                    help="run the cases here instead of through mac-run")
+                    help="run the cases here; skips the mac-run probe entirely")
     ap.add_argument("--jobs", type=int, default=6,
                     help="concurrent cases (mac-run allows 4 per Mac)")
     ap.add_argument("--only", default=None, help="one family only")
     args = ap.parse_args()
 
-    local = args.local or not have_mac_run()
-    if args.local and have_mac_run():
-        print("note: --local requested; mac-run is available but not used")
-    elif local:
-        print("note: mac-run not found; running the ladder locally")
+    if args.local:
+        local, why, probe_rc = True, "--local given on the command line", None
+    else:
+        usable, why, probe_rc = probe_mac_run()
+        local = not usable
+    report_dispatch(local, why, probe_rc)
 
     families = [args.only] if args.only else list(LADDERS)
     cases = [(f, n) for f in families for n in LADDERS[f]]
@@ -657,6 +808,14 @@ def main() -> int:
     os.makedirs(os.path.join(SCRIPT_DIR, "results"), exist_ok=True)
     summary = {
         "hosts": hosts, "arch": arch, "fit_rungs": FIT_RUNGS,
+        # Which path the cases took, and why. Recorded so that a reader of this
+        # file alone -- months later, with no transcript -- can tell a local run
+        # from a remote one, and can tell a *fallback* local run from a
+        # deliberate `--local` one. `probe_rc` is `mac-run`'s own exit status
+        # from the trivial probe job: 64/75/255 are harness faults, never
+        # numerical results.
+        "dispatch": {"path": "local" if local else "mac-run",
+                     "reason": why, "probe_rc": probe_rc},
         "ladders": LADDERS, "max_secs": MAX_SECS,
         "withheld": withheld, "failures": failures, "orders": rows,
         "pre_registered_bands": n_gated, "pre_registered_met": n_met,
@@ -681,7 +840,8 @@ def main() -> int:
         json.dump(summary, fh, indent=1, sort_keys=True)
     print(f"\nwrote {os.path.relpath(os.path.join(SCRIPT_DIR, 'results', 'operators.json'), REPO_ROOT)}")
 
-    figure(rows, results, bool(failures), hosts, arch, withheld, pins, n_gated, n_met)
+    figure(rows, results, bool(failures), hosts, arch, withheld, pins, n_gated,
+           n_met, local, why)
 
     print()
     for w in withheld:
@@ -699,7 +859,8 @@ def main() -> int:
     return 0
 
 
-def figure(rows, results, failed, hosts, arch, withheld, pins, n_gated, n_met):
+def figure(rows, results, failed, hosts, arch, withheld, pins, n_gated, n_met,
+           local, why):
     """Four panels: the two structured ladders, the forest divergence pair, the
     forest Laplacian, and the order-vs-band summary."""
     W = 1180
@@ -714,6 +875,14 @@ def figure(rows, results, failed, hosts, arch, withheld, pins, n_gated, n_met):
         f"host(s) {', '.join(hosts)} ({', '.join(arch)})"
         + ("; some rungs WITHHELD" if withheld else ""),
         failed)
+    # The dispatch path, on the face of the committed figure. A reader who sees
+    # only the SVG should not have to guess whether these numbers came off a Mac
+    # or off this box -- and if the gate fell back, should see why on sight.
+    parts.append(txt(24, 72,
+                     ("dispatch: ran LOCALLY on this host" if local else
+                      "dispatch: ran REMOTELY through mac-run --host auto")
+                     + f" — {why}",
+                     size=11, color=AMBER if local else MUTED))
 
     def curve(fam, op, var, cset, norm):
         out = []
@@ -772,7 +941,9 @@ def figure(rows, results, failed, hosts, arch, withheld, pins, n_gated, n_met):
         H,
         "Bands pre-registered from a stencil analysis before the first production "
         "run (see README.md and RESULTS.md); dashed lines are reference slopes, "
-        "not fits. Regenerate with examples/bench_mesh_operators/sweep.py."))
+        "not fits. Regenerate with examples/bench_mesh_operators/sweep.py. The "
+        "dispatch line under the title says whether the cases ran on a Mac or "
+        "here, and why."))
     sweeplib.write_svg(os.path.join(SCRIPT_DIR, "plots", "mesh_operators.svg"), parts)
 
 

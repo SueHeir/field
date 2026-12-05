@@ -197,6 +197,136 @@ is that a 2×2 composite midpoint rule on the jump side against a single midpoin
 on the opposite side breaks the opposite-face error cancellation that makes the
 box midpoint rule second order at all.
 
+## The harness fault this gate used to report as a numerical failure
+
+> Found and fixed **2026-12-05**, on `auto/cfd-field-mesh-operators-mac-run-fallback`.
+> Nothing about the mesh, the operators or the bands changed; what changed is
+> that a broken *dispatch* can no longer masquerade as a broken *operator*.
+
+### The defect
+
+`sweep.py` decided to use the Macs with
+
+```python
+def have_mac_run() -> bool:
+    return os.access(MAC_RUN, os.X_OK)
+```
+
+— the file **exists**, therefore dispatch to it. But `mac-run` ships the current
+git worktree, and so begins with
+
+```sh
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git worktree"
+```
+
+whose `die` exits **64**. Run this gate from a tree that is not inside a
+worktree — a staging copy, an unpacked tarball, a vendored or archived tree, a
+CI checkout with the `.git` stripped — and `mac-run` is present, executable, and
+unusable. Every case dies in it before any Rust runs.
+
+### Reproduced, verbatim
+
+A copy of this worktree with `.git` and `target/` removed, nothing else changed,
+with the **pre-fix** `sweep.py`:
+
+```
+$ rsync -a --exclude .git --exclude target <worktree>/ $TMPDIR/nogit-repo/
+$ cd $TMPDIR/nogit-repo && python3 examples/bench_mesh_operators/sweep.py --only uniform --jobs 6
++ prebuild on mini-1 and mini-2 (concurrently)
+  prebuild mini-1 rc=64
+mac-run: not inside a git worktree
+  prebuild mini-2 rc=64
+mac-run: not inside a git worktree
+
+running 6 cases, 6 at a time, through mac-run
+...
+uniform  n=48  rc=64  FAILED
+uniform  n=24  rc=64  FAILED
+uniform  n=64  rc=64  FAILED
+uniform  n=32  rc=64  FAILED
+uniform  n=16  rc=64  FAILED
+uniform  n=8   rc=64  FAILED
+
+--- preconditions (fixed, not fitted) ---
+  cells_nofaces    MISSING
+  nonorth_flat     MISSING
+  grade_dq         MISSING
+
+--- observed order, least squares over the finest 4 rungs ---
+  uniform/div/stored/all/linf                   n/a  band [+1.85,+2.15]  pred +2  FAIL
+  uniform/div/stored/all/l2                     n/a  band [+1.85,+2.15]  pred +2  FAIL
+  uniform/div/stored/all/l1                     n/a  band [+1.85,+2.15]  pred +2  FAIL
+  uniform/lap/stored/all/linf                   n/a  band [+1.85,+2.15]  pred +2  FAIL
+  uniform/lap/stored/all/l2                     n/a  band [+1.85,+2.15]  pred +2  FAIL
+  uniform/lap/stored/all/l1                     n/a  band [+1.85,+2.15]  pred +2  FAIL
+...
+CHECKS FAILED:
+ - precondition cells_nofaces: not reported by any case
+ - uniform/div/stored/all/linf: observed order undefined, pre-registered band [+1.85, +2.15] (predicted +2)
+ ...
+$ echo $?
+1
+```
+
+`--only uniform` is 6 of the 18 cases; the full ladder gives the same result on
+all 30 bands, because the fault is upstream of every case.
+
+Read that output without knowing about `mac-run` and FIELD's face divergence has
+stopped converging on a *uniform box mesh* — the one arm this bench treats as
+beyond doubt. Exit 1, every band undefined, `MISSING` preconditions: the shape
+of a catastrophic regression, produced by a wrong working directory.
+
+### The fix
+
+`have_mac_run()` is gone. `probe_mac_run()` asks whether `mac-run` is
+**usable** — executable, at least one Mac `OK` in `mac-run --status`, and a
+trivial `mac-run -- true` job that actually exits 0 — and an unusable `mac-run`
+falls back to `--local`. `mac-run`'s own exit codes are named rather than
+treated as results: **64** usage/environment (the case above), **75** no usable
+Mac or no free slot, **255** ssh. Every run, local or remote, prints a
+`--- dispatch ---` block; the same two fields go into
+`results/operators.json` under `dispatch` and onto the committed SVG. Full
+description in [README.md, *Local or remote, and how you can tell*](README.md#local-or-remote-and-how-you-can-tell).
+
+The same copy, same command, with the fixed `sweep.py`:
+
+```
++ probe: /home/suehr/projects/fleet/bin/mac-run --host auto --wait 300 -- true
+--- dispatch ---
+  path     LOCAL (this host)
+  why      probe job exited 64: usage/environment fault -- this is what `mac-run`
+           exits when the working directory is not inside a git worktree, which it
+           must be because it ships the worktree [mac-run: not inside a git worktree]
+  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  probe rc 64
+  NOTE     this is a HARNESS fault, not a numerical result. The ladder below ran locally;
+           the orders it reports are real and are gated exactly as a remote run's are.
+```
+
+PLACEHOLDER_E2E
+
+### Scope: every other `examples/` gate in `field`
+
+Checked by grepping the whole repository for `mac-run` / `MAC_RUN`:
+`examples/bench_mesh_operators/sweep.py` is the **only** gate in `field` that
+shells out to `mac-run` at all, and so the only one that could carry this
+defect. The other hits are documentation or help text and dispatch nothing:
+
+| file | what the reference is |
+|---|---|
+| `examples/bench_conduction_transient/sweep.py:61` | a help string telling the reader to `mac-run -- cargo build --release -p ...`; the sweep itself runs `mpirun` locally |
+| `examples/bench_mesh_identities/src/main.rs`, `examples/bench_mesh_operators/src/main.rs` | read `MAC_RUN_HOST` to *record* the host in the `HOST` line — the right thing to do, and not a dispatch |
+| `examples/bench_halo_partition/README.md`, `examples/bench_conduction_transient/{README,RESULTS}.md`, `examples/VERIFICATION.md`, root `README.md` | prose |
+| `crates/field_p4est/build.rs`, `crates/field_p4est/README.md`, `tools/registry.py`, `tools/minitoml.py`, `.github/workflows/ci.yml` | comments about the Macs' environment |
+
+The two sweeps that *do* guard an external tool guard it correctly for what
+they need: `bench_mesh_identities/sweep.py:286` and
+`bench_stretched_ghost_geometry/sweep.py:178` test `shutil.which("mpirun")`,
+and an `mpirun` on `PATH` really is usable, because unlike `mac-run` it has no
+precondition on the working directory. A usability probe there would be
+belt-and-braces, not a fix, and both are outside this bench — carried as a
+FOLLOWUP rather than changed here.
+
 ## Reproducing
 
 ```sh

@@ -11,8 +11,12 @@ heading = "### Operator order of accuracy by MMS on three mesh families (`bench_
 
 [gate]
 script = "sweep.py"
-# 18 single-process cases. The gate defaults to `--local` when `mac-run` is not
-# on PATH (CI), where the whole ladder is a few minutes of pure arithmetic; the
-# per-case `--max-secs` cap keeps a pathological rung from eating the budget.
+# 18 single-process cases. The gate probes whether `mac-run` is *usable* -- it
+# runs a trivial job through it and reads the exit status -- and falls back to
+# `--local` when it is not: absent, every Mac `BAD`, or exiting 64 because the
+# gate is not running inside a git worktree (CI, a staging copy, an unpacked
+# tarball). Locally the whole ladder is a few minutes of pure arithmetic. Every
+# run prints which path it took and why; the per-case `--max-secs` cap keeps a
+# pathological rung from eating the budget.
 timeout_minutes = 30
 needs_p4est = false

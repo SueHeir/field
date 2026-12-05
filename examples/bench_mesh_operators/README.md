@@ -569,6 +569,53 @@ A single case, by hand:
 cargo run --release -p bench_mesh_operators -- forest 16
 ```
 
+### Local or remote, and how you can tell
+
+`mac-run` is used only when it is **usable**, and every run says which path it
+took:
+
+```
++ probe: ~/projects/fleet/bin/mac-run --host auto --wait 300 -- true
+--- dispatch ---
+  path     REMOTE (mac-run --host auto)
+  why      probe job ran (mac-run --status: OK on mini-2)
+  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  probe rc 0
+```
+
+Usability is three questions, and the answer to any one of them is final:
+
+1. is there an executable `mac-run` at all;
+2. does `mac-run --status` report at least one Mac `OK` — every Mac `BAD`
+   (the documented wedged-launcher state, `cargo -V failed/hung`) or `DOWN`
+   means no remote host can start a binary, and `--status` exits **0** whatever
+   it finds, so this has to be read out of the text;
+3. does a **trivial job actually run** — `mac-run -- true` exercises the whole
+   path the 18 cases use (the git-worktree check, host selection, the rsync,
+   the ssh, the remote shell) for the cost of one `true`.
+
+Anything other than exit 0 from that probe is a *harness* fault and the ladder
+runs locally instead, with the reason printed, stored in
+`results/operators.json` under `dispatch`, and drawn on the committed SVG.
+`mac-run`'s own codes are called out by name: **64** usage/environment — which
+is what it exits when the working directory is not inside a git worktree, the
+one it must ship; **75** no usable Mac or no free slot; **255** ssh failed.
+`--local` skips the probe entirely. `BENCH_MAC_RUN` overrides the path to
+`mac-run` (point it at a stub that exits 64 and the gate must fall back);
+`BENCH_MAC_RUN_PROBE_WAIT` is how long the probe may queue for a slot, 300 s by
+default.
+
+**Why this is worth a probe rather than an `os.access` check.** Until
+2026-12-05 this gate dispatched to `mac-run` whenever the file merely existed.
+Run from a directory that is not inside a git worktree — a staging copy, an
+unpacked tarball, a checkout with no `.git` — every one of the 18 cases died in
+`mac-run` with `not inside a git worktree` before any Rust ran, and the gate
+printed `n/a` orders and `observed order undefined` for all 30 bands and exited
+1. That is indistinguishable from a real loss of convergence, which is exactly
+the confusion this directory's standard exists to prevent. The reproduction and
+the fix's evidence are in [`RESULTS.md`](RESULTS.md), *The harness fault this
+gate used to report as a numerical failure*.
+
 ## Results
 
 **22 of 30 pre-registered order bands met; four arms missed and explained after

@@ -5316,6 +5316,11 @@
    ]
   }
  ],
+ "dispatch": {
+  "path": "local",
+  "probe_rc": null,
+  "reason": "--local given on the command line"
+ },
  "failures": [],
  "fit_rungs": 4,
  "hosts": [
