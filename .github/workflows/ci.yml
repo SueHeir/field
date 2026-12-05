@@ -19,7 +19,7 @@ jobs:
     # `point_to_point.rs` fails with `no field MPI_SOURCE` / `no field
     # MPI_TAG`. That broke FIELD's CI at the first build step for every run
     # from 2026-11-28 onward -- before this change the single validation step
-    # never executed, and after it none of the four gates below would either.
+    # never executed, and after it none of the five gates below would either.
     # Evidence (2026-12-05): run 47456477911 red on ubuntu-26.04, run
     # 47457017284 green on ubuntu-24.04 with the identical commit otherwise,
     # and run 47457568062 red again on ubuntu-26.04 with `clang libclang-dev`
@@ -28,7 +28,7 @@ jobs:
     # libopenmpi-dev 5.0.10-1 and rsmpi builds and runs there.
     #
     # ubuntu-24.04 has OpenMPI 4.1.6 and libp4est-dev 2.3.6-1build2, and all
-    # four gates below pass on it. Unpin once rsmpi builds on the 26.04 image;
+    # five gates below pass on it. Unpin once rsmpi builds on the 26.04 image;
     # that fix belongs in GRASS's dependency pin, not here.
     #
     # Caution when testing that: `Swatinem/rust-cache` keys on `Linux-x64`
@@ -37,7 +37,7 @@ jobs:
     # 47457396983 did exactly that in 47 s). Bust the cache with a `key:`
     # input before believing a green 26.04 run.
     runs-on: ubuntu-24.04
-    # A cold cache has to build the GRASS git dependencies plus four release
+    # A cold cache has to build the GRASS git dependencies plus five release
     # binaries, so this is generous; the multi-rank step below has its own much
     # tighter timeout so a wedged mpirun fails fast instead of burning the job.
     timeout-minutes: 60
@@ -79,18 +79,18 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
-      # All four committed `sweep.py` gates run here, each as its own step so a
+      # All five committed `sweep.py` gates run here, each as its own step so a
       # failure names the gate that broke. Every one of them rebuilds its
       # example in release mode, re-runs it, re-parses its own RESULT/PROFILE
       # lines, regenerates its committed plot and exits non-zero unless its
       # stated pass band holds -- so these steps gate both the numbers and the
       # plot-regeneration path.
       #
-      # No `pip install` is needed and none is wanted: all four sweeps are
+      # No `pip install` is needed and none is wanted: all five sweeps are
       # stdlib-only (they emit SVG via `xml.sax.saxutils` and PNG via `struct`
       # + `zlib` rather than importing matplotlib or numpy), so the runner's
       # system python3 regenerates every committed plot as-is. Verified on
-      # 2026-12-05: running all four on linux/x86-64 left `git status` clean,
+      # 2026-12-05: running all five on linux/x86-64 left `git status` clean,
       # i.e. the regenerated plots are byte-identical to the committed ones.
       # If a future sweep does import matplotlib, add the install next to it.
 
@@ -103,7 +103,30 @@ jobs:
       - name: Validation gate - mpm_elastic_bar (transfer conservation)
         run: python3 examples/mpm_elastic_bar/sweep.py
 
-      # The repo's only multi-rank gate. It needs p4est (hence P4EST_PREFIX,
+      # The `UniformMesh` MPI gate: halo exactness, partition invariance over a
+      # 1/2/3/4/6/8 rank ladder, and AMR transfer conservation. It needs no
+      # p4est (`UniformMesh` only), and unlike the p4est gate below it builds
+      # its own `mpirun` command line, so it passes `--oversubscribe` itself and
+      # falls back to the OpenMPI 5.x `--map-by :OVERSUBSCRIBE` spelling when
+      # the launcher reports "not enough slots". That matters here: the ladder
+      # goes to 8 ranks and a GitHub runner has 4 cores. The whole script --
+      # release build, 37 mpirun invocations, plot regeneration -- took 22 s
+      # wall on elizabeth-hpc with a warm cargo target (2026-12-05), so the
+      # cost of the step here is dominated by the cold release build.
+      #
+      # `--allow-run-as-root` is deliberately not supplied: the `runner` user is
+      # not root, and the equivalent env vars are set only for the p4est step
+      # below, which hard-codes its mpirun line and so cannot pass flags.
+      # `mpi_yield_when_idle` makes OpenMPI sched_yield instead of busy-polling
+      # while blocked, which is what you want with 8 ranks on 4 cores; it
+      # changes scheduling only, never a result.
+      - name: Validation gate - bench_halo_partition (rank ladder to 8, UniformMesh halo + partition invariance)
+        timeout-minutes: 15
+        env:
+          OMPI_MCA_mpi_yield_when_idle: "1"
+        run: python3 examples/bench_halo_partition/sweep.py
+
+      # The repo's only *p4est* multi-rank gate. It needs p4est (hence P4EST_PREFIX,
       # same as the workspace build above) and it shells out to a hard-coded
       # `mpirun -np 2`, so the mpirun flags a CI runner wants cannot be passed
       # on the command line without editing the committed gate script. They are
