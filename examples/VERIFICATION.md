@@ -5816,12 +5816,22 @@ cargo run --release -p field_p4est --example point_query_cost -- 50000 3
                                                       ->  COST_EXIT=0, 0 disagreements
 ```
 
-The test and `mpirun` legs were re-run on mini-2 against the **final** tree
-(`7a89b4e`), after the fifth `brick_tree_map` test was added; the cost table
-above is from the earlier mini-2 run of the same branch, whose only difference
-is that fifth test. **Only mini-2 was reached.** Both minis sat at or over their
-four-slot limit for most of this sitting, and the mini-1 arm is **WITHHELD**
-unless the row below says otherwise.
+**Both minis**, against the final tree, each with p4est 2.8.7 found at
+`P4EST_PREFIX=/Users/suehr/compute/opt/p4est` as `~/compute/env.sh` exports it:
+
+| host | `cargo test -p field_p4est` | `mpi_two_rank_gate.py` | `brick_tree_map` under `mpirun` at np = 1, 2, 4, 8 |
+|---|---|---|---|
+| `Elizabeths-Mac-Mini-2` (mini-2) | `P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `MPI_GATE_EXIT=0`, `ALL CHECKS PASSED` | 15/15 rank-instances `5 passed`, 0 `FAILED` |
+| `Elizabeths-Mac-Mini` (mini-1) | `P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `MPI_GATE_EXIT=0`, `ALL CHECKS PASSED` | 15/15 rank-instances `5 passed`, 0 `FAILED` |
+
+Both report the gate's rank-summed line identically —
+`np1_leaves=2256 np2_ghosts=296 np4_ghosts=624 checks_failed=0 status=PASS` —
+and identically to elizabeth-hpc. The **cost table** above is mini-2 only: by
+the time mini-1 had a free slot the remaining budget was better spent on the
+correctness legs than on a second timing arm, and a timing number from a Mac
+that had four other fleet jobs on it would be worth little anyway. Getting even
+these legs took five attempts across ~50 minutes; both minis were at or over
+their four-slot limit for most of the sitting.
 
 **Clippy cannot be measured on `field_p4est` alone on the Mac**, and the reason
 is worth recording. `RUSTFLAGS='-D warnings' cargo clippy --release
