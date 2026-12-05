@@ -42,18 +42,43 @@ for a doc update on every run.
 
 No third-party Python is used (no numpy, no matplotlib): the plot is written as
 hand-built SVG so it regenerates byte-identically.
+
+The scaffolding -- the release build, the `mpirun` over-subscribe retry
+ladder, the `k=v` parser, and the SVG page/panel primitives -- is shared with
+the other sweeps in `tools/sweeplib.py`. Only the gates and the figure's
+content are local to this file.
 """
 
 import math
 import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+
+from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
+    AMBER,
+    BLUE,
+    GREEN,
+    GRID,
+    INK,
+    PURPLE,
+    RED,
+    build_release,
+    document,
+    footer,
+    kv,
+    mpirun,
+    panel,
+    panel_box,
+    txt,
+    write_svg,
+)
+
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "halo_partition.svg")
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
@@ -97,59 +122,10 @@ ROUNDOFF = 1.0e-13
 STRETCH_BAND = 1.0e-14
 
 
-def kv(line):
-    out = {}
-    for tok in line.split():
-        if "=" in tok:
-            k, v = tok.split("=", 1)
-            out[k] = v
-    return out
-
-
-def sh(cmd, **kwargs):
-    print("+", " ".join(cmd), flush=True)
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kwargs)
-
-
 def build():
-    sh(["cargo", "build", "--release", "-q", "-p", "bench_halo_partition"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "bench_halo_partition")
-    if not os.path.exists(exe):
-        print(f"CHECKS FAILED: binary not found at {exe}")
-        sys.exit(2)
-    return exe
-
-
-def mpirun(nranks, argv):
-    """Run under mpirun, retrying with the oversubscribe spelling each OpenMPI
-    generation wants if the launcher complains about slots."""
-    if shutil.which("mpirun") is None:
-        print("CHECKS FAILED: mpirun not on PATH")
-        sys.exit(2)
-    attempts = [[], ["--oversubscribe"], ["--map-by", ":OVERSUBSCRIBE"]]
-    last = None
-    for extra in attempts:
-        cmd = ["mpirun"] + extra + ["-np", str(nranks)] + argv
-        print("+", " ".join(cmd), flush=True)
-        proc = subprocess.run(
-            cmd, cwd=REPO_ROOT, check=False, capture_output=True, text=True
-        )
-        last = proc
-        combined = proc.stdout + proc.stderr
-        if proc.returncode != 0 and (
-            "not enough slots" in combined or "There are not enough slots" in combined
-        ):
-            continue
-        break
-    print(last.stdout, end="")
-    if last.stderr:
-        # The MPI launcher is chatty about TCP interfaces on this box; keep the
-        # noise out of the transcript but never hide a real diagnostic.
-        for line in last.stderr.splitlines():
-            if "btl_tcp" in line or "Unable to find reachable pairing" in line:
-                continue
-            print(line, file=sys.stderr)
-    return last
+    """This example's release binary. `sweeplib.build_release` echoes the cargo
+    line and refuses to continue if the binary is not there afterwards."""
+    return build_release("bench_halo_partition")
 
 
 def run_amr(exe):
@@ -798,62 +774,28 @@ def main():
 
 
 # ───────────────────────── plotting (hand-built SVG) ─────────────────────────
-
-INK = "#334155"
-GRID = "#e2e8f0"
-BLUE = "#2563eb"
-GREEN = "#16a34a"
-AMBER = "#d97706"
-RED = "#dc2626"
-PURPLE = "#7c3aed"
-
-
-def esc(s):
-    return (
-        str(s)
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-    )
-
-
-def txt(x, y, s, size=11, color=INK, anchor="start", weight="normal"):
-    return (
-        f'<text x="{x}" y="{y}" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" '
-        f'font-size="{size}" fill="{color}" text-anchor="{anchor}" '
-        f'font-weight="{weight}">{esc(s)}</text>'
-    )
+#
+# The palette, `esc`/`txt`, the page scaffold (`document`), the panel frames
+# (`panel_box`/`panel`), the footnote and the writer all come from
+# `tools/sweeplib.py`. What is drawn inside each panel is this benchmark's
+# claim, so it stays here.
 
 
 def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
-    os.makedirs(PLOTS_DIR, exist_ok=True)
     W, H = 1200, 900
-    p = []
-    p.append(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-        f'viewBox="0 0 {W} {H}">'
-    )
-    p.append(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
-    p.append(
-        txt(24, 34, "FIELD bench_halo_partition — MPI correctness", size=19,
-            weight="bold")
-    )
-    status = "FAIL" if failed else "PASS"
-    p.append(txt(W - 24, 34, status, size=19, color=RED if failed else GREEN,
-                 anchor="end", weight="bold"))
-    p.append(
-        txt(24, 54,
-            "26x15x9 grid; every band is exact bitwise equality or a fixed 1e-13 "
-            "round-off allowance, not a fitted tolerance",
-            size=11, color="#64748b")
+    p = document(
+        W, H,
+        "FIELD bench_halo_partition — MPI correctness",
+        "26x15x9 grid; every band is exact bitwise equality or a fixed 1e-13 "
+        "round-off allowance, not a fitted tolerance",
+        failed,
     )
 
     # ── panel 1: partition invariance, both stencils ──
-    x0, y0, x1, y1 = 60, 100, W - 250, 300
-    p.append(txt(24, 86, "1 — partition invariance: gathered interior field vs the "
-                         "single-rank run, per stencil", size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 100, 300)
+    p += panel(x0, y0, x1, y1,
+               "1 — partition invariance: gathered interior field vs the "
+               "single-rank run, per stencil")
     n = max(len(advect_rows), 1)
     step = (x1 - x0) / n
     groups = []
@@ -901,12 +843,10 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
                  color=PURPLE))
 
     # ── panel 2: ghost coverage by class and topology ──
-    x0, y0, x1, y1 = 60, 382, W - 250, 560
-    p.append(txt(24, 368, "2 — ghost coverage by class, summed over the ladder: "
-                          "face-only plan vs 26-neighbour plan", size=13,
-                 weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 382, 560)
+    p += panel(x0, y0, x1, y1,
+               "2 — ghost coverage by class, summed over the ladder: "
+               "face-only plan vs 26-neighbour plan")
 
     def tot(topology, key):
         return sum(
@@ -970,11 +910,9 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
                  f"{extra['ladder_max_ng']})", size=9, color="#64748b"))
 
     # ── panel 3: the refusal path and the negative control ──
-    x0, y0, x1, y1 = 60, 642, W - 250, 726
-    p.append(txt(24, 628, "3 — the two defects this bench now gates, not just "
-                          "measures", size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 642, 726)
+    p += panel(x0, y0, x1, y1,
+               "3 — the two defects this bench now gates, not just measures")
     rf = extra["refuse"] or {}
     tiles = [
         (f"{extra['refused_cases']}", "ladder cases with a ghost band wider than a "
@@ -1010,12 +948,10 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
                  color="#64748b"))
 
     # ── panel 4: AMR transfer identities on a log scale ──
-    x0, y0, x1, y1 = 60, 790, W - 250, 870
-    p.append(txt(24, 776, "4 — AMR transfer identities (relative, log scale); the "
-                          "dashed line is the 1e-13 round-off band",
-                 size=13, weight="bold"))
-    p.append(f'<rect x="{x0}" y="{y0}" width="{x1-x0}" height="{y1-y0}" '
-             f'fill="#f8fafc" stroke="{GRID}"/>')
+    x0, y0, x1, y1 = panel_box(W, 790, 870)
+    p += panel(x0, y0, x1, y1,
+               "4 — AMR transfer identities (relative, log scale); the dashed "
+               "line is the 1e-13 round-off band")
     lo_e, hi_e = -17.0, -2.0
 
     def lx(v):
@@ -1049,14 +985,11 @@ def write_plot(halo_rows, advect_rows, amr_rows, parity, extra, failed):
     for j, (k, col) in enumerate(keys):
         p.append(f'<circle cx="{x1+20}" cy="{y0+14+j*16}" r="4" fill="{col}"/>')
         p.append(txt(x1 + 30, y0 + 18 + j * 16, k, size=9, color="#64748b"))
-    p.append(txt(24, H - 10,
-                 "left of the dashed line = inside the round-off band; every row "
-                 "is gated, the stretched-grid hierarchy included (at 1e-14)",
-                 size=9, color="#64748b"))
-    p.append("</svg>")
-    with open(PLOT_PATH, "w") as f:
-        f.write("\n".join(p) + "\n")
-    print(f"wrote {os.path.relpath(PLOT_PATH, REPO_ROOT)}")
+    p.append(footer(H,
+                    "left of the dashed line = inside the round-off band; every "
+                    "row is gated, the stretched-grid hierarchy included (at "
+                    "1e-14)"))
+    write_svg(PLOT_PATH, p)
 
 
 if __name__ == "__main__":
