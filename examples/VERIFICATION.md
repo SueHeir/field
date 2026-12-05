@@ -5669,6 +5669,46 @@ which is the claim; the absolute nanoseconds differ by host and architecture and
 are **not** comparable between the two tables. The M6 is about 2.4× faster per
 map lookup, which is why its speedup ratio is larger at the same brick size.
 
+### The `O(log P)` half, and the owner cross-check at full strength
+
+The table above is `mpisize = 1`, so it says nothing about the rank count. The
+same example was therefore run under `mpirun --oversubscribe` at
+np = **1, 2, 4, 8 and 16** (elizabeth-hpc, job 8237, 20 000 points per rank per
+row), which does two things.
+
+**It makes the owner cross-check strong.** Serially the comparison between
+`owner_rank_at` and the partition walk is weak — every in-domain point answers
+rank 0 either way, so a wrong *tree* would still agree. Under `mpirun` it is the
+actual routing question. Result: **every rank at every rank count printed
+`RESULT: all sampled points agree`** — 1, 2, 4, 8 and 16 such lines respectively,
+0 `RESULT: FAIL`, and the per-row `disagree` column was `0` everywhere. At np = 16
+that is 16 ranks × 5 brick sizes × 20 000 points = **1.6 million** point
+comparisons between the two independent implementations, zero disagreements.
+This is exactly the regime the original defect lived in: it only misrouted from
+np = 4 up.
+
+**And it bounds the `P` dependence.** Median `owner_rank_at` cost on the
+1 000-tree row, across the ranks of each run:
+
+| np | median ns/point | ranks' spread |
+|---|---|---|
+| 1 | 31.6 | — |
+| 2 | 29.1 | 28.9–29.3 |
+| 4 | 34.0 | 33.4–34.5 |
+| 8 | 39.5 | 38.2–53.6 |
+| 16 | 64.0 | 48.2–81.1 |
+
+A **2.0×** rise for a **16×** rise in `P` — sub-linear, consistent with the
+`O(log P)` binary search, but **not** a clean measurement of it: np = 8 and
+np = 16 over-subscribe a busy 32-thread box, and the partition walk's own cost
+rises over the same ladder (15 225 → 32 397 ns/point) purely from contention,
+which is why their *ratio* stays flat at ~400–600×. Read the table as "the
+query does not blow up in the rank count", not as a fitted `log P`.
+
+The rank-local leaf search moves the other way, as it should: `find_leaf_at` on
+that row falls from 5 989 ns/point at np = 1 to 87–2 151 ns/point at np = 16,
+because each rank holds a sixteenth of the leaves.
+
 ### The gate
 
 `crates/field_p4est/tests/brick_tree_map.rs`, 4 tests, on a **3×5×2** brick over
@@ -5815,10 +5855,12 @@ added in `1de1a47`; see the pre-existing red below.
   comparable across them. `mac-run` also had to queue for ~15 minutes behind
   other fleet agents (`mini-1 active=5/4`, `mini-2 active=4/4` for the first
   three polls), so only mini-2 was reached — there is no second Mac arm.
-- **The cost comparison is serial.** `mpisize = 1`, so
-  `p8est_comm_find_owner`'s binary search is over a one-element array and the
-  `O(log P)` claim is an argument about the code, not a measurement across `P`.
-  What *is* measured is the `O(T)` → `O(1)` change in the tree count, which is
+- **The `O(log P)` claim is bounded, not fitted.** The np = 1…16 ladder above
+  shows a 2.0× rise for a 16× rise in `P`, but np = 8 and np = 16 over-subscribe
+  elizabeth-hpc's 32 threads while other fleet jobs are running, and the
+  partition walk's cost rises over the same ladder from contention alone. So the
+  ladder rules out a blow-up in `P`; it does not measure the logarithm. What *is*
+  cleanly measured is the `O(T)` → `O(1)` change in the **tree** count, which is
   the part the defect class was about.
 - **`mesh::locate_in` is still a linear scan.** It is the crate's other
   per-point query (solution transfer across a regrid). It is rank-local, it
