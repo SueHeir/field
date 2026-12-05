@@ -2429,6 +2429,19 @@ signal instead of a false one.
 | `tests/mpi_two_rank_gate.py` | `GATE_EXIT=0`, `ALL CHECKS PASSED` | `MAC_GATE_EXIT=0`, `ALL CHECKS PASSED` |
 | `cargo clippy --release -p field_p4est --all-targets -- -D warnings` | `CLIPPY_EXIT=0` | `MAC_CLIPPY_EXIT=101`, and **not on this change**: clippy 1.100.1 stops at `clippy::manual_slice_fill` in `crates/field_core/src/operator.rs:191` — the pre-existing lint recorded twice above — before it reaches any `field_p4est` target |
 
+**Which tree each number is from.** The elizabeth-hpc column is build-queue job
+**7309**, run on this change before it was rebased onto `ae5cec4`; job 7275 is
+the same five sections one revision earlier, before a clippy fix, and is the
+source of the `prterun` transcript above. The mini-2 column was re-run **after**
+the rebase and is unchanged: `MAC_WS_EXIT=0`, 134 libtest passed / 0 failed, 6
+doctests passed / 10 ignored, `MAC_GATE_EXIT=0`,
+`RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296
+checks_failed=0 status=PASS`. The rebase brought in another agent's
+`bench_mesh_operators`, which adds a 21st test binary and **no** libtest cases,
+which is why the total did not move. A third elizabeth-hpc run on the rebased
+tree was submitted as job **7343** and was still queued behind eight other
+builds when this entry was written; it is a confirmation, not the evidence.
+
 ### What the two-rank run is gated on
 
 `tests/mpi_two_rank_gate.py` runs the same binary at `np = 1` and `np = 2` and
