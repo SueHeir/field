@@ -127,11 +127,47 @@ MPI is probed **before** p4est deliberately: p4est is the dependency more often
 missing, so probing MPI first means a host without p4est still prints a verified
 MPI line before the p4est failure, and one build tells you about both halves.
 
+## Spatial queries: go through the brick map, never arithmetic
+
+`p8est_connectivity_new_brick` pads `(Tx, Ty, Tz)` up to powers of two and
+numbers its root trees by walking that padded box in a **bit-interleaved**
+order. The tree index of brick cell `(cx, cy, cz)` is therefore *not*
+`cx + Tx*(cy + Ty*cz)`: on a 3x5x2 brick, 23 of the 30 trees land elsewhere.
+Assuming otherwise is a defect this crate has already shipped once — it routed
+strictly interior coupling points to a rank that did not hold their cell from
+np = 4 up.
+
+So the crate does that arithmetic exactly **once**, at construction, against
+p4est's own answer (`p8est_qcoord_to_vertex(conn, t, 0, 0, 0)` *is* tree `t`'s
+integer brick cell), refuses to build a forest whose table is not a bijection
+onto the brick's cells, and indexes that table from every query. Before you
+derive a root-tree index any other way, use:
+
+| you have | you want | call |
+|---|---|---|
+| a physical point | its owner rank | [`ForestGrid::owner_rank_at`] — one table index + a binary search over `mpisize`, **O(log P)** |
+| a physical point | the local leaf holding it | `ForestGrid::find_leaf_at` |
+| a physical point | its brick cell / root tree | `ForestGrid::brick_cell_at` / `ForestGrid::tree_at_point` |
+| a brick cell | its root tree | `BrickTreeMap::tree_at_cell` |
+| a root tree (e.g. a `LeafInfo::tree_id`) | its brick cell | `BrickTreeMap::cell_of_tree` |
+
+`ForestGrid::owner_rank_at_by_partition_walk` and
+`ForestGrid::find_leaf_at_by_vertex_bbox` are the pre-map implementations, kept
+and exported because they share no code with the fast paths and are therefore
+usable oracles. They are O(root trees) per point; do not use them in production.
+`cargo run --release -p field_p4est --example point_query_cost` times all four.
+
+The site-by-site audit that closed the class — all 50 places in the crate that
+could infer a tree index, a brick cell or a containment decision from
+coordinates, each with a verdict — is
+[`BRICK-TREE-MAP-AUDIT.md`](BRICK-TREE-MAP-AUDIT.md).
+
 ## Tests, and the multi-rank one
 
-`cargo test -p field_p4est` runs four libtest tests (1 lib + 2 in
-`tests/forest_mesh.rs` + 1 in `tests/partition_directory.rs`) and one
-custom-harness target, `tests/mpi_two_rank.rs`, which libtest does not count.
+`cargo test -p field_p4est` runs nine libtest tests (1 lib + 4 in
+`tests/brick_tree_map.rs` + 2 in `tests/forest_mesh.rs` + 2 in
+`tests/partition_directory.rs`) and one custom-harness target,
+`tests/mpi_two_rank.rs`, which libtest does not count.
 
 That target is `harness = false` on purpose. `ForestGrid::new` calls `MPI_Init`
 when nothing else has, and `field_p4est::finalize()` owns the matching
@@ -151,7 +187,7 @@ Gate it on its real multi-rank result with
 python3 crates/field_p4est/tests/mpi_two_rank_gate.py
 ```
 
-which runs that binary at `np = 1` and `np = 2` and checks `mpirun`'s exit code,
+which runs that binary at `np = 1`, `2` and `4` and checks `mpirun`'s exit code,
 every rank's own `status=`, and the rank-summed quantities (leaf volumes against
 the domain volume, leaf counts against p4est's global count, halo recv/send
 against p4est's ghost/mirror counts, and the global leaf count identical at both

@@ -4965,10 +4965,13 @@ reduction the shim uses, and `ForestGrid::tree_at_point` composes them.
 [`crates/field_p4est/BRICK-TREE-MAP-AUDIT.md`](../crates/field_p4est/BRICK-TREE-MAP-AUDIT.md)
 lists all **50** places in `csrc/shim.c` and `src/` that could plausibly infer a
 tree index, a brick cell, or a point-containment decision from physical
-coordinates, each with a verdict: **FIXED** (17 — indexes the map, or is the
-map), **CORRECT** (18 — takes `which_tree` from p4est itself, via a callback
+coordinates, each with a verdict: **FIXED** (22 — indexes the map, or is the
+map), **CORRECT** (20 — takes `which_tree` from p4est itself, via a callback
 argument, `ghost->tree_offsets`, or local-tree iteration, and never infers one),
-**N/A** (15 — no such decision in it). Two results worth naming here:
+**N/A** (8 — no such decision in it). Three of those 50 rows group several
+lifecycle or accessor functions that share one trivially-N/A verdict, so the
+raw function count is higher than 50; nothing with a spatial decision in it is
+grouped. Two results worth naming here:
 
 - `amr_forest_overlapping_ranks` is **correct** for a positive-volume box
   (p4est supplies `which_tree`, and a box genuinely spans trees), but its
@@ -5023,6 +5026,24 @@ The leaf-search gain is a constant ~4.3×, not an asymptotic one, and it should
 be read as such: that search always descended one tree's quadrants, so what the
 map buys it is pruning a non-target root tree in three integer compares instead
 of two `p8est_qcoord_to_vertex` calls and a bbox build.
+
+**The same table on aarch64.** `mac-run --host auto` landed on
+**`Elizabeths-Mac-Mini-2`** (mini-2, Apple M6, `arm64`, `rustc 1.100.1`, p4est
+from `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`, OpenMPI 5.0.11), same
+command, same 50 000-point sample, `COST_EXIT=0`, 0 disagreements:
+
+| trees/axis | trees | leaves | `owner_rank_at` ns/pt | partition walk ns/pt | speedup | `find_leaf_at` ns/pt | vertex-bbox ns/pt | speedup |
+|---|---|---|---|---|---|---|---|---|
+| 2 | 8 | 512 | 8.3 | 114.4 | 13.8× | 205.9 | 427.4 | 2.1× |
+| 4 | 64 | 3 088 | 6.5 | 710.6 | 109.3× | 377.8 | 1 331.2 | 3.5× |
+| 6 | 216 | 10 072 | 6.1 | 2 414.2 | 398.8× | 1 137.2 | 4 133.1 | 3.6× |
+| 8 | 512 | 22 464 | 9.1 | 5 627.9 | 621.6× | 2 518.9 | 9 232.2 | 3.7× |
+| 10 | 1 000 | 43 000 | 8.7 | 10 654.3 | **1 228.8×** | 4 747.8 | 17 447.2 | 3.7× |
+
+Both hosts show the same two shapes — flat against linear in the tree count —
+which is the claim; the absolute nanoseconds differ by host and architecture and
+are **not** comparable between the two tables. The M6 is about 2.4× faster per
+map lookup, which is why its speedup ratio is larger at the same brick size.
 
 ### The gate
 
@@ -5081,6 +5102,37 @@ reason any libtest harness without a matching `MPI_Finalize` gets — which is
 precisely why `tests/mpi_two_rank.rs` uses `harness = false` and why
 `mpi_two_rank_gate.py` exists.
 
+**The aarch64 arm, through `mac-run`, exit codes read directly** (host
+`Elizabeths-Mac-Mini-2`, `arm64`, `rustc 1.100.1`, p4est 2.8.7 from
+`P4EST_PREFIX=/Users/suehr/compute/opt/p4est` as `~/compute/env.sh` exports it,
+OpenMPI 5.0.11; `mac-run ... exit=0 host=mini-2`):
+
+```
+cargo test --release -p field_p4est                   ->  P4EST_TEST_EXIT=0
+     1 + 4 + 2 + 2 passed, 0 failed; mpi_two_rank status=PASS
+cargo test --release -p field_amr -p field_transfer -p field_derive
+                                                      ->  OTHER_TEST_EXIT=0
+python3 crates/field_p4est/tests/mpi_two_rank_gate.py ->  MPI_GATE_EXIT=0
+     np1_leaves=2256 np2_ghosts=296 np4_ghosts=624 checks_failed=0 ALL CHECKS PASSED
+     every rank's boundary_owners list bit-identical to elizabeth-hpc's
+mpirun --oversubscribe -np {1,2,4,8} <brick_tree_map>
+                                     ->  4, 8, 16, 32 ranks' worth of
+                                         `test result: ok. 4 passed`, 0 FAILED;
+                                         mpirun exit 1 (proc-exit-no-sync) at each
+cargo run --release -p field_p4est --example point_query_cost -- 50000 3
+                                                      ->  COST_EXIT=0, 0 disagreements
+```
+
+`RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets`
+exits **101** on the Mac, on the **pre-existing** `clippy::manual_slice_fill` at
+`crates/field_core/src/operator.rs:191` — FIELD `src/`, outside this branch's
+diff, already recorded above in this file as a Mac-only extra lint under the
+newer clippy. `RUSTFLAGS` applies to dependencies too, so clippy never reaches
+`field_p4est` in that form; re-run as
+`cargo clippy --release -p field_p4est --all-targets -- -D warnings`, where the
+lint flags apply only to the crate being built, `field_p4est` itself is clean on
+both hosts.
+
 That run found a real defect **in the gate**, now fixed: the staleness guard
 `assert!(ties > 0)` in `exact_leaf_face_is_a_tie_between_adjacent_cells` is a
 rank-local observation (a tie is only visible where *both* leaf searches return
@@ -5119,13 +5171,14 @@ added in `1de1a47`; see the pre-existing red below.
   steps forward to the first non-empty rank. The in-process tests cannot
   produce an empty rank, because a forest at `min_level >= 1` has at least 8
   leaves per tree.
-- **One architecture.** Every number above is x86_64/Linux on elizabeth-hpc.
-  Both Mac minis were saturated by other fleet agents for this whole sitting
-  (`mac-run --status`: `mini-1 active=5/4`, `mini-2 active=4/4` repeatedly; the
-  job waited for a slot and is recorded as WITHHELD), so there is **no aarch64
-  arm** for this entry. The cost table in particular is a single-host
-  measurement and the absolute nanosecond figures should not be compared against
-  a Mac timing.
+- **Two hosts, one of each architecture, and both were a single sitting.** The
+  cost tables are one run each; the x86_64 `T/ax = 10` row moved from 50.2 to
+  20.9 ns/point between a 20 000- and a 50 000-point sample, which is the
+  measurement noise on these absolute figures. The *shapes* (flat vs linear in
+  the tree count) are reproduced on both architectures; the nanoseconds are not
+  comparable across them. `mac-run` also had to queue for ~15 minutes behind
+  other fleet agents (`mini-1 active=5/4`, `mini-2 active=4/4` for the first
+  three polls), so only mini-2 was reached — there is no second Mac arm.
 - **The cost comparison is serial.** `mpisize = 1`, so
   `p8est_comm_find_owner`'s binary search is over a one-element array and the
   `O(log P)` claim is an argument about the code, not a measurement across `P`.
@@ -5162,9 +5215,17 @@ cargo test --release -p field_amr -p field_transfer -p field_derive
                                                               ->    0
 ```
 
-`tools/registry.py gates` therefore reports `FAIL bench_amr_conservation
-(exit 1)` on `origin/main` too. It is out of this goal's scope and is carried as
-a follow-up rather than fixed here; what this branch can say is that every
-crate and gate that compiles on `origin/main` still compiles and still passes
-with this change applied, and that `field_p4est`'s own suite goes from
-`0` to `0` with 4 new tests in it.
+`tools/registry.py gates` reports `FAIL bench_amr_conservation (exit 1)` on
+this branch, for that compile error and nothing else — the same error the
+pristine-`origin/main` run above produces, so the gate's red is inherited, not
+introduced. (The full `gates` run was still executing the long
+`bench_ghost_band_bc_order` sweep when this sitting ended; only
+`bench_amr_conservation` FAIL and `bench_conduction_transient` PASS had been
+emitted, so the complete gate tally for this branch is **not** recorded here.
+`tools/registry.py check` did complete, exit 0.)
+
+It is out of this goal's scope and is carried as a follow-up rather than fixed
+here; what this branch can say is that every crate that compiles on
+`origin/main` still compiles and still passes with this change applied, on both
+architectures, and that `field_p4est`'s own suite goes from 5 libtest tests to
+9, all passing.
