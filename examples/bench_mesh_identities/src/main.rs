@@ -875,9 +875,19 @@ fn run_mpi(forced: Option<[i32; 3]>) {
 }
 
 fn host_label() -> String {
+    // `MAC_RUN_HOST` is what `mac-run` sets on the Macs; the batch queue on
+    // elizabeth-hpc exports neither it nor `HOSTNAME`, so fall back to the
+    // kernel's own name. Every reported residual has to say which host produced
+    // it: f64 results can differ in the last bits between aarch64 and x86-64.
     std::env::var("MAC_RUN_HOST")
         .ok()
         .or_else(|| std::env::var("HOSTNAME").ok())
+        .or_else(|| {
+            std::fs::read_to_string("/proc/sys/kernel/hostname")
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        })
         .unwrap_or_else(|| "unknown".to_string())
 }
 

@@ -109,7 +109,7 @@ impl Report {
         for (k, v, red) in &self.rows {
             match red {
                 Red::Sum => s.push_str(&format!(" {k}={v:.0}")),
-                Red::Max => s.push_str(&format!(" {k}={v:.6e}")),
+                Red::Max => s.push_str(&format!(" {k}={v:.12e}")),
             }
         }
         s

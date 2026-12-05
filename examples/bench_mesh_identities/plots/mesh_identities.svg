@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="436" viewBox="0 0 980 436">
+<rect width="980" height="436" fill="#ffffff"/>
+<text x="20.0" y="30.0" font-family="Helvetica,Arial,sans-serif" font-size="15" fill="#14181f" text-anchor="start" font-weight="bold">FIELD mesh-metric identities - exact checks only, no convergence ladder</text>
+<text x="20.0" y="50.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#6b7482" text-anchor="start" font-weight="normal">worst residual per mesh family and run; bands are fixed constants, not fitted to the output</text>
+<text x="20.0" y="66.0" font-family="Helvetica,Arial,sans-serif" font-size="10" fill="#6b7482" text-anchor="start" font-weight="normal">hosts: elizabeth-hpc/x86_64</text>
+<line x1="230.0" y1="92.0" x2="230.0" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="230.0" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e-18</text>
+<line x1="348.3" y1="92.0" x2="348.3" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="348.3" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e-15</text>
+<line x1="466.7" y1="92.0" x2="466.7" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="466.7" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e-12</text>
+<line x1="585.0" y1="92.0" x2="585.0" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="585.0" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e-9</text>
+<line x1="703.3" y1="92.0" x2="703.3" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="703.3" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e-6</text>
+<line x1="821.7" y1="92.0" x2="821.7" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="821.7" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e-3</text>
+<line x1="940.0" y1="92.0" x2="940.0" y2="386.0" stroke="#d8dde4" stroke-width="1"/>
+<text x="940.0" y="86.0" font-family="Helvetica,Arial,sans-serif" font-size="9" fill="#6b7482" text-anchor="middle" font-weight="normal">1e0</text>
+<line x1="387.8" y1="92.0" x2="387.8" y2="386.0" stroke="#6b7482" stroke-width="1.5" stroke-dasharray="4 3"/>
+<line x1="585.0" y1="92.0" x2="585.0" y2="386.0" stroke="#9a6b12" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="20.0" y="112.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">uniform  /  serial-r1</text>
+<circle cx="374.7" cy="108.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="375.0" cy="108.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="134.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">stretched  /  serial-r1</text>
+<circle cx="385.1" cy="130.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="402.2" cy="130.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="156.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">forest  /  serial-r1</text>
+<circle cx="311.1" cy="152.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="370.0" cy="152.0" r="3.0" fill="#1f7a5a"/>
+<path d="M 916.3 147.0 L 921.3 152.0 L 916.3 157.0 L 911.3 152.0 Z" fill="#9a6b12"/>
+<text x="20.0" y="178.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">uniform  /  mpi-r1</text>
+<circle cx="374.7" cy="174.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="375.0" cy="174.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="200.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">stretched  /  mpi-r1</text>
+<circle cx="385.1" cy="196.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="402.2" cy="196.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="222.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">uniform  /  mpi-r2</text>
+<circle cx="374.7" cy="218.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="375.0" cy="218.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="244.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">stretched  /  mpi-r2</text>
+<circle cx="385.1" cy="240.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="402.2" cy="240.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="266.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">uniform  /  mpi-r4</text>
+<circle cx="374.7" cy="262.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="375.0" cy="262.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="288.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">stretched  /  mpi-r4</text>
+<circle cx="385.1" cy="284.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="402.2" cy="284.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="310.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">uniform  /  mpi-r4-122</text>
+<circle cx="374.7" cy="306.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="375.0" cy="306.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="332.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">stretched  /  mpi-r4-122</text>
+<circle cx="385.1" cy="328.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="402.2" cy="328.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="354.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">uniform  /  mpi-r4-411</text>
+<circle cx="374.7" cy="350.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="375.0" cy="350.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="376.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#14181f" text-anchor="start" font-weight="normal">stretched  /  mpi-r4-411</text>
+<circle cx="385.1" cy="372.0" r="4.0" fill="#1f7a5a"/>
+<circle cx="402.2" cy="372.0" r="3.0" fill="#1f7a5a"/>
+<text x="20.0" y="404.0" font-family="Helvetica,Arial,sans-serif" font-size="10" fill="#6b7482" text-anchor="start" font-weight="normal">square at the left edge = exactly 0</text>
+<text x="250.0" y="404.0" font-family="Helvetica,Arial,sans-serif" font-size="10" fill="#9a6b12" text-anchor="start" font-weight="normal">diamond = pinned ForestMesh coarse/fine centroid defect (recorded, not fixed here)</text>
+<text x="20.0" y="419.0" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#1f7a5a" text-anchor="start" font-weight="bold">GATE: PASSED</text>
+</svg>
