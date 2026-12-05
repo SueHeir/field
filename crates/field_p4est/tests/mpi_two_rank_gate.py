@@ -5,8 +5,8 @@ Why a script and not just `cargo test`
 --------------------------------------
 `tests/mpi_two_rank.rs` is the only test target in `field_p4est` that is
 meaningful on more than one rank, and `cargo test` runs it on exactly one.
-This script runs the same binary under `mpirun -np 1` and `mpirun -np 2` and
-gates three separate things:
+This script runs the same binary at every rank count in `RANK_COUNTS`
+(`np = 1`, `2` and `4`) and gates four separate things:
 
   1. **`mpirun`'s own exit code is 0.** That is the defect this file exists
      for. A libtest binary from this crate passes every assertion on every
@@ -29,8 +29,8 @@ gates three separate things:
      in that test binary, so this is where it has to happen.
   4. **The rank-summed, partition-invariant quantities.** Local leaf volumes
      must sum to the domain volume, local leaf counts to p4est's own global
-     leaf count, and the global leaf count must be *identical* at np = 1 and
-     np = 2: the same forest, however it is cut up. The halo plan's recv/send
+     leaf count, and the global leaf count must be *identical* at every rank
+     count: the same forest, however it is cut up. The halo plan's recv/send
      totals must match p4est's ghost/mirror counts, and at np = 2 both must be
      non-zero -- otherwise "the multi-rank path works" would be provable by a
      binary that never built a seam.

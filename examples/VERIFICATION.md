@@ -3060,9 +3060,9 @@ any rank count's does — strictly more comparison than before, not less.
 | | elizabeth-hpc (x86_64, OpenMPI 4.1.6, rustc 1.96.1) | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6, aarch64-apple-darwin, OpenMPI 5.0.11) |
 |---|---|---|
 | `cargo test --release -p field_p4est` | `CARGO_TEST_EXIT=0`, 2 + 2 + 1 passed (job 7452) | see below |
-| `cargo test --release --workspace` | `WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** over 21 test binaries (job 7512) | MAC_WS_PLACEHOLDER |
-| `tests/mpi_two_rank_gate.py` at `np = 1, 2, 4` | `GATE_EXIT=0`, `RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS`, `ALL CHECKS PASSED` (job 7455) | MAC_GATE_PLACEHOLDER |
-| `cargo clippy --release -p field_p4est --all-targets` | `CLIPPY_EXIT=0` with `-D warnings` (job 7498) | MAC_CLIPPY_PLACEHOLDER |
+| `cargo test --release --workspace` | `WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** over 21 test binaries (job 7512) | `MAC_WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** — identical to elizabeth-hpc, on rustc 1.100.1 |
+| `tests/mpi_two_rank_gate.py` at `np = 1, 2, 4` | `GATE_EXIT=0`, `RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS`, `ALL CHECKS PASSED` (job 7455) | `MAC_GATE_EXIT=0`, the **same `RESULT` line to the digit**, `ALL CHECKS PASSED` |
+| `cargo clippy --release -p field_p4est --all-targets` | `CLIPPY_EXIT=0` with `-D warnings` (job 7498) | `MAC_CLIPPY_STRICT_EXIT=101`, and **not on this change**: clippy 1.100.1's only complaint is `clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191` — the pre-existing lint this document already records — and `field_core` is a dependency, so the run never reaches a `field_p4est` target. Lint locations were counted on the Mac: exactly one, in `field_core`. elizabeth-hpc's clippy 1.96.0 run above is the one that is a gate |
 | `dev_field_efvm` (sibling-path downstream): build, test, `validation/run.sh smoke` | `BUILD_EXIT=0`, `TEST_EXIT=0` (9 passed, 0 failed), `SMOKE_EXIT=0` — `ALL VALIDATIONS PASSED (mode=smoke)`, which is the isentropic-vortex Godunov and MUSCL order gates plus plane-Poiseuille (job 7511) | not run there (see weaknesses) |
 
 Two further notes on the downstream check, both of which cost real time and
@@ -3085,6 +3085,15 @@ should save the next worker some:
   GRASS, and `projects/grass`'s `main` carries `grass_app` 0.1.0 against 0.1.1
   at the git source. A "baseline" built from them looks green for the wrong
   reason and is a baseline for nothing.
+
+**Every per-rank number is identical on x86_64-linux and
+aarch64-apple-darwin**, including the new `boundary_owners` field, byte for
+byte, at all three rank counts: `0,x,x,x,x,x,x,x,0,x,0,x,0,x` at np = 1,
+`0,x,x,x,x,x,x,x,1,x,0,x,1,x` at np = 2 and `0,x,x,x,x,x,x,x,2,x,1,x,3,x` at
+np = 4. Those are integers out of p4est's partition markers rather than
+floating-point results, so agreement is expected — but the *partition* is
+p4est's choice, not this gate's, and p4est choosing the same cut on both
+architectures is worth having on the record.
 
 ### Honest weaknesses
 
@@ -3122,8 +3131,17 @@ should save the next worker some:
 - **mini-1 was unreachable and mini-2 was saturated.** `mac-run --status`
   reported `mini-1 BAD cargo -V failed/hung: timeout` throughout — the
   wedged-launcher mode the `mac-fleet` skill documents — and mini-2 showed
-  `active=5/4`, so `mac-run` jobs queued behind other agents' work for most of
-  this session. The aarch64 column is mini-2 only.
+  `active=5/4`, so the first `mac-run` attempt waited ~55 minutes for a slot
+  before dying unrun, and the real one went through `qsub -q agent` with a
+  bounded `--wait`. The aarch64 column is mini-2 only, so "both minis" is again
+  only half met, for the same reason as the entry above.
+- **clippy under `-D warnings` is not gated on the Macs' toolchain, and still
+  could not be.** Same pre-existing `field_core` lint as the entry above, now
+  re-measured on this branch: one lint, `clippy::manual_slice_fill` at
+  `crates/field_core/src/operator.rs:191`, which stops the run inside a
+  dependency. The new boundary test is therefore **unlinted** by clippy 1.100.1,
+  not lint-clean under it. It *is* clean under elizabeth-hpc's 1.96.0 with
+  `-D warnings`.
 - **The downstream check has no clean A/B.** `dev_field_efvm` builds, tests and
   smoke-gates green against **this branch**; the matching run against this
   branch's merge base was not obtained, because the first attempt was
