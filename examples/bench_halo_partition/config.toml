@@ -20,6 +20,11 @@ ng_ladder = [1, 2, 3]
 # stretched pass is there to expose.
 stretch_y = false
 stretch_ratio = 1.12
+# Also probe ng = (thinnest interior extent on a split axis) + 1, which no rank
+# can pack. The plan must refuse it on exactly the ranks that are too thin.
+# Before build_halo_plan refused, the bench skipped these rather than trigger the
+# silent mis-packing they cause.
+probe_overwide = true
 
 [advect]
 # Deterministic sign-mixed linear advection: velocity has one negative component,
@@ -27,6 +32,11 @@ stretch_ratio = 1.12
 steps = 40
 velocity = [0.7, -0.45, 0.3]
 dt = 0.01
+# Relaxation coefficient of the `--stencil box27` variant: a 27-point explicit
+# update that reads all 26 neighbours (D3Q27-style distance weights, total weight
+# 14), so it is only partition-invariant on a `full26` halo plan. Must stay below
+# 1/14 for stability; the binary asserts that.
+box27_coef = 0.05
 
 [amr]
 # Coarse base grid for the field_amr two-level refinement jump, and the coarse
