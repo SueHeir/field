@@ -554,7 +554,10 @@ mod tests {
                 return;
             }
             n_boundary += 1;
-            assert!(!m.is_local_cell(f.other), "boundary face's other is not a ghost");
+            assert!(
+                !m.is_local_cell(f.other),
+                "boundary face's other is not a ghost"
+            );
             if owner_of[f.other] == usize::MAX {
                 owner_of[f.other] = f.owner;
             } else if owner_of[f.other] != f.owner {
@@ -562,7 +565,10 @@ mod tests {
             }
         });
         assert!(n_boundary > 0, "expected physical-boundary faces");
-        assert_eq!(aliased, 0, "{aliased} of {n_boundary} boundary faces share a ghost cell with a different owner");
+        assert_eq!(
+            aliased, 0,
+            "{aliased} of {n_boundary} boundary faces share a ghost cell with a different owner"
+        );
     }
 
     #[test]
