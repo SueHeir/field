@@ -3514,19 +3514,64 @@ the same ladder and the same closed-form check, so `cargo test` alone reproduces
 it; it asserts both that the weighted operator is within `1e-13` and that the
 unweighted one is off by more than `1e-5`.
 
-**Verified by running it**, exit codes captured directly (no pipe), all on
-`Elizabeths-Mac-Mini-2` via `mac-run`:
+**Verified by running it**, exit codes captured directly (`echo $?` on the next
+line, never through a pipe), against this branch's final base (`origin/main`
+`5c1dc20`, after a rebase that moved 30 commits under this work). The three
+`field` commands ran on `Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`) via
+`mac-run`; `mini-1` failed its health probe this sitting, so both arms of the
+cross-architecture comparison below are mini-2 plus elizabeth-hpc rather than
+the two minis.
 
-| command | exit |
-|---|---|
-| `cargo build --release` | `0` |
-| `cargo test --release` (field's own suite, 9 hierarchy tests among them) | `0` |
-| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0`, `ALL CHECKS PASSED` |
+| command | host | exit | what it reported |
+|---|---|---|---|
+| `cargo build --release` | mini-2 | `0` | the default-member set |
+| `cargo test --release` | mini-2 | `0` | 22 suites, **143 passed, 0 failed, 9 ignored**; the `hierarchy` suite is 9 of those, including the new four-level test |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | mini-2 | `0` | `ALL CHECKS PASSED`, all nine gates |
+| `cargo run -q -p bench_hierarchy_restrict` (debug) | elizabeth-hpc | `0` | the x86_64 arm of the comparison below |
+| `python3 tools/registry.py check` | elizabeth-hpc | `0` | `registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh` |
 
-Every printed number was identical between `aarch64-apple-darwin` (release, Mac
-mini) and `x86_64-unknown-linux-gnu` (debug, elizabeth-hpc) at the seven
-significant figures emitted — worth stating because the bands were sized to
-absorb a cross-architecture difference that did not appear.
+`rustfmt --check` on `crates/field_core/src/hierarchy.rs` is red, and was
+already red before this branch: three diffs at lines 434, 458 and 509, all
+inside tests that landed with the volume weighting in `629ab09`. The lines
+*this* branch adds to that file are rustfmt-clean (checked by removing them from
+the diff list), so the file's count does not go up. `cargo fmt` is repo-red for
+other files too, which [an earlier entry](#the-multi-rank-p4est-gate-mpiruns-exit-code-now-means-what-it-says)
+already records; this branch neither fixes nor worsens it.
+
+**The downstream CFD tier was checked too**, since `field_core` is substrate it
+consumes. A scratch copy of `dev_field_efvm` with its `../field` path deps
+repointed at this branch, on mini-2:
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo build --release --all-targets` | `0` | all targets, release |
+| `./validation/run.sh smoke` | `0` | `ALL VALIDATIONS PASSED (mode=smoke)` |
+
+That scratch copy also had to resolve GRASS to **one** instance: `dev_field_efvm`
+path-deps `~/projects/grass` while `field` pins GRASS by git URL, and two GRASS
+instances make every shared trait mismatch. The previous entry on this
+([above](#the-multi-rank-p4est-gate-mpiruns-exit-code-now-means-what-it-says))
+did it with a `[patch]`; this one instead pointed the scratch copy's `grass_*`
+deps at the same git source `field` uses, which unifies them without a patch
+section. Worth noting *why* that is safe here and not a silent change of what
+was tested: the local `grass` checkout is on `docs/readme-coupling-model`, which
+is **0 commits ahead of and 21 behind `origin/main`** — an ancestor, so the git
+source is a strict superset of it. It resolved to `becbc61e`; `field`'s own
+`Cargo.lock` pins `b804e720`, and the scratch workspace has its own lock, so
+this proves the CFD tier builds on *current* GRASS main, not on the revision
+`field` happens to pin. Neither repo was modified; the copy was an untracked
+directory inside this worktree (so `mac-run` would ship it to the Mac), has been
+deleted, and is not part of the diff.
+
+**Cross-architecture: 96 of the 97 records the benchmark binary prints are
+byte-identical** between `aarch64-apple-darwin` (release, mini-2) and
+`x86_64-unknown-linux-gnu` (debug, elizabeth-hpc). One is not, and it is the
+informative one: the `y1.06` L1 weighted-transcendental adjointness residual is
+exactly `0.000000e0` on x86_64 and `1.844927e-16` on aarch64 — one rounding of a
+sum that otherwise cancels exactly, which is what FMA contraction does, and
+three orders of magnitude inside `ROUNDOFF = 1e-13`. The band was sized for
+precisely that, so the difference is recorded rather than tuned away; every
+*gated* quantity and every number in the tables above is identical on both.
 
 #### Where this is weak
 

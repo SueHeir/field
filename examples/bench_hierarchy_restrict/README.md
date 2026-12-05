@@ -179,10 +179,15 @@ changing); `g_defect` smallest `2.733e-05` (the `y1.06` L0 rung, the weakest
 stretching in the sweep); `g_unequal` smallest stretched spread `1.060x` and
 uniform `|spread - 1| = 0` exactly.
 
-Every number above was bit-identical between `aarch64-apple-darwin` (release,
-Mac mini) and `x86_64-unknown-linux-gnu` (debug, elizabeth-hpc) at the printed
-seven significant figures, which is worth stating because the bands were sized
-to absorb a difference that did not appear.
+**Cross-architecture: 96 of the 97 records the binary prints are byte-identical**
+between `aarch64-apple-darwin` (release, Mac mini) and `x86_64-unknown-linux-gnu`
+(debug, elizabeth-hpc). One is not, and it is the interesting one: the `y1.06`
+L1 weighted-transcendental adjointness residual is exactly `0.000000e0` on
+x86_64 and `1.844927e-16` on aarch64 — one rounding of a sum that otherwise
+cancels exactly, which is what FMA contraction does, and three orders of
+magnitude inside `ROUNDOFF`. The band was sized for exactly that and it is
+recorded here rather than tuned away. Every gated quantity, and every number in
+the tables above, is identical on both.
 
 ## Where this is weak
 

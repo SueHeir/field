@@ -594,8 +594,7 @@ mod tests {
     /// restricted field has a *closed-form* answer, rather than only identities
     /// relating the operator to itself.
     fn multilinear(c: [f64; 3]) -> f64 {
-        0.531 + 1.9 * c[0] - 2.7 * c[1] + 1.1 * c[2] + 3.3 * c[0] * c[1]
-            - 0.7 * c[1] * c[2]
+        0.531 + 1.9 * c[0] - 2.7 * c[1] + 1.1 * c[2] + 3.3 * c[0] * c[1] - 0.7 * c[1] * c[2]
             + 2.1 * c[0] * c[2]
             + 1.45 * c[0] * c[1] * c[2]
     }
@@ -670,8 +669,7 @@ mod tests {
                     / scale
             };
             let (w_weighted, w_plain) = (worst(&got), worst(&plain));
-            let (integral_rel, adjoint_rel) =
-                identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
+            let (integral_rel, adjoint_rel) = identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
             println!(
                 "RESTRICT4 level={l} closed_form_rel={w_weighted:e} \
                  closed_form_rel_unweighted={w_plain:e} \
