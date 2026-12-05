@@ -1,0 +1,600 @@
+{
+  "mode": "case-a",
+  "title": "semi-infinite slab, step surface temperature, erfc profile",
+  "tier": "analytic solution (closed-form erfc, cell-averaged)",
+  "reference": "Carslaw & Jaeger, Conduction of Heat in Solids, 2nd ed. (Clarendon Press, Oxford, 1959), Ch. II \"Linear Flow of Heat: The Infinite and Semi-infinite Solid\" (chapter title verified against the publisher's table of contents; the section number, reported as 2.5 by an independent secondary source, and the equation number could NOT be verified -- see README section 'Provenance of the analytic solutions')",
+  "alpha": 1.00000000000000000e0,
+  "length": 1.00000000000000000e0,
+  "t_init": 0.00000000000000000e0,
+  "t_surf": 1.00000000000000000e0,
+  "order_definition": "two orders are fitted from the same ladder: 'fully_discrete' at fixed sigma = dt*alpha/h^2, and 'spatial', from the time-Richardson field (4*T(dt/4) - T(dt))/3 which removes the O(dt) term. Both are gated at the latest sample time.",
+  "order_band": [
+    1.85000000000000009e0,
+    2.14999999999999991e0
+  ],
+  "order_pass": true,
+  "non_contamination_band": 1.00000000000000004e-10,
+  "analytic_reach_worst": 2.66444638923592195e-15,
+  "numeric_far_cell_departure_worst": 1.31935984884123732e-15,
+  "non_contamination_pass": true,
+  "pass": true,
+  "withheld_nx": [],
+  "orders": [
+    {
+      "t": 2.00000000000000004e-3,
+      "fitted_order_fully_discrete": 2.00109163718671779e0,
+      "fit_r2_fully_discrete": 9.99999941983880425e-1,
+      "fitted_order_spatial": 2.00110746265501582e0,
+      "fit_r2_spatial": 9.99999917340044009e-1,
+      "pairwise_orders_spatial": [
+        2.00264889802327861e0,
+        2.00065864633449308e0,
+        2.00016444904744928e0
+      ],
+      "pairwise_orders_fully_discrete": [
+        2.00228078096750961e0,
+        2.00091206218806716e0,
+        2.00014192673746161e0
+      ],
+      "l2_fully_discrete": [
+        1.70240587039595343e-4,
+        4.24929158619766570e-5,
+        1.06165151533922255e-5,
+        2.65386769830412850e-6
+      ],
+      "l2_spatial_richardson": [
+        3.15670776253248954e-4,
+        7.87729281050999727e-5,
+        1.96842433527735029e-5,
+        4.92049993126352255e-6
+      ],
+      "gated": false
+    },
+    {
+      "t": 4.00000000000000008e-3,
+      "fitted_order_fully_discrete": 2.00090133293851036e0,
+      "fit_r2_fully_discrete": 9.99999963174923900e-1,
+      "fitted_order_spatial": 2.00055212271125393e0,
+      "fit_r2_spatial": 9.99999979492064872e-1,
+      "pairwise_orders_spatial": [
+        2.00131951235197869e0,
+        2.00032901849969624e0,
+        2.00008220535260817e0
+      ],
+      "pairwise_orders_fully_discrete": [
+        2.00182440067386258e0,
+        2.00079957120827467e0,
+        2.00011394751013816e0
+      ],
+      "l2_fully_discrete": [
+        1.01183136288216603e-4,
+        2.52638157928415933e-5,
+        6.31245448670042889e-6,
+        1.57798898340325812e-6
+      ],
+      "l2_spatial_richardson": [
+        1.87468999993787200e-4,
+        4.68244040460219930e-5,
+        1.17034316430454587e-5,
+        2.92569119893242598e-6
+      ],
+      "gated": false
+    },
+    {
+      "t": 8.00000000000000017e-3,
+      "fitted_order_fully_discrete": 2.00080662708993406e0,
+      "fit_r2_fully_discrete": 9.99999971875962679e-1,
+      "fitted_order_spatial": 2.00027566235209964e0,
+      "fit_r2_spatial": 9.99999994892425970e-1,
+      "pairwise_orders_spatial": [
+        2.00065853237358171e0,
+        2.00016443325619653e0,
+        2.00004109779182038e0
+      ],
+      "pairwise_orders_fully_discrete": [
+        2.00159758035754409e0,
+        2.00074341011883927e0,
+        2.00009996311711813e0
+      ],
+      "l2_fully_discrete": [
+        6.01512756603306560e-5,
+        1.50211758777877422e-5,
+        3.75335939262837563e-6,
+        9.38274833636412334e-7
+      ],
+      "l2_spatial_richardson": [
+        1.11401733212229266e-4,
+        2.78377235991805112e-5,
+        6.95863773378358694e-6,
+        1.73960987678917538e-6
+      ],
+      "gated": true
+    }
+  ],
+  "rungs": [
+    {
+      "nx": 128,
+      "h": 7.81250000000000000e-3,
+      "dt": 1.01522842639593906e-5,
+      "dt_quarter": 2.53807106598984764e-6,
+      "dt_over_limit": 4.99005076142131965e-1,
+      "sigma_dt_alpha_over_h2": 1.66335025380710655e-1,
+      "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+      "ghost_spacing_max_rel_dev": 0.00000000000000000e0,
+      "times": [
+        {
+          "t": 2.00000000000000004e-3,
+          "steps_cumulative": 197,
+          "l2_fully_discrete": 1.70240587039595343e-4,
+          "linf_fully_discrete": 6.15708074440168840e-4,
+          "l2_at_quarter_dt": 2.77281515034585391e-4,
+          "l2_spatial_richardson": 3.15670776253248954e-4,
+          "linf_spatial_richardson": 1.29002685907342318e-3,
+          "temporal_to_spatial_error_ratio": -4.56034015061311526e-1,
+          "diffusion_length_sqrt_alpha_t": 4.47213595499957942e-2,
+          "cells_per_diffusion_length": 5.72433402239946165e0,
+          "analytic_reach_at_far_face": 2.59680703934015496e-56,
+          "numeric_far_cell_departure": 3.67038927202038835e-57,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 8.74426796415463281e-1,
+              "analytic_point": 8.74367061162891757e-1,
+              "abs_dev": 5.97352525715244553e-5
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 4.29210985193500483e-1,
+              "analytic_point": 4.29195300440349259e-1,
+              "abs_dev": 1.56847531512238625e-5
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 5.78603730067960703e-2,
+              "analytic_point": 5.77795711235973425e-2,
+              "abs_dev": 8.08018831987278308e-5
+            }
+          ]
+        },
+        {
+          "t": 4.00000000000000008e-3,
+          "steps_cumulative": 394,
+          "l2_fully_discrete": 1.01183136288216603e-4,
+          "linf_fully_discrete": 3.08480449081049990e-4,
+          "l2_at_quarter_dt": 1.64694404917696628e-4,
+          "l2_spatial_richardson": 1.87468999993787200e-4,
+          "linf_spatial_richardson": 6.44274505667896680e-4,
+          "temporal_to_spatial_error_ratio": -4.55609017106465508e-1,
+          "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
+          "cells_per_diffusion_length": 8.09543081003105058e0,
+          "analytic_reach_at_far_face": 5.08946897381430993e-29,
+          "numeric_far_cell_departure": 4.63315311279997262e-29,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.11000527266946580e-1,
+              "analytic_point": 9.10979292510634031e-1,
+              "abs_dev": 2.12347563125492300e-5
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 5.76155051285017761e-1,
+              "analytic_point": 5.76150122030578693e-1,
+              "abs_dev": 4.92925443906777616e-6
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 1.79776139807634072e-1,
+              "analytic_point": 1.79712494878999762e-1,
+              "abs_dev": 6.36449286343099274e-5
+            }
+          ]
+        },
+        {
+          "t": 8.00000000000000017e-3,
+          "steps_cumulative": 788,
+          "l2_fully_discrete": 6.01512756603306560e-5,
+          "linf_fully_discrete": 1.54132315141108922e-4,
+          "l2_at_quarter_dt": 9.78751926080500948e-5,
+          "l2_spatial_richardson": 1.11401733212229266e-4,
+          "linf_spatial_richardson": 3.21825869300906842e-4,
+          "temporal_to_spatial_error_ratio": -4.55397307591392797e-1,
+          "diffusion_length_sqrt_alpha_t": 8.94427190999915883e-2,
+          "cells_per_diffusion_length": 1.14486680447989233e1,
+          "analytic_reach_at_far_face": 2.66444638923592195e-15,
+          "numeric_far_cell_departure": 1.31935984884123732e-15,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.36994860161145304e-1,
+              "analytic_point": 9.36987331971480653e-1,
+              "abs_dev": 7.52818966465174100e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 6.92634392004231048e-1,
+              "analytic_point": 6.92632784041960270e-1,
+              "abs_dev": 1.60796227077764087e-6
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 3.42815267395202516e-1,
+              "analytic_point": 3.42781711147911450e-1,
+              "abs_dev": 3.35562472910666543e-5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nx": 256,
+      "h": 3.90625000000000000e-3,
+      "dt": 2.54129606099110544e-6,
+      "dt_quarter": 6.35324015247776361e-7,
+      "dt_over_limit": 4.99639135959339287e-1,
+      "sigma_dt_alpha_over_h2": 1.66546378653113086e-1,
+      "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+      "ghost_spacing_max_rel_dev": 0.00000000000000000e0,
+      "times": [
+        {
+          "t": 2.00000000000000004e-3,
+          "steps_cumulative": 787,
+          "l2_fully_discrete": 4.24929158619766570e-5,
+          "linf_fully_discrete": 1.53940850641132165e-4,
+          "l2_at_quarter_dt": 6.91961901958624838e-5,
+          "l2_spatial_richardson": 7.87729281050999727e-5,
+          "linf_spatial_richardson": 3.21825883257742529e-4,
+          "temporal_to_spatial_error_ratio": -4.55897632166170574e-1,
+          "diffusion_length_sqrt_alpha_t": 4.47213595499957942e-2,
+          "cells_per_diffusion_length": 1.14486680447989233e1,
+          "analytic_reach_at_far_face": 2.59680703934015496e-56,
+          "numeric_far_cell_departure": 2.13024058903474563e-56,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 8.74362079975720907e-1,
+              "analytic_point": 8.74367061162891757e-1,
+              "abs_dev": 4.98118717084938822e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 4.29307333657981960e-1,
+              "analytic_point": 4.29195300440349259e-1,
+              "abs_dev": 1.12033217632701021e-4
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 5.78204535151855686e-2,
+              "analytic_point": 5.77795711235973425e-2,
+              "abs_dev": 4.08823915882261524e-5
+            }
+          ]
+        },
+        {
+          "t": 4.00000000000000008e-3,
+          "steps_cumulative": 1574,
+          "l2_fully_discrete": 2.52638157928415933e-5,
+          "linf_fully_discrete": 7.69663375567719577e-5,
+          "l2_at_quarter_dt": 4.11332576675582637e-5,
+          "l2_spatial_richardson": 4.68244040460219930e-5,
+          "linf_spatial_richardson": 1.60771059525777193e-4,
+          "temporal_to_spatial_error_ratio": -4.55791809803413162e-1,
+          "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
+          "cells_per_diffusion_length": 1.61908616200621012e1,
+          "analytic_reach_at_far_face": 5.08946897381430993e-29,
+          "numeric_far_cell_departure": 2.49252421224861305e-29,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.10977533426288955e-1,
+              "analytic_point": 9.10979292510634031e-1,
+              "abs_dev": 1.75908434507654476e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 5.76196680741323575e-1,
+              "analytic_point": 5.76150122030578693e-1,
+              "abs_dev": 4.65587107448817150e-5
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 1.79748752205777962e-1,
+              "analytic_point": 1.79712494878999762e-1,
+              "abs_dev": 3.62573267781995945e-5
+            }
+          ]
+        },
+        {
+          "t": 8.00000000000000017e-3,
+          "steps_cumulative": 3148,
+          "l2_fully_discrete": 1.50211758777877422e-5,
+          "linf_fully_discrete": 3.84903934291247474e-5,
+          "l2_at_quarter_dt": 2.44547025532720146e-5,
+          "l2_spatial_richardson": 2.78377235991805112e-5,
+          "linf_spatial_richardson": 8.04013007279502645e-5,
+          "temporal_to_spatial_error_ratio": -4.55738947191748012e-1,
+          "diffusion_length_sqrt_alpha_t": 8.94427190999915883e-2,
+          "cells_per_diffusion_length": 2.28973360895978466e1,
+          "analytic_reach_at_far_face": 2.66444638923592195e-15,
+          "numeric_far_cell_departure": 6.60560868972266659e-16,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.36986710423366453e-1,
+              "analytic_point": 9.36987331971480653e-1,
+              "abs_dev": 6.21548114199121926e-7
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 6.92650631475482337e-1,
+              "analytic_point": 6.92632784041960270e-1,
+              "abs_dev": 1.78474335220668578e-5
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 3.42802016289882439e-1,
+              "analytic_point": 3.42781711147911450e-1,
+              "abs_dev": 2.03051419709887604e-5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nx": 512,
+      "h": 1.95312500000000000e-3,
+      "dt": 6.35727908455181236e-7,
+      "dt_quarter": 1.58931977113795309e-7,
+      "dt_over_limit": 4.99956770502225090e-1,
+      "sigma_dt_alpha_over_h2": 1.66652256834075030e-1,
+      "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+      "ghost_spacing_max_rel_dev": 0.00000000000000000e0,
+      "times": [
+        {
+          "t": 2.00000000000000004e-3,
+          "steps_cumulative": 3146,
+          "l2_fully_discrete": 1.06165151533922255e-5,
+          "linf_fully_discrete": 3.84660438474959676e-5,
+          "l2_at_quarter_dt": 1.72905814148981487e-5,
+          "l2_spatial_richardson": 1.96842433527735029e-5,
+          "linf_spatial_richardson": 8.04013010659021532e-5,
+          "temporal_to_spatial_error_ratio": -4.55989332374113931e-1,
+          "diffusion_length_sqrt_alpha_t": 4.47213595499957942e-2,
+          "cells_per_diffusion_length": 2.28973360895978466e1,
+          "analytic_reach_at_far_face": 2.59680703934015496e-56,
+          "numeric_far_cell_departure": 1.25790213756241207e-56,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 8.74375891370390734e-1,
+              "analytic_point": 8.74367061162891757e-1,
+              "abs_dev": 8.83020749897767132e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 4.29196835452051950e-1,
+              "analytic_point": 4.29195300440349259e-1,
+              "abs_dev": 1.53501170269132459e-6
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 5.77764433275654160e-2,
+              "analytic_point": 5.77795711235973425e-2,
+              "abs_dev": 3.12779603192647748e-6
+            }
+          ]
+        },
+        {
+          "t": 4.00000000000000008e-3,
+          "steps_cumulative": 6292,
+          "l2_fully_discrete": 6.31245448670042889e-6,
+          "linf_fully_discrete": 1.92317566524713435e-5,
+          "l2_at_quarter_dt": 1.02803524993319340e-5,
+          "l2_spatial_richardson": 1.17034316430454587e-5,
+          "linf_spatial_richardson": 4.01965524899905446e-5,
+          "temporal_to_spatial_error_ratio": -4.55962892815912402e-1,
+          "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
+          "cells_per_diffusion_length": 3.23817232401242023e1,
+          "analytic_reach_at_far_face": 5.08946897381430993e-29,
+          "numeric_far_cell_departure": 1.25191294968707904e-29,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.10982433285138393e-1,
+              "analytic_point": 9.10979292510634031e-1,
+              "abs_dev": 3.14077450436212047e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 5.76150783843618508e-1,
+              "analytic_point": 5.76150122030578693e-1,
+              "abs_dev": 6.61813039815051241e-7
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 1.79709721335447881e-1,
+              "analytic_point": 1.79712494878999762e-1,
+              "abs_dev": 2.77354355188164092e-6
+            }
+          ]
+        },
+        {
+          "t": 8.00000000000000017e-3,
+          "steps_cumulative": 12584,
+          "l2_fully_discrete": 3.75335939262837563e-6,
+          "linf_fully_discrete": 9.61592099013586221e-6,
+          "l2_at_quarter_dt": 6.11252947839012042e-6,
+          "l2_spatial_richardson": 6.95863773378358694e-6,
+          "linf_spatial_richardson": 2.00989796921291486e-5,
+          "temporal_to_spatial_error_ratio": -4.55949676056904896e-1,
+          "diffusion_length_sqrt_alpha_t": 8.94427190999915883e-2,
+          "cells_per_diffusion_length": 4.57946721791956932e1,
+          "analytic_reach_at_far_face": 2.66444638923592195e-15,
+          "numeric_far_cell_departure": 3.30296952268916923e-16,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.36988445746306908e-1,
+              "analytic_point": 9.36987331971480653e-1,
+              "abs_dev": 1.11377482625574231e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 6.92633042344086181e-1,
+              "analytic_point": 6.92632784041960270e-1,
+              "abs_dev": 2.58302125910603309e-7
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 3.42780158806690327e-1,
+              "analytic_point": 3.42781711147911450e-1,
+              "abs_dev": 1.55234122112268835e-6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nx": 1024,
+      "h": 9.76562500000000000e-4,
+      "dt": 1.58944607804180255e-7,
+      "dt_quarter": 3.97361519510450638e-8,
+      "dt_over_limit": 4.99996503218628319e-1,
+      "sigma_dt_alpha_over_h2": 1.66665501072876115e-1,
+      "interior_spacing_max_rel_dev": 0.00000000000000000e0,
+      "ghost_spacing_max_rel_dev": 0.00000000000000000e0,
+      "times": [
+        {
+          "t": 2.00000000000000004e-3,
+          "steps_cumulative": 12583,
+          "l2_fully_discrete": 2.65386769830412850e-6,
+          "linf_fully_discrete": 9.61515378311572633e-6,
+          "l2_at_quarter_dt": 4.32216400066239051e-6,
+          "l2_spatial_richardson": 4.92049993126352255e-6,
+          "linf_spatial_richardson": 2.00989796959039069e-5,
+          "temporal_to_spatial_error_ratio": -4.55980986581925041e-1,
+          "diffusion_length_sqrt_alpha_t": 4.47213595499957942e-2,
+          "cells_per_diffusion_length": 4.57946721791956932e1,
+          "analytic_reach_at_far_face": 2.59680703934015496e-56,
+          "numeric_far_cell_departure": 6.36015049381886542e-57,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 8.74368637376792601e-1,
+              "analytic_point": 8.74367061162891757e-1,
+              "abs_dev": 1.57621390084461410e-6
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 4.29202257293930745e-1,
+              "analytic_point": 4.29195300440349259e-1,
+              "abs_dev": 6.95685358148567801e-6
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 5.77841016399894825e-2,
+              "analytic_point": 5.77795711235973425e-2,
+              "abs_dev": 4.53051639213997159e-6
+            }
+          ]
+        },
+        {
+          "t": 4.00000000000000008e-3,
+          "steps_cumulative": 25166,
+          "l2_fully_discrete": 1.57798898340325812e-6,
+          "linf_fully_discrete": 4.80760334237162468e-6,
+          "l2_at_quarter_dt": 2.56993106833879687e-6,
+          "l2_spatial_richardson": 2.92569119893242598e-6,
+          "linf_spatial_richardson": 1.00491290657700461e-5,
+          "temporal_to_spatial_error_ratio": -4.55974378389080337e-1,
+          "diffusion_length_sqrt_alpha_t": 6.32455532033675827e-2,
+          "cells_per_diffusion_length": 6.47634464802484047e1,
+          "analytic_reach_at_far_face": 5.08946897381430993e-29,
+          "numeric_far_cell_departure": 6.26152868437463198e-30,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.10979853101028803e-1,
+              "analytic_point": 9.10979292510634031e-1,
+              "abs_dev": 5.60590394771409706e-7
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 5.76152993758888843e-1,
+              "analytic_point": 5.76150122030578693e-1,
+              "abs_dev": 2.87172831014981256e-6
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 1.79716441674367455e-1,
+              "analytic_point": 1.79712494878999762e-1,
+              "abs_dev": 3.94679536769304562e-6
+            }
+          ]
+        },
+        {
+          "t": 8.00000000000000017e-3,
+          "steps_cumulative": 50332,
+          "l2_fully_discrete": 9.38274833636412334e-7,
+          "linf_fully_discrete": 2.40379182625538590e-6,
+          "l2_at_quarter_dt": 1.52807736608791216e-6,
+          "l2_spatial_richardson": 1.73960987678917538e-6,
+          "linf_spatial_richardson": 5.02445187011701933e-6,
+          "temporal_to_spatial_error_ratio": -4.55971074449471159e-1,
+          "diffusion_length_sqrt_alpha_t": 8.94427190999915883e-2,
+          "cells_per_diffusion_length": 9.15893443583913864e1,
+          "analytic_reach_at_far_face": 2.66444638923592195e-15,
+          "numeric_far_cell_departure": 1.65149518448171557e-16,
+          "probe_cic_applied": 3,
+          "probe_cic_skipped": 0,
+          "probes": [
+            {
+              "x": 1.00000000000000002e-2,
+              "gathered": 9.36987530758709108e-1,
+              "analytic_point": 9.36987331971480653e-1,
+              "abs_dev": 1.98787228455898912e-7
+            },
+            {
+              "x": 5.00000000000000028e-2,
+              "gathered": 6.92633881119707806e-1,
+              "analytic_point": 6.92632784041960270e-1,
+              "abs_dev": 1.09707774753609044e-6
+            },
+            {
+              "x": 1.19999999999999996e-1,
+              "gathered": 3.42783901542922043e-1,
+              "analytic_point": 3.42781711147911450e-1,
+              "abs_dev": 2.19039501059281605e-6
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "host": "Elizabeths-Mac-Mini-2",
+  "arch": "aarch64-macos",
+  "wall_seconds": 4.95025254100000023e0,
+  "max_secs": 3.00000000000000000e2
+}

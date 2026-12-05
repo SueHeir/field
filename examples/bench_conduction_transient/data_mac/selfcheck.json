@@ -1,0 +1,121 @@
+{
+  "mode": "selfcheck",
+  "tier": "exact identity (closed form substituted into the PDE)",
+  "diff_step_h": 3.00000000000000006e-3,
+  "band_rel": 9.99999999999999955e-7,
+  "worst_rel": 5.13372647412532803e-7,
+  "pass": true,
+  "rows": [
+    {
+      "case": "a_semi_infinite",
+      "x": 5.00000000000000028e-2,
+      "t": 2.00000000000000004e-3,
+      "pde_residual_abs": 5.92291575998160624e-5,
+      "pde_residual_rel": 5.13372647412532803e-7
+    },
+    {
+      "case": "a_semi_infinite",
+      "x": 1.00000000000000006e-1,
+      "t": 4.00000000000000008e-3,
+      "pde_residual_abs": 3.40971902090814183e-6,
+      "pde_residual_rel": 5.71278115283227220e-8
+    },
+    {
+      "case": "a_semi_infinite",
+      "x": 2.00000000000000011e-1,
+      "t": 8.00000000000000017e-3,
+      "pde_residual_abs": -2.97630229795231571e-7,
+      "pde_residual_rel": 1.31751343695315850e-8
+    },
+    {
+      "case": "a_semi_infinite",
+      "x": 2.99999999999999989e-2,
+      "t": 8.00000000000000017e-3,
+      "pde_residual_abs": 5.83551726052178310e-7,
+      "pde_residual_rel": 5.07472567007839275e-8
+    },
+    {
+      "case": "a_conditions",
+      "surface_value": 1.00000000000000000e0,
+      "surface_target": 1.00000000000000000e0,
+      "far_field_value": 0.00000000000000000e0,
+      "far_field_target": 0.00000000000000000e0,
+      "t_to_zero_value": 0.00000000000000000e0,
+      "t_to_zero_target": 0.00000000000000000e0
+    },
+    {
+      "case": "b_finite_slab",
+      "x": 2.50000000000000000e-1,
+      "t": 2.00000000000000004e-2,
+      "pde_residual_abs": -1.43599141466665969e-8,
+      "pde_residual_rel": 1.25068067298956386e-9
+    },
+    {
+      "case": "b_finite_slab",
+      "x": 5.00000000000000000e-1,
+      "t": 2.00000000000000004e-2,
+      "pde_residual_abs": 2.08012620461772713e-8,
+      "pde_residual_rel": 4.74689761417298528e-9
+    },
+    {
+      "case": "b_finite_slab",
+      "x": 7.50000000000000000e-1,
+      "t": 5.00000000000000010e-3,
+      "pde_residual_abs": 6.65705142566253016e-7,
+      "pde_residual_rel": 7.59577452731130410e-8
+    },
+    {
+      "case": "b_finite_slab",
+      "x": 1.00000000000000006e-1,
+      "t": 5.00000000000000028e-2,
+      "pde_residual_abs": -2.79303380423812087e-9,
+      "pde_residual_rel": 1.02298937759314278e-9
+    },
+    {
+      "case": "b_conditions",
+      "wall_lo_value": 0.00000000000000000e0,
+      "wall_hi_value": 1.55513396945988894e-16,
+      "wall_target": 0.00000000000000000e0,
+      "t_to_zero_mid_value": 9.99999999999988898e-1,
+      "t_to_zero_mid_target": 1.00000000000000000e0,
+      "t_to_zero_n_max": 15215,
+      "t_to_zero_tail_bound": 5.27352800470282844e-13
+    },
+    {
+      "case": "c_product_3d",
+      "x": 2.99999999999999989e-1,
+      "y": 4.00000000000000022e-1,
+      "z": 5.99999999999999978e-1,
+      "t": 2.00000000000000004e-2,
+      "pde_residual_abs": -1.03466746281810629e-9,
+      "pde_residual_rel": 8.63352955576121968e-11
+    },
+    {
+      "case": "c_product_3d",
+      "x": 5.00000000000000000e-1,
+      "y": 5.00000000000000000e-1,
+      "z": 5.00000000000000000e-1,
+      "t": 1.00000000000000002e-2,
+      "pde_residual_abs": -1.92130755749531090e-9,
+      "pde_residual_rel": 8.72499793594767613e-11
+    },
+    {
+      "case": "c_conditions",
+      "max_abs_on_any_face": 6.20441333292924315e-17,
+      "face_target": 0.00000000000000000e0
+    },
+    {
+      "case": "erf_erfc_complementarity",
+      "z_range": [
+        0.00000000000000000e0,
+        1.19800000000000004e1
+      ],
+      "branch_point": 1.22474487139158894e0,
+      "max_abs_erf_plus_erfc_minus_one": 0.00000000000000000e0
+    }
+  ],
+  "host": "Elizabeths-Mac-Mini-2",
+  "arch": "aarch64-macos",
+  "wall_seconds": 1.60666999999999998e-4,
+  "max_secs": 3.00000000000000000e2
+}

@@ -492,15 +492,150 @@ def plot() -> None:
     print(f"wrote plots to {PLOTS}")
 
 
+# ───────────────────────── cross-host comparison ─────────────────────────
+
+DATA_MAC = HERE / "data_mac"
+
+# An unstable forward-Euler run amplifies last-bit differences by (1 - dt*D)^n,
+# so the deliberately-divergent negative-control rows in `maxprinciple` can
+# differ between architectures by any amount at all. They are excluded from the
+# agreement figure by magnitude; what the gate asserts about them (*that* they
+# violate, and at which multiplier) is compared separately below.
+UNSTABLE_MAGNITUDE = 1.0e3
+VOLATILE_FIELDS = ("wall_seconds", "max_secs", "host", "arch")
+
+
+def _numeric_leaves(obj, path=""):
+    """Yield (dotted path, value) for every float/int leaf, skipping bools."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _numeric_leaves(v, f"{path}.{k}")
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from _numeric_leaves(v, f"{path}[{i}]")
+    elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
+        yield path, obj
+
+
+def cross_host() -> int:
+    """Compare every numeric field in data/ against data_mac/.
+
+    This re-asserts RESULTS.md's cross-architecture claim from committed JSON:
+    every *gated* figure agrees to the precision RESULTS.md prints, the rank
+    digest is per-architecture, and the only large disagreements are in the
+    unstable negative controls.
+    """
+    if not DATA_MAC.is_dir():
+        print("SKIP cross-host: data_mac/ is absent")
+        return 0
+
+    worst = []
+    unstable = 0
+    compared = 0
+    missing = []
+    for ref in sorted(DATA.glob("*.json")):
+        other = DATA_MAC / ref.name
+        if not other.exists():
+            missing.append(ref.name)
+            continue
+        a = dict(_numeric_leaves(json.loads(ref.read_text())))
+        b = dict(_numeric_leaves(json.loads(other.read_text())))
+        for key, va in a.items():
+            if any(f in key for f in VOLATILE_FIELDS) or key not in b:
+                continue
+            vb = b[key]
+            compared += 1
+            if va == vb:
+                continue
+            if max(abs(va), abs(vb)) > UNSTABLE_MAGNITUDE:
+                unstable += 1
+                continue
+            scale = max(abs(va), abs(vb), 1e-300)
+            worst.append((abs(va - vb) / scale, ref.name, key, va, vb))
+
+    failures = 0
+    if missing:
+        print(f"FAIL cross-host: data_mac/ is missing {', '.join(missing)}")
+        failures += 1
+
+    worst.sort(reverse=True)
+    band = 1.0e-8
+    top = worst[0][0] if worst else 0.0
+    ok = top < band
+    print(
+        f"{'PASS' if ok else 'FAIL'} cross-host agreement: worst relative "
+        f"deviation {top:.3e} over {compared} numeric fields "
+        f"(band {band:.0e}; {unstable} unstable negative-control fields excluded "
+        f"by magnitude > {UNSTABLE_MAGNITUDE:.0e})"
+    )
+    if not ok:
+        failures += 1
+    for rel, name, key, va, vb in worst[:5]:
+        print(f"     {rel:.2e}  {name}{key}  data={va!r}  data_mac={vb!r}")
+
+    # The negative controls must still violate on both hosts, at the same
+    # multiplier -- that is the part of them which is a claim, not a number.
+    try:
+        ha = json.loads((DATA / "maxprinciple.json").read_text())
+        hb = json.loads((DATA_MAC / "maxprinciple.json").read_text())
+    except FileNotFoundError:
+        ha = hb = None
+    if ha and hb:
+        def firsts(rec):
+            return {
+                (r["mesh"], r["ic"]): r["first_violating_multiplier"]
+                for r in rec["rows"]
+                if r.get("summary")
+            }
+        same = firsts(ha) == firsts(hb)
+        print(
+            f"{'PASS' if same else 'FAIL'} cross-host negative controls: "
+            f"first violating multiplier identical on both hosts "
+            f"({sorted(set(firsts(ha).values()))})"
+        )
+        if not same:
+            failures += 1
+
+    # The digest is expected to DIFFER across architectures and to be identical
+    # within each. Both halves are asserted.
+    try:
+        ra = json.loads((DATA / "rank_ladder.json").read_text())
+        rb = json.loads((DATA_MAC / "rank_ladder.json").read_text())
+    except FileNotFoundError:
+        ra = rb = None
+    if ra and rb:
+        da, db = ra["digests"], rb["digests"]
+        within = ra["bitwise_identical"] and rb["bitwise_identical"]
+        print(
+            f"{'PASS' if within else 'FAIL'} cross-host rank ladder: bitwise "
+            f"identical within each host (data {sorted(set(da.values()))}, "
+            f"data_mac {sorted(set(db.values()))})"
+        )
+        if not within:
+            failures += 1
+        across = set(da.values()) != set(db.values())
+        print(
+            f"NOTE cross-host digest is "
+            f"{'per-architecture, as RESULTS.md states' if across else 'the same on both hosts'}"
+            f": {sorted(set(da.values()))} vs {sorted(set(db.values()))}"
+        )
+    return failures
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--run", action="store_true", help="execute the cases into data/")
     ap.add_argument("--plot", action="store_true", help="regenerate plots/ from data/")
     ap.add_argument("--check", action="store_true", help="re-assert the pass bands from data/")
+    ap.add_argument(
+        "--cross-host",
+        action="store_true",
+        help="compare data/ against data_mac/ field by field",
+    )
     ap.add_argument("--max-secs", type=float, default=900.0, help="per-case wall-clock cap")
     ap.add_argument("--only", default=None, help="comma-separated case names to run")
     args = ap.parse_args()
-    if not (args.run or args.plot or args.check):
+    if not (args.run or args.plot or args.check or args.cross_host):
         args.plot = args.check = True
 
     failures = 0
@@ -508,12 +643,14 @@ def main() -> None:
         failures += run_all(args.max_secs, args.only.split(",") if args.only else None)
     if args.check:
         failures += check()
+    if args.cross_host:
+        failures += cross_host()
     if args.plot:
         plot()
     if failures:
         print(f"CHECKS FAILED: {failures}")
         sys.exit(1)
-    print("CHECKS PASSED" if (args.check or args.run) else "done")
+    print("CHECKS PASSED" if (args.check or args.run or args.cross_host) else "done")
 
 
 if __name__ == "__main__":
