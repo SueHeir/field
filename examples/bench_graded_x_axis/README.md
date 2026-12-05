@@ -160,6 +160,15 @@ answer is "all of them but one, and that one is the test field, not the mesh".
 Nothing here is a timing, so the host matters only for floating-point
 reproducibility.
 
+**Re-measured after a rebase.** `main` moved three times while this branch was
+open — the per-axis periodic rank wrap, the stretched-ghost global-edge slice,
+and `field_amr`'s face-centroid fix all landed — so the whole sweep was re-run
+on the rebased base (`main` 5c1dc20). Every `CLOSURE`, `LEGACY`, `SPACING` and
+`LADDER` number and every `HALO` field came back **byte-identical** to the
+pre-rebase run on the same host, so none of those three changes interacts with x
+grading. `mini-1` was `BAD` both sittings (`cargo -V` times out on it), so both
+macOS arms are mini-2.
+
 ## Where this is weak
 
 1. **Only geometric grading is gated.** `UniformMeshConfig::geometric_x_edges`
@@ -187,17 +196,25 @@ reproducibility.
    only appears at `ng = 3` or at the widest band would not be seen. Extending
    that bench's ladder to an x-graded case is a FOLLOWUP (its ladder belongs to
    a concurrent goal).
-5. **The corner-complete topology is untested on a graded x axis.** Everything
+5. **A periodic *and* graded x axis is untested.** The rebase wired
+   `HaloPeriodicity`'s per-axis wrap into the graded-x ghost band (a wrapped
+   x ghost is now the periodic image of its owner's global edge, the same rule
+   y and z got in `bench_periodic_halo`), but every run here is non-periodic in
+   x. `field_core`'s own
+   `a_wrapped_ghost_on_a_graded_axis_is_the_image_of_its_owner_not_an_extrapolation`
+   covers the rule on y only. Gating the wrap on a graded x axis is a FOLLOWUP;
+   `bench_periodic_halo`'s ladder belongs to a concurrent goal.
+6. **The corner-complete topology is untested on a graded x axis.** Everything
    here runs `HaloTopology::FaceOnly`. The diagonal links' index arithmetic is
    gated in `bench_halo_partition`, but not with x graded.
-6. **Only the cell-centred `UniformMesh` is covered.** `field_amr::ForestMesh`
+7. **Only the cell-centred `UniformMesh` is covered.** `field_amr::ForestMesh`
    and `field_p4est` are not built from a graded `UniformMeshConfig` here, so
    whether a refinement forest over a graded base is correct is unknown.
-7. **The ladder is serial.** `bench_halo_partition`'s `amrmpi` mode gates the
+8. **The ladder is serial.** `bench_halo_partition`'s `amrmpi` mode gates the
    transfer identities *all-reduced* across ranks; this bench's `ladder` mode is
    single-rank, so an x-graded transfer bug confined to a non-root subdomain
    would not be seen here.
-8. **The falsifications are reconstructions, not reverts.** `legacy_ghost_x_dev`
+9. **The falsifications are reconstructions, not reverts.** `legacy_ghost_x_dev`
    restates the old extrapolation rule in this bench's own code rather than
    running the old substrate. It is therefore self-consistent in the same way
    `field_core`'s `the_extrapolated_ghost_band_is_what_slicing_replaced` test
@@ -234,8 +251,11 @@ indicted the substrate, and it agrees.
 ## A downstream consequence, stated plainly
 
 Adding a public field to `UniformMeshConfig` breaks every **exhaustive** struct
-literal of it. Inside this repo there were 19, all fixed here with a one-line
-`x_edges: None,` and a comment; none of their cases changed.
+literal of it. Inside this repo this branch adds that one line —
+`x_edges: None,`, with a comment where the file is somebody else's benchmark —
+at **23** sites outside this directory, two of which `main` added under the
+branch (its periodic-wrap tests). None of their cases changed: every one of
+them grades y and/or z or nothing at all.
 
 Outside it there are 22, in five sibling repos: `dev_field_efvm` (14),
 `dev_couple_dem_cfd` (4), `dev_couple_sph_cfd` (2), `dev_field_fem` (1),

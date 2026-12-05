@@ -7,6 +7,12 @@
 # byte-identical to that file, and so is every HALO field except
 # digest_u -- see README.md 'Linux vs macOS' for why (FMA contraction in
 # verify::analytic_scalar; digest_v, the geometry digest, agrees).
+#
+# Re-run on 2026-12-05 after this branch was rebased onto main 5c1dc20 (which
+# had moved under it: the periodic rank wrap, the stretched-ghost edge slice and
+# the field_amr face-centroid fix all landed meanwhile). Every line below came
+# back identical to the pre-rebase mini-2 run, byte for byte, so none of those
+# three substrate changes interacts with x grading. mac-run exit 0, 2 s wall.
 
 HOST=Elizabeths-Mac-Mini-2 ARCH=arm64-Darwin
 CLOSURE case=x_only nx=48 ny=12 nz=8 ratio_x=1.12 volume_max_rel=0.000000e0 div_max_rel=4.144833e-14 patch_area_max_rel=6.938894e-16 sum_volume_rel=1.021405e-14 div_max_rel_one_x_width=1.615735e2
