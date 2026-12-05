@@ -38,10 +38,26 @@
 //! - [`gather`] is **constant-preserving**: a uniform cell field is sampled back
 //!   exactly, so a hybrid does not manufacture spurious gradients at the coupling.
 //!
+//! ## Grid-to-grid transfer, too
+//!
+//! [`identity`] is the *other* half of this crate's remit: the four algebraic
+//! identities a **mesh ⇄ mesh** (AMR level-to-level) restrict/prolong pair must
+//! satisfy — cell-integral conservation both ways, `R(P(x)) == x`, and
+//! volume-weighted adjointness — plus the geometric leaf→parent recovery and its
+//! self-checks. Same motivation as the particle side: every AMR tier otherwise
+//! re-rolls the same four checks and gets the ghost bookkeeping subtly wrong.
+//!
 //! `scatter` and `gather` are also a matched **adjoint pair** (same weights both
 //! ways): `⟨scatter(q), f⟩_cells == ⟨q, gather(f)⟩_particles`. Using the same
 //! kernel in both directions is what keeps hybrid schemes stable.
 #![warn(missing_docs)]
+
+pub mod identity;
+
+pub use identity::{
+    recover_leaf_parents, verify_leaf_parent_map, LeafParentMap, LeafParentMapError, Level,
+    ParentGrid, TransferIdentities, TransferIdentityCheck,
+};
 
 use field_core::{FvMesh, StructuredMesh};
 

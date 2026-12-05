@@ -178,22 +178,10 @@ impl UniformMesh {
         let lo = cfg.bounds_lo;
         let hi = cfg.bounds_hi;
 
-        let mut local_n = [0usize; 3];
-        let mut offset = [0usize; 3];
+        // One copy of the base/remainder split, shared with every caller that
+        // has to address the global field (see [`extent_offset`]).
+        let (local_n, offset) = extent_offset(global_n, decomp, pos);
         let dx = (hi[0] - lo[0]) / global_n[0] as f64;
-
-        for dim in 0..3 {
-            let base = global_n[dim] / decomp[dim] as usize;
-            let remainder = global_n[dim] % decomp[dim] as usize;
-            let p = pos[dim] as usize;
-            if p < remainder {
-                local_n[dim] = base + 1;
-                offset[dim] = p * (base + 1);
-            } else {
-                local_n[dim] = base;
-                offset[dim] = remainder * (base + 1) + (p - remainder) * base;
-            }
-        }
 
         let ng = cfg.ng;
         let np = decomp;
@@ -861,6 +849,68 @@ pub fn factor_decomposition(
         decomp[d] *= fac;
     }
     Ok(decomp)
+}
+
+/// This rank's local interior extent and global cell offset under the base /
+/// remainder split `UniformMesh` partitions with.
+///
+/// Returns `(extent, offset)`: `extent[d]` interior cells on axis `d`, starting
+/// at global cell `offset[d]`. The split gives the first `global[d] % decomp[d]`
+/// positions one extra cell, so ranks do **not** all hold the same extent — which
+/// is why a halo-plan refusal is a per-rank property and why a gather must carry
+/// its own offset header.
+///
+/// This is the arithmetic
+/// [`UniformMesh::try_from_config_decomposed_with`](UniformMesh::try_from_config_decomposed_with)
+/// itself uses, exposed because every caller that has to address the *global*
+/// field — a gather, a partition-invariance digest, an analytic oracle evaluated
+/// on global indices, a per-rank IO window — needs it and would otherwise restate
+/// it. A restatement that drifts produces a silently mis-addressed gather, not an
+/// error, so there is exactly one copy and it is this one.
+///
+/// ```
+/// use field_core::uniform::extent_offset;
+/// // 7 cells over 3 ranks on x: extents 3,2,2 at offsets 0,3,5.
+/// assert_eq!(extent_offset([7, 1, 1], [3, 1, 1], [0, 0, 0]).0[0], 3);
+/// assert_eq!(extent_offset([7, 1, 1], [3, 1, 1], [1, 0, 0]), ([2, 1, 1], [3, 0, 0]));
+/// assert_eq!(extent_offset([7, 1, 1], [3, 1, 1], [2, 0, 0]), ([2, 1, 1], [5, 0, 0]));
+/// ```
+///
+/// # Panics
+///
+/// Panics if any `decomp[d] < 1`, or if `pos[d]` is negative or outside
+/// `0..decomp[d]` — a process grid that cannot address the rank.
+#[must_use]
+pub fn extent_offset(
+    global: [usize; 3],
+    decomp: [i32; 3],
+    pos: [i32; 3],
+) -> ([usize; 3], [usize; 3]) {
+    let mut extent = [0usize; 3];
+    let mut offset = [0usize; 3];
+    for d in 0..3 {
+        assert!(decomp[d] >= 1, "decomp[{d}] = {} must be >= 1", decomp[d]);
+        assert!(
+            pos[d] >= 0 && pos[d] < decomp[d],
+            "pos[{d}] = {} outside 0..{}",
+            pos[d],
+            decomp[d]
+        );
+        #[allow(clippy::cast_sign_loss)]
+        let np = decomp[d] as usize;
+        #[allow(clippy::cast_sign_loss)]
+        let p = pos[d] as usize;
+        let base = global[d] / np;
+        let remainder = global[d] % np;
+        if p < remainder {
+            extent[d] = base + 1;
+            offset[d] = p * (base + 1);
+        } else {
+            extent[d] = base;
+            offset[d] = remainder * (base + 1) + (p - remainder) * base;
+        }
+    }
+    (extent, offset)
 }
 
 /// This rank's `[px, py, pz]` position in the process grid, inverting the rank

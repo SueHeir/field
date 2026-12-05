@@ -41,6 +41,8 @@
 //! | [`uniform`] | [`UniformMesh`] — the structured Cartesian implementation | yes |
 //! | [`schedule`] | [`MeshScheduleSet`] — explicit-step phase ordering | no |
 //! | [`plugin`] | GRASS plugins that install the mesh and registry | — |
+//! | [`invariance`] | gather-to-root + bitwise digest: is the answer partition-independent? | no |
+//! | [`verify`] | halo verification harness: oracle, poison prefill, ghost classification | no |
 //!
 //! The "method-agnostic" rows are the substrate a future non-FV topology (FEM/DG)
 //! would reuse unchanged; only [`mesh`] and [`uniform`] assume finite volume.
@@ -51,12 +53,14 @@ pub mod component;
 pub mod field_data;
 pub mod halo;
 pub mod hierarchy;
+pub mod invariance;
 pub mod mesh;
 pub mod operator;
 pub mod partition;
 pub mod plugin;
 pub mod schedule;
 pub mod uniform;
+pub mod verify;
 
 pub use component::Component;
 pub use field_data::{FieldData, FieldRegistry, FieldRegistryError};
@@ -69,6 +73,9 @@ pub use halo::{
     HaloPlanError, HaloTopology,
 };
 pub use hierarchy::MeshHierarchy;
+pub use invariance::{
+    digest_f64, gather_cells_to_root, global_index, partition_digest, GlobalFieldSummary,
+};
 pub use mesh::{
     AdaptiveMesh, BoundarySide, CartesianMesh, CoarseFineFace, Face, FvMesh, PatchId,
     StructuredMesh, Vec3,
@@ -79,7 +86,12 @@ pub use plugin::{
     resize_fields, CommPlugin, FieldDefaultPlugins, FieldRegistryPlugin, UniformMeshPlugin,
 };
 pub use schedule::MeshScheduleSet;
-pub use uniform::{DecompositionError, UniformMesh, UniformMeshConfig};
+pub use uniform::{extent_offset, DecompositionError, UniformMesh, UniformMeshConfig};
+pub use verify::{
+    analytic_scalar, analytic_vec3, ghost_centroid_deviation, interior_spacing_deviation,
+    prefill_interior_and_poison, tally_ghosts, CellOracle, GhostClass, GhostComparison,
+    GhostTally, GhostTallyCounts, HaloGeometry, POISON,
+};
 
 /// Commonly used FIELD imports.
 pub mod prelude {

@@ -32,6 +32,7 @@ version = "0.1.0"
 dependencies = [
  "field_amr",
  "field_core",
+ "field_transfer",
  "grass_app",
  "grass_io",
  "grass_mpi",
