@@ -434,7 +434,8 @@ mod tests {
         // weighting must not cost.
         let h = bench_stretched_ladder();
         for l in 0..h.n_levels() - 1 {
-            let (integral_rel, adjoint_rel) = identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
+            let (integral_rel, adjoint_rel) =
+                identities(&h, l, &|h, l, f, c| h.restrict(l, f, c));
             assert!(
                 integral_rel < 1e-14,
                 "level {l}: restriction lost the cell integral by {integral_rel:e} relative"
@@ -457,10 +458,7 @@ mod tests {
                 .filter(|&c| coarse.is_local_cell(c))
                 .map(|c| (rpx[c] - x[c]).abs())
                 .fold(0.0, f64::max);
-            assert!(
-                rpx_max < 1e-14,
-                "level {l}: R(P(x)) deviated by {rpx_max:e}"
-            );
+            assert!(rpx_max < 1e-14, "level {l}: R(P(x)) deviated by {rpx_max:e}");
         }
     }
 
@@ -511,8 +509,8 @@ mod tests {
                     for di in 0..r[0] {
                         for dj in 0..r[1] {
                             for dk in 0..r[2] {
-                                acc +=
-                                    fine[fmesh.idx(r[0] * ci + di, r[1] * cj + dj, r[2] * ck + dk)];
+                                acc += fine
+                                    [fmesh.idx(r[0] * ci + di, r[1] * cj + dj, r[2] * ck + dk)];
                             }
                         }
                     }

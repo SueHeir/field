@@ -86,11 +86,13 @@ pub use plugin::{
     resize_fields, CommPlugin, FieldDefaultPlugins, FieldRegistryPlugin, UniformMeshPlugin,
 };
 pub use schedule::MeshScheduleSet;
-pub use uniform::{extent_offset, DecompositionError, FaceSnap, UniformMesh, UniformMeshConfig};
+pub use uniform::{
+    extent_offset, DecompositionError, FaceSnap, UniformMesh, UniformMeshConfig,
+};
 pub use verify::{
     analytic_scalar, analytic_vec3, ghost_centroid_deviation, interior_spacing_deviation,
-    prefill_interior_and_poison, tally_ghosts, CellOracle, GhostClass, GhostComparison, GhostTally,
-    GhostTallyCounts, HaloGeometry, POISON,
+    prefill_interior_and_poison, tally_ghosts, CellOracle, GhostClass, GhostComparison,
+    GhostTally, GhostTallyCounts, HaloGeometry, POISON,
 };
 
 /// Commonly used FIELD imports.
@@ -99,7 +101,8 @@ pub mod prelude {
         register_field_data, try_register_field_data, BoundarySide, Bounds3, CommPlugin, Component,
         DecompositionError, Face, FaceSnap, FieldData, FieldDefaultPlugins, FieldRegistry,
         FieldRegistryError, FieldRegistryPlugin, FvMesh, HaloPeriodicity, HaloPlanError,
-        HaloTopology, MeshScheduleSet, PartitionDirectory, PartitionExtent, StructuredMesh,
-        UniformMesh, UniformMeshConfig, UniformMeshPlugin, Vec3,
+        HaloTopology,
+        MeshScheduleSet, PartitionDirectory, PartitionExtent, StructuredMesh, UniformMesh,
+        UniformMeshConfig, UniformMeshPlugin, Vec3,
     };
 }

@@ -207,11 +207,7 @@ pub fn max_diagonal(mesh: &UniformMesh, geom: &Geom, alpha: f64) -> f64 {
                     let h = geom.h_global(a, g);
                     for hi in 0..2 {
                         let side = a * 2 + hi;
-                        let at_boundary = if hi == 0 {
-                            g == 0
-                        } else {
-                            g == geom.n[a] as i64 - 1
-                        };
+                        let at_boundary = if hi == 0 { g == 0 } else { g == geom.n[a] as i64 - 1 };
                         let gn = if hi == 0 { g - 1 } else { g + 1 };
                         let c = if at_boundary && geom.owns_side(side, dims) {
                             match geom.bc[side] {
@@ -252,11 +248,8 @@ pub fn fill_boundary_ghosts(mesh: &UniformMesh, geom: &Geom, t: &mut [f64]) {
         let hi = side % 2 == 1;
         // Raw index of the outermost interior layer on this side, and the step
         // outward into the ghost.
-        let (r_int, step): (usize, isize) = if hi {
-            (ng + dims[a] - 1, st[a] as isize)
-        } else {
-            (ng, -(st[a] as isize))
-        };
+        let (r_int, step): (usize, isize) =
+            if hi { (ng + dims[a] - 1, st[a] as isize) } else { (ng, -(st[a] as isize)) };
         let g = geom.global_index(a, r_int, ng);
         let h = geom.h_global(a, g);
         let h_ghost = geom.h_global(a, if hi { g + 1 } else { g - 1 });

@@ -108,19 +108,13 @@ fn main() {
         bad.push("rank owns no leaves; this layout cannot produce an empty rank".into());
     }
     if global_leaves < n_local as i64 {
-        bad.push(format!(
-            "global leaf count {global_leaves} < local {n_local}"
-        ));
+        bad.push(format!("global leaf count {global_leaves} < local {n_local}"));
     }
 
     let ghosts = grid.ghosts();
     let recv_off = grid.ghost_proc_offsets();
     if recv_off.len() != size + 1 {
-        bad.push(format!(
-            "ghost_proc_offsets len {} != size+1 = {}",
-            recv_off.len(),
-            size + 1
-        ));
+        bad.push(format!("ghost_proc_offsets len {} != size+1 = {}", recv_off.len(), size + 1));
     } else {
         if recv_off[0] != 0 {
             bad.push(format!("ghost_proc_offsets[0] = {} != 0", recv_off[0]));
@@ -133,9 +127,7 @@ fn main() {
             ));
         }
         if recv_off.windows(2).any(|w| w[0] > w[1]) {
-            bad.push(format!(
-                "ghost_proc_offsets not non-decreasing: {recv_off:?}"
-            ));
+            bad.push(format!("ghost_proc_offsets not non-decreasing: {recv_off:?}"));
         }
         // A rank never ghosts its own cells.
         if (recv_off[rank + 1] - recv_off[rank]) != 0 {
@@ -155,11 +147,7 @@ fn main() {
 
     let (send_off, send_locals) = grid.mirror_sends();
     if send_off.len() != size + 1 {
-        bad.push(format!(
-            "mirror offsets len {} != size+1 = {}",
-            send_off.len(),
-            size + 1
-        ));
+        bad.push(format!("mirror offsets len {} != size+1 = {}", send_off.len(), size + 1));
     } else {
         if send_off[0] != 0 {
             bad.push(format!("mirror offsets[0] = {} != 0", send_off[0]));
@@ -319,9 +307,7 @@ fn main() {
         match grid.owner_rank_at(inside) {
             Some(o) => {
                 if !(0..size as i32).contains(&o) {
-                    bad.push(format!(
-                        "owner {o} of nudged point {inside:?} outside 0..{size}"
-                    ));
+                    bad.push(format!("owner {o} of nudged point {inside:?} outside 0..{size}"));
                 }
                 let found = grid.find_leaf_at(inside[0], inside[1], inside[2]).is_some();
                 if found != (o == rank as i32) {
@@ -346,10 +332,7 @@ fn main() {
 
     let directory = ForestPartitionDirectory::new(&grid);
     if directory.role_size() != size as i32 {
-        bad.push(format!(
-            "directory role_size {} != mpisize {size}",
-            directory.role_size()
-        ));
+        bad.push(format!("directory role_size {} != mpisize {size}", directory.role_size()));
     }
     let all: Vec<i32> = (0..size as i32).collect();
     let whole = field_core::Bounds3::new([0.0, 0.0, 0.0], [1.0, 1.0, 0.25]);
@@ -363,10 +346,7 @@ fn main() {
     // ── the FV mesh built on this rank's share of the forest ────────────────
     let mesh = ForestMesh::new(grid);
     if mesh.n_local_cells() != n_local {
-        bad.push(format!(
-            "mesh n_local_cells {} != forest leaves {n_local}",
-            mesh.n_local_cells()
-        ));
+        bad.push(format!("mesh n_local_cells {} != forest leaves {n_local}", mesh.n_local_cells()));
     }
 
     // Geometric closure, per local cell: Σ area-normal = 0. Partition-
@@ -390,9 +370,7 @@ fn main() {
         }
     }
     if worst_closure >= 1e-9 {
-        bad.push(format!(
-            "worst per-cell closure {worst_closure:.3e} >= 1e-9"
-        ));
+        bad.push(format!("worst per-cell closure {worst_closure:.3e} >= 1e-9"));
     }
 
     let local_volume: f64 = (0..n)
@@ -400,28 +378,20 @@ fn main() {
         .map(|c| mesh.cell_volume(c))
         .sum();
     if !(local_volume > 0.0 && local_volume <= DOMAIN_VOLUME * (1.0 + 1e-12)) {
-        bad.push(format!(
-            "local volume {local_volume} outside (0, {DOMAIN_VOLUME}]"
-        ));
+        bad.push(format!("local volume {local_volume} outside (0, {DOMAIN_VOLUME}]"));
     }
 
     // The halo plan derived from that ghost layer.
     let plan = mesh.halo_plan();
     if plan.is_serial() != (size == 1) {
-        bad.push(format!(
-            "halo plan is_serial() = {} at size {size}",
-            plan.is_serial()
-        ));
+        bad.push(format!("halo plan is_serial() = {} at size {size}", plan.is_serial()));
     }
     let mut recv_total = 0usize;
     let mut send_total = 0usize;
     let mut peers: Vec<i32> = Vec::new();
     for link in &plan.links {
         if link.rank == rank as i32 || !(0..size as i32).contains(&link.rank) {
-            bad.push(format!(
-                "halo link to rank {} is not a valid peer of {rank}",
-                link.rank
-            ));
+            bad.push(format!("halo link to rank {} is not a valid peer of {rank}", link.rank));
         }
         if peers.contains(&link.rank) {
             bad.push(format!("duplicate halo link to rank {}", link.rank));
@@ -439,34 +409,22 @@ fn main() {
         }
         for &c in &link.recv_cells {
             if mesh.is_local_cell(c) {
-                bad.push(format!(
-                    "recv cell {c} on link to {} is a local cell",
-                    link.rank
-                ));
+                bad.push(format!("recv cell {c} on link to {} is a local cell", link.rank));
             }
         }
         for &c in &link.send_cells {
             if !mesh.is_local_cell(c) {
-                bad.push(format!(
-                    "send cell {c} on link to {} is not local",
-                    link.rank
-                ));
+                bad.push(format!("send cell {c} on link to {} is not local", link.rank));
             }
         }
         recv_total += link.recv_cells.len();
         send_total += link.send_cells.len();
     }
     if recv_total != ghosts.len() {
-        bad.push(format!(
-            "halo recv total {recv_total} != p4est ghost count {}",
-            ghosts.len()
-        ));
+        bad.push(format!("halo recv total {recv_total} != p4est ghost count {}", ghosts.len()));
     }
     if send_total != send_locals.len() {
-        bad.push(format!(
-            "halo send total {send_total} != p4est mirror count {}",
-            send_locals.len()
-        ));
+        bad.push(format!("halo send total {send_total} != p4est mirror count {}", send_locals.len()));
     }
 
     let (coarse, fine) = mesh.level_counts();

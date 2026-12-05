@@ -109,36 +109,11 @@ struct Case {
 /// defect grows monotonically with the ratio, and a gate that saw only one
 /// ratio could not tell "wrong" from "wrong by a fixed offset".
 const CASES: &[Case] = &[
-    Case {
-        label: "uniform",
-        ry: 1.00,
-        rz: 1.00,
-        stretched: false,
-    },
-    Case {
-        label: "y1.06",
-        ry: 1.06,
-        rz: 1.00,
-        stretched: true,
-    },
-    Case {
-        label: "y1.12",
-        ry: 1.12,
-        rz: 1.00,
-        stretched: true,
-    },
-    Case {
-        label: "y1.30",
-        ry: 1.30,
-        rz: 1.00,
-        stretched: true,
-    },
-    Case {
-        label: "yz1.12",
-        ry: 1.12,
-        rz: 1.20,
-        stretched: true,
-    },
+    Case { label: "uniform", ry: 1.00, rz: 1.00, stretched: false },
+    Case { label: "y1.06",   ry: 1.06, rz: 1.00, stretched: true },
+    Case { label: "y1.12",   ry: 1.12, rz: 1.00, stretched: true },
+    Case { label: "y1.30",   ry: 1.30, rz: 1.00, stretched: true },
+    Case { label: "yz1.12",  ry: 1.12, rz: 1.20, stretched: true },
 ];
 
 fn ladder(ry: f64, rz: f64) -> MeshHierarchy {
@@ -170,7 +145,8 @@ fn ladder(ry: f64, rz: f64) -> MeshHierarchy {
 /// cancellation.
 fn f_multilinear(p: [f64; 3]) -> f64 {
     let (x, y, z) = (p[0], p[1], p[2]);
-    0.531 + 1.9 * x - 2.7 * y + 1.1 * z + 3.3 * x * y - 0.7 * y * z + 2.1 * x * z + 1.45 * x * y * z
+    0.531 + 1.9 * x - 2.7 * y + 1.1 * z + 3.3 * x * y - 0.7 * y * z + 2.1 * x * z
+        + 1.45 * x * y * z
 }
 
 /// A transcendental companion. Identities (2) and (3) are exact for *any*
@@ -347,12 +323,7 @@ fn measure(
         f64::NAN
     };
 
-    Metrics {
-        integral_rel,
-        adjoint_rel,
-        rpx_max_rel,
-        analytic_max_rel,
-    }
+    Metrics { integral_rel, adjoint_rel, rpx_max_rel, analytic_max_rel }
 }
 
 /// Worst `max child volume / min child volume` over the coarse cells of one

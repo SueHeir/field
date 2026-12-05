@@ -473,7 +473,8 @@ fn run_halo(
         // ranks for which it fails, and the bench requires that count to match,
         // reduced over the communicator.
         let expected_refusal = split_axes.iter().any(|&a| ng > extent[a]);
-        let built = UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology);
+        let built =
+            UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology);
         let n_expected = comm.all_reduce_sum_f64(f64::from(expected_refusal)) as usize;
         let n_refused = comm.all_reduce_sum_f64(f64::from(built.is_err())) as usize;
         if n_expected > 0 || n_refused > 0 {
@@ -527,11 +528,7 @@ fn run_halo(
             extent,
             "local extent disagrees with the partition arithmetic"
         );
-        assert_eq!(
-            mesh.halo_topology(),
-            topology,
-            "mesh built with the wrong topology"
-        );
+        assert_eq!(mesh.halo_topology(), topology, "mesh built with the wrong topology");
         assert_eq!(
             mesh.halo_plan().covers_diagonals(),
             topology.covers_diagonals() || mesh.halo_plan().is_serial(),
@@ -713,7 +710,12 @@ fn run_halo(
 /// of cells this rank would have packed out of its *ghost* band and sent to a
 /// neighbour as owned interior data — same buffer size, no error, wrong values.
 /// Zero whenever the plan is legal, which is why it can be reported on every row.
-fn legacy_mispacked_sends(extent: [usize; 3], ng: usize, decomp: [i32; 3], pos: [i32; 3]) -> usize {
+fn legacy_mispacked_sends(
+    extent: [usize; 3],
+    ng: usize,
+    decomp: [i32; 3],
+    pos: [i32; 3],
+) -> usize {
     let mut total = 0usize;
     for dim in 0..3 {
         let bad_layers = ng.saturating_sub(extent[dim]);
@@ -749,14 +751,8 @@ fn run_refuse(base: &UniformMeshConfig) -> usize {
     // Decompositions that put a thin rank on each axis in turn, plus the serial
     // control (no neighbour anywhere, so no ng is ever illegal) and a 2x2x2 that
     // splits all three at once.
-    let grids: [[i32; 3]; 6] = [
-        [1, 1, 1],
-        [8, 1, 1],
-        [1, 8, 1],
-        [1, 1, 8],
-        [2, 2, 2],
-        [4, 2, 1],
-    ];
+    let grids: [[i32; 3]; 6] =
+        [[1, 1, 1], [8, 1, 1], [1, 8, 1], [1, 1, 8], [2, 2, 2], [4, 2, 1]];
     for decomp in grids {
         let nranks = decomp[0] * decomp[1] * decomp[2];
         for rank in 0..nranks {
@@ -770,8 +766,9 @@ fn run_refuse(base: &UniformMeshConfig) -> usize {
                     // axis has a neighbour iff it is split.
                     let want_err = (0..3).any(|a| decomp[a] > 1 && ng > extent[a]);
                     checked += 1;
-                    match UniformMesh::try_from_config_decomposed_with(&cfg, decomp, pos, topology)
-                    {
+                    match UniformMesh::try_from_config_decomposed_with(
+                        &cfg, decomp, pos, topology,
+                    ) {
                         Err(DecompositionError::HaloPlan(
                             HaloPlanError::GhostBandWiderThanInterior {
                                 axis,
@@ -781,7 +778,8 @@ fn run_refuse(base: &UniformMeshConfig) -> usize {
                             },
                         )) => {
                             refused += 1;
-                            mispacked_avoided += legacy_mispacked_sends(extent, ng, decomp, pos);
+                            mispacked_avoided +=
+                                legacy_mispacked_sends(extent, ng, decomp, pos);
                             if !want_err {
                                 eprintln!(
                                     "REFUSAL NOT EXPECTED: decomp={decomp:?} pos={pos:?} \
@@ -1047,8 +1045,7 @@ fn run_advect(
         .unwrap_or_else(|e| panic!("rank {rank}: {e}"));
     if stencil == Stencil::Box27 && topology.covers_diagonals() {
         // The guard a diagonal-reading consumer is meant to call at setup.
-        mesh.halo_plan()
-            .require_diagonal_coverage("the bench's 27-point stencil");
+        mesh.halo_plan().require_diagonal_coverage("the bench's 27-point stencil");
     }
     assert_eq!(
         mesh.dims(),
@@ -1102,7 +1099,9 @@ fn run_advect(
         let mut f = reg.get_mut::<Advected>().expect("Advected registered");
         fill_physical_ghosts(&mesh, offset, global, &mut f.u);
         match stencil {
-            Stencil::Upwind => advect_step(&mesh, &f.u, &mut scratch, case.velocity, case.dt, d),
+            Stencil::Upwind => {
+                advect_step(&mesh, &f.u, &mut scratch, case.velocity, case.dt, d)
+            }
             Stencil::Box27 => box27_step(&mesh, &f.u, &mut scratch, case.box27_coef),
         }
         let n = mesh.dims();
@@ -1200,17 +1199,14 @@ fn amr_forest(case: &AmrCase, base_cfg: &UniformMeshConfig) -> AmrResult {
     // geometry: the base grid is uniform with one ghost layer per side, and a
     // leaf centre sits 0.25/0.5/0.75 of a base cell inside its parent, never near
     // an edge, so the floor is unambiguous.
-    let grid =
-        ParentGrid::with_ghost_layers([cfg.ncx, cfg.ncy, cfg.ncz], cfg.bounds_lo, cfg.bounds_hi, 1);
-    assert_eq!(
-        grid.dims, bd,
-        "recovered base grid disagrees with base_dims()"
+    let grid = ParentGrid::with_ghost_layers(
+        [cfg.ncx, cfg.ncy, cfg.ncz],
+        cfg.bounds_lo,
+        cfg.bounds_hi,
+        1,
     );
-    assert_eq!(
-        grid.n_cells(),
-        n_base,
-        "recovered base grid has the wrong cell count"
-    );
+    assert_eq!(grid.dims, bd, "recovered base grid disagrees with base_dims()");
+    assert_eq!(grid.n_cells(), n_base, "recovered base grid has the wrong cell count");
     let map = recover_leaf_parents(&mesh, &grid);
     // The two self-checks on the recovery: restricting the constant 1 must
     // return 1 on every populated base cell (so the recovered map agrees with
@@ -1451,7 +1447,9 @@ fn amr_mpi(
         bounds_lo: [lo_x, base_cfg.bounds_lo[1], base_cfg.bounds_lo[2]],
         bounds_hi: [lo_x + slab, base_cfg.bounds_hi[1], base_cfg.bounds_hi[2]],
         refine: (0..ncx)
-            .flat_map(|i| (0..gb[1]).flat_map(move |j| (0..gb[2]).map(move |k| [i, j, k])))
+            .flat_map(|i| {
+                (0..gb[1]).flat_map(move |j| (0..gb[2]).map(move |k| [i, j, k]))
+            })
             .filter(|l| mpi_refine_global([usize_rank * ncx + l[0], l[1], l[2]]))
             .collect(),
     };
@@ -1468,17 +1466,14 @@ fn amr_mpi(
 
     // The leaf -> base map, recovered geometrically from *this rank's* parent
     // grid: ParentGrid is per-rank under MPI, origin and all.
-    let grid =
-        ParentGrid::with_ghost_layers([cfg.ncx, cfg.ncy, cfg.ncz], cfg.bounds_lo, cfg.bounds_hi, 1);
-    assert_eq!(
-        grid.dims, bd,
-        "recovered base grid disagrees with base_dims()"
+    let grid = ParentGrid::with_ghost_layers(
+        [cfg.ncx, cfg.ncy, cfg.ncz],
+        cfg.bounds_lo,
+        cfg.bounds_hi,
+        1,
     );
-    assert_eq!(
-        grid.n_cells(),
-        n_base,
-        "recovered base grid has the wrong cell count"
-    );
+    assert_eq!(grid.dims, bd, "recovered base grid disagrees with base_dims()");
+    assert_eq!(grid.n_cells(), n_base, "recovered base grid has the wrong cell count");
     let map = recover_leaf_parents(&mesh, &grid);
     let base_vol = map.parent_volume.clone();
     let base_is_local = move |b: usize| block_interior(b, bd);
@@ -1517,7 +1512,8 @@ fn amr_mpi(
 
     // Both self-checks on the recovery, rank-locally and collectively. The
     // collective one is the gate: `Ok` on rank 0 says nothing about rank 3.
-    let recovery_local_ok = verify_leaf_parent_map(&map, &grid, restrict, 1.0e-14, 1.0e-12).is_ok();
+    let recovery_local_ok =
+        verify_leaf_parent_map(&map, &grid, restrict, 1.0e-14, 1.0e-12).is_ok();
     let recovery_comm_ok =
         verify_leaf_parent_map_reduced(&map, &grid, restrict, 1.0e-14, 1.0e-12, &reduce).is_ok();
 
@@ -1570,17 +1566,9 @@ fn amr_mpi(
     let serial = check.run_serial(&leaf, &x, &y);
     let id = check.run(&reduce, &leaf, &x, &y);
 
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
-    )]
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let n_leaf_global = reduce.sum_f64(mesh.n_local_cells() as f64) as usize;
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
-    )]
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let n_refined_global = reduce.sum_f64(n_refined_local as f64) as usize;
     // Spread of each verdict across the communicator: max - min, with the min
     // expressed as -max(-x) because `IdentityReduction` has no min. Zero for the

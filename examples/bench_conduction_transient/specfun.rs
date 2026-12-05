@@ -155,10 +155,7 @@ fn erfc_cf(z: f64) -> f64 {
         if (del - 1.0).abs() < EPS {
             break;
         }
-        assert!(
-            i < 1000,
-            "erfc continued fraction failed to converge at z = {z}"
-        );
+        assert!(i < 1000, "erfc continued fraction failed to converge at z = {z}");
     }
     // exp(-x + a ln x) / Γ(a) · h, with a ln x = ln z, so e^{a ln x} = z.
     exp_neg_sq(z) * z * INV_SQRT_PI * h

@@ -163,11 +163,7 @@ fn sum_odd_series(
     }
     (
         t_wall + amp * sum,
-        SeriesInfo {
-            n_max,
-            n_terms,
-            tail_bound: tail,
-        },
+        SeriesInfo { n_max, n_terms, tail_bound: tail },
     )
 }
 
@@ -301,10 +297,7 @@ mod tests {
             // (a) with surface 0, interior 1 is (b)'s wall-cooling problem.
             let a = semi_infinite_point(x, t, alpha, 1.0, 0.0);
             let (b, _) = finite_slab_point(x, t, alpha, len, 1.0, 0.0, 1.0e-16);
-            assert!(
-                (a - b).abs() < 1.0e-10,
-                "x = {x}: (a) {a:.12e} vs (b) {b:.12e}"
-            );
+            assert!((a - b).abs() < 1.0e-10, "x = {x}: (a) {a:.12e} vs (b) {b:.12e}");
         }
     }
 }

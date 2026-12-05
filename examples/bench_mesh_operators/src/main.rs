@@ -351,12 +351,7 @@ fn build_forest(nc: usize) -> Built {
             key[2].div_euclid(4),
         ];
         let ghost = (0..3).any(|d| ci[d] < 0 || ci[d] >= ncl);
-        let b = CellBox {
-            center,
-            size,
-            level,
-            ghost,
-        };
+        let b = CellBox { center, size, level, ghost };
         if mesh.cell_level(c) != level {
             level_bad += 1;
         }
@@ -365,7 +360,11 @@ fn build_forest(nc: usize) -> Built {
         }
         vol_rel = vol_rel.max(rel(mesh.cell_volume(c) - b.volume(), b.volume()));
         cent_rel = cent_rel.max(rel(
-            norm3([cc[0] - center[0], cc[1] - center[1], cc[2] - center[2]]),
+            norm3([
+                cc[0] - center[0],
+                cc[1] - center[1],
+                cc[2] - center[2],
+            ]),
             diag,
         ));
         boxes[c] = Some(b);
@@ -487,14 +486,8 @@ fn cell_sets<'a>(
     if is_forest {
         v.push(("flat", Box::new(move |c: usize| !jump[c])));
         v.push(("jump", Box::new(move |c: usize| jump[c])));
-        v.push((
-            "jumpcoarse",
-            Box::new(move |c: usize| jump[c] && levels[c] == 0),
-        ));
-        v.push((
-            "jumpfine",
-            Box::new(move |c: usize| jump[c] && levels[c] == 1),
-        ));
+        v.push(("jumpcoarse", Box::new(move |c: usize| jump[c] && levels[c] == 0)));
+        v.push(("jumpfine", Box::new(move |c: usize| jump[c] && levels[c] == 1)));
     }
     v
 }
@@ -579,10 +572,7 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
 
     if t0.elapsed().as_secs_f64() > max_secs {
         println!("{}", pre.line("PRE", &format!("family={family} n={n}")));
-        println!(
-            "WITHHELD family={family} n={n} stage=mesh elapsed={:.1}",
-            t0.elapsed().as_secs_f64()
-        );
+        println!("WITHHELD family={family} n={n} stage=mesh elapsed={:.1}", t0.elapsed().as_secs_f64());
         return false;
     }
 
@@ -606,33 +596,15 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
             Vec::new(),
         )
     };
-    for (label, d) in variants.iter().map(|(l, s)| {
-        (
-            *l,
-            if *s == Sample::Stored {
-                &div_stored
-            } else {
-                &div_corrected
-            },
-        )
-    }) {
-        print_op(
-            family,
-            n,
-            "div",
-            label,
-            "all",
-            norms(mesh, d, &mms::div_flux, &|_| true),
-        );
+    for (label, d) in variants
+        .iter()
+        .map(|(l, s)| (*l, if *s == Sample::Stored { &div_stored } else { &div_corrected }))
+    {
+        print_op(family, n, "div", label, "all",
+                 norms(mesh, d, &mms::div_flux, &|_| true));
         for (set, keep) in cell_sets(is_forest, jump, bdry, levels) {
-            print_op(
-                family,
-                n,
-                "div",
-                label,
-                set,
-                norms(mesh, d, &mms::div_flux, keep.as_ref()),
-            );
+            print_op(family, n, "div", label, set,
+                     norms(mesh, d, &mms::div_flux, keep.as_ref()));
         }
     }
 
@@ -674,16 +646,8 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
                     println!(
                         "DBGFACE owner={} other={} lo={} lt={} axis={} hi={} \
                          area={:.6e} cx={:.17e} cy={:.17e} cz={:.17e}",
-                        f.owner,
-                        f.other,
-                        b.levels[f.owner],
-                        b.levels[f.other],
-                        f.axis,
-                        f.hi,
-                        f.area,
-                        f.centroid[0],
-                        f.centroid[1],
-                        f.centroid[2]
+                        f.owner, f.other, b.levels[f.owner], b.levels[f.other],
+                        f.axis, f.hi, f.area, f.centroid[0], f.centroid[1], f.centroid[2]
                     );
                 }
             }
@@ -692,33 +656,17 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
 
     if t0.elapsed().as_secs_f64() > max_secs {
         println!("{}", pre.line("PRE", &format!("family={family} n={n}")));
-        println!(
-            "WITHHELD family={family} n={n} stage=div elapsed={:.1}",
-            t0.elapsed().as_secs_f64()
-        );
+        println!("WITHHELD family={family} n={n} stage=div elapsed={:.1}", t0.elapsed().as_secs_f64());
         return false;
     }
 
     // ---- Laplacian arm --------------------------------------------------
     let uc: Vec<f64> = (0..ntot).map(|c| mms::u(mesh.cell_centroid(c))).collect();
     let l = mms::two_point_laplacian(mesh, &b.faces, &uc);
-    print_op(
-        family,
-        n,
-        "lap",
-        "stored",
-        "all",
-        norms(mesh, &l, &mms::lap_u, &|_| true),
-    );
+    print_op(family, n, "lap", "stored", "all", norms(mesh, &l, &mms::lap_u, &|_| true));
     for (set, keep) in cell_sets(is_forest, jump, bdry, levels) {
-        print_op(
-            family,
-            n,
-            "lap",
-            "stored",
-            set,
-            norms(mesh, &l, &mms::lap_u, keep.as_ref()),
-        );
+        print_op(family, n, "lap", "stored", set,
+                 norms(mesh, &l, &mms::lap_u, keep.as_ref()));
     }
 
     println!("{}", pre.line("PRE", &format!("family={family} n={n}")));

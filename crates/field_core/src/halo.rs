@@ -235,12 +235,7 @@ impl HaloPlan {
         topology: HaloTopology,
         periodicity: HaloPeriodicity,
     ) -> Self {
-        Self {
-            links,
-            local_copies,
-            topology,
-            periodicity,
-        }
+        Self { links, local_copies, topology, periodicity }
     }
 
     /// `true` when there is nothing to exchange at all — no cross-rank link and
@@ -438,12 +433,7 @@ pub enum HaloPlanError {
 impl std::fmt::Display for HaloPlanError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            HaloPlanError::GhostBandWiderThanInterior {
-                axis,
-                ng,
-                extent,
-                neighbor,
-            } => write!(
+            HaloPlanError::GhostBandWiderThanInterior { axis, ng, extent, neighbor } => write!(
                 f,
                 "halo plan refused: ng = {ng} ghost layers on axis {axis}, but this rank owns \
                  only {extent} interior cell(s) there and has neighbour rank {neighbor} across \
@@ -544,11 +534,7 @@ fn apply_local_copies(
     for lc in &plan.local_copies {
         // Forward: read the interior sources. Reverse: read the ghost
         // destinations and accumulate back into the interior sources.
-        let from = if forward {
-            &lc.src_cells
-        } else {
-            &lc.dst_cells
-        };
+        let from = if forward { &lc.src_cells } else { &lc.dst_cells };
         let mut buf = Vec::with_capacity(from.len() * per);
         for &c in from {
             pack(c, &mut buf);
@@ -556,11 +542,7 @@ fn apply_local_copies(
         bufs.push(buf);
     }
     for (lc, buf) in plan.local_copies.iter().zip(bufs.iter()) {
-        let into = if forward {
-            &lc.dst_cells
-        } else {
-            &lc.src_cells
-        };
+        let into = if forward { &lc.dst_cells } else { &lc.src_cells };
         let mut off = 0;
         for &c in into {
             off += unpack(c, &buf[off..]);
@@ -572,7 +554,11 @@ fn apply_local_copies(
 /// Forward-exchange a single [`FieldData`] store: owner cells → ghost cells,
 /// overwrite semantics. No-op when the store has no forward fields or the plan
 /// has nothing to move.
-pub fn halo_exchange_forward(plan: &HaloPlan, field: &mut dyn FieldData, comm: &dyn CommBackend) {
+pub fn halo_exchange_forward(
+    plan: &HaloPlan,
+    field: &mut dyn FieldData,
+    comm: &dyn CommBackend,
+) {
     let per = field.forward_size();
     if per == 0 {
         return;
@@ -673,21 +659,14 @@ mod tests {
     use super::*;
 
     fn link(rank: i32) -> HaloLink {
-        HaloLink {
-            rank,
-            send_cells: vec![0],
-            recv_cells: vec![1],
-        }
+        HaloLink { rank, send_cells: vec![0], recv_cells: vec![1] }
     }
 
     #[test]
     fn serial_plan_satisfies_every_topology() {
         // Nothing to exchange ⇒ no ghost has a remote owner ⇒ a diagonal-reading
         // scheme is safe, even though the declared topology is the face-only one.
-        let p = HaloPlan {
-            topology: HaloTopology::FaceOnly,
-            ..HaloPlan::empty()
-        };
+        let p = HaloPlan { topology: HaloTopology::FaceOnly, ..HaloPlan::empty() };
         assert!(p.is_serial());
         assert!(p.covers_diagonals());
         p.require_diagonal_coverage("a 27-point stencil");
@@ -726,10 +705,7 @@ mod tests {
         // walking a direction offset needs no bound check of its own.
         assert!(!p.axis(3));
         assert_eq!(p.count(), 1);
-        assert_eq!(
-            HaloPeriodicity::only(2),
-            HaloPeriodicity::on([false, false, true])
-        );
+        assert_eq!(HaloPeriodicity::only(2), HaloPeriodicity::on([false, false, true]));
         assert_eq!(HaloPeriodicity::default(), HaloPeriodicity::NONE);
         assert!(!HaloPeriodicity::NONE.any());
         assert!(HaloPeriodicity::ALL.any());
@@ -742,10 +718,7 @@ mod tests {
         // diagonal periodic ghosts are never written.
         let p = HaloPlan::new_periodic(
             Vec::new(),
-            vec![HaloLocalCopy {
-                src_cells: vec![3],
-                dst_cells: vec![0],
-            }],
+            vec![HaloLocalCopy { src_cells: vec![3], dst_cells: vec![0] }],
             HaloTopology::FaceOnly,
             HaloPeriodicity::only(0),
         );

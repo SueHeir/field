@@ -116,10 +116,7 @@ impl J {
 /// `R²` well below 1) cannot be read as a clean power law.
 pub fn fit_order(h: &[f64], e: &[f64]) -> (f64, f64) {
     let n = h.len() as f64;
-    assert!(
-        h.len() == e.len() && h.len() >= 2,
-        "need >= 2 ladder points"
-    );
+    assert!(h.len() == e.len() && h.len() >= 2, "need >= 2 ladder points");
     let xs: Vec<f64> = h.iter().map(|v| v.ln()).collect();
     let ys: Vec<f64> = e.iter().map(|v| v.abs().ln()).collect();
     let xm = xs.iter().sum::<f64>() / n;
@@ -128,11 +125,7 @@ pub fn fit_order(h: &[f64], e: &[f64]) -> (f64, f64) {
     let sxx: f64 = xs.iter().map(|x| (x - xm) * (x - xm)).sum();
     let p = sxy / sxx;
     let syy: f64 = ys.iter().map(|y| (y - ym) * (y - ym)).sum();
-    let r2 = if syy > 0.0 {
-        sxy * sxy / (sxx * syy)
-    } else {
-        1.0
-    };
+    let r2 = if syy > 0.0 { sxy * sxy / (sxx * syy) } else { 1.0 };
     (p, r2)
 }
 
