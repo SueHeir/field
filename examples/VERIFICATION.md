@@ -5086,3 +5086,80 @@ sweep fails any multi-rank row that reports zero ghosts.
   two-point Laplacian first order in the one-cell-deep boundary layer of a graded
   axis, and `bench_ghost_band_bc_order` measured which continuation rule fixes
   it. Nothing here changes that, and `x_edges` makes it reachable on x too.
+
+**Cross-architecture agreement, measured not assumed.** The two raw files were
+diffed line by line: **7 of 32 lines differ** between the elizabeth-hpc
+(`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1) and the mini-2
+(`aarch64-apple-darwin`, rustc 1.100.1, OpenMPI 5.0.11) run, and masking the
+single field `digest_u` makes them **byte-identical**. So every `CLOSURE`,
+`LEGACY`, `SPACING` and `LADDER` number agrees to the printed digit, and so
+does `digest_v` — the digest of the gathered **cell-volume** field, i.e. the
+mesh geometry — at `de9f8f8395aeeb23` on all seven ladder rows on both hosts.
+`digest_u` (the gathered **analytic scalar**) is `f6400ae141bee1d1` on Linux
+and `77123db0c940db5f` on macOS because `verify::analytic_scalar` has `x*x*x`
+and `x*y` terms that aarch64 contracts into FMAs and x86_64 does not. That does
+not weaken the gate: the invariance claim is within one run, each rank ladder
+against its own single-rank baseline on the same machine. The digest that would
+have indicted the substrate is the geometry one, and it agrees exactly.
+
+**The base this was measured on is red, and not because of this branch.**
+`cargo build --release` and `cargo test --release -p field_core` both fail on
+`origin/main` 80dbaaf itself: four exhaustive `UniformMeshConfig` literals
+predate `x_edges` and were merged after it without a rebase, so they lack the
+new field —
+`crates/field_core/src/hierarchy.rs:844` and `crates/field_core/src/verify.rs:1117`
+(both from `07561af`), `examples/bench_amr_conservation/main.rs:797` (`fdbfbe7`)
+and `examples/bench_ghost_band_bc_order/src/main.rs:174` (`b40f25e`). Each needs
+one line, `x_edges: None,`; none of their asserted numbers changes. This branch's
+diff contains no `crates/` change at all and does not touch either of those two
+example directories, so it neither caused nor can fix this — the goal is
+examples-only and three of the four sites are somebody else's file. Carried as a
+FOLLOWUP, recorded here rather than left for a reviewer to trip over.
+
+**How it was obtained.** On `main` **80dbaaf**, 2026-12-05, both arms PASS:
+
+- **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1),
+  through the local build queue. `python3 tools/registry.py gates --only
+  bench_graded_x_axis` — the exact command CI runs — **PASS, exit 0**, 7 s wall
+  including the release build, and `git status` **clean** immediately
+  afterwards: `sweep.py` rewrote `results/graded_x_axis.txt` and
+  `plots/graded_x_axis.svg` in place and reproduced both byte-for-byte, so the
+  committed artefacts are exactly what this tree regenerates.
+- **mini-2**, `MAC_RUN_HOST=Elizabeths-Mac-Mini-2` (Apple M6, 12 cores,
+  `aarch64-apple-darwin`, Darwin 27.2.0 arm64, rustc 1.100.1, OpenMPI 5.0.11,
+  python 3.9.6), through `~/projects/fleet/bin/mac-run --host mini-2` —
+  **CHECKS PASSED**, `sweep.py` exit 0, `mac-run` exit 0, 6 s wall cold
+  including the release build. The host, arch and toolchain are in the raw
+  file's header, per the fleet rule.
+
+Also green on that base, all on elizabeth-hpc:
+`cargo build --release -p bench_graded_x_axis` exit 0;
+`cargo clippy --release -p bench_graded_x_axis --all-targets -- -D warnings`
+exit 0 (on a run that genuinely recompiled the crate, not a warm-cache green —
+the preceding run of the same command failed on two `needless_range_loop`
+diagnostics in this bench, which is what the fix addressed);
+`cargo test --release -p field_transfer` 21 passed / 0 failed; and the three
+`field_core` integration-test targets that do compile —
+`derive` 6 passed, `periodic_halo_ladder` 9 passed, `solve_primitives` 1 passed,
+0 failed in each. `field_core`'s *lib* test target does not compile, for the
+pre-existing reason above.
+
+`dev_field_efvm` is unaffected by construction: it depends on
+`../field/crates/field_core` by path and
+`git diff origin/main --stat -- crates/` is empty for this branch, so its view
+of FIELD is byte-identical to `main`'s. The downstream struct-literal
+obligation belongs to the substrate PR and is written up in
+`crates/field_core/MIGRATING-x_edges.md`.
+
+Raw output: `examples/bench_graded_x_axis/results/graded_x_axis.txt` (Linux,
+and the run the committed plot is from) and
+`results/graded_x_axis-mini-2.txt` (macOS, header naming `MAC_RUN_HOST`);
+figure: `plots/graded_x_axis.svg`; full write-up, bands and weaknesses:
+[`bench_graded_x_axis/README.md`](bench_graded_x_axis/README.md).
+
+> **Not added to the summary table above.** The summary table and the main
+> section list are this repo's biggest concurrent-merge surface and several
+> agents are landing benchmarks the same day;
+> `examples/ADDING-AN-EXAMPLE.md` says to keep the edit to one's own appended
+> block. This section is self-contained and the generated
+> [`INDEX.md`](INDEX.md) row points at it.

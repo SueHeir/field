@@ -290,29 +290,39 @@ FIELD rule imposes belongs to the substrate PR that landed `x_edges`, and
 ## Linux vs macOS
 
 Worth recording precisely, because the answer is sharper than "within
-tolerance".
+tolerance", and it was measured rather than assumed: the two raw files were
+diffed line by line.
 
-Every `CLOSURE`, `LEGACY`, `SPACING` and `LADDER` number is **bit-identical**
-between `x86_64-unknown-linux-gnu` (elizabeth-hpc, rustc 1.96.1, OpenMPI 4.1)
-and `aarch64-apple-darwin` (mini-2, current stable, OpenMPI 5.0.11) — not merely
-inside the band, the same printed digits. So is `digest_v`, the digest of the
-gathered **cell-volume** field: `de9f8f8395aeeb23` on both. The mesh geometry is
+```text
+diff results/graded_x_axis-mini-2.txt results/graded_x_axis.txt
+  -> 7 of 32 lines differ
+diff <(sed 's/digest_u=[0-9a-f]*//' mini-2) <(sed 's/digest_u=[0-9a-f]*//' linux)
+  -> no output: byte-identical
+```
+
+So **every** `CLOSURE`, `LEGACY`, `SPACING` and `LADDER` number, and every
+`HALO` field but one, is **bit-identical** between
+`x86_64-unknown-linux-gnu` (elizabeth-hpc, rustc 1.96.1, OpenMPI 4.1) and
+`aarch64-apple-darwin` (`MAC_RUN_HOST=Elizabeths-Mac-Mini-2`, rustc 1.100.1,
+OpenMPI 5.0.11) — the same printed digits, not merely inside the band. That
+includes `digest_v`, the digest of the gathered **cell-volume** field:
+`de9f8f8395aeeb23` on both, on all seven ladder rows. The mesh geometry is
 reproducible across the two architectures.
 
-`digest_u`, the digest of the gathered **analytic scalar** field, does **not**
-match: `f6400ae141bee1d1` on Linux, `77123db0c940db5f` on macOS.
-`field_core::verify::analytic_scalar` is a polynomial with `x*x*x` and `x*y`
-terms, which aarch64 contracts into FMAs and x86_64 (without `-C
+The one field that differs is `digest_u`, the digest of the gathered **analytic
+scalar**: `f6400ae141bee1d1` on Linux, `77123db0c940db5f` on macOS, on all
+seven rows. `field_core::verify::analytic_scalar` is a polynomial with `x*x*x`
+and `x*y` terms, which aarch64 contracts into FMAs and x86_64 (without `-C
 target-feature=+fma`) does not, so the two evaluate it to different last bits.
 
 That does not weaken the gate. The invariance claim is *within one run*: each
 rank ladder is compared against **its own** single-rank baseline on the same
 machine, so the comparison is bitwise and the cross-platform difference is
 orthogonal to it. It is called out because a reader who diffs the committed
-`results/graded_x_axis.txt` against a Linux re-run will see exactly one field
-change, and should know it is FMA contraction in the test field rather than a
+`results/graded_x_axis.txt` against a macOS re-run will see exactly one field
+change and should know it is FMA contraction in the *test field* rather than a
 geometry or halo difference. The geometry digest is the one that would have
-indicted the substrate, and it agrees.
+indicted the substrate, and it agrees exactly.
 
 ## A downstream consequence, stated plainly
 
