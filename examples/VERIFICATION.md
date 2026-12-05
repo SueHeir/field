@@ -275,10 +275,16 @@ actually crossed. But:
   is never exchanged across ranks — see the next entry. There is no 3- or
   4-rank case, so a rank-ordering or neighbour-indexing bug that only appears
   with three or more partitions would not be caught.
-- **Not run in CI.** `.github/workflows/ci.yml` runs only
-  `examples/fem_poisson/sweep.py` as its validation step, so FIELD's single
-  multi-rank gate is a manual check. This is the gap most likely to let a
-  regression land.
+- **Now run in CI, on a pinned runner.** As of 2026-12-05
+  `.github/workflows/ci.yml` runs this gate on every push and pull request
+  (`P4EST_PREFIX=/usr`, OpenMPI oversubscribe/allow-run-as-root supplied as
+  MCA environment variables because `sweep.py` hard-codes `mpirun -np 2`).
+  Measured green on GitHub run 47457017284: `recv 22, changed 22, AMR faces
+  14, max_abs_err 0.000e+00` — identical to the numbers measured on
+  elizabeth-hpc. The caveat is the runner pin: `ubuntu-latest` became
+  ubuntu-26.04 on 2026-11-28 and `mpi` 0.8.0 does not compile there, so the
+  workflow pins `ubuntu-24.04`. The gate is enforced, but only on an image
+  that will eventually be retired.
 
 ### `UniformMesh` MPI decomposition — unit-level only
 
@@ -463,15 +469,25 @@ per-index `spacing(axis, i)` accessor that exists for it are untested.
 
 | Workflow | What it gates | Honest read |
 |---|---|---|
-| `.github/workflows/ci.yml` | checks out `grass` as a sibling, installs OpenMPI + `libp4est-dev`, `P4EST_PREFIX=/usr`, then `cargo build --workspace --all-targets`, `cargo test --workspace`, and `python3 examples/fem_poisson/sweep.py` | Only **one** of the four `sweep.py` gates runs in CI. `lbm_poiseuille`, `mpm_elastic_bar` and — most importantly — `p4est_crossrank_halo`, the repo's only multi-rank gate, are **not** run on any push or PR. `--features mpi_backend` is never built. |
+| `.github/workflows/ci.yml` | takes GRASS as a git dependency (no sibling checkout), installs OpenMPI + `libp4est-dev`, builds and tests the default members from a bare clone, then `P4EST_PREFIX=/usr cargo build --workspace --all-targets` and `cargo test --workspace`, then **all four** `sweep.py` gates, each as its own step | All four gates run on every push and PR as of 2026-12-05, `p4est_crossrank_halo` included (that step also carries the mpirun environment the runner needs). Two caveats: the job is pinned to **`ubuntu-24.04`**, because `mpi` 0.8.0 does not compile on the ubuntu-26.04 image `ubuntu-latest` now points at — so CI runs against OpenMPI 4.1.6 while this machine measures on 5.0.10 — and `--features mpi_backend` is still never built explicitly (the gates get the real backend only through `grass_mpi`'s default feature). |
 | `.github/workflows/docs-coverage.yml` | flips `#![warn(missing_docs)]` to `-D warnings` and builds `field_core`, `field_amr`, `field_derive`, `field_transfer` with `--lib` | **`field_p4est` is intentionally excluded** (its build script needs a p4est install), as the workflow's own comment states. So the public surface of the production AMR backend has no documentation gate. |
 
 **Honest read.** Both workflows run on `push` to `main` and on `pull_request`,
 which is right, and `cargo build --workspace --all-targets` plus
-`cargo test --workspace` is a real gate on the library surface. The validation
-coverage is the weak part: three of four sweeps and the only MPI gate are
-effectively manual, which is why this document records the measured numbers and
-the exit codes rather than pointing at a CI badge. Note also that CI builds
+`cargo test --workspace` is a real gate on the library surface. Validation
+coverage used to be the weak part — three of four sweeps and the only MPI gate
+were effectively manual — and that is now closed: every band in the summary
+table that a `sweep.py` asserts is re-asserted on every push and PR. Two
+honest qualifications remain. First, a green CI badge was not available at all
+between 2026-11-28 and 2026-12-05: `ubuntu-latest` moved to ubuntu-26.04,
+where `mpi` 0.8.0's bindgen output makes `ompi_status_public_t` opaque and
+rsmpi will not compile, so the job died before any gate; the workflow is
+pinned to `ubuntu-24.04` to get around that, which is a workaround with an
+expiry date, not a fix. Second, this document still records measured numbers
+and exit codes rather than pointing at the badge, because the numbers here were
+taken on elizabeth-hpc and CI's are taken on a different OpenMPI. They agree
+exactly for the p4est halo gate (recv 22 / changed 22 / 14 faces / 0.000e+00
+on both). Note also that CI builds
 `field_p4est` against a distro `libp4est-dev` at `P4EST_PREFIX=/usr`, while this
 machine uses a local prefix (`$HOME/.local/p4est-validation`) — the build script
 searches multiarch `lib/` subdirectories to accommodate both — so the p4est link
@@ -487,7 +503,7 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
-| `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0` | err is exactly 0 so the band is decorative; forward only; `np = 2` only; **not in CI** |
+| `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal | API contract | exact | **PASS**; 31/31 field_core | ran it, `TEST_EXIT=0` | **serial metadata only** — no `UniformMesh` data ever crosses a rank; `halo.rs` has zero tests |
 | `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 1 tests | ran it, `TEST_EXIT=0` | the p4est directory test is written for multi-rank but `cargo test` runs it at size 1 |
 | Serial ghost no-op (`field_p4est`) | no phantom ghosts in serial | API contract (negative control) | exact | **PASS** | ran it, `TEST_EXIT=0` | one-rank case by construction |
@@ -496,7 +512,7 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| CI build + docs gates | workspace builds and tests; `missing_docs` denied on 4 of 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on `main` | read from `.github/workflows/` | only `fem_poisson/sweep.py` runs in CI; `field_p4est` exempt from the docs gate; `mpi_backend` never built |
+| CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on 4 of 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch (run 47457017284, 2m17s); **FAIL on `main`** since 2026-11-28 — `mpi` 0.8.0 will not compile on the ubuntu-26.04 image | ran the workflow, read the logs | runner pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break; `field_p4est` exempt from the docs gate; `mpi_backend` never built explicitly |
 
 ## What is not verified
 
@@ -515,8 +531,10 @@ path CI exercises is not bit-for-bit the one measured in this document.
   `ConsVar` as one column) is only exercised downstream in `dev_field_efvm`.
 - **`field_p4est`'s public documentation.** Exempt from the `missing_docs` gate
   by the workflow's own design note.
-- **Three of four `sweep.py` gates, in CI.** `lbm_poiseuille`,
-  `mpm_elastic_bar`, and `p4est_crossrank_halo` run only when someone runs them.
+- **`sweep.py` gates on a current runner image.** All four now run on every
+  push and PR, but only on a pinned `ubuntu-24.04`; nothing in this repo builds
+  at all on the ubuntu-26.04 image that `ubuntu-latest` resolves to, because
+  `mpi` 0.8.0 does not compile there.
 - **Performance of any kind.** No benchmark, no framework-overhead measurement,
   no scaling study. Sibling repos do this (`dev_field_lbm`'s `examples/bench`
   compares an App against a bare loop; `dev_soil_mpm`'s `examples/overhead` does
