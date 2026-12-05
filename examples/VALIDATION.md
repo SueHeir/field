@@ -387,6 +387,16 @@ strictly positive coarse/fine face counts.
 `field_p4est` 1 + 2 + 1 = 4/4 passed, within `cargo test --workspace`
 (`TEST_EXIT=0`).
 
+**Extended 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`).
+Those 4 are all single-rank. `field_p4est` now also carries
+`tests/mpi_two_rank.rs`, a fifth test target that re-checks per-cell closure on
+each rank's own cells and gates the ghost/mirror bookkeeping, under `mpirun -np
+1` **and** `-np 2`; it is `harness = false`, so libtest reports no count for it
+and the "4/4" above is unchanged. Measured `worst_closure = 0.000e0` on every
+rank on elizabeth-hpc (x86_64) and mini-2 (aarch64), with Σ local leaf volume
+`0.25` and p4est's global leaf count `2256` at both rank counts. Full evidence:
+"The multi-rank p4est gate" at the end of `VERIFICATION.md`.
+
 **Honest read.** Volume-sum-equals-domain is the one genuinely external number
 here, and it is a strong check on the AMR leaf bookkeeping: a double-counted or
 dropped leaf changes it immediately. Area closure is sharper than it looks for
@@ -455,7 +465,7 @@ a change that stayed inside the fitted numbers. I have not changed it.
 | `lbm_poiseuille` vs `dev_field_lbm` | independently written D2Q9 BGK, matched case (τ=0.8, ny=32, f=1e-6) | cross-code (same substrate) | none — informational | agree to **2.6e-04** relative (6.955297e-04 vs 6.953506e-04) | committed output (`dev_field_lbm/validation/poiseuille.csv`); not re-executed | both ride the *same* FIELD substrate and share the wall convention, so a common error cancels; not a gate |
 | `matrixfree_laplacian` + `solve_primitives` | hand-computed `−∇²i³ = −6i` ⇒ `[−6, −12, −18]` | exact discrete identity | each component within 1e-12 | **PASS**; printed `[-6.0, -12.0, -18.0]` | ran it, `MFL_EXIT=0`; test in `TEST_EXIT=0` | `h = 1` on all axes, so a spacing-normalization error is invisible; one `apply`, no solve; example duplicates the test |
 | `field_transfer` gather exactness | trilinear/CIC reproduces constants and linear fields exactly | exact discrete identity | 1e-12 absolute (gather), 1e-14 (Σw = 1) | **PASS**; 8/8 field_transfer tests | ran it, `TEST_EXIT=0` | only first-order exactness tested; particles confined to `[0.2,0.8]³`; uniform spacing; no transfer-error convergence study |
-| `field_amr` / `field_p4est` geometric closure | domain volume 0.25 (external); divergence theorem on a closed polyhedron | exact geometric identity | volume within 1e-12 / 1e-9; per-cell Σ area-normal = 0 within 1e-12 / 1e-9; ≥ 1 coarse/fine face | **PASS**; field_amr 6/6, field_p4est 4/4 | ran it, `TEST_EXIT=0` | closure says nothing about order of accuracy; no AMR order test on either mesh (cf. `dev_field_efvm` p4est isentropic-vortex order gate) |
+| `field_amr` / `field_p4est` geometric closure | domain volume 0.25 (external); divergence theorem on a closed polyhedron | exact geometric identity | volume within 1e-12 / 1e-9; per-cell Σ area-normal = 0 within 1e-12 / 1e-9; ≥ 1 coarse/fine face | **PASS**; field_amr 6/6, field_p4est 4/4, plus (2026-12-05) per-rank closure `0.000e0` at np = 1 and np = 2 from `field_p4est/tests/mpi_two_rank.rs` | ran it, `TEST_EXIT=0`; the multi-rank target `GATE_EXIT=0` on elizabeth-hpc and mini-2 | closure says nothing about order of accuracy; no AMR order test on either mesh (cf. `dev_field_efvm` p4est isentropic-vortex order gate) |
 | `R(P(x)) = x` (`field_amr`, `MeshHierarchy`) | exact algebraic identity for conservative restriction of constant prolongation | exact discrete identity | 1e-14 absolute | **PASS** | ran it, `TEST_EXIT=0` | tests the round trip, not transfer accuracy |
 | `P(R(u))` near-identity (`field_amr`) | "gradient × child offset" bound, asserted but not derived | self-consistent, band fitted | max < 2.2e-02, RMS < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | **weakest entry here**: band is two hand-tuned numbers on one linear field, not the stated analytical bound |
 
