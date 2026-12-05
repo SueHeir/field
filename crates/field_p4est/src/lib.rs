@@ -21,13 +21,27 @@
 //! libp4est-dev` or `brew install p4est` therefore needs no environment
 //! variable; see `build.rs` for the full rules. Multi-rank forests expose
 //! p4est's ghost layer as FIELD ghost cells and a `HaloPlan`.
+//!
+//! ## Spatial queries: go through the brick map
+//!
+//! Every physical-point query here — [`ForestGrid::owner_rank_at`],
+//! [`ForestGrid::find_leaf_at`], [`ForestGrid::tree_at_point`] — reduces the
+//! point once, in the C shim, to a brick cell and a tree-local integer
+//! coordinate, and then indexes [`BrickTreeMap`], built at construction from
+//! p4est's own vertex query. Read [`BrickTreeMap`] before deriving a root-tree
+//! index any other way: `p8est_connectivity_new_brick`'s numbering is
+//! bit-interleaved over a power-of-two padded box, and the lexicographic guess
+//! `cx + Tx*(cy + Ty*cz)` has already shipped here as a cross-rank routing
+//! defect once.
 
 #![warn(missing_docs)]
 
+mod brick;
 mod forest;
 mod mesh;
 mod partition;
 
+pub use brick::BrickTreeMap;
 pub use forest::{
     finalize, init, Error, Face, FinerSet, ForestGrid, ForestLayout, LeafInfo, NeighborSet,
 };
