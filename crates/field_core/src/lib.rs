@@ -93,8 +93,8 @@ pub use uniform::{
 pub use verify::{
     analytic_multilinear, analytic_multilinear_box_integral, analytic_scalar, analytic_vec3,
     ghost_centroid_deviation, interior_max_abs, interior_spacing_deviation,
-    prefill_interior_and_poison, tally_ghosts, volume_dot, volume_integral, CellOracle,
-    GhostClass, GhostComparison, GhostTally, GhostTallyCounts, HaloGeometry, POISON,
+    prefill_interior_and_poison, tally_ghosts, volume_dot, volume_integral, CellOracle, GhostClass,
+    GhostComparison, GhostTally, GhostTallyCounts, HaloGeometry, POISON,
 };
 
 /// Commonly used FIELD imports.

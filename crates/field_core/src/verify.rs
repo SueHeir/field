@@ -292,8 +292,7 @@ pub fn analytic_vec3(c: Vec3) -> [f64; 3] {
 #[must_use]
 pub fn analytic_multilinear(c: Vec3) -> f64 {
     let (x, y, z) = (c[0], c[1], c[2]);
-    0.531 + 1.9 * x - 2.7 * y + 1.1 * z + 3.3 * x * y - 0.7 * y * z + 2.1 * x * z
-        + 1.45 * x * y * z
+    0.531 + 1.9 * x - 2.7 * y + 1.1 * z + 3.3 * x * y - 0.7 * y * z + 2.1 * x * z + 1.45 * x * y * z
 }
 
 /// `∫ f dV` of [`analytic_multilinear`] over the axis-aligned box `lo..hi`, in
@@ -1108,7 +1107,7 @@ mod tests {
         // constant ratio between neighbours, so an implementation that got the
         // *ordering* of the edge array wrong could still land near the right
         // integral. This one cannot be reproduced by any smooth rule, and its
-        // first and last cells differ by 14x.
+        // widest and narrowest cells differ by 14x.
         let mut lumpy = Vec::with_capacity(33);
         let weights: Vec<f64> = (0..32)
             .map(|i| 1.0 + 13.0 * ((i * 7) % 11) as f64 / 10.0)
@@ -1132,8 +1131,11 @@ mod tests {
             ),
             (
                 "unequal_children",
-                UniformMeshConfig { y_edges: Some(lumpy), ..base.clone() }
-                    .geometric_z_edges(1.20),
+                UniformMeshConfig {
+                    y_edges: Some(lumpy),
+                    ..base.clone()
+                }
+                .geometric_z_edges(1.20),
             ),
         ]
     }
@@ -1148,7 +1150,10 @@ mod tests {
         // (the edge arrays and the volumes built from them) that involves no
         // operator and no refinement study at all.
         let want = analytic_multilinear_box_integral([0.0; 3], [1.3, 0.75, 0.45]);
-        assert!(want.abs() > 0.1, "a near-zero reference would make `rel` meaningless");
+        assert!(
+            want.abs() > 0.1,
+            "a near-zero reference would make `rel` meaningless"
+        );
         for (name, cfg) in volume_cases() {
             let mesh = UniformMesh::from_config(&cfg);
             let f: Vec<f64> = (0..mesh.n_cells_total())
@@ -1157,7 +1162,10 @@ mod tests {
             let got = volume_integral(&mesh, &f);
             let rel = (got - want).abs() / want.abs();
             println!("VOLINT case={name} got={got:e} want={want:e} rel={rel:e}");
-            assert!(rel < ROUNDOFF, "case {name}: integral off by {rel:e} relative");
+            assert!(
+                rel < ROUNDOFF,
+                "case {name}: integral off by {rel:e} relative"
+            );
         }
     }
 
@@ -1199,8 +1207,12 @@ mod tests {
         for (name, cfg) in volume_cases() {
             let mesh = UniformMesh::from_config(&cfg);
             let n = mesh.n_cells_total();
-            let a: Vec<f64> = (0..n).map(|c| analytic_scalar(mesh.cell_centroid(c))).collect();
-            let b: Vec<f64> = (0..n).map(|c| analytic_multilinear(mesh.cell_centroid(c))).collect();
+            let a: Vec<f64> = (0..n)
+                .map(|c| analytic_scalar(mesh.cell_centroid(c)))
+                .collect();
+            let b: Vec<f64> = (0..n)
+                .map(|c| analytic_multilinear(mesh.cell_centroid(c)))
+                .collect();
 
             // Symmetry, bitwise: `a_c b_c` and `b_c a_c` are the same product in
             // IEEE arithmetic and the mask and traversal order are the same, so
@@ -1225,7 +1237,10 @@ mod tests {
             let got = volume_dot(&mesh, &a, &b);
             let rel = (got - acc).abs() / acc.abs();
             println!("VOLDOT case={name} got={got:e} hand={acc:e} rel={rel:e}");
-            assert!(rel < ROUNDOFF, "case {name}: volume_dot off by {rel:e} from the hand sum");
+            assert!(
+                rel < ROUNDOFF,
+                "case {name}: volume_dot off by {rel:e} from the hand sum"
+            );
 
             // And `⟨a, 1⟩` is the integral of `a`, which is the relationship the
             // two helpers are documented to have.
@@ -1269,7 +1284,10 @@ mod tests {
                         n_ghost += 1;
                     }
                 });
-                assert!(n_ghost > 0, "case {name} {decomp:?}: no ghosts, nothing proven");
+                assert!(
+                    n_ghost > 0,
+                    "case {name} {decomp:?}: no ghosts, nothing proven"
+                );
 
                 for (lbl, got, want) in [
                     (
@@ -1315,14 +1333,29 @@ mod tests {
         let left = analytic_multilinear_box_integral(lo, [hi[0], mid, hi[2]]);
         let right = analytic_multilinear_box_integral([lo[0], mid, lo[2]], hi);
         let rel = (left + right - whole).abs() / whole.abs();
-        assert!(rel < ROUNDOFF, "box integral is not additive under a split: {rel:e}");
-        assert_eq!(analytic_multilinear_box_integral(lo, [lo[0], hi[1], hi[2]]), 0.0);
+        assert!(
+            rel < ROUNDOFF,
+            "box integral is not additive under a split: {rel:e}"
+        );
+        assert_eq!(
+            analytic_multilinear_box_integral(lo, [lo[0], hi[1], hi[2]]),
+            0.0
+        );
         // And the field itself is asymmetric in all three coordinates, so no
         // index transposition can pass a check against it by coincidence.
         let c = [0.31, 0.57, 0.83];
-        assert_ne!(analytic_multilinear(c), analytic_multilinear([c[1], c[0], c[2]]));
-        assert_ne!(analytic_multilinear(c), analytic_multilinear([c[0], c[2], c[1]]));
-        assert_ne!(analytic_multilinear(c), analytic_multilinear([c[2], c[1], c[0]]));
+        assert_ne!(
+            analytic_multilinear(c),
+            analytic_multilinear([c[1], c[0], c[2]])
+        );
+        assert_ne!(
+            analytic_multilinear(c),
+            analytic_multilinear([c[0], c[2], c[1]])
+        );
+        assert_ne!(
+            analytic_multilinear(c),
+            analytic_multilinear([c[2], c[1], c[0]])
+        );
     }
 
     #[test]

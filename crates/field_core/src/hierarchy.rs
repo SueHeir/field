@@ -345,9 +345,7 @@ fn coarsen_config(cfg: &UniformMeshConfig) -> UniformMeshConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::verify::{
-        analytic_multilinear, interior_max_abs, volume_dot, volume_integral,
-    };
+    use crate::verify::{analytic_multilinear, interior_max_abs, volume_dot, volume_integral};
     use crate::FvMesh;
 
     fn base(nx: usize, ny: usize, nz: usize) -> UniformMeshConfig {
@@ -531,7 +529,10 @@ mod tests {
             h.restrict(l, &px, &mut rpx);
             let err: Vec<f64> = (0..nc).map(|c| rpx[c] - x[c]).collect();
             let rpx_max = interior_max_abs(coarse, &err);
-            assert!(rpx_max < 1e-14, "level {l}: R(P(x)) deviated by {rpx_max:e}");
+            assert!(
+                rpx_max < 1e-14,
+                "level {l}: R(P(x)) deviated by {rpx_max:e}"
+            );
         }
     }
 
@@ -647,7 +648,6 @@ mod tests {
         };
         MeshHierarchy::from_base(&cfg, 3)
     }
-
 
     /// **Four levels, both stretchable axes graded at once, against a closed
     /// form.** The cases above stretch y alone over three levels and check the
@@ -796,7 +796,10 @@ mod tests {
                 rel < 1e-12,
                 "level {l}: spread {got:e} is not the accumulated grading {want:e}"
             );
-            assert!(got > 1.0, "level {l}: a graded ladder's spread must exceed 1");
+            assert!(
+                got > 1.0,
+                "level {l}: a graded ladder's spread must exceed 1"
+            );
         }
     }
 

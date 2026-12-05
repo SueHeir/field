@@ -4540,7 +4540,7 @@ two in `hierarchy.rs`:
 
 | test | what it proves | measured |
 |---|---|---|
-| `the_multilinear_field_integrates_to_its_closed_form_on_every_edge_array` | `Σ_c v_c f_c` equals `V_Ω · f(centroid Ω)` on a `32x32x8` mesh with four edge arrays: uniform, geometric y 1.12, geometric y 1.12 + z 1.20, and a deliberately **lumpy** array whose first and last cells differ by 14x (a geometric ladder has a constant neighbour ratio, so an implementation that got the array's *ordering* wrong could still land near the right integral; this one cannot) | worst relative `1.542e-15` (uniform), `8.304e-16`, `1.068e-15`, `1.305e-15` — all `< 1e-13` |
+| `the_multilinear_field_integrates_to_its_closed_form_on_every_edge_array` | `Σ_c v_c f_c` equals `V_Ω · f(centroid Ω)` on a `32x32x8` mesh with four edge arrays: uniform, geometric y 1.12, geometric y 1.12 + z 1.20, and a deliberately **lumpy** array whose widest and narrowest cells differ by 14x (a geometric ladder has a constant neighbour ratio, so an implementation that got the array's *ordering* wrong could still land near the right integral; this one cannot) | worst relative `1.542e-15` (uniform), `8.304e-16`, `1.068e-15`, `1.305e-15` — all `< 1e-13` |
 | `a_field_that_is_not_multilinear_misses_the_closed_form_visibly` | the **negative control** the above needs: if the centroid rule held for any smooth field the test would measure nothing about multilinearity. `analytic_scalar` (with `x³` and `sin`) must miss an 8x-refined midpoint reference by `> 1e-6` | `3.197e-05`, i.e. 32x above the floor and 10 orders above `ROUNDOFF` |
 | `volume_dot_is_symmetric_and_agrees_with_a_hand_summed_reference` | `⟨a,b⟩ == ⟨b,a⟩` **bitwise** (same products, same mask, same order — so `==`, not a tolerance); agreement with the sum written out the way a caller would have written it, with the multiplication grouped the other way; and `⟨a,1⟩ == volume_integral(a)` bitwise | symmetry and the `⟨a,1⟩` identity exact on all four meshes; hand-sum relative difference **`0.000e0` on all four** |
 | `a_poisoned_ghost_cannot_change_an_interior_only_reduction` | the interior mask **proven, not asserted**: fill the ghost band with `POISON` (`-1.23e30`, so one leaked ghost would dominate by thirty orders) and separately with a finite-but-wrong `7.0`, and require all three reductions **bit-identical** between the two. Run serial *and* on a `2x2x1` decomposition, because that is where ghosts have owners and `is_local_cell` is not `c < n_local_cells()` | `volume_integral`, `volume_dot` and `interior_max_abs` bit-identical across the poison, on 4 meshes x 2 decompositions |
@@ -4654,10 +4654,11 @@ the sums.
 
 #### Verified by running it — exit codes read directly, never through a pipe
 
-All on **`Elizabeths-Mac-Mini-2`** (Apple M6, `aarch64-apple-darwin`, OpenMPI
-5.0.11) via `mac-run`. `mini-1` failed its health probe this sitting (`BAD
-cargo -V failed/hung: timeout`, the wedged-launcher mode the `mac-fleet` skill
-documents), so there is no second-Mac arm.
+Primary host **`Elizabeths-Mac-Mini-2`** (Apple M6, `aarch64-apple-darwin`,
+OpenMPI 5.0.11) via `mac-run`, with an independent **x86-64 Linux** arm on
+elizabeth-hpc (`build` queue, job 7854). `mini-1` failed its health probe this
+sitting (`BAD cargo -V failed/hung: timeout`, the wedged-launcher mode the
+`mac-fleet` skill documents), so there is no second-Mac arm.
 
 | command | exit | what it reported |
 |---|---|---|
@@ -4671,18 +4672,68 @@ documents), so there is no second-Mac arm.
 | field-by-field bit comparison of the re-run `data/` against committed `data_mac/` | `0` | **1301/1301 bit-identical** |
 | `python3 examples/bench_halo_partition/sweep.py` | `0` | `ALL CHECKS PASSED`, committed summary line and aarch64 digests |
 
+And on **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, `build` queue job 7854,
+`P4EST_PREFIX=$HOME/.local/p4est-validation` so `field_p4est` is in scope):
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — the same counts as on mini-2 |
+| `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 binaries, **156 passed, 0 failed, 10 ignored** |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`; **all nine gate figures identical to the aarch64 run and to the committed entry**, `analytic_domain_integral=9.35836611328124901e-1`, `child_vol_spread=1.000000e0` on every uniform rung |
+| `python3 examples/bench_conduction_transient/sweep.py --check` | `0` | `CHECKS PASSED`, all 20 bands, x86-64 rank digest `e07d11d97d487c99` (the committed Linux value; aarch64 gives `2edc5cc3492cacd6`, which is the per-architecture split `RESULTS.md` already records) |
+
+**One thing that job got wrong, recorded rather than quietly dropped.** Its
+`sweep.py --run` step exited `1` with `missing target/release/bench_conduction_transient`:
+`cargo test --release --workspace` builds *test* binaries, not the `[[bin]]`
+target the sweep shells out to. So the x86-64 `data/` was **never regenerated**,
+and the `git diff` that step printed (`added=0 removed=0`) is **vacuous** — it
+compared the committed record against itself. The byte-level bit-identity claim
+in (3) above therefore rests on the **aarch64** re-run alone; the x86-64 arm
+confirms the bands and the gate figures, not the committed JSON byte for byte. A
+corrected Linux job (build the bin first, then `--run`, then diff, then
+`git checkout -- data/`) is queued as job 7883 and had not reached the head of
+the `build` queue at the time of writing.
+
+#### The downstream CFD tier
+
+`field_core` is substrate `dev_field_efvm` consumes, so the track rule requires
+it to still build and pass its gates. A scratch copy of `dev_field_efvm` with
+its `../field` path deps repointed at this branch, and its `grass_*` path deps
+repointed at the **same git source `field` itself pins** so the build resolves
+one `grass_app` instance rather than two (two make every shared trait mismatch;
+the local `grass` checkout is an ancestor of that git source, so this is a strict
+superset of what the path deps resolved to). On mini-2, `wall=86s`:
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo build --release --all-targets` | `0` | all targets, release |
+| `./validation/run.sh smoke` | `0` | `ALL VALIDATIONS PASSED (mode=smoke)` — isentropic vortex first order **0.889** (design 1.0), MUSCL **2.064** (design 2.0), plane Poiseuille matching the analytic parabola |
+
+#### Lints
+
 `cargo clippy -p field_core --all-targets` is **clean (0 warnings)** on
 elizabeth-hpc. `bench_conduction_transient` carries 25 pre-existing clippy
 warnings, all in `specfun.rs` / `analytic.rs` / untouched regions of
 `stepper.rs`; this branch adds none and removes one function's worth of code
 from the lint surface.
 
+`rustfmt` is repo-red already, which [an earlier entry](#the-multi-rank-p4est-gate-mpiruns-exit-code-now-means-what-it-says)
+records, so the honest statement is per-file and differential rather than a
+verdict. Counting `rustfmt --edition 2021 --check` diff hunks per file, this
+branch against `origin/main`: `verify.rs` **5 → 5**, `hierarchy.rs` **3 → 2**,
+`lib.rs`'s two hunks are both on pre-existing lines, and no hunk anywhere
+touches a line this branch adds in `bench_conduction_transient`. The lines added
+here were rustfmt-clean only after being made so deliberately — the first draft
+added nine hunks to `verify.rs` and four to `hierarchy.rs`, all from `assert!`
+argument lists exceeding rustfmt's default `fn_call_width`.
+
 The `--features field_core/mpi_backend` arm is worth one sentence, since
 `VERIFICATION.md` has an open finding that the feature *is built by no CI
 workflow*: this is the first recorded run of the whole workspace test suite with
-it on. It passes identically, which is the expected result (the feature only
-forwards to `grass_mpi/mpi_backend`, which the gates already get through
-`grass_mpi`'s defaults) but had not been observed before.
+it on, and it was run on **both** architectures. It passes identically
+(156/156 on each, same as without it), which is the expected result — the feature
+only forwards to `grass_mpi/mpi_backend`, which the gates already get through
+`grass_mpi`'s defaults — but had not been observed before.
 
 #### Where this is weak
 
@@ -4715,9 +4766,19 @@ forwards to `grass_mpi/mpi_backend`, which the gates already get through
 - **`child_volume_spread` is `O(cells)` and recomputed per call.** Harmless for
   a gate, but a solver tier that reads it per V-cycle (one of the stated
   motivations) will want it cached. Nothing stops that misuse.
-- **No second-Mac and no x86-64 arm in this entry.** `mini-1` was wedged, and
-  the elizabeth-hpc `build` queue had four jobs ahead of this one at the time of
-  writing. The bit-identity claims above are therefore aarch64-only; the one
-  x86-64 figure that is independently confirmed is the `RESTRICT` differential
-  line, reproduced bit-identically in a local debug `cargo test` and recorded in
-  this file from an x86-64 run before this branch existed.
+- **No second Mac, and the x86-64 arm is weaker than the aarch64 one.**
+  `mini-1` was wedged all sitting. On x86-64 the test suites, the
+  `bench_hierarchy_restrict` gate and `bench_conduction_transient`'s band checks
+  all ran and all agree, but the one claim that is *only* aarch64 is the
+  field-by-field bit-identity of `bench_conduction_transient`'s regenerated
+  `data/` — because that job's `--run` step never built the binary (see above).
+  The x86-64 figures that are independently confirmed are the nine
+  `bench_hierarchy_restrict` gates and the `RESTRICT` differential line, the
+  latter reproduced bit-identically in a local x86-64 debug `cargo test` and
+  recorded in this file from an x86-64 run before this branch existed.
+- **`validation/run.sh smoke` is a scratch-copy run, not `dev_field_efvm`'s own
+  CI.** It proves this `field_core` is a drop-in for that tier under the
+  one-GRASS-instance resolution described above. A defect that only appears with
+  `dev_field_efvm`'s *committed* dependency graph (two GRASS instances) would not
+  show up here — but that configuration does not build today either, so there is
+  nothing being hidden.
