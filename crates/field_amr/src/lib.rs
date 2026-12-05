@@ -7,7 +7,7 @@
 //! `2×2×2` block of fine leaves — that implements `FvMesh + AdaptiveMesh`, so the
 //! existing inviscid solver runs on it unchanged.
 //!
-//! ## Conservation by construction
+//! ## Conservation across the coarse/fine interface
 //!
 //! The subtle part of AMR is the coarse/fine flux interface: a coarse cell's face
 //! abuts several smaller fine faces, and naive independent fluxes are
@@ -26,10 +26,39 @@
 //! *shared side of the finer of the two leaves*, and its stored `centroid` is
 //! that side's true geometric centre.
 //!
+//! **What that buys you, and what it does not, measured.** The emission above
+//! makes the *interior* face list telescope exactly: the discrete divergence
+//! identity `Δ(Σ_c V_c U_c) + ∮ F·dA dt = 0` holds to round-off over a
+//! multi-hundred-step ladder of a strong blast driven across a 2:1 jump
+//! (`examples/bench_amr_conservation`, `div_resid`). It is **not**, on its own,
+//! enough for a conservative *simulation*, and this crate shipped a defect that
+//! proved it: the ghost band did not mirror refinement, so a refined coarse cell
+//! at a domain or rank boundary presented 4 fine sub-faces against a single
+//! coarse ghost cell. [`field_core::Face`]'s contract gives each boundary face
+//! its own ghost to fill, so four owners writing one slot meant three of them
+//! read a neighbour state belonging to a different cell: a slip wall then passed
+//! a nonzero mass and energy flux and a closed box stopped conserving
+//! (`dev_field_efvm`'s Sedov blast gained **3.2e-2** of total energy over 2657
+//! steps while the same mesh with nothing refined held **1.4e-13**). The ghost
+//! band now mirrors refinement, which restores the one-ghost-per-boundary-face
+//! contract; the unit test `every_boundary_ghost_serves_exactly_one_owner` and
+//! the benchmark's `audit_aliased_ghosts` both gate it.
+//!
+//! So: conservation of the *interior* flux assembly is by construction, and is
+//! gated. Conservation of a whole run additionally needs the ghost layer to be
+//! level-matched, which is now true by construction too, and separately gated.
+//!
 //! This is a pure-Rust, single-rank demonstration of the AMR architecture (no
 //! p4est, no MPI, no dynamic regridding yet) — enough to prove the substrate
 //! contract carries adaptive meshes and that the unchanged physics conserves
 //! across refinement boundaries.
+//!
+//! ## Known costs and limits
+//!
+//! - A mirrored ghost cell is split the full `2x2x2` so leaf volumes keep tiling
+//!   the base grid; the 4 children facing away from the interior are never
+//!   referenced by a face. On a quasi-2D configuration (`ncz == 1`, where *every*
+//!   refined cell is a z-boundary cell) that roughly doubles the leaf count.
 
 #![warn(missing_docs)]
 
@@ -103,6 +132,55 @@ impl ForestMesh {
         let coarse_lo =
             |ci: usize, axis: usize| cfg.bounds_lo[axis] + (ci as f64 - ng as f64) * dc[axis];
         let is_ghost_coarse = |c: [usize; 3]| (0..3).any(|a| c[a] < ng || c[a] >= ng + nc[a]);
+
+        // **Mirror refinement into the ghost band.** A ghost coarse cell whose
+        // axis neighbour is refined is split too, so it carries the same level as
+        // the cell it shadows.
+        //
+        // This is a correctness requirement, not a convenience. `Face`'s contract
+        // says a physical-boundary face's `other` is *the* ghost cell on that
+        // side, which an owner-only boundary condition fills from `owner`; the
+        // same holds for a halo ghost, which carries one neighbour cell's value.
+        // Without mirroring, a refined coarse cell at a domain (or rank) boundary
+        // presents its 4 fine sub-faces against a *single* coarse ghost cell:
+        // four faces, four different owners, one storage slot. The BC's last
+        // write wins and the other three faces see a neighbour state that belongs
+        // to a different cell — so a slip wall passes a nonzero mass and energy
+        // flux, and a closed box silently stops conserving.
+        //
+        // That was measured, not assumed: `examples/bench_amr_conservation`
+        // reports 104 / 416 / 1,624 aliased ghosts (and 4x as many aliased
+        // boundary faces) on the boundary-refined leg of its n = 16 / 32 / 64
+        // ladder before this mirroring, with the whole energy drift accounted
+        // for by flux through the slip walls (`wall_energy_leak` equal to
+        // `energy_drift` to every printed digit: 1.220e-2 / 5.193e-3 /
+        // 2.588e-3), while the discrete divergence identity -- the hanging-face
+        // emission -- held to 1.4e-16 throughout. The emission was never the
+        // defect; the ghost band was. See that example's `out_prefix/`.
+        //
+        // The split is always the full 2x2x2 so the leaf volumes keep tiling the
+        // base grid exactly — `restrict_to_base` / `prolong_from_base` and the
+        // leaf->parent recovery in `field_transfer` both depend on that. The four
+        // outer children of a mirrored ghost are never referenced by a face; they
+        // cost storage and nothing else.
+        let mirrored: Vec<[usize; 3]> = refined
+            .iter()
+            .flat_map(|c| {
+                let c = *c;
+                (0..3).flat_map(move |axis| {
+                    [-1i64, 1].into_iter().filter_map(move |dir| {
+                        let v = c[axis] as i64 + dir;
+                        if v < 0 || v >= nct[axis] as i64 {
+                            return None;
+                        }
+                        let mut n = c;
+                        n[axis] = v as usize;
+                        is_ghost_coarse(n).then_some(n)
+                    })
+                })
+            })
+            .collect();
+        refined.extend(mirrored);
 
         let mut leaves: Vec<Leaf> = Vec::new();
         // slot_to_leaf[fi*nf1*nf2 + fj*nf2 + fk] = leaf index
@@ -421,17 +499,120 @@ mod tests {
     #[test]
     fn leaf_counts_and_volumes() {
         let m = ForestMesh::from_config(&cfg());
-        // 6*6*3 coarse cells = 108; 4 refined → each +7 leaves (8 fine − 1 coarse).
-        assert_eq!(m.n_cells_total(), 108 + 4 * 7);
-        // Total volume of interior leaves = domain volume (1*1*0.25).
+        // 6*6*3 coarse cells = 108; 4 refined → each +7 leaves (8 fine − 1
+        // coarse). `cfg()` has `ncz == 1`, so every interior cell is a z-boundary
+        // cell and the ghost band mirrors the refinement: each of the 4 refined
+        // cells has a ghost z-neighbour on both sides, 8 ghost cells in all, each
+        // also +7 leaves.
+        assert_eq!(m.n_cells_total(), 108 + 4 * 7 + 8 * 7);
+        // Total volume of interior leaves = domain volume (1*1*0.25) — mirroring
+        // the ghost band must not change the interior tiling.
         let vol: f64 = (0..m.n_cells_total())
             .filter(|&c| m.is_local_cell(c))
             .map(|c| m.cell_volume(c))
             .sum();
         assert!((vol - 0.25).abs() < 1e-12, "interior volume {vol}");
         let (coarse, fine) = m.level_counts();
-        assert_eq!(fine, 32); // 4 cells × 8
+        assert_eq!(fine, 4 * 8 + 8 * 8); // 4 interior + 8 mirrored ghost cells × 8
         assert!(coarse > 0);
+        // The leaf volumes still tile the ghost-inclusive base grid exactly,
+        // which `restrict_to_base` and `field_transfer`'s leaf→parent recovery
+        // both rely on.
+        let total: f64 = (0..m.n_cells_total()).map(|c| m.cell_volume(c)).sum();
+        let base_cell = (1.0 / 4.0) * (1.0 / 4.0) * 0.25;
+        assert!(
+            (total - base_cell * m.n_base_cells_total() as f64).abs() < 1e-12,
+            "leaf volumes do not tile the base grid: {total}"
+        );
+    }
+
+    #[test]
+    fn every_boundary_ghost_serves_exactly_one_owner() {
+        // The conservation defect this crate shipped with, as a unit test.
+        //
+        // `Face`'s contract says a physical-boundary face's `other` is *the*
+        // ghost cell on that side, which an owner-only boundary condition fills
+        // from `owner`. Before the ghost band mirrored refinement, a refined
+        // coarse cell at a domain boundary presented its 4 fine sub-faces
+        // against one coarse ghost cell: 4 faces, 4 different owners, 1 storage
+        // slot. The BC's last write won, the other three faces saw another
+        // cell's state, and a closed box leaked mass and energy through its
+        // walls (measured: 3.2e-2 of total energy on `dev_field_efvm`'s Sedov
+        // blast over 2657 steps, and 1.220e-2 over the 158 steps of
+        // `examples/bench_amr_conservation`'s `ref_boundary_n16` leg -- see its
+        // committed `out_prefix/`).
+        //
+        // `cfg()` is the configuration that triggered it: `ncz == 1`, so every
+        // refined cell is a z-boundary cell.
+        let m = ForestMesh::from_config(&cfg());
+        let n = m.n_cells_total();
+        let mut owner_of = vec![usize::MAX; n];
+        let mut aliased = 0usize;
+        let mut n_boundary = 0usize;
+        m.for_each_face(&mut |f| {
+            if f.patch.is_none() {
+                return;
+            }
+            n_boundary += 1;
+            assert!(
+                !m.is_local_cell(f.other),
+                "boundary face's other is not a ghost"
+            );
+            if owner_of[f.other] == usize::MAX {
+                owner_of[f.other] = f.owner;
+            } else if owner_of[f.other] != f.owner {
+                aliased += 1;
+            }
+        });
+        assert!(n_boundary > 0, "expected physical-boundary faces");
+        assert_eq!(
+            aliased, 0,
+            "{aliased} of {n_boundary} boundary faces share a ghost cell with a different owner"
+        );
+    }
+
+    #[test]
+    fn face_centroid_is_the_subface_centroid() {
+        // A face centroid must lie on the interface plane of the two cells and
+        // inside both cells' face footprints. The midpoint of the two cell
+        // centres satisfies neither at a coarse/fine jump, nor for the 2 or 4
+        // emitted sub-faces of a same-level interface (which it collapsed onto
+        // one coincident point).
+        let m = ForestMesh::from_config(&cfg());
+        let mut n_checked = 0usize;
+        m.for_each_face(&mut |f| {
+            let axis = (0..3)
+                .find(|&a| f.area_normal[a] != 0.0)
+                .expect("axis-aligned face");
+            let oc = m.cell_centroid(f.owner);
+            // On the interface plane: the centroid is half an owner-width along
+            // the outward normal from the owner's centre.
+            // Owner half-width on `axis`.
+            let half = 0.5 * m.leaves[f.owner].size[axis];
+            let sign = f.area_normal[axis].signum();
+            let expect_axis = oc[axis] + sign * half;
+            assert!(
+                (f.centroid[axis] - expect_axis).abs() < 1e-12,
+                "face centroid off the interface plane: {} vs {expect_axis}",
+                f.centroid[axis]
+            );
+            // Inside both cells' footprints on the orthogonal axes.
+            for &c in &[f.owner, f.other] {
+                let cc = m.cell_centroid(c);
+                let sz = m.leaves[c].size;
+                for a in 0..3 {
+                    if a == axis {
+                        continue;
+                    }
+                    assert!(
+                        (f.centroid[a] - cc[a]).abs() <= 0.5 * sz[a] + 1e-12,
+                        "face centroid outside cell {c} footprint on axis {a}"
+                    );
+                }
+            }
+            n_checked += 1;
+        });
+        assert!(n_checked > 0);
     }
 
     #[test]

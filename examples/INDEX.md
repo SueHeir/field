@@ -18,6 +18,7 @@ the one that was measured.
 
 | Example | Default member | Gate | Write-up | What it is |
 |---|---|---|---|---|
+| [`bench_amr_conservation`](bench_amr_conservation/) | yes | [`sweep.py`](bench_amr_conservation/sweep.py) | [Verification](VERIFICATION.md#amr-coarsefine-conservation-bench_amr_conservation-added-2026-12-05) | Does FIELD's coarse/fine AMR interface conserve? A strong blast (Mach 412-602) across a 2:1 refinement jump in a closed box, gated against an unrefined-forest control and a UniformMesh control at the same finest h, on a three-rung ladder. |
 | [`bench_conduction_transient`](bench_conduction_transient/) | yes | [`sweep.py`](bench_conduction_transient/sweep.py) | [Verification](VERIFICATION.md#transient-conduction-against-closed-form-solutions-bench_conduction_transient) | Transient conduction (`∂T/∂t = α ∇²T`) against three closed-form solutions: spatial and temporal order, the discrete maximum principle, insulated enthalpy conservation, AMR restriction of a solver-produced field, and a 1/2/4/8-rank bitwise ladder. |
 | [`bench_halo_partition`](bench_halo_partition/) | yes | [`sweep.py`](bench_halo_partition/sweep.py) | [Verification](VERIFICATION.md#uniformmesh-halo-exactness-partition-invariance-halo-plan-refusal-amr-transfer-bench_halo_partition) | Multi-rank `UniformMesh` halo exactness, partition invariance (axis-only and 27-point stencils), halo-plan refusal, AMR transfer conservation. |
 | [`bench_hierarchy_restrict`](bench_hierarchy_restrict/) | yes | [`sweep.py`](bench_hierarchy_restrict/sweep.py) | [Verification](VERIFICATION.md#meshhierarchy-volume-weighted-restriction-on-a-stretched-ladder-bench_hierarchy_restrict) | `MeshHierarchy` restriction/prolongation on a four-level stretched ladder: cell-integral conservation, adjointness, and exactness against the closed-form cell average of a multilinear field. |
@@ -32,7 +33,7 @@ the one that was measured.
 | [`mpm_elastic_bar`](mpm_elastic_bar/) | yes | [`sweep.py`](mpm_elastic_bar/sweep.py) | [Verification](VERIFICATION.md#particlemesh-transfer-conservation-mpm_elastic_bar) | MPM elastic bar exercising FIELD's particle->mesh transfer: mass, momentum, density-integral and affine-gather conservation. |
 | [`p4est_crossrank_halo`](p4est_crossrank_halo/) | **no** | [`sweep.py`](p4est_crossrank_halo/sweep.py) (needs p4est) | [Verification](VERIFICATION.md#cross-rank-p4est-ghost-exchange-p4est_crossrank_halo) | Cross-rank forward ghost exchange on a `field_p4est` forest mesh across an AMR seam, at np = 2. |
 
-**13** example directories, **12** with an executable gate.
+**14** example directories, **13** with an executable gate.
 
 Run every gate exactly as CI does:
 

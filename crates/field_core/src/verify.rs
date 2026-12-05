@@ -1,7 +1,19 @@
-//! Halo-exchange verification harness: the machinery that lets a halo gate be
-//! **bitwise** rather than approximate.
+//! Mesh verification harness: the machinery that lets a mesh-substrate gate be
+//! **bitwise, or against a closed form**, rather than approximate.
 //!
-//! # The trick this module packages
+//! Two groups of things live here, which the module grew in that order:
+//!
+//! 1. the **halo** harness, which makes a ghost comparison exact (everything
+//!    from [`CellOracle`] to [`tally_ghosts`]);
+//! 2. the **volume** harness, which makes a cell-integral or inner-product
+//!    check exact: [`volume_integral`], [`volume_dot`] and
+//!    [`interior_max_abs`] over interior cells only, and
+//!    [`analytic_multilinear`] + [`analytic_multilinear_box_integral`], the one
+//!    manufactured field whose exact cell average over an axis-aligned box is
+//!    its centroid value and which therefore gives a cell-centred tier a
+//!    *closed-form* reference instead of a self-consistent one.
+//!
+//! # The trick the halo half packages
 //!
 //! Comparing a received ghost against an owner's value to a tolerance proves
 //! almost nothing: a transposed index list, a mirrored one, or a one-cell-stale
@@ -31,33 +43,68 @@
 //!   anywhere in the global domain becomes a negative control (nothing may write
 //!   it).
 //!
+//! # The trick the volume half packages
+//!
+//! Three statements a cell-centred tier wants to gate are all statements in the
+//! **volume-weighted** inner product `⟨a, b⟩ = Σ_c a_c b_c V_c`, and in no
+//! other: conservation of a cell integral across a grid transfer, adjointness
+//! of a restriction/prolongation pair, and a discrete `L²` norm. Written out at
+//! each call site, that sum acquires the same two defects every time — it
+//! includes the ghost band (so a ghost, which is a copy of a cell another rank
+//! owns, is counted twice and the "conserved" total is wrong by a
+//! surface-to-volume fraction), and it divides by a scale taken over cells the
+//! quantity was never defined on. [`volume_integral`] / [`volume_dot`] /
+//! [`interior_max_abs`] are those sums with the [`FvMesh::is_local_cell`] mask
+//! written once.
+//!
+//! What they still cannot supply is a *reference*. Conservation and adjointness
+//! relate an operator to itself and to its partner, so a pair that is wrong in
+//! matching ways passes both. [`analytic_multilinear`] closes that: its exact
+//! cell average over an axis-aligned box is its value at the box centroid, so
+//! on a cell-centred mesh the exact answer is available pointwise, at round-off,
+//! with no mesh refinement and no convergence slope to fit.
+//!
 //! # Why the substrate, and who else needs it
 //!
-//! Nothing here knows any physics; the inputs are a mesh, a global index and two
-//! closures. It is the diagnostic half of [`halo`](crate::halo), and the tiers
-//! that ride the same halo have each been short of it:
+//! Nothing here knows any physics; the inputs are a mesh, a global index, a
+//! `&[f64]` and two closures. It is the diagnostic half of
+//! [`halo`](crate::halo) and [`hierarchy`](crate::hierarchy), and the tiers that
+//! ride the same substrate have each been short of it:
 //!
 //! - **`dev_field_lbm`**, whose D3Q27 stream reads all 26 neighbours and
 //!   therefore needs the edge/corner columns of [`GhostTally`] specifically, not
 //!   just the face ones.
-//! - **`dev_field_fem`**, whose element stencils read a diagonal ghost for a
-//!   mixed derivative; its `VALIDATION.md` records multi-rank agreement as
-//!   checksums to 14 digits, which this harness turns into an exact gate.
+//! - **`dev_field_fem`**, which needs both halves. Its element stencils read a
+//!   diagonal ghost for a mixed derivative, and its `VALIDATION.md` records
+//!   multi-rank agreement as checksums to 14 digits, which the halo harness
+//!   turns into an exact gate. It then needs exactly [`volume_dot`] for its `L²`
+//!   norms and mass-matrix checks — `Q1` nodal interpolation is exact for
+//!   multilinears, so [`analytic_multilinear`] gates its projection and
+//!   interpolation at round-off instead of at second order — and
+//!   [`MeshHierarchy::child_volume_spread`](crate::MeshHierarchy::child_volume_spread)
+//!   to know the ladder's grading before it chooses a smoother, since a graded
+//!   ladder is what makes a point smoother's convergence anisotropic.
 //! - **`dev_soil_mpm`**, which runs the same
 //!   [`UniformMesh`](crate::UniformMesh) halo for its background grid and today
 //!   has **no halo gate at all**.
 //! - **`dev_field_efvm`**, the CFD tier, via `examples/bench_halo_partition`.
+//! - **`dev_field_mr`**, whose enthalpy accounting is the same interior-only
+//!   `Σ_c V_c T_c` that `examples/bench_conduction_transient` gates, written out
+//!   by hand in both places until now.
 //!
 //! # Status: diagnostic, not a hot path
 //!
-//! Everything here is `O(cells)` with allocations and `sin`/`cos` calls. It is
-//! meant for a gate, a `#[test]`, or a `--verify` start-up check, not for a
-//! timestep. It is a plain module rather than a `#[cfg(test)]` one on purpose:
+//! Everything here is `O(cells)` with allocations, virtual calls and (in the
+//! halo half) `sin`/`cos`. It is meant for a gate, a `#[test]`, or a `--verify`
+//! start-up check, not for a timestep. The volume reductions are cheap enough
+//! for a per-step diagnostic, but they are written for one obvious summation
+//! order rather than for accuracy or speed: a solver that needs a compensated or
+//! parallel-reduction sum should not route it through here. It is a plain module rather than a `#[cfg(test)]` one on purpose:
 //! an integration test in another crate (which is a separate compilation unit)
 //! cannot see a `#[cfg(test)]` item, and the tiers above are exactly the
 //! consumers that need it from *their* tests.
 
-use crate::mesh::{StructuredMesh, Vec3};
+use crate::mesh::{FvMesh, StructuredMesh, Vec3};
 use crate::uniform::UniformMeshConfig;
 
 /// Value written into every ghost cell before an exchange.
@@ -201,6 +248,174 @@ pub fn analytic_vec3(c: Vec3) -> [f64; 3] {
         2.0 * analytic_scalar(c) - 0.5 * c[0],
         (1.0 + c[1]).ln() - analytic_scalar(c),
     ]
+}
+
+// ───────────────── the multilinear closed-form test field ─────────────────
+
+/// A **multilinear** manufactured field: every term is at most first degree in
+/// each coordinate.
+///
+/// That single property is what buys a *closed form* instead of a
+/// self-consistency check. The mean of a product of separable coordinates over
+/// an axis-aligned box is the product of the coordinate means, so the exact cell
+/// average of this field over any axis-aligned box is its value **at the box
+/// centroid**:
+///
+/// ```text
+/// (1 / V_box) ∫_box f dV = f(centroid of box)
+/// ```
+///
+/// A cell-centred mesh tier therefore gets an independent reference for free:
+/// sampling at [`FvMesh::cell_centroid`] *is* the exact cell average, so
+///
+/// - restricting exact fine cell averages must reproduce the exact **coarse**
+///   cell averages cell by cell — strictly stronger than conservation of the
+///   aggregate integral, which an operator can satisfy while redistributing
+///   error *inside* a coarse cell;
+/// - a projection or an interpolation that is exact for multilinears (`Q1` FEM
+///   nodal interpolation, trilinear reconstruction, injection+averaging) can be
+///   gated at round-off rather than at its formal order, which is a far sharper
+///   test than a convergence slope.
+///
+/// Asymmetric in all three coordinates, with every cross term present, so no
+/// identity can be satisfied by a symmetry cancellation and a transposed index
+/// list cannot pass by coincidence.
+///
+/// # Choosing between this and [`analytic_scalar`]
+///
+/// [`analytic_scalar`] carries `sin`/`cos` terms, which is right when the check
+/// is an identity that holds for *any* field (a halo comparison, adjointness,
+/// conservation) — a field whose cell average is nothing nice is the case a
+/// solver's residual actually is. The transcendental terms also destroy the
+/// closed form, which is why this is a separate function and not a tweak to
+/// that one. Use this when the reference itself has to be exact.
+#[must_use]
+pub fn analytic_multilinear(c: Vec3) -> f64 {
+    let (x, y, z) = (c[0], c[1], c[2]);
+    0.531 + 1.9 * x - 2.7 * y + 1.1 * z + 3.3 * x * y - 0.7 * y * z + 2.1 * x * z + 1.45 * x * y * z
+}
+
+/// `∫ f dV` of [`analytic_multilinear`] over the axis-aligned box `lo..hi`, in
+/// closed form: `volume × f(box centroid)`, by the same separability argument.
+///
+/// Independent of any mesh, which is what makes it a reference rather than a
+/// second opinion. Comparing it against [`volume_integral`] over a mesh that
+/// tiles the same box pins the edge arrays and — on a
+/// [`MeshHierarchy`](crate::MeshHierarchy) — their decimation, with no transfer
+/// operator involved at all: geometry only.
+///
+/// A degenerate box (`hi[a] == lo[a]`) gives `0.0` and an inverted one gives a
+/// signed result; neither is special-cased, because the mesh that would produce
+/// one is already broken in a way a tolerance should not hide.
+#[must_use]
+pub fn analytic_multilinear_box_integral(lo: Vec3, hi: Vec3) -> f64 {
+    let v: f64 = (0..3).map(|a| hi[a] - lo[a]).product();
+    v * analytic_multilinear([
+        0.5 * (lo[0] + hi[0]),
+        0.5 * (lo[1] + hi[1]),
+        0.5 * (lo[2] + hi[2]),
+    ])
+}
+
+// ──────────── volume-weighted reductions over the interior only ────────────
+
+/// The discrete cell integral `∫ a dV = Σ_c a_c V_c`, over this rank's
+/// **interior** cells only.
+///
+/// Interior-only is the whole point and is not a tolerance question: a ghost is
+/// a *copy* of a cell another rank owns, so including it double-counts that
+/// cell's contribution and the conservation check it feeds becomes wrong by a
+/// surface-to-volume fraction — small enough to look like discretisation error
+/// and large enough to swamp the round-off band such a check is actually gated
+/// at. The mask is [`FvMesh::is_local_cell`] rather than an index test, as the
+/// trait requires: owned cells are interleaved with ghost layers in the flat
+/// layout, so `c < n_local_cells()` is not the same set.
+///
+/// `field` must be sized to [`FvMesh::n_cells_total`] — the ghost-inclusive
+/// length every [`FieldData`](crate::FieldData) column is resized to. Passing a
+/// shorter interior-only slice is a bug (the indices would be misaligned, not
+/// merely short), so it panics instead of truncating.
+///
+/// `O(cells)` with a virtual call per cell: a gate, a `#[test]` or a
+/// per-timestep diagnostic, not an inner loop.
+///
+/// # Panics
+///
+/// If `field.len() != mesh.n_cells_total()`.
+#[must_use]
+pub fn volume_integral<M: FvMesh + ?Sized>(mesh: &M, field: &[f64]) -> f64 {
+    assert_eq!(
+        field.len(),
+        mesh.n_cells_total(),
+        "volume_integral: field slice must be ghost-inclusive"
+    );
+    (0..mesh.n_cells_total())
+        .filter(|&c| mesh.is_local_cell(c))
+        .map(|c| field[c] * mesh.cell_volume(c))
+        .sum()
+}
+
+/// The volume-weighted inner product `⟨a, b⟩ = Σ_c a_c b_c V_c`, over this
+/// rank's **interior** cells only.
+///
+/// This is the inner product cell-centred finite-volume and finite-element work
+/// is done in: it is the discrete `L²(Ω)` product, so `volume_dot(m, e, e).sqrt()`
+/// is an unnormalised `L²` error norm, `volume_dot` against a basis function is
+/// a lumped mass-matrix entry, and adjointness of a transfer pair
+/// (`⟨P x, y⟩_fine = ⟨x, R y⟩_coarse`) is a statement in *this* product and in no
+/// other. Symmetric by construction, and reduces to [`volume_integral`] when
+/// either argument is identically `1`.
+///
+/// Same interior-only rule and the same ghost-inclusive length requirement as
+/// [`volume_integral`], for the same reason.
+///
+/// # Panics
+///
+/// If either slice's length differs from `mesh.n_cells_total()`.
+#[must_use]
+pub fn volume_dot<M: FvMesh + ?Sized>(mesh: &M, a: &[f64], b: &[f64]) -> f64 {
+    assert_eq!(
+        a.len(),
+        mesh.n_cells_total(),
+        "volume_dot: first slice must be ghost-inclusive"
+    );
+    assert_eq!(
+        b.len(),
+        mesh.n_cells_total(),
+        "volume_dot: second slice must be ghost-inclusive"
+    );
+    (0..mesh.n_cells_total())
+        .filter(|&c| mesh.is_local_cell(c))
+        .map(|c| a[c] * b[c] * mesh.cell_volume(c))
+        .sum()
+}
+
+/// `max_c |a_c|` over this rank's **interior** cells only — the scale a
+/// relative error is divided by.
+///
+/// It belongs beside the two integrals rather than in the caller because it must
+/// use the *same* interior mask: a scale taken over a poisoned or extrapolated
+/// ghost band is not the scale of the quantity being gated, and
+/// [`POISON`]-sized denominators turn a failing relative error into a passing
+/// one. Not volume-weighted — an `L∞` scale is a max, not a mean.
+///
+/// Returns `0.0` for a mesh with no interior cells, which will surface as a
+/// division by zero in the caller rather than being silently papered over.
+///
+/// # Panics
+///
+/// If `field.len() != mesh.n_cells_total()`.
+#[must_use]
+pub fn interior_max_abs<M: FvMesh + ?Sized>(mesh: &M, field: &[f64]) -> f64 {
+    assert_eq!(
+        field.len(),
+        mesh.n_cells_total(),
+        "interior_max_abs: field slice must be ghost-inclusive"
+    );
+    (0..mesh.n_cells_total())
+        .filter(|&c| mesh.is_local_cell(c))
+        .map(|c| field[c].abs())
+        .fold(0.0, f64::max)
 }
 
 // ───────────────────────── ghost classification ─────────────────────────
@@ -680,7 +895,6 @@ pub fn interior_spacing_deviation<M: StructuredMesh>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::FvMesh;
     use crate::uniform::{extent_offset, UniformMesh, UniformMeshConfig};
 
     fn cfg(n: [usize; 3], ng: usize) -> UniformMeshConfig {
@@ -867,6 +1081,292 @@ mod tests {
         assert_eq!(n_int, 3 * 2 * 2);
         assert_eq!(vals.iter().filter(|v| **v == POISON).count(), n_total - n_int);
         assert!(!POISON.is_nan(), "POISON must compare, not poison comparisons");
+    }
+
+    // ───────────────── the volume harness ─────────────────
+
+    /// The band every closed-form check below is gated at, and the same `1e-13`
+    /// `examples/bench_hierarchy_restrict` fixed as its `ROUNDOFF`: the largest
+    /// sum here is 8192 cells, `sqrt(N)·eps ≈ 2e-14`, so this is ~450 eps —
+    /// loose enough to absorb a summation-order / FMA difference between x86_64
+    /// and aarch64 and still nine orders below any defect it separates from.
+    const ROUNDOFF: f64 = 1.0e-13;
+
+    /// `32 x 32 x 8` on `[0,1.3] x [0,0.75] x [0,0.45]`, the ladder base
+    /// `hierarchy.rs` and `bench_hierarchy_restrict` both use, in four flavours
+    /// of y/z edge array.
+    fn volume_cases() -> Vec<(&'static str, UniformMeshConfig)> {
+        let base = UniformMeshConfig {
+            nx: 32,
+            ny: 32,
+            nz: 8,
+            ng: 1,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.3, 0.75, 0.45],
+            y_edges: None,
+            z_edges: None,
+        };
+        // Deliberately irregular rather than graded: a geometric ladder has a
+        // constant ratio between neighbours, so an implementation that got the
+        // *ordering* of the edge array wrong could still land near the right
+        // integral. This one cannot be reproduced by any smooth rule, and its
+        // widest and narrowest cells differ by 14x.
+        let mut lumpy = Vec::with_capacity(33);
+        let weights: Vec<f64> = (0..32)
+            .map(|i| 1.0 + 13.0 * ((i * 7) % 11) as f64 / 10.0)
+            .collect();
+        let tot: f64 = weights.iter().sum();
+        let mut x = 0.0f64;
+        lumpy.push(0.0);
+        for w in &weights {
+            x += 0.75 * w / tot;
+            lumpy.push(x);
+        }
+        let last = lumpy.len() - 1;
+        lumpy[last] = 0.75;
+
+        vec![
+            ("uniform", base.clone()),
+            ("stretched_y1.12", base.clone().geometric_y_edges(1.12)),
+            (
+                "stretched_yz",
+                base.clone().geometric_y_edges(1.12).geometric_z_edges(1.20),
+            ),
+            (
+                "unequal_children",
+                UniformMeshConfig {
+                    y_edges: Some(lumpy),
+                    ..base.clone()
+                }
+                .geometric_z_edges(1.20),
+            ),
+        ]
+    }
+
+    #[test]
+    fn the_multilinear_field_integrates_to_its_closed_form_on_every_edge_array() {
+        // The claim: because `analytic_multilinear`'s exact cell average over an
+        // axis-aligned box is its centroid value, sampling it at
+        // `cell_centroid` and summing `Σ v_c f_c` is the exact domain integral
+        // in real arithmetic -- on *any* edge array, graded or lumpy, not only
+        // on a uniform one. So this is a closed-form check on the mesh geometry
+        // (the edge arrays and the volumes built from them) that involves no
+        // operator and no refinement study at all.
+        let want = analytic_multilinear_box_integral([0.0; 3], [1.3, 0.75, 0.45]);
+        assert!(
+            want.abs() > 0.1,
+            "a near-zero reference would make `rel` meaningless"
+        );
+        for (name, cfg) in volume_cases() {
+            let mesh = UniformMesh::from_config(&cfg);
+            let f: Vec<f64> = (0..mesh.n_cells_total())
+                .map(|c| analytic_multilinear(mesh.cell_centroid(c)))
+                .collect();
+            let got = volume_integral(&mesh, &f);
+            let rel = (got - want).abs() / want.abs();
+            println!("VOLINT case={name} got={got:e} want={want:e} rel={rel:e}");
+            assert!(
+                rel < ROUNDOFF,
+                "case {name}: integral off by {rel:e} relative"
+            );
+        }
+    }
+
+    #[test]
+    fn a_field_that_is_not_multilinear_misses_the_closed_form_visibly() {
+        // The negative control the check above needs: if the centroid rule held
+        // for any smooth field, the test would be measuring nothing about
+        // multilinearity. `analytic_scalar` has `x^3` and `sin` terms, so its
+        // centroid sample is only second-order accurate and must miss by far
+        // more than `ROUNDOFF` on the same mesh.
+        let (_, cfg) = volume_cases().remove(0);
+        let mesh = UniformMesh::from_config(&cfg);
+        let f: Vec<f64> = (0..mesh.n_cells_total())
+            .map(|c| analytic_scalar(mesh.cell_centroid(c)))
+            .collect();
+        let quad = volume_integral(&mesh, &f);
+        // Reference: the same integral by refined midpoint quadrature, 8x per
+        // axis, which is 64x more accurate than the cell-centred sample.
+        let mut fine_cfg = cfg.clone();
+        fine_cfg.nx *= 8;
+        fine_cfg.ny *= 8;
+        fine_cfg.nz *= 8;
+        let fine = UniformMesh::from_config(&fine_cfg);
+        let ff: Vec<f64> = (0..fine.n_cells_total())
+            .map(|c| analytic_scalar(fine.cell_centroid(c)))
+            .collect();
+        let want = volume_integral(&fine, &ff);
+        let rel = (quad - want).abs() / want.abs();
+        println!("VOLINT nonmultilinear rel={rel:e}");
+        assert!(
+            rel > 1.0e-6,
+            "a non-multilinear field should miss the centroid rule visibly; \
+             got {rel:e}, so the closed-form test above proves less than claimed"
+        );
+    }
+
+    #[test]
+    fn volume_dot_is_symmetric_and_agrees_with_a_hand_summed_reference() {
+        for (name, cfg) in volume_cases() {
+            let mesh = UniformMesh::from_config(&cfg);
+            let n = mesh.n_cells_total();
+            let a: Vec<f64> = (0..n)
+                .map(|c| analytic_scalar(mesh.cell_centroid(c)))
+                .collect();
+            let b: Vec<f64> = (0..n)
+                .map(|c| analytic_multilinear(mesh.cell_centroid(c)))
+                .collect();
+
+            // Symmetry, bitwise: `a_c b_c` and `b_c a_c` are the same product in
+            // IEEE arithmetic and the mask and traversal order are the same, so
+            // this is `==` and not a tolerance.
+            assert_eq!(
+                volume_dot(&mesh, &a, &b),
+                volume_dot(&mesh, &b, &a),
+                "case {name}: volume_dot is not symmetric"
+            );
+
+            // The hand-summed reference: the same sum written out the way a
+            // caller would have written it before this helper existed, with an
+            // independent accumulator and the multiplication grouped the other
+            // way. Gated relatively rather than bitwise because the grouping
+            // differs.
+            let mut acc = 0.0f64;
+            for c in 0..n {
+                if mesh.is_local_cell(c) {
+                    acc += mesh.cell_volume(c) * (a[c] * b[c]);
+                }
+            }
+            let got = volume_dot(&mesh, &a, &b);
+            let rel = (got - acc).abs() / acc.abs();
+            println!("VOLDOT case={name} got={got:e} hand={acc:e} rel={rel:e}");
+            assert!(
+                rel < ROUNDOFF,
+                "case {name}: volume_dot off by {rel:e} from the hand sum"
+            );
+
+            // And `⟨a, 1⟩` is the integral of `a`, which is the relationship the
+            // two helpers are documented to have.
+            let ones = vec![1.0f64; n];
+            assert_eq!(
+                volume_dot(&mesh, &a, &ones),
+                volume_integral(&mesh, &a),
+                "case {name}: volume_dot against 1 must be volume_integral"
+            );
+        }
+    }
+
+    #[test]
+    fn a_poisoned_ghost_cannot_change_an_interior_only_reduction() {
+        // The interior-only mask, proven rather than asserted: fill the ghost
+        // band with `POISON`, which is 1e30 and so would dominate every one of
+        // these reductions by thirty orders of magnitude if a single ghost cell
+        // leaked in. Run decomposed as well as serial, because a decomposed mesh
+        // is where ghosts actually have owners and where `is_local_cell` is not
+        // the same set as `c < n_local_cells()`.
+        for (name, cfg) in volume_cases() {
+            for (decomp, pos) in [([1, 1, 1], [0, 0, 0]), ([2, 2, 1], [1, 0, 0])] {
+                let mesh = UniformMesh::from_config_decomposed(&cfg, decomp, pos);
+                let n = mesh.n_cells_total();
+                let mut clean = vec![0.0f64; n];
+                let mut poisoned = vec![0.0f64; n];
+                let mut n_ghost = 0usize;
+                prefill_interior_and_poison(&mesh, |c, cc| match cc {
+                    Some(cc) => {
+                        let v = analytic_multilinear(cc);
+                        clean[c] = v;
+                        poisoned[c] = v;
+                    }
+                    None => {
+                        // `clean` gets a finite, *wrong* value in the ghost band
+                        // and `poisoned` gets POISON: if either reduction read a
+                        // ghost the two would differ, and the POISON arm says so
+                        // unmissably instead of by a last-digit wobble.
+                        clean[c] = 7.0;
+                        poisoned[c] = POISON;
+                        n_ghost += 1;
+                    }
+                });
+                assert!(
+                    n_ghost > 0,
+                    "case {name} {decomp:?}: no ghosts, nothing proven"
+                );
+
+                for (lbl, got, want) in [
+                    (
+                        "volume_integral",
+                        volume_integral(&mesh, &poisoned),
+                        volume_integral(&mesh, &clean),
+                    ),
+                    (
+                        "volume_dot",
+                        volume_dot(&mesh, &poisoned, &poisoned),
+                        volume_dot(&mesh, &clean, &clean),
+                    ),
+                    (
+                        "interior_max_abs",
+                        interior_max_abs(&mesh, &poisoned),
+                        interior_max_abs(&mesh, &clean),
+                    ),
+                ] {
+                    assert_eq!(
+                        got, want,
+                        "case {name} decomp={decomp:?}: {lbl} changed when the \
+                         ghost band was poisoned -- it is reading ghosts"
+                    );
+                    assert!(
+                        got.abs() < 1.0e3,
+                        "case {name} decomp={decomp:?}: {lbl} returned {got:e}, \
+                         which is POISON-sized"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_closed_form_box_integral_is_the_mesh_free_half_of_the_reference() {
+        // Two properties of `analytic_multilinear_box_integral` on its own, so a
+        // failure of the mesh check above cannot be blamed on the reference:
+        // additivity under splitting a box (which is what makes it a volume
+        // integral at all), and zero on a degenerate box.
+        let (lo, hi) = ([0.1, -0.3, 0.2], [1.4, 0.45, 0.65]);
+        let whole = analytic_multilinear_box_integral(lo, hi);
+        let mid = 0.5 * (lo[1] + hi[1]);
+        let left = analytic_multilinear_box_integral(lo, [hi[0], mid, hi[2]]);
+        let right = analytic_multilinear_box_integral([lo[0], mid, lo[2]], hi);
+        let rel = (left + right - whole).abs() / whole.abs();
+        assert!(
+            rel < ROUNDOFF,
+            "box integral is not additive under a split: {rel:e}"
+        );
+        assert_eq!(
+            analytic_multilinear_box_integral(lo, [lo[0], hi[1], hi[2]]),
+            0.0
+        );
+        // And the field itself is asymmetric in all three coordinates, so no
+        // index transposition can pass a check against it by coincidence.
+        let c = [0.31, 0.57, 0.83];
+        assert_ne!(
+            analytic_multilinear(c),
+            analytic_multilinear([c[1], c[0], c[2]])
+        );
+        assert_ne!(
+            analytic_multilinear(c),
+            analytic_multilinear([c[0], c[2], c[1]])
+        );
+        assert_ne!(
+            analytic_multilinear(c),
+            analytic_multilinear([c[2], c[1], c[0]])
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "must be ghost-inclusive")]
+    fn an_interior_only_slice_is_rejected_rather_than_misindexed() {
+        let mesh = UniformMesh::from_config(&cfg([4, 4, 4], 1));
+        let short = vec![1.0f64; mesh.n_local_cells()];
+        let _ = volume_integral(&mesh, &short);
     }
 
     #[test]

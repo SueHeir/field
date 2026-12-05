@@ -1,0 +1,1096 @@
+{
+ "agreement": {
+  "diagnostic_orders_compared": 69,
+  "gated_orders_compared": 30,
+  "max_absolute_diagnostic_order_difference": 1.7932180185198376e-09,
+  "max_absolute_diagnostic_order_difference_at": "uniform/lap/stored/interior/linf",
+  "max_absolute_order_difference": 1.6792713886104593e-09,
+  "max_absolute_order_difference_at": "uniform/lap/stored/all/linf",
+  "max_relative_residual_difference": 2.0064891158288756e-09,
+  "max_relative_residual_difference_at": "uniform/64|lap/stored/interior|linf",
+  "orders_whose_gate_verdict_differs": [],
+  "residuals_compared": 594
+ },
+ "diagnostics": [
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/bdry/l1",
+   "order_hpc_x86_64": 1.9729962731202073,
+   "order_mac_aarch64": 1.9729962731202073
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/bdry/l2",
+   "order_hpc_x86_64": 1.9733321977838982,
+   "order_mac_aarch64": 1.9733321977838982
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/bdry/linf",
+   "order_hpc_x86_64": 1.9735259775786367,
+   "order_mac_aarch64": 1.9735259775786367
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/flat/l1",
+   "order_hpc_x86_64": 2.026834070015411,
+   "order_mac_aarch64": 2.026834070015411
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/flat/l2",
+   "order_hpc_x86_64": 2.018726393473426,
+   "order_mac_aarch64": 2.018726393473426
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/flat/linf",
+   "order_hpc_x86_64": 1.9735259775786367,
+   "order_mac_aarch64": 1.9735259775786367
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/interior/l1",
+   "order_hpc_x86_64": 2.0460506835558827,
+   "order_mac_aarch64": 2.0460506835558827
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/interior/l2",
+   "order_hpc_x86_64": 1.676662020992076,
+   "order_mac_aarch64": 1.676662020992076
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/interior/linf",
+   "order_hpc_x86_64": 0.8837206989981647,
+   "order_mac_aarch64": 0.8837206989981647
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/jump/l1",
+   "order_hpc_x86_64": 1.031483172340904,
+   "order_mac_aarch64": 1.031483172340904
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/jump/l2",
+   "order_hpc_x86_64": 0.9957184589532302,
+   "order_mac_aarch64": 0.9957184589532302
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/jumpcoarse/l1",
+   "order_hpc_x86_64": 0.9768286985782857,
+   "order_mac_aarch64": 0.9768286985782857
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/jumpcoarse/l2",
+   "order_hpc_x86_64": 0.9715719085089121,
+   "order_mac_aarch64": 0.9715719085089121
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/corrected/jumpcoarse/linf",
+   "order_hpc_x86_64": 0.8837206989981647,
+   "order_mac_aarch64": 0.8837206989981647
+  },
+  {
+   "abs_difference": 2.9056757000489597e-12,
+   "label": "forest/div/corrected/jumpfine/l1",
+   "order_hpc_x86_64": 1.9771236380899255,
+   "order_mac_aarch64": 1.9771236380928312
+  },
+  {
+   "abs_difference": 2.3003821070233244e-12,
+   "label": "forest/div/corrected/jumpfine/l2",
+   "order_hpc_x86_64": 1.9784995694739569,
+   "order_mac_aarch64": 1.9784995694762573
+  },
+  {
+   "abs_difference": 1.1290079982018142e-11,
+   "label": "forest/div/corrected/jumpfine/linf",
+   "order_hpc_x86_64": 2.0241970307409622,
+   "order_mac_aarch64": 2.024197030729672
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/bdry/l1",
+   "order_hpc_x86_64": 1.9729962731202073,
+   "order_mac_aarch64": 1.9729962731202073
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/bdry/l2",
+   "order_hpc_x86_64": 1.9733321977838982,
+   "order_mac_aarch64": 1.9733321977838982
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/bdry/linf",
+   "order_hpc_x86_64": 1.9735259775786367,
+   "order_mac_aarch64": 1.9735259775786367
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/interior/l1",
+   "order_hpc_x86_64": 2.0460506835558827,
+   "order_mac_aarch64": 2.0460506835558827
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/interior/l2",
+   "order_hpc_x86_64": 1.676662020992076,
+   "order_mac_aarch64": 1.676662020992076
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/interior/linf",
+   "order_hpc_x86_64": 0.8837206989991031,
+   "order_mac_aarch64": 0.8837206989991031
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/jump/l1",
+   "order_hpc_x86_64": 1.031483172340904,
+   "order_mac_aarch64": 1.031483172340904
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/jump/l2",
+   "order_hpc_x86_64": 0.9957184589532302,
+   "order_mac_aarch64": 0.9957184589532302
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/jumpcoarse/l1",
+   "order_hpc_x86_64": 0.9768286985782857,
+   "order_mac_aarch64": 0.9768286985782857
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/jumpcoarse/l2",
+   "order_hpc_x86_64": 0.9715719085088212,
+   "order_mac_aarch64": 0.9715719085088212
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/div/stored/jumpcoarse/linf",
+   "order_hpc_x86_64": 0.8837206989991031,
+   "order_mac_aarch64": 0.8837206989991031
+  },
+  {
+   "abs_difference": 1.2108092306561957e-12,
+   "label": "forest/div/stored/jumpfine/l1",
+   "order_hpc_x86_64": 1.9771236381019726,
+   "order_mac_aarch64": 1.9771236381031834
+  },
+  {
+   "abs_difference": 1.816102823681831e-12,
+   "label": "forest/div/stored/jumpfine/l2",
+   "order_hpc_x86_64": 1.9784995695106429,
+   "order_mac_aarch64": 1.978499569512459
+  },
+  {
+   "abs_difference": 1.1290079982018142e-11,
+   "label": "forest/div/stored/jumpfine/linf",
+   "order_hpc_x86_64": 2.0241970307409622,
+   "order_mac_aarch64": 2.024197030729672
+  },
+  {
+   "abs_difference": 8.475442569988445e-13,
+   "label": "forest/lap/stored/bdry/l1",
+   "order_hpc_x86_64": 1.9812089972252052,
+   "order_mac_aarch64": 1.9812089972243576
+  },
+  {
+   "abs_difference": 2.9058977446538847e-12,
+   "label": "forest/lap/stored/bdry/l2",
+   "order_hpc_x86_64": 1.9795842210963857,
+   "order_mac_aarch64": 1.9795842210934798
+  },
+  {
+   "abs_difference": 1.6629195798145702e-09,
+   "label": "forest/lap/stored/bdry/linf",
+   "order_hpc_x86_64": 1.9818927074890187,
+   "order_mac_aarch64": 1.9818927091519383
+  },
+  {
+   "abs_difference": 3.785860513971784e-14,
+   "label": "forest/lap/stored/interior/l1",
+   "order_hpc_x86_64": 0.34178991330607916,
+   "order_mac_aarch64": 0.3417899133060413
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/interior/l2",
+   "order_hpc_x86_64": -0.28493415295078156,
+   "order_mac_aarch64": -0.28493415295078156
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/interior/linf",
+   "order_hpc_x86_64": -0.9397266388295104,
+   "order_mac_aarch64": -0.9397266388295104
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/jump/l1",
+   "order_hpc_x86_64": -0.9722581752481911,
+   "order_mac_aarch64": -0.9722581752481911
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/jump/l2",
+   "order_hpc_x86_64": -0.9406988408831617,
+   "order_mac_aarch64": -0.9406988408831617
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/jumpcoarse/l1",
+   "order_hpc_x86_64": 0.018527135084570767,
+   "order_mac_aarch64": 0.018527135084570767
+  },
+  {
+   "abs_difference": 4.313320534077292e-13,
+   "label": "forest/lap/stored/jumpcoarse/l2",
+   "order_hpc_x86_64": 0.021351118232281297,
+   "order_mac_aarch64": 0.02135111823271263
+  },
+  {
+   "abs_difference": 4.843053041936329e-13,
+   "label": "forest/lap/stored/jumpcoarse/linf",
+   "order_hpc_x86_64": 0.010768302355124318,
+   "order_mac_aarch64": 0.010768302354640012
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/jumpfine/l1",
+   "order_hpc_x86_64": -0.9057675014506116,
+   "order_mac_aarch64": -0.9057675014506116
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/jumpfine/l2",
+   "order_hpc_x86_64": -0.8990647580092959,
+   "order_mac_aarch64": -0.8990647580092959
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "forest/lap/stored/jumpfine/linf",
+   "order_hpc_x86_64": -0.9397266388295104,
+   "order_mac_aarch64": -0.9397266388295104
+  },
+  {
+   "abs_difference": 5.804245972740318e-13,
+   "label": "graded/div/stored/bdry/l1",
+   "order_hpc_x86_64": 1.9852318038416568,
+   "order_mac_aarch64": 1.9852318038422372
+  },
+  {
+   "abs_difference": 1.765254609153999e-13,
+   "label": "graded/div/stored/bdry/l2",
+   "order_hpc_x86_64": 1.9843867168864346,
+   "order_mac_aarch64": 1.9843867168866112
+  },
+  {
+   "abs_difference": 5.548894677076532e-13,
+   "label": "graded/div/stored/bdry/linf",
+   "order_hpc_x86_64": 1.9814936408234045,
+   "order_mac_aarch64": 1.9814936408228496
+  },
+  {
+   "abs_difference": 2.0183854587685346e-13,
+   "label": "graded/div/stored/interior/l1",
+   "order_hpc_x86_64": 1.9394137461758096,
+   "order_mac_aarch64": 1.9394137461760115
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "graded/div/stored/interior/l2",
+   "order_hpc_x86_64": 1.9282651538576125,
+   "order_mac_aarch64": 1.9282651538576125
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "graded/div/stored/interior/linf",
+   "order_hpc_x86_64": 1.879308845229177,
+   "order_mac_aarch64": 1.879308845229177
+  },
+  {
+   "abs_difference": 1.1606271499431386e-12,
+   "label": "graded/lap/stored/bdry/l1",
+   "order_hpc_x86_64": 1.0965397165090185,
+   "order_mac_aarch64": 1.0965397165078579
+  },
+  {
+   "abs_difference": 3.7836400679225335e-13,
+   "label": "graded/lap/stored/bdry/l2",
+   "order_hpc_x86_64": 1.070525546769125,
+   "order_mac_aarch64": 1.0705255467687467
+  },
+  {
+   "abs_difference": 1.4635670453344574e-10,
+   "label": "graded/lap/stored/bdry/linf",
+   "order_hpc_x86_64": 1.0176482668366393,
+   "order_mac_aarch64": 1.017648266982996
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "graded/lap/stored/interior/l1",
+   "order_hpc_x86_64": 2.021409232188362,
+   "order_mac_aarch64": 2.021409232188362
+  },
+  {
+   "abs_difference": 3.5349501104064984e-13,
+   "label": "graded/lap/stored/interior/l2",
+   "order_hpc_x86_64": 2.024320146577726,
+   "order_mac_aarch64": 2.0243201465773724
+  },
+  {
+   "abs_difference": 2.7149171799578653e-11,
+   "label": "graded/lap/stored/interior/linf",
+   "order_hpc_x86_64": 1.9936732363130538,
+   "order_mac_aarch64": 1.9936732362859046
+  },
+  {
+   "abs_difference": 2.0183854587685346e-13,
+   "label": "uniform/div/stored/bdry/l1",
+   "order_hpc_x86_64": 1.9831250348716363,
+   "order_mac_aarch64": 1.983125034871838
+  },
+  {
+   "abs_difference": 2.5224267119483557e-13,
+   "label": "uniform/div/stored/bdry/l2",
+   "order_hpc_x86_64": 1.98322491844935,
+   "order_mac_aarch64": 1.9832249184490978
+  },
+  {
+   "abs_difference": 6.837641564061414e-12,
+   "label": "uniform/div/stored/bdry/linf",
+   "order_hpc_x86_64": 1.9839408236674096,
+   "order_mac_aarch64": 1.9839408236742473
+  },
+  {
+   "abs_difference": 2.0183854587685346e-13,
+   "label": "uniform/div/stored/interior/l1",
+   "order_hpc_x86_64": 1.9563527508439922,
+   "order_mac_aarch64": 1.9563527508437903
+  },
+  {
+   "abs_difference": 0.0,
+   "label": "uniform/div/stored/interior/l2",
+   "order_hpc_x86_64": 1.9574336858592964,
+   "order_mac_aarch64": 1.9574336858592964
+  },
+  {
+   "abs_difference": 4.390265928577719e-12,
+   "label": "uniform/div/stored/interior/linf",
+   "order_hpc_x86_64": 1.9433715911780498,
+   "order_mac_aarch64": 1.94337159118244
+  },
+  {
+   "abs_difference": 4.793943020331426e-12,
+   "label": "uniform/lap/stored/bdry/l1",
+   "order_hpc_x86_64": 1.9871633544610041,
+   "order_mac_aarch64": 1.987163354465798
+  },
+  {
+   "abs_difference": 7.115419364822628e-12,
+   "label": "uniform/lap/stored/bdry/l2",
+   "order_hpc_x86_64": 1.986400773806496,
+   "order_mac_aarch64": 1.9864007738136114
+  },
+  {
+   "abs_difference": 1.6792713886104593e-09,
+   "label": "uniform/lap/stored/bdry/linf",
+   "order_hpc_x86_64": 1.9886485656622443,
+   "order_mac_aarch64": 1.9886485673415157
+  },
+  {
+   "abs_difference": 2.2715163083830703e-13,
+   "label": "uniform/lap/stored/interior/l1",
+   "order_hpc_x86_64": 1.9945958057634843,
+   "order_mac_aarch64": 1.9945958057632571
+  },
+  {
+   "abs_difference": 1.3877787807814457e-12,
+   "label": "uniform/lap/stored/interior/l2",
+   "order_hpc_x86_64": 1.9863124663767717,
+   "order_mac_aarch64": 1.986312466375384
+  },
+  {
+   "abs_difference": 1.7932180185198376e-09,
+   "label": "uniform/lap/stored/interior/linf",
+   "order_hpc_x86_64": 1.9624237042700288,
+   "order_mac_aarch64": 1.9624237024768107
+  }
+ ],
+ "forced_local": {
+  "arch": [
+   "x86_64"
+  ],
+  "bands": 30,
+  "bands_met": 22,
+  "case_exit_codes": [
+   0
+  ],
+  "cases": 18,
+  "dispatch": {
+   "path": "local",
+   "probe_rc": null,
+   "reason": "--local given on the command line"
+  },
+  "failures": [],
+  "hosts": [
+   "elizabeth-hpc"
+  ],
+  "withheld": []
+ },
+ "mac_run": {
+  "arch": [
+   "aarch64"
+  ],
+  "bands": 30,
+  "bands_met": 22,
+  "case_exit_codes": [
+   0
+  ],
+  "cases": 18,
+  "dispatch": {
+   "path": "mac-run",
+   "probe_rc": 0,
+   "reason": "probe job ran (mac-run --status: OK on mini-2)"
+  },
+  "failures": [],
+  "hosts": [
+   "Elizabeths-Mac-Mini-2"
+  ],
+  "withheld": []
+ },
+ "orders": [
+  {
+   "abs_difference": 6.837641564061414e-12,
+   "band": [
+    1.85,
+    2.15
+   ],
+   "label": "uniform/div/stored/all/linf",
+   "order_hpc_x86_64": 1.9839408236674096,
+   "order_mac_aarch64": 1.9839408236742473,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 2.0183854587685346e-13,
+   "band": [
+    1.85,
+    2.15
+   ],
+   "label": "uniform/div/stored/all/l2",
+   "order_hpc_x86_64": 1.9995011641542049,
+   "order_mac_aarch64": 1.999501164154003,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 2.524647157997606e-13,
+   "band": [
+    1.85,
+    2.15
+   ],
+   "label": "uniform/div/stored/all/l1",
+   "order_hpc_x86_64": 1.999538136565991,
+   "order_mac_aarch64": 1.9995381365657385,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 1.6792713886104593e-09,
+   "band": [
+    1.85,
+    2.15
+   ],
+   "label": "uniform/lap/stored/all/linf",
+   "order_hpc_x86_64": 1.9886485656622443,
+   "order_mac_aarch64": 1.9886485673415157,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 2.0183854587685346e-13,
+   "band": [
+    1.85,
+    2.15
+   ],
+   "label": "uniform/lap/stored/all/l2",
+   "order_hpc_x86_64": 1.9996108586359131,
+   "order_mac_aarch64": 1.9996108586357113,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 2.7755575615628914e-13,
+   "band": [
+    1.85,
+    2.15
+   ],
+   "label": "uniform/lap/stored/all/l1",
+   "order_hpc_x86_64": 1.9996497699117797,
+   "order_mac_aarch64": 1.9996497699120572,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 5.548894677076532e-13,
+   "band": [
+    1.8,
+    2.2
+   ],
+   "label": "graded/div/stored/all/linf",
+   "order_hpc_x86_64": 1.9814936408234045,
+   "order_mac_aarch64": 1.9814936408228496,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.8,
+    2.2
+   ],
+   "label": "graded/div/stored/all/l2",
+   "order_hpc_x86_64": 2.017800981756986,
+   "order_mac_aarch64": 2.017800981756986,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.8,
+    2.2
+   ],
+   "label": "graded/div/stored/all/l1",
+   "order_hpc_x86_64": 2.015137950436076,
+   "order_mac_aarch64": 2.015137950436076,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 1.4635670453344574e-10,
+   "band": [
+    1.8,
+    2.2
+   ],
+   "label": "graded/lap/stored/all/linf",
+   "order_hpc_x86_64": 1.0176482668366393,
+   "order_mac_aarch64": 1.017648266982996,
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 2.26929586233382e-13,
+   "band": [
+    1.8,
+    2.2
+   ],
+   "label": "graded/lap/stored/all/l2",
+   "order_hpc_x86_64": 1.5517534176824535,
+   "order_mac_aarch64": 1.5517534176822265,
+   "pass": false,
+   "pin": [
+    1.5,
+    1.25,
+    1.75
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 7.569500581894317e-13,
+   "band": [
+    1.8,
+    2.2
+   ],
+   "label": "graded/lap/stored/all/l1",
+   "order_hpc_x86_64": 1.9724562325934458,
+   "order_mac_aarch64": 1.9724562325926889,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/all/linf",
+   "order_hpc_x86_64": 0.8837206989991031,
+   "order_mac_aarch64": 0.8837206989991031,
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 3.019806626980426e-14,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/all/l2",
+   "order_hpc_x86_64": 1.5886903771443976,
+   "order_mac_aarch64": 1.5886903771444278,
+   "pass": false,
+   "pin": [
+    1.5,
+    1.25,
+    1.75
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/all/l1",
+   "order_hpc_x86_64": 1.9974789597335385,
+   "order_mac_aarch64": 1.9974789597335385,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/jump/linf",
+   "order_hpc_x86_64": 0.8837206989991031,
+   "order_mac_aarch64": 0.8837206989991031,
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/flat/linf",
+   "order_hpc_x86_64": 1.9735259775786367,
+   "order_mac_aarch64": 1.9735259775786367,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/flat/l2",
+   "order_hpc_x86_64": 2.018726393473426,
+   "order_mac_aarch64": 2.018726393473426,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/stored/flat/l1",
+   "order_hpc_x86_64": 2.026834070015411,
+   "order_mac_aarch64": 2.026834070015411,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/corrected/all/linf",
+   "order_hpc_x86_64": 0.8837206989981647,
+   "order_mac_aarch64": 0.8837206989981647,
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 3.019806626980426e-14,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/corrected/all/l2",
+   "order_hpc_x86_64": 1.5886903771443976,
+   "order_mac_aarch64": 1.5886903771444278,
+   "pass": false,
+   "pin": [
+    1.5,
+    1.25,
+    1.75
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/corrected/all/l1",
+   "order_hpc_x86_64": 1.9974789597335385,
+   "order_mac_aarch64": 1.9974789597335385,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/div/corrected/jump/linf",
+   "order_hpc_x86_64": 0.8837206989981647,
+   "order_mac_aarch64": 0.8837206989981647,
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    -1.25,
+    -0.75
+   ],
+   "label": "forest/lap/stored/all/linf",
+   "order_hpc_x86_64": -0.9397266388295104,
+   "order_mac_aarch64": -0.9397266388295104,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": -1.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    -0.75,
+    -0.25
+   ],
+   "label": "forest/lap/stored/all/l2",
+   "order_hpc_x86_64": -0.4204852522282446,
+   "order_mac_aarch64": -0.4204852522282446,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": -0.5,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    -0.25,
+    0.25
+   ],
+   "label": "forest/lap/stored/all/l1",
+   "order_hpc_x86_64": 0.07268685688134488,
+   "order_mac_aarch64": 0.07268685688134488,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 0.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 0.0,
+   "band": [
+    -1.25,
+    -0.75
+   ],
+   "label": "forest/lap/stored/jump/linf",
+   "order_hpc_x86_64": -0.9397266388295104,
+   "order_mac_aarch64": -0.9397266388295104,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": -1.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 1.6629195798145702e-09,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/lap/stored/flat/linf",
+   "order_hpc_x86_64": 1.9818927074890187,
+   "order_mac_aarch64": 1.9818927091519383,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 1.816324868286756e-13,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/lap/stored/flat/l2",
+   "order_hpc_x86_64": 2.009773553524444,
+   "order_mac_aarch64": 2.0097735535242625,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  },
+  {
+   "abs_difference": 1.5143442055887135e-13,
+   "band": [
+    1.7,
+    2.3
+   ],
+   "label": "forest/lap/stored/flat/l1",
+   "order_hpc_x86_64": 2.009884929544038,
+   "order_mac_aarch64": 2.0098849295441896,
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "verdict_agrees": true
+  }
+ ],
+ "preconditions_mac_aarch64": {
+  "cellcent_rel": {
+   "forest/12": "2.220446049250e-16",
+   "forest/16": "0.000000000000e0",
+   "forest/24": "1.110223024625e-16",
+   "forest/32": "0.000000000000e0",
+   "forest/40": "1.110223024625e-16",
+   "forest/8": "0.000000000000e0"
+  },
+  "cells_nofaces": {
+   "forest/12": "0",
+   "forest/16": "0",
+   "forest/24": "0",
+   "forest/32": "0",
+   "forest/40": "0",
+   "forest/8": "0",
+   "graded/16": "0",
+   "graded/24": "0",
+   "graded/32": "0",
+   "graded/48": "0",
+   "graded/64": "0",
+   "graded/8": "0",
+   "uniform/16": "0",
+   "uniform/24": "0",
+   "uniform/32": "0",
+   "uniform/48": "0",
+   "uniform/64": "0",
+   "uniform/8": "0"
+  },
+  "div_flat_delta": {
+   "forest/12": "0.000000000000e0",
+   "forest/16": "0.000000000000e0",
+   "forest/24": "0.000000000000e0",
+   "forest/32": "0.000000000000e0",
+   "forest/40": "0.000000000000e0",
+   "forest/8": "0.000000000000e0"
+  },
+  "ghostflag_bad": {
+   "forest/12": "0",
+   "forest/16": "0",
+   "forest/24": "0",
+   "forest/32": "0",
+   "forest/40": "0",
+   "forest/8": "0"
+  },
+  "grade_dq": {
+   "forest/12": "0.000000000000e0",
+   "forest/16": "0.000000000000e0",
+   "forest/24": "0.000000000000e0",
+   "forest/32": "0.000000000000e0",
+   "forest/40": "0.000000000000e0",
+   "forest/8": "0.000000000000e0",
+   "graded/16": "7.598962472535e-2",
+   "graded/24": "4.892491764529e-2",
+   "graded/32": "3.607455557229e-2",
+   "graded/48": "2.365005960681e-2",
+   "graded/64": "1.759122496022e-2",
+   "graded/8": "1.699308127587e-1",
+   "uniform/16": "0.000000000000e0",
+   "uniform/24": "0.000000000000e0",
+   "uniform/32": "0.000000000000e0",
+   "uniform/48": "0.000000000000e0",
+   "uniform/64": "0.000000000000e0",
+   "uniform/8": "0.000000000000e0"
+  },
+  "lattice_res": {
+   "forest/12": "7.105427357601e-15",
+   "forest/16": "0.000000000000e0",
+   "forest/24": "1.421085471520e-14",
+   "forest/32": "0.000000000000e0",
+   "forest/40": "2.842170943040e-14",
+   "forest/8": "0.000000000000e0"
+  },
+  "level_bad": {
+   "forest/12": "0",
+   "forest/16": "0",
+   "forest/24": "0",
+   "forest/32": "0",
+   "forest/40": "0",
+   "forest/8": "0"
+  },
+  "nonorth_flat": {
+   "forest/12": "1.665334536938e-16",
+   "forest/16": "0.000000000000e0",
+   "forest/24": "1.665334536938e-16",
+   "forest/32": "0.000000000000e0",
+   "forest/40": "1.387778780781e-16",
+   "forest/8": "0.000000000000e0",
+   "graded/16": "1.821552949453e-16",
+   "graded/24": "1.675397048580e-16",
+   "graded/32": "1.922300404086e-16",
+   "graded/48": "2.097509891423e-16",
+   "graded/64": "2.024301714482e-16",
+   "graded/8": "1.614766921607e-16",
+   "uniform/16": "0.000000000000e0",
+   "uniform/24": "1.665334536938e-16",
+   "uniform/32": "0.000000000000e0",
+   "uniform/48": "1.665334536938e-16",
+   "uniform/64": "0.000000000000e0",
+   "uniform/8": "0.000000000000e0"
+  },
+  "nonorth_jump": {
+   "forest/12": "4.714045207910e-1",
+   "forest/16": "4.714045207910e-1",
+   "forest/24": "4.714045207910e-1",
+   "forest/32": "4.714045207910e-1",
+   "forest/40": "4.714045207910e-1",
+   "forest/8": "4.714045207910e-1",
+   "graded/16": "0.000000000000e0",
+   "graded/24": "0.000000000000e0",
+   "graded/32": "0.000000000000e0",
+   "graded/48": "0.000000000000e0",
+   "graded/64": "0.000000000000e0",
+   "graded/8": "0.000000000000e0",
+   "uniform/16": "0.000000000000e0",
+   "uniform/24": "0.000000000000e0",
+   "uniform/32": "0.000000000000e0",
+   "uniform/48": "0.000000000000e0",
+   "uniform/64": "0.000000000000e0",
+   "uniform/8": "0.000000000000e0"
+  },
+  "parity_bad": {
+   "forest/12": "0",
+   "forest/16": "0",
+   "forest/24": "0",
+   "forest/32": "0",
+   "forest/40": "0",
+   "forest/8": "0"
+  },
+  "vol_rel": {
+   "forest/12": "0.000000000000e0",
+   "forest/16": "0.000000000000e0",
+   "forest/24": "0.000000000000e0",
+   "forest/32": "0.000000000000e0",
+   "forest/40": "0.000000000000e0",
+   "forest/8": "0.000000000000e0"
+  }
+ },
+ "what": "Cross-check of the bench_mesh_operators gate run through mac-run on a Mac mini, against the committed results/operators.json, which is the same 18-case ladder forced local on elizabeth-hpc. Both runs are the FULL ladder: 18 of 18 cases rc=0, nothing withheld, no band, precondition or fit window different between them. Produced 2026-12-05 on branch auto/cfd-field-mesh-operators-mac-run-fallback; the procedure is in RESULTS.md, 'The ladder re-run both ways'.",
+ "why_not_the_full_artefact": "The full remote operators.json differs from the committed one in the last 2-3 digits of 594 residuals (cross-architecture FMA/libm), which is 1388 diff lines of pure last-bit churn and unreviewable. What matters -- that every fitted order and every gate verdict is the same -- is recorded here exactly."
+}

@@ -7,7 +7,10 @@
 //!   `n_ghost`) — the directional access a 7-point stencil needs and that the
 //!   unordered `for_each_face` view cannot give;
 //! - [`field_core::FvMesh`] geometry (`cell_volume`, `cell_centroid`,
-//!   `is_local_cell`) for the enthalpy reduction;
+//!   `is_local_cell`) for the error norms, and
+//!   [`field_core::verify::volume_integral`] — the shared interior-only
+//!   `Σ_c V_c T_c` — for the enthalpy reduction, which this file carried its own
+//!   copy of until the helper was promoted;
 //! - [`field_core::halo_exchange_forward_all`] and the mesh's `HaloPlan` for the
 //!   ghost band each step;
 //! - `UniformMesh`'s **stretched** `y`/`z` spacing arrays, through
@@ -369,19 +372,6 @@ pub fn spacing_deviation(mesh: &UniformMesh, geom: &Geom) -> (f64, f64) {
         }
     }
     (interior, ghost)
-}
-
-/// `Σ_c V_c T_c` over this rank's **owned** cells — the discrete total enthalpy
-/// divided by `ρ c_p`. Uses `FvMesh::is_local_cell` rather than an index test,
-/// as the trait requires, so halo copies are never double-counted.
-pub fn local_enthalpy(mesh: &UniformMesh, t: &[f64]) -> f64 {
-    let mut acc = 0.0f64;
-    for c in 0..mesh.n_cells_total() {
-        if mesh.is_local_cell(c) {
-            acc += mesh.cell_volume(c) * t[c];
-        }
-    }
-    acc
 }
 
 /// Min and max over this rank's owned cells.

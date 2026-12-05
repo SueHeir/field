@@ -449,7 +449,7 @@ entry all **run**:
 | `field_core` lib | 51 | `UniformMesh` geometry + decomposition (14), the halo plan's topology and ghost-width refusal (**11, added 2026-12-05** — 6 in `uniform`, 5 in `halo`, which previously had none), stretched-mesh ghost-band geometry and its partition invariance (**4, added 2026-12-05**), `FieldData`/registry (5), `MeshHierarchy` restriction/prolongation, including volume weighting on unequal children (8; **4 added 2026-12-05**), `Component` round-trips (3), `PartitionDirectory` (3), `CellVector`/`LinearOperator` (2) |
 | `field_core` `tests/derive.rs` | 6 | `#[derive(FieldData)]` forward/reverse/zero contracts |
 | `field_core` `tests/solve_primitives.rs` | 1 | hand-computed matrix-free Laplacian `apply` |
-| `field_amr` lib | 6 | two-level AMR leaf counts, volumes, face closure, flux-scatter conservation, coarse/fine detection, prolong/restrict |
+| `field_amr` lib | 8 | two-level AMR leaf counts, volumes (now including base-grid tiling of the mirrored ghost band), face closure, flux-scatter conservation, coarse/fine detection, prolong/restrict, plus **2 added 2026-12-05**: `every_boundary_ghost_serves_exactly_one_owner` and `face_centroid_is_the_subface_centroid` |
 | `field_p4est` lib | 1 | forest layout tree extent |
 | `field_p4est` `tests/forest_mesh.rs` | 2 | real p4est forest closure + conservation; single-rank ghost plumbing no-op |
 | `field_p4est` `tests/partition_directory.rs` | 1 | coupling ownership directory (valid serially and under `mpirun`) |
@@ -2155,7 +2155,14 @@ the build fails before the probe is ever reached.
   only; the rank ladder (1/2/3/4/6/8) exists only for `UniformMesh`.
 - **Reproducibility and restart.** No gate of any kind; no checkpoint format
   exists to restart from.
-- **AMR refluxing.** The feature that justifies `AdaptiveMesh` has no gate.
+- ~~**AMR refluxing.**~~ **Partly gated 2026-12-05** by
+  `bench_amr_conservation` (section at the end of this file): the hanging-face
+  flux emission that `field_amr` uses *instead* of a reflux pass is now gated by
+  the discrete divergence identity across a 2:1 jump at Mach 412-602, three
+  resolutions, against an unrefined-forest control. What is still ungated is
+  refluxing under **MPI**, at more than one level, under a **MUSCL**
+  reconstruction, and during **dynamic regridding** — and `field_p4est`'s
+  distributed `ForestMesh`, a different implementation, is not covered at all.
 - **Stretched / non-uniform meshes, beyond the ghost band.** `y_edges` and
   per-index `spacing` are exercised multi-rank by `bench_halo_partition`
   (interior spacing exact; ghost geometry now exact too, see above), and
@@ -2337,6 +2344,8 @@ INDEX.md fresh`. Nothing about the periodic wrap changed with it.
 (its global edge array, and prolongation as restriction's adjoint partner), so
 they are *self-consistent*; and no solver in this repo runs a stretched MPI mesh
 or a V-cycle, so nothing with physics in it exercises either.
+
+---
 
 ## Operator order of accuracy (added 2026-12-05)
 
@@ -3617,6 +3626,1179 @@ $ echo $?
 not a hand edit, so the row's wording comes from this benchmark's own
 `bench.toml`. Outside `examples/bench_hierarchy_restrict/` this branch touches
 only that regenerated row, this appended block, and `Cargo.lock`.
+
+---
+
+## AMR coarse/fine conservation (`bench_amr_conservation`, added 2026-12-05)
+
+Branch `auto/cfd-field-amr-coarse-fine-energy-conservation`. Full detail,
+including the four-leg localisation argument and the honest weaknesses, in
+[`bench_amr_conservation/README.md`](bench_amr_conservation/README.md).
+
+**The claim this replaced.** `field_amr`'s module docs said conservation **by
+construction**, and the crate's only conservation test ran 5 steps of a 1.1×
+pressure pulse and checked **mass**. The fleet's `dev_field_efvm` Sedov
+benchmark measured a `ForestMesh` with one refinement level gaining **3.2e-2**
+of total energy over 2,657 steps at Mach ≈ 320 (3.6e-2 by step 3,406), while the
+*same* `ForestMesh` with nothing refined and a `UniformMesh` at the same
+resolution both held **1.4e-13**
+(`dev_field_efvm/examples/bench_sedov_blast/out/{amr_n400,amr_n400_noref,ugen_n200,hllc_n200}.json`;
+that example is owned by a concurrent goal and was read, not modified).
+
+**What was measured here.** A strong blast (pressure ratio 1e6, peak Mach
+**412 → 602**) in a closed box with slip walls on all six faces, driven across a
+2:1 refinement jump. Four legs — `ref_interior` (refined block off every wall),
+`ref_boundary` (refined block touching the z walls, the Sedov configuration),
+`noref` (`ForestMesh`, empty refine list, at the refined legs' finest h) and
+`uniform` (`UniformMesh` at that same h) — on a three-rung ladder
+`n = 16 / 32 / 64` coarse cells per side. 12 cases, 14 gates, all reductions
+Neumaier-compensated.
+
+| | |
+|---|---|
+| **evidence tier** | **Exact identity** — a closed box conserves mass and energy to round-off in any conservative discretisation; no external reference, no convergence argument. Plus an **unrefined-forest control** and an independent `UniformMesh` control at the same finest h. Partly *self-consistent*: `audit_telescope` and `audit_restrict_*` walk the same `for_each_face` / `restrict_to_base` they check. |
+| **bands** | `energy_drift`, `mom_resid`, `div_resid` ≤ **1e-11**; `mass_drift`, `wall_mass_leak`, `wall_energy_leak`, `audit_area_closure`, `audit_telescope` ≤ **1e-12**; `audit_restrict_integral_rel`, `audit_rpx_max_abs` ≤ **1e-13**; `audit_aliased_ghosts` == **0** (integer); `min_rho > 0`, `min_p > 0`; refined-leg `energy_drift` / `noref` control at the same h ≤ **10×** |
+| **result** | **PASS**, all 14 gates, all 12 cases, re-measured on the merged tree (see *Re-verification on the merged tree* below). Worst `energy_drift` **1.687e-16**, worst `mass_drift` **2.570e-16**, worst `div_resid` **2.570e-16**, worst `wall_energy_leak` **7.434e-18**, `audit_area_closure` ≤ **4.337e-19**, `audit_telescope` ≤ **2.878e-15**, `audit_restrict_integral_rel` **0.0 exactly** on all **9** forest cases, `audit_rpx_max_abs` ≤ **4.441e-16**, aliased ghosts **0** everywhere. Refined-vs-control ratio **1.10×** (was **8.2e+13×**). |
+| **hosts** | **Three machines, two architectures, two toolchains.** Both Mac minis (Apple M6, 12 cores, `aarch64-apple-darwin`, Darwin 27.2.0, `rustc 1.100.1`, via `mac-run`): the committed `out/` is mini-2's run, mini-1 ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed. elizabeth-hpc (AMD Ryzen 9 9955HX, `x86_64-unknown-linux-gnu`, `rustc 1.96.1`, queue job 7308): the committed `out_x86/`, **bit-identical to `out/` over all 924 numeric fields** of all 12 cases, comparing every numeric key of every sample and ignoring only `host`, `arch` and `wall_seconds`. `sweep.py` prints that comparison every run and never gates it. `out_prefix/` is mini-1's. **Where this is now weaker:** the committed `out/` and `out_x86/` were both re-run on the merged tree and are still bit-identical over all 924 fields, but the **mini-1 leg was not re-run** — `mac-run --status` reported mini-1 `BAD` (`cargo -V` timing out) for this whole sitting, so the cross-mini byte-identity claim stands on the pre-merge tree only. Finest rung on the merged tree: 574,600 cells, 700 steps — **27.2 s** (mini-2), **256.1 s** (elizabeth-hpc under fleet load, six cases concurrent). Those are not comparable with the pre-merge 81/121/645 s: the face dedup that `origin/main` landed under this branch cut that leg's face work exactly 4×. |
+
+### The defect, localised by measurement
+
+The same 12 cases against the pre-fix crate (`crates/field_amr/src/lib.rs` at
+`73bb9ab5`, the fix commit's parent) are committed in
+`bench_amr_conservation/out_prefix/` and reported — never gated — by `sweep.py`.
+Every leg except `ref_boundary` is **bit-identical** to the post-fix run.
+
+| metric, pre-fix | n = 16 | n = 32 | n = 64 | reads as |
+|---|---|---|---|---|
+| `ref_boundary` `energy_drift` | **1.220e-02** | **5.193e-03** | **2.588e-03** | the defect, first-order in h and not converging away |
+| `ref_boundary` `wall_energy_leak` | **1.220e-02** | **5.193e-03** | **2.588e-03** | equal to the drift to every printed digit: **the whole drift is wall leak** |
+| `ref_boundary` `div_resid` | 1.402e-16 | 1.641e-16 | 1.395e-16 | the interior face list telescopes perfectly — **the hanging-face emission was never at fault** |
+| `ref_boundary` `audit_restrict_integral_rel` / `rpx` | 0.0 / 3.331e-16 | 0.0 / 4.441e-16 | 0.0 / 4.441e-16 | **prolongation and restriction exonerated**, before and after |
+| `ref_boundary` aliased ghosts / faces | **104 / 416** | **416 / 1,664** | **1,624 / 6,496** | the cause |
+| `ref_interior` `energy_drift` | 1.645e-16 | 1.687e-16 | 1.671e-16 | round-off *pre-fix*: the defect needs refined cells to **touch a boundary** |
+
+**Cause.** The ghost band did not mirror refinement, so a refined coarse cell at
+a domain (or rank) boundary presented its 4 fine sub-faces against a **single
+coarse ghost cell**. `Face`'s contract gives each boundary face its own ghost for
+an owner-only BC to fill; four owners wrote one slot, three then read a
+neighbour state belonging to a different cell, and the slip wall passed a nonzero
+mass and energy flux.
+
+**Fix** (`field_amr`, commit `fdbfbe7`): the ghost band mirrors refinement, split
+the full `2×2×2` so leaf volumes keep tiling the base grid — which
+`restrict_to_base`, `prolong_from_base` and `field_transfer`'s leaf→parent
+recovery all depend on. Fixed in the same face walk: `Face::centroid` was the
+midpoint of the two cell centres, which is not the face centroid at any
+coarse/fine interface, nor for the 2 or 4 sub-faces of a same-level interface
+(it collapsed them onto one coincident point).
+
+**FIELD rule.** Generic mesh-substrate AMR transfer machinery, unfixable from
+outside (a consumer cannot add ghost leaves to a `ForestMesh` it did not build).
+Named second consumers: `dev_field_lbm`'s AMR path (same coarse/fine flux
+matching, same owner-only wall fill) and the `dev_field_mr` conduction tier (an
+adapted heat-shield mesh must conserve enthalpy across a refinement jump; a wall
+that leaks enthalpy is this defect with a different conserved variable).
+
+### Where this is weak
+
+- **Single rank.** `field_amr` has no MPI path. The aliasing argument applies
+  verbatim to a halo ghost at a rank boundary and the fix covers it by
+  construction, but **nothing here runs under `mpirun`**, and `field_p4est`'s
+  distributed `ForestMesh` is a different implementation that this benchmark
+  does not touch at all.
+- **One refinement level, static.** 2:1 only; no 4:1, no dynamic regridding, so
+  conservative transfer *during* re-refinement remains ungated everywhere.
+- **First order in space and time.** HLLC with piecewise-constant reconstruction
+  and forward Euler. A MUSCL stencil or limiter across a hanging face can break
+  conservation in ways this cannot see; that question is `dev_field_efvm`'s.
+- **Conservation, not accuracy.** No Sedov self-similar comparison and no shock
+  position here — a scheme can be exactly conservative and physically wrong.
+  `dev_field_efvm/examples/bench_sedov_blast` owns accuracy.
+- **A scalar drift can hide structure.** Equal and opposite leaks cancel in the
+  total. `wall_*_leak` and `div_resid` narrow this (separate signed
+  accumulations) but there is no *spatial* audit of misassigned flux.
+- **Two gates were sharpened, not widened.** `audit_telescope` and
+  `audit_rpx_max_abs` violated their bands at n = 64 on the first full-ladder run
+  (1.627e-12 and 3.411e-13) because of their own naive summation and a probe
+  field growing like the cell count — the diagnostic measuring itself. They were
+  fixed (compensated summation; O(1) probe) and read 1.028e-15 and 4.441e-16.
+  The two coarser rungs would not have caught that, so a fourth rung may expose
+  something similar.
+- **`Face::centroid` is fixed but ungated for physical consequences.** Nothing
+  in this benchmark reads it; a position-dependent BC, a cut-cell query or a
+  distance-weighted reconstruction would.
+- **Two architectures, one compiler family.** The ladder is **bit-identical**
+  across `aarch64-apple-darwin` (both minis, `rustc 1.100.1`) and
+  `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`) — two different
+  rustc releases (2026-06-26 and 2026-11-25) over all **924
+  numeric fields** of all 12 cases — `out_x86/` is committed and `sweep.py`
+  reports the comparison on every run. Still uncovered: no other codegen
+  backend, no `target-cpu=native` build, no non-x86/non-ARM hardware. The
+  comparison is reported and **not** gated on purpose: a last-bit FMA or libm
+  difference is a platform fact, not a regression, and the bands have five
+  orders of magnitude of headroom, so it could not flip a gate anyway.
+- **In CI, but never yet observed there.** `bench.toml` declares the gate, so
+  `tools/registry.py gates` discovers it and the workflow runs it — but no
+  GitHub-runner execution of this ladder exists yet. The `noref` leg at n = 64
+  is 574,600 cells x 700 steps single-threaded (121 s on an M6; **645 s on a
+  loaded elizabeth-hpc with six cases at once**, the full ladder 11 min there).
+  On a 4-core runner that leg is the long pole, and the fragment's
+  `timeout_minutes = 30` now has ~3x headroom over the one loaded-x86
+  measurement — still an estimate for the runner, not a measurement on it.
+
+### What was run, with exit codes captured directly (no pipes)
+
+All of it on the branch tip after merging `origin/main` (commit `7f3b56c`).
+
+```
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run
+python3 tools/registry.py check                         exit 0  OK: 10 example directories,
+                                                                10 fragments, 9 gates, INDEX.md
+                                                                fresh (python 3.9.6, minitoml)
+python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED
+                                                                (12 cases, 14 gates); this run is
+                                                                what out/ holds
+
+# mini-1 (Apple M6, aarch64-apple-darwin), via mac-run
+python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED; all 12 case
+                                                                JSONs byte-identical to mini-2's
+                                                                with host and wall_seconds removed
+cargo test --release            (default members)       exit 0  138 passed, 0 failed
+                                                                (no p4est on the minis)
+
+# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
+# TMPDIR on disk (/tmp is tmpfs here)
+cargo test --release --workspace                        TEST_WS_EXIT=0   (job 7246)
+                                                                142 passed, 0 failed; the 4 extra
+                                                                over the minis are field_p4est's
+
+# elizabeth-hpc, build queue, job 7247: a throwaway tree with sibling
+# dev_field_efvm (da60f9e), field (this branch, 7f3b56c) and grass (main,
+# 7b38507), plus a .cargo/config.toml [patch] pointing the GRASS git URL that
+# FIELD's crates declare at the same sibling path dev_field_efvm uses -- without
+# it the two GRASS sources are distinct crates and the graph does not typecheck
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke);
+                                                                fitted orders 0.889 (first-order
+                                                                isentropic vortex) and 2.064 (MUSCL),
+                                                                unchanged -- expected, because
+                                                                dev_field_efvm's gated smoke cases are
+                                                                serial and uniform, so neither the ghost
+                                                                mirroring nor the centroid fix can reach
+                                                                them
+```
+
+The two `cargo test` totals differ only by `field_p4est`'s 4 tests, which need a
+p4est install neither mini has.
+
+### Independently re-run, 2026-12-05, branch tip `2d34f37`
+
+Every claim above was re-measured from scratch rather than inherited, and the
+ladder was extended to a second architecture (which is why the "one
+architecture" weakness above is gone).
+
+```
+# elizabeth-hpc, local, at 2d34f37
+python3 tools/registry.py check                         exit 0  OK: 10 example directories,
+                                                                10 fragments, 9 gates, INDEX.md fresh
+                                                                (python 3.14.4, tomllib)
+python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED, 14/14, gating the
+                                                                committed out/; the committed
+                                                                plots/amr_conservation.svg regenerated
+                                                                byte-identically (git status clean)
+
+# mini-2 (Apple M6, Darwin 27.2.0 arm64, rustc 1.100.1), via mac-run
+cargo build --release -p bench_amr_conservation
+python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
+                                                                re-run from scratch, every drift,
+                                                                div_resid, wall-leak and alias figure
+                                                                equal to the committed out/ at every
+                                                                printed digit. 83 s wall (warm target).
+
+# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation
+cargo test --release --workspace        (job 7307)      TEST_WS_EXIT=0
+
+# elizabeth-hpc, build queue, job 7308: the x86-64 leg, 12 cases at -P 6
+cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
+<12 x bench_amr_conservation --leg .. --n ..>           LADDER_EXIT=0
+                                                                10 min 58 s wall; committed as out_x86/;
+                                                                bit-identical to out/ over all 924
+                                                                numeric fields of all 12 cases
+
+# the gate script itself, on all three Python versions the fleet actually runs
+python3 examples/.../sweep.py --no-run  (3.14.4, hpc)   exit 0  ALL GATES PASSED
+                      "          "     (3.12.13, hpc)   exit 0  ALL GATES PASSED
+                      "          "     (3.9.6, mini-2)  SWEEP_NORUN_EXIT=0  ALL GATES PASSED
+                                                                3.9.6 is the version CI-adjacent hosts
+                                                                and the minis have; the cross-arch
+                                                                comparator prints the same
+                                                                "924 numeric fields ... bit-identical"
+                                                                line on all three
+```
+
+The cross-architecture comparator's own failure paths were exercised rather than
+argued, by perturbing a copy of `out_x86/`: a changed number reports the exact
+field path and its relative difference, a dropped key / a type change / a
+truncated `samples` array each report `inf` with the reason, a missing case file
+reports `11/12` and names it, and an absent `out_x86/` prints a skip line. All
+six leave the fourteen gates passing — which is the design: a reporting
+diagnostic must not be able to fail the gate it is attached to, nor to raise
+inside it.
+
+The downstream check was re-run too, on the pushed branch rather than the
+working tree:
+
+```
+# elizabeth-hpc, build queue, job 7342: a throwaway tree with sibling
+# dev_field_efvm (da60f9e), field (this branch at edb09e6, cloned from the
+# pushed ref) and grass (main, 7b38507), plus the .cargo/config.toml [patch]
+# that points the GRASS git URL FIELD's crates declare at the same sibling path
+# dev_field_efvm uses -- without it the two GRASS sources are distinct crates
+# and the graph does not typecheck
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke),
+                                                                3 min 43 s; fitted orders 0.889
+                                                                (design 1.0, first-order isentropic
+                                                                vortex) and 2.064 (design 2.0, MUSCL),
+                                                                unchanged from the pre-branch values --
+                                                                expected, because dev_field_efvm's
+                                                                gated smoke cases are serial and
+                                                                uniform, so neither the ghost mirroring
+                                                                nor the centroid fix can reach them
+```
+
+So nothing in this entry rests on the first pass's word: every exit code above
+was captured by the second pass, directly, with no pipe between the command and
+`$?`. The one claim that could **not** be re-measured is mini-1's run of the
+ladder — mini-1 was unreachable all through the second pass (`mac-run --status`:
+`BAD cargo -V failed/hung: timeout`, the wedged-launcher failure mode). Its
+contribution is still partly checkable from committed data, though: `out_prefix/`
+was written on mini-1 and `out/` on mini-2, and 9 of those 12 case pairs are
+bit-identical, so the cross-mini claim is independently confirmed for every leg
+except `ref_boundary`, which is the one the fix changes.
+
+### Re-run on the merged tree, 2026-12-05, branch tip `8e65089`
+
+`origin/main` advanced past this branch's earlier merge (adding
+`bench_mesh_operators` and `field_p4est`'s `tests/mpi_two_rank.rs`), so the
+branch was merged again and **every** gate, test and downstream check above was
+re-measured on the merged tree rather than carried across the merge. Three
+conflicts, all in shared registry files (`examples/INDEX.md`,
+`examples/VERIFICATION.md`, `Cargo.lock`), resolved append-only — this section's
+parent section stays last in this file and nothing upstream wrote was reordered.
+
+```
+# elizabeth-hpc, build queue, job 7422, P4EST_PREFIX=$HOME/.local/p4est-validation
+python3 tools/registry.py check                         REGISTRY_EXIT=0
+                                                                OK: 11 example directories,
+                                                                11 fragments, 10 gates, INDEX.md
+                                                                fresh (python 3.14.4, tomllib)
+cargo test --release --workspace                        TEST_WS_EXIT=0
+                                                                WS_PASSED=142 WS_FAILED=0, plus
+                                                                field_p4est's new harness=false
+                                                                tests/mpi_two_rank (status=PASS at
+                                                                size=1), which emits no "test result"
+                                                                line and so is not in the 142
+cargo test --release            (default members)       TEST_DEFAULT_EXIT=0
+                                                                DM_PASSED=138 DM_FAILED=0
+cargo test --release -p field_amr                       TEST_AMR_EXIT=0
+                                                                8 passed, 0 failed, including
+                                                                every_boundary_ghost_serves_exactly_one_owner
+                                                                and face_centroid_is_the_subface_centroid
+python3 examples/.../sweep.py --no-run                  GATE_EXIT=0  ALL GATES PASSED (14/14);
+                                                                plots/amr_conservation.svg regenerated
+                                                                byte-identically (git status clean)
+
+# mini-2 (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
+python3 tools/registry.py check                         REGISTRY_EXIT=0  (minitoml reader on 3.9.6)
+cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
+python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
+                                                                re-run from scratch. Pulled back over
+                                                                the committed out/, `git diff` is
+                                                                **one line per file, all twelve of them
+                                                                `wall_seconds`** -- so every numeric
+                                                                result field of every sample reproduced
+                                                                bit-for-bit on the merged tree, and the
+                                                                churn was reverted. 126 s wall.
+
+# elizabeth-hpc, build queue, job 7423: the downstream scratch tree again, now
+# against the merged tip (dev_field_efvm da60f9e, grass main 7b38507, field 8e65089)
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke);
+                                                                fitted orders 0.889 and 2.064, unchanged
+```
+
+**One timing datum worth keeping.** This mini-2 run was made while the fleet had
+~10 other agents working, and the `noref_n64` long pole took **124.5 s** against
+**80.7 s** on an idle mini-2. That is the same case, same binary, same host, a
+1.5x spread from load alone — a reminder that none of the wall times quoted in
+[`bench_amr_conservation/README.md`](bench_amr_conservation/README.md) is a
+clean hardware measurement, and that the `timeout_minutes = 30` CI estimate is
+still an estimate.
+
+`mini-1` remained unreachable for this pass too (`mac-run --status`:
+`mini-1 BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry is
+again **mini-2 only**.
+
+### Re-verified on current `origin/main`, 2026-12-05, branch tip `704b264`
+
+`origin/main` advanced again (to `c74de9b`, which landed `bench_mesh_identities`'
+own registry fragment), so the branch was merged a third time and **every** gate,
+test and downstream check was re-measured on the merged tree. The one conflict
+of substance was that fragment: this branch had backfilled a minimal version of
+it while the missing file was failing `registry.py check` for every branch, and
+the owner's version — which carries a `[gate.env]` OpenMPI setting ours lacked —
+was taken verbatim instead. `examples/INDEX.md` was regenerated by
+`registry.py index`.
+
+```
+# elizabeth-hpc, build queue, job 7470, P4EST_PREFIX=$HOME/.local/p4est-validation,
+# TMPDIR on disk (/tmp is tmpfs here)
+python3 tools/registry.py check                         REGISTRY_EXIT=0
+                                                                OK: 11 example directories,
+                                                                11 fragments, 10 gates, INDEX.md
+                                                                fresh (python 3.14.4, tomllib)
+cargo test --release --workspace                        TEST_WS_EXIT=0
+                                                                WS_PASSED=142 WS_FAILED=0, plus
+                                                                field_p4est's harness=false
+                                                                tests/mpi_two_rank, which printed
+                                                                status=PASS at size=1 with
+                                                                worst_closure=0.000e0 and emits no
+                                                                "test result" line of its own
+cargo test --release            (default members)       TEST_DEFAULT_EXIT=0
+                                                                DM_PASSED=138 DM_FAILED=0
+cargo test --release -p field_amr                       TEST_AMR_EXIT=0
+                                                                8 passed, 0 failed; the eight named
+                                                                individually in the log, including
+                                                                every_boundary_ghost_serves_exactly_one_owner
+                                                                and face_centroid_is_the_subface_centroid
+python3 examples/.../sweep.py --no-run                  GATE_EXIT=0  ALL GATES PASSED (14/14);
+                                                                plots/amr_conservation.svg
+                                                                regenerated byte-identically
+
+# mini-2 (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
+python3 tools/registry.py check                         REGISTRY_EXIT=0  (minitoml reader on 3.9.6)
+cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
+python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
+                                                                re-run from scratch and pulled back
+                                                                over the committed out/. `git diff`
+                                                                is **one line per file, all twelve of
+                                                                them `wall_seconds`** -- every numeric
+                                                                result field of every sample
+                                                                reproduced bit-for-bit -- and
+                                                                plots/ came back byte-identical. The
+                                                                wall_seconds churn was reverted.
+                                                                91 s mac-run wall.
+
+# elizabeth-hpc, build queue, job 7473: the gate again after the G13 change below
+python3 examples/.../sweep.py --no-run                  GATE2_EXIT=0  ALL GATES PASSED; the
+                                                                refined/control ratio still reads
+                                                                worst 1.10x (ref_interior_n16), and
+                                                                plots/ is unchanged
+```
+
+`mini-1` was unreachable for this pass as well (`mac-run --status`:
+`mini-1 BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry
+remains **mini-2 only** for the third pass running.
+
+**Another load datum, same case, same binary, same host.** `noref_n64` took
+**89.1 s** on this run (mini-2 at 4/4 mac-run slots) against the **80.7 s**
+recorded in `out/` and the **124.5 s** of the previous pass — three
+measurements of one case spanning 1.5x, entirely from load. Nothing in this
+entry or in
+[`bench_amr_conservation/README.md`](bench_amr_conservation/README.md) should be
+read as a clean hardware timing, and the `timeout_minutes = 30` CI figure is
+still an estimate.
+
+### Downstream, re-measured — and one thing the earlier passes over-claimed
+
+```
+# elizabeth-hpc, build queue, job 7471: a throwaway tree with sibling
+# dev_field_efvm (da60f9e), field (this branch at 704b264, cloned from the
+# pushed ref) and grass (main, a92f4f3 -- moved on from the 7b38507 the earlier
+# passes used), plus the .cargo/config.toml [patch] that points the GRASS git
+# URL FIELD's crates declare at the same sibling path dev_field_efvm uses
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+                                                                but see below: **0 tests collected**
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke),
+                                                                128 s; fitted orders 0.889 (design
+                                                                1.0, first-order isentropic vortex)
+                                                                and 2.064 (design 2.0, MUSCL),
+                                                                unchanged from the pre-branch values
+```
+
+The `cargo test` line is the over-claim, and it was quoted as a downstream test
+pass in all three of this entry's earlier "what was run" blocks. `cargo test`
+without `--workspace` tests only the **current package**, and in that tree the
+current package is the root `dev_field_efvm` crate, whose test targets are the
+nine examples' (empty) unit-test harnesses: the log shows nine binaries, each
+`0 passed; 0 failed`. Its exit 0 therefore proves that those targets *compile*
+and nothing more; the member crates' tests — `cfd_solver`'s four validation
+tests among them — were never run by it. What actually carries the downstream
+signal is the pair either side of it: `cargo build --all-targets`, which does
+compile every test target in the workspace, and `./validation/run.sh smoke`,
+which invokes `cargo test -p cfd_solver --test ...` explicitly for the
+maintained validation set and passed with both fitted orders unchanged.
+
+So the real workspace suite was run separately, to close that gap:
+
+```
+# elizabeth-hpc, build queue, job 7488, same throwaway tree, warm target dir
+cargo test --workspace                                  EFVM_TEST_WS_EXIT=0
+                                                                EFVM_WS_PASSED=41 EFVM_WS_FAILED=0
+                                                                (1 ignored), 21 test binaries --
+                                                                including all four of `cfd_solver`'s
+                                                                validation tests, which the bare
+                                                                `cargo test` never reached
+```
+
+`test_cfd`'s five p4est integration tests still did not run: they carry
+`required-features = ["mpi_backend"]`, which a default-feature `cargo test
+--workspace` skips. They exercise `field_p4est`'s distributed `ForestMesh`,
+which this branch does not touch, so that is a gap in the downstream check and
+not in the change -- but it is a gap, and it is named here rather than left
+implied.
+
+### Two corrections made in this pass
+
+1. **Four stale numbers in committed source comments**, each contradicting the
+   committed evidence they cite, all now read off `out/` and `out_prefix/`:
+   `field_amr`'s module doc said the divergence identity held to `2e-14` over
+   `10^3` steps of a "Mach-400" blast (measured: worst `div_resid` **2.6e-16**,
+   over a 158-to-700-step ladder at Mach **412-602**); the mirroring comment said
+   "64 aliased ghosts / 256 aliased boundary faces" (measured: **104 / 416** at
+   n = 16, rising to **1,624 / 6,496** at n = 64); the unit test's comment said
+   "2.1e-3 in 23 steps" for this benchmark's pre-fix drift (measured:
+   **1.220e-2** over the **158** steps of `ref_boundary_n16`); and the
+   benchmark's own module doc said "pressure ratio 1e5" where the code sets
+   `p_hi / p_amb = 1e6` and every case JSON records `p_ratio: 1000000.0`. No
+   measured quantity changed — these were documentation drifting off its own
+   evidence, which on a benchmark whose deliverable is honest reporting is worth
+   the commit.
+2. **G13 could have failed when conservation was perfect.** The
+   refined-vs-control ratio divided by the control's drift and substituted
+   `inf` when that drift was `0.0`, which would FAIL the gate exactly when the
+   control conserved exactly — and `uniform_n64` already sits at `0.0` for both
+   mass and energy, so this was reachable, not hypothetical. The divisor is now
+   `max(control_drift, 1e-16)`, the round-off scale of a compensated reduction
+   of O(1) normalised values, below which a ratio means nothing and the absolute
+   band (G1, `1e-11`, five orders of magnitude tighter than anything the ratio
+   would catch) is the binding check. **This changes no committed number**:
+   every `noref` control in `out/` sits at 1.5e-16 to 1.7e-16, above the floor,
+   so every printed ratio is unchanged and the gate still reads
+   `worst 1.10x (ref_interior_n16)` (job 7473). A `NaN` control still fails the
+   gate, as before.
+
+### The measured defect, re-measured on the case that found it
+
+Everything above gates FIELD's own tree. The defect was *reported* from
+`dev_field_efvm`'s Sedov benchmark, and until this pass nothing had checked that
+the fix actually removes it **there** — the earlier passes only established that
+`dev_field_efvm` still builds and that its serial, uniform smoke gates are
+unchanged, which they must be, because nothing in them is refined.
+
+So that case was run directly. `examples/bench_sedov_blast` is owned by a
+concurrent goal and lives on `dev_field_efvm`'s branch
+`auto/cfd-efvm-sedov-locator-and-n800`; it was **cloned and run, never
+modified**, and its output went to a scratch directory, not to the example's
+`out/`.
+
+```
+# elizabeth-hpc, build queue, job 7508: throwaway tree, dev_field_efvm at
+# 2309a2e (auto/cfd-efvm-sedov-locator-and-n800), field at this branch
+# (d77581e), grass main (a92f4f3), with a .cargo/config.toml [patch] pointing
+# BOTH the FIELD and the GRASS git URLs at the sibling checkouts
+cargo build --release --bin bench_sedov_blast           SEDOV_BUILD_EXIT=0
+bench_sedov_blast --label amr_n400 --n 400 --mesh amr \
+  --flux hllc1 --rdep-cells 4 --amr-radius 0.85 ...     SEDOV_amr_n400_EXIT=0
+bench_sedov_blast --label amr_n400_noref ... --amr-radius 0.0
+                                                        SEDOV_amr_n400_noref_EXIT=0
+```
+
+| `amr_n400`, `field_amr::ForestMesh`, one level refined | committed (pre-fix) | this run (post-fix) |
+|---|---|---|
+| `energy_drift` at t = 0.5 | **+3.241e-02** | **+5.783e-13** |
+| `energy_drift` at t = 1.0 | **+3.615e-02** | **+1.359e-12** |
+| `mass_drift` at t = 1.0 | **+7.082e-03** | **+1.945e-12** |
+| steps to t = 1.0 | 3,406 | 3,340 |
+| local cells | 150,320 | 150,320 |
+| `min_rho` | 5.2235e-03 | 5.1976e-03 |
+
+The energy drift the fleet found falls by a factor of **2.7e+10**, and the mass
+drift by **3.6e+9**, on the identical configuration. The `amr_n400_noref`
+control came back at `-1.4013e-13` / `+1.3168e-13`, matching the committed
+`-1.401e-13` / `+1.317e-13` — so the fix changes nothing when nothing is
+refined, which is the other half of the claim.
+
+Three honest riders on that table:
+
+- **The residual is 1.4e-12, not 1.4e-13.** The fixed refined leg sits about
+  **9.7×** the unrefined control, which is inside this benchmark's G13 band
+  (≤ 10×) but only just, and is *not* the round-off that the FIELD-side ladder
+  reaches. The likeliest cause is that bench's own diagnostic, not the mesh:
+  its conserved totals are a **naive** `energy += u.rho_e * vol` accumulated
+  over 150,320 cells of two different volumes, whereas every reduction in
+  `bench_amr_conservation` is Neumaier-compensated — and the measurement that
+  motivated compensating them was a naive sum reaching **2.1e-12** at 5.7e5
+  cells, the same order as this residual. That is a **hypothesis with a
+  consistent magnitude, not a result**: confirming it means compensating that
+  example's reduction, which belongs to its owner and is a FOLLOWUP, not
+  something this goal may edit.
+- **The step count moved, 3,406 → 3,340.** Expected, and worth stating plainly:
+  the pre-fix run's wave speeds were being computed partly from aliased ghost
+  states, so its `dt` history was wrong too. The solution changed because the
+  old one was wrong. Any committed `amr_n400` number on that branch — shock
+  position, L1 error, plots — is therefore stale and needs a re-run by its
+  owner.
+- **`local cells` is unchanged because that field counts owned cells only**
+  (the bench loops `is_local_cell`). The mirrored ghost leaves are ghosts, so
+  they do not appear in it; the storage cost of the fix is real and is simply
+  not what that column measures.
+
+### Final state of the branch, re-confirmed after every edit above
+
+The documentation edits of this pass landed after the test runs recorded
+earlier in it, so the whole set was run once more on the final tree (elizabeth-
+hpc, build queue, jobs 7536, 7546 and 7552, `P4EST_PREFIX` set):
+
+```
+cargo test --release --workspace        LAST_WS_EXIT=0   WS_PASSED=142 WS_FAILED=0
+                                                         field_p4est's tests/mpi_two_rank
+                                                         status=PASS, worst_closure=0.000e0
+cargo test --release  (default members) LAST_DM_EXIT=0   DM_PASSED=138 DM_FAILED=0
+cargo test --release -p field_amr       AMR2_EXIT=0      8 passed, 0 failed
+python3 tools/registry.py check         LAST_REG_EXIT=0
+python3 examples/.../sweep.py --no-run  LAST_GATE_EXIT=0 ALL GATES PASSED (14/14)
+git status --porcelain                  (empty)          the committed plot and the twelve
+                                                         case JSONs are unchanged by the run
+RUSTDOCFLAGS=-D warnings cargo doc -p field_amr          0 warnings
+```
+
+`cargo doc` under `RUSTDOCFLAGS=-D warnings` does still fail for **two other
+crates**, both pre-existing on `origin/main` and untouched by this branch:
+`field_transfer/src/lib.rs:24` and `:128` have the same redundant-explicit-link-
+target pattern, and `field_core/src/hierarchy.rs:49` has an unresolved
+`[`crate::field_amr`]` link (there is no such item in `field_core`; it is
+referring to a different crate). Nothing in CI runs rustdoc with `-D warnings`
+today — `docs-coverage.yml` denies **rustc** warnings via `RUSTFLAGS` — so this
+is not a red build, and it is reported here rather than fixed because it is
+outside this goal.
+
+### Re-verification on the merged tree (2026-12-05, final sitting)
+
+`origin/main` moved under this branch while it was open and brought in the
+concurrent goal `cfd-field-amr-face-geometry-defects`, which rewrites the same
+face walk this branch changes. Everything below was re-measured after that
+merge (`77508c1`); nothing in this entry is inherited from the pre-merge tree
+except where it says so explicitly.
+
+**The merge, and what it cost this branch.** The two changes compose, but not
+symmetrically:
+
+- This branch's **ghost-band mirroring** survives unchanged. It is the fix for
+  the conservation defect and it is what this entry is about.
+- This branch's **face-centroid** fix was **dropped** in the merge. `main`'s is
+  more complete — it also deduplicates same-level faces, which were being
+  emitted as 4 byte-identical records — so the resolution took `main`'s
+  formulation wholesale. This entry no longer claims that fix; see *The two
+  `field_amr` face-geometry defects, fixed and gated* above.
+- The interaction needed checking and was checked. Once the ghost band mirrors
+  refinement, a boundary face at a refined cell is a *level-1/level-1* interface,
+  so `main`'s "emit a same-level face only from the lowest slot" rule now
+  applies to it. It still emits one face per fine boundary leaf, each with its
+  own ghost, because a fine leaf occupies a single slot. Both crates' unit tests
+  pass in the same run: `every_face_is_emitted_exactly_once` (`main`'s) and
+  `every_boundary_ghost_serves_exactly_one_owner` (this branch's), 11 tests in
+  `field_amr`, 0 failures.
+
+**What the dedup did to the measured numbers.** No conserved quantity moved:
+`mass_drift` and `energy_drift` are bit-identical before and after the merge on
+every leg. Only `n_faces` and the round-off-level residuals changed. That is
+worth stating as a result, because it is an independent corroboration that the
+dedup is flux-neutral, measured by a gate that was not built to test it:
+
+| | pre-merge | merged | |
+|---|---|---|---|
+| `ref_boundary_n32` `n_faces` | 124,416 | 62,448 | same-level records deduplicated |
+| `ref_boundary_n32` `n_boundary_faces` | 12,288 | 4,320 | |
+| `noref_n64` `n_faces` | 6,389,760 | 1,597,440 | exactly 4x — `noref` is *all* same-level faces |
+| `noref_n64` wall (mini-2) | 117.2 s | 27.2 s | 4x less face work, not a hardware result |
+| `uniform_n64` `n_faces` | 1,597,440 | 1,597,440 | `UniformMesh` does not use the forest face walk |
+
+The last two rows are the useful ones: an unrefined `ForestMesh` and a
+`UniformMesh` at the same resolution now agree on the face count **exactly**,
+which this benchmark gets for free from carrying both controls.
+
+**What was run.**
+
+```
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run, merged tree
+cargo build --release -p bench_amr_conservation          exit 0
+python3 examples/bench_amr_conservation/sweep.py         exit 0  ALL GATES PASSED
+                                                         12 cases, 33 s wall
+# elizabeth-hpc, build queue, job 7666,
+# P4EST_PREFIX=$HOME/.local/p4est-validation
+cargo test --release --workspace                         WS_EXIT=0       149 passed, 0 failed
+cargo test --release        (default members)            DEFAULT_EXIT=0  144 passed, 0 failed
+# the two differ by field_p4est's 5 tests, which need p4est
+
+# elizabeth-hpc, build queue, job 7667: the x86-64 leg, 12 cases at -P 6
+examples/bench_amr_conservation/out_x86/                 X86_LADDER_EXIT=0
+python3 examples/bench_amr_conservation/sweep.py --no-run
+    cross-architecture: 12/12 cases, 924 numeric fields,
+    worst relative difference 0.000e+00 -- bit-identical
+
+# elizabeth-hpc, build queue, job 7689: downstream scratch tree -- siblings
+# dev_field_efvm (da60f9e, which declares field by *path*), field (this branch),
+# grass (becbc61 via the git source both sides resolve to), plus a
+# .cargo/config.toml [patch] unifying the GRASS git URL with the sibling path
+cargo build --release                                    EFVM_BUILD_EXIT=0
+./validation/run.sh          (smoke)                     EFVM_SMOKE_EXIT=0
+    isentropic_vortex_convergence        1 passed   59.9 s
+    isentropic_vortex_muscl_convergence  1 passed  104.9 s
+    poiseuille_channel_validation        1 passed    8.0 s
+```
+
+**Where this re-verification is weak, named.**
+
+- **The mini-1 leg was not re-run.** `mac-run --status` reported mini-1 `BAD`
+  (`cargo -V` timing out) for the whole sitting, so the cross-mini
+  byte-identity claim in the table above rests on the pre-merge tree. The
+  cross-*architecture* claim (mini-2 vs elizabeth-hpc) *was* re-established on
+  the merged tree and is bit-identical over all 924 fields.
+- **`out_prefix/` is now two changes behind `out/`,** not one: it predates both
+  this branch's fix and the face-geometry fix. An earlier revision of the bench
+  README claimed every leg except `ref_boundary` was bit-identical between the
+  two directories; that is **no longer true** and has been corrected there with
+  a per-leg table. `ref_boundary` is still the only leg where a *gated*
+  quantity moves.
+- **A mis-wired run, recorded because the trap is easy to repeat.** Queue job
+  7693 was a first attempt at the downstream Sedov re-check that patched only
+  the GRASS git URL. The Sedov benchmark lives on a branch of `dev_field_efvm`
+  that declares **field** by git URL too, so cargo silently compiled
+  `field_amr` from github `main` (`8732e027`) and the sibling checkout was
+  ignored. It reported `energy_drift = 3.615e-2` — i.e. it faithfully measured
+  the *unfixed* crate. The re-run below adds a FIELD `[patch]` and a build-log
+  assertion that fails loudly if `field_amr` ever again resolves to the git
+  source. Anyone repeating this must patch **both** URLs.
+
+**The defect removed where the fleet originally measured it, on the merged
+tree.** The FIELD-side ladder above is the gate, but it is this branch's own
+construction. The independent check is the configuration that *found* the
+defect: `dev_field_efvm`'s `bench_sedov_blast`, `amr_n400`. That benchmark is
+owned by a concurrent goal and was **cloned and run, never modified**, with
+output to a scratch directory outside both repos (queue job 7725; the branch is
+`auto/cfd-efvm-sedov-locator-and-n800` at `2309a2e`, field at this branch's
+`07da4d1`, both FIELD and GRASS git URLs `[patch]`ed to the sibling checkouts,
+with a build-log assertion that `field_amr` resolved to the sibling and not the
+git source).
+
+| `amr_n400` (one level refined, 150,320 owned cells) | committed (pre-fix) | this run (post-fix) |
+|---|---|---|
+| `energy_drift` at t = 1.0 | **+3.6152e-02** | **+1.3585e-12** |
+| `mass_drift` at t = 1.0 | **+7.0815e-03** | **+1.9447e-12** |
+| steps | 3,406 | 3,340 |
+
+| `amr_n400_noref` (same mesh, nothing refined) | committed | this run |
+|---|---|---|
+| `energy_drift` at t = 1.0 | **-1.4013e-13** | **-1.4013e-13** (bit-identical) |
+| `mass_drift` at t = 1.0 | +1.3168e-13 | +1.3230e-13 |
+| steps | 1,701 | 1,701 |
+
+So the energy drift falls by a factor of **2.7e10** on the refined mesh, and the
+unrefined control reproduces its committed value **exactly** — the fix removes
+the defect and changes nothing when nothing is refined. These are the same
+numbers the pre-merge tree gave, which is an independent indication that the
+face-geometry merge did not disturb the fix's effect.
+
+Three riders, unchanged from the pre-merge measurement and still honest:
+
+- The residual **1.4e-12** is ~9.7x the unrefined control — inside this
+  benchmark's G13 10x band, but only just, and not the round-off the FIELD-side
+  ladder reaches. The likeliest cause is that benchmark's own uncompensated
+  `energy += rho_e * vol` over 150,320 cells of two different volumes, which is
+  the same order as the 2.1e-12 a naive sum reached here at 5.7e5 cells. That is
+  a hypothesis of consistent magnitude, **not a result**, and confirming it means
+  editing an example this goal may not touch.
+- **The step count moved 3,406 → 3,340**, because the pre-fix run was taking
+  wave speeds partly from aliased ghosts. Every committed `amr_n400` number on
+  that branch is therefore stale, and its owner needs to re-run it. That is a
+  cross-goal consequence, flagged here rather than fixed.
+- **The unchanged 150,320 cell count is not evidence the fix is free.** That
+  field counts *owned* cells; the mirrored leaves are ghosts. The wall time rose
+  138 s → 905 s between the two runs, but those are not comparable either — the
+  box was carrying ~20 other fleet agents during this one — so the real cost of
+  mirroring is **not measured here**. On a quasi-2D configuration it roughly
+  doubles the leaf count, which `field_amr`'s own *Known costs and limits*
+  section states.
+
+
+### Re-run on the second merged tree, 2026-12-05, branch tip `c899a6c`
+
+`origin/main` advanced again under this branch — to `2d9e56c`, adding
+`bench_hierarchy_restrict` and a volume-weighted restriction in
+`field_core/src/hierarchy.rs`. The branch was merged onto it and every claim in
+this entry re-measured on the result. Two shared registry files conflicted and
+were resolved by keeping **both** entries: `examples/INDEX.md` was regenerated
+by its own generator rather than hand-merged, and `examples/VERIFICATION.md`
+keeps the incoming `bench_hierarchy_restrict` section ahead of this one.
+
+**Why the merge could not move these numbers, stated before the re-run.**
+`bench_amr_conservation` imports only `field_amr` and
+`field_core::{FvMesh, UniformMesh, UniformMeshConfig, Vec3}`. The
+`restrict_to_base` / `prolong_from_base` it audits are `field_amr`'s own
+`AdaptiveMesh` implementation, **not** `field_core::hierarchy::MeshHierarchy`,
+which is what `2d9e56c` changed. The re-run below confirms that prediction
+rather than discovering it.
+
+```
+# elizabeth-hpc, local, at c899a6c
+python3 tools/registry.py check                         exit 0  OK: 13 example directories,
+                                                                13 fragments, 12 gates, INDEX.md fresh
+                                                                (python 3.14.4, tomllib)
+python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED, 14/14, gating the
+                                                                committed out/; plot regenerated
+                                                                byte-identically (git status clean)
+
+# elizabeth-hpc, build queue, jobs 7822 and 7830,
+# P4EST_PREFIX=$HOME/.local/p4est-validation, TMPDIR on disk (/tmp is tmpfs here)
+cargo test --release --workspace                        WS_TEST_EXIT=0   150 passed, 0 failed,
+                                                                10 ignored, 28 harness suites
+cargo test --release  (default members, no p4est)       DM_TEST_EXIT=0   145 passed, 0 failed,
+                                                                9 ignored
+                                                                the 5-test difference is exactly
+                                                                field_p4est's (1 unit + 2 forest_mesh
+                                                                + 2 partition_directory)
+
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run
+cargo test --release --workspace                        exit 0  150 passed, 0 failed, 10 ignored,
+                                                                28 harness suites -- the same totals
+                                                                elizabeth-hpc reports, so the suite
+                                                                agrees across both architectures.
+                                                                p4est from
+                                                                /Users/suehr/compute/opt/p4est,
+                                                                OpenMPI 5.0.11; field_p4est's
+                                                                harness=false tests/mpi_two_rank
+                                                                printed status=PASS
+python3 examples/.../sweep.py                           exit 0  all 12 cases re-run from scratch,
+                                                                ALL GATES PASSED (14/14), 38 s wall
+```
+
+**The ladder reproduced bit-for-bit.** The 12 freshly written case files were
+pulled back over the committed `out/` and diffed: the diff is **exactly 24
+lines, two per file, both of them `wall_seconds`**. Every other numeric field of
+every sample — drifts, residuals, wall leaks, aliasing counts, Mach numbers,
+cell and step counts — is identical to the committed data on a tree whose
+`field_core` had changed underneath it. The timing-only churn was reverted, so
+`out/` still matches the wall times quoted in the README. The fresh long pole
+(`uniform_n64`) read 32.1 s against the committed 31.2 s.
+
+**Downstream, jobs 7823 and 7847.** A throwaway tree with sibling
+`dev_field_efvm` (`da60f9e`), `grass` (main, `7b38507`) and `field` cloned at
+this branch's merged tip (`c899a6c`), plus the `.cargo/config.toml` `[patch]`
+that points the GRASS git URL FIELD's crates declare at the same sibling path
+`dev_field_efvm` uses — without it the two GRASS sources are distinct crates and
+the graph does not typecheck. Job 7823 ran it; job 7847 re-ran the three steps
+in the same tree writing each code to a file, because `qstat -f` tails only 15
+lines and 7823's first two codes had scrolled out of reach:
+
+```
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke);
+                                                                fitted orders 0.889 (design 1.0) and
+                                                                2.064 (design 2.0), unchanged -- as
+                                                                expected, since dev_field_efvm's gated
+                                                                smoke cases are serial and uniform, so
+                                                                the ghost mirroring cannot reach them
+```
+
+The Poiseuille gate inside the smoke run reported relative L2 7.610e-4 against
+its 0.005 tolerance, with its wrong-viscosity negative control at 3.661e-1. One
+caveat on this job's own bookkeeping: its `grep 'test result'` tally printed
+`EFVM_PASSED=0`, which contradicts nothing — `cargo test` exited 0 — but means
+the per-suite counts were not captured, so **no downstream test count is claimed
+here**, only the exit code.
+
+**One source change after the measurements above, a mistake it caused, and the
+re-check.** `cargo fmt` was red on the two long `assert!` lines this branch
+added to `every_boundary_ghost_serves_exactly_one_owner` (they postdate the
+branch's earlier rustfmt pass), so they were reformatted. Worth recording
+because it went wrong first: **`cargo fmt -- <path>` does not format only that
+path.** `cargo fmt` discovers every crate root in the workspace and passes the
+extra path to `rustfmt` on top, so it reformatted the whole workspace — 30 files
+belonging to concurrent goals (`field_core`, `field_p4est`, `field_transfer` and
+six other benchmarks), on which repo-wide `fmt` was already red before this
+branch existed. The `field_amr` commit staged one file and was fine; the
+`VERIFICATION` commit after it used `git add -A` and swept the other 30 in. They
+were restored to `origin/main` (`2d9e56c`) and verified byte-identical to it, so
+**the only source file this branch touches is `crates/field_amr/src/lib.rs`**,
+which `rustfmt --check` passes when checked file-scoped. Anyone re-running
+`cargo fmt` here should expect the same trap.
+
+The final tree was then re-measured rather than assumed:
+
+```
+# mini-2, via mac-run, at the scoped tree
+cargo test --release --workspace                        exit 0  150 passed, 0 failed, 10 ignored,
+                                                                28 harness suites -- the same totals
+                                                                as every earlier run in this section
+# elizabeth-hpc, local
+python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED (14/14); plot
+                                                                regenerated byte-identically
+                                                                (git status clean)
+```
+
+**What this pass does not cover.** `mini-1` was `BAD` (`cargo -V failed/hung:
+timeout`, the wedged-launcher mode) for its whole duration, so the two-mini
+cross-check in the section above was **not** repeated — this pass is mini-2 plus
+elizabeth-hpc only. The committed `out_x86/` cross-architecture comparison is
+re-read and re-reported by every gate run (12/12 cases, 924 numeric fields,
+worst relative difference 0.000e+00) but was not itself regenerated.
+### The volume-integral cluster promoted into `field_core::verify` (`volume_integral`, `volume_dot`, `interior_max_abs`, `analytic_multilinear`, `MeshHierarchy::child_volume_spread`)
+
+**Added 2026-12-05.** **Tier:** *refactor-neutrality* — a closed-form unit gate
+on the new substrate code, plus **bit-exact reproduction of three already-passing
+gates' committed records** by the consumers that were switched over. No band
+anywhere in the repo moves, no gate changes verdict, and no recorded number
+changes value. That is the entire claim, and it is the only interesting one a
+promotion can make.
+
+#### What moved, and why it is substrate
+
+Three statements a cell-centred mesh tier gates — conservation of a cell
+integral across a grid transfer, adjointness of a restriction/prolongation pair,
+and a discrete `L²` norm — are all statements in the **volume-weighted** inner
+product `⟨a, b⟩ = Σ_c a_c b_c V_c`, and in no other. Written out at each call
+site, that sum kept acquiring the same two defects:
+
+- **it included the ghost band.** A ghost is a *copy* of a cell another rank
+  owns, so counting it double-counts that cell and the "conserved" total is
+  wrong by a surface-to-volume fraction — small enough to read as discretisation
+  error, large enough to swamp the round-off band the check is actually gated at
+  (`1e-13`). `FvMesh::is_local_cell` is the right mask and an index test is not:
+  owned cells are interleaved with ghost layers in the flat layout, so
+  `c < n_local_cells()` is a different set.
+- **it divided by a scale taken over cells the quantity was never defined on**,
+  including poisoned or extrapolated ghosts. A `POISON`-sized denominator turns
+  a failing relative error into a passing one.
+
+| promoted to | from | what it is |
+|---|---|---|
+| `field_core::verify::volume_integral(&mesh, &f)` | `bench_hierarchy_restrict::integral`, `bench_conduction_transient::{stepper::local_enthalpy, main::cell_integral}`, two sums in `hierarchy.rs`'s tests | `∫ f dV` over interior cells, `FvMesh`-generic |
+| `field_core::verify::volume_dot(&mesh, &a, &b)` | `bench_hierarchy_restrict::dot_v`, two sums in `hierarchy.rs`'s tests | `⟨a, b⟩` over interior cells |
+| `field_core::verify::interior_max_abs(&mesh, &f)` | `bench_hierarchy_restrict::max_abs`, two masked folds in `hierarchy.rs`'s tests | `max|f|` over interior cells — the scale a relative error divides by, with the *same* mask |
+| `field_core::verify::analytic_multilinear` | `bench_hierarchy_restrict::f_multilinear`, `hierarchy.rs::tests::multilinear` | the manufactured field whose exact cell average over an axis-aligned box **is** its centroid value |
+| `field_core::verify::analytic_multilinear_box_integral(lo, hi)` | `bench_hierarchy_restrict::analytic_domain_integral` (generalised from one hardcoded box to any) | its closed-form `∫ f dV` over a box: `V · f(centroid)` |
+| `field_core::MeshHierarchy::child_volume_spread(level)` | `bench_hierarchy_restrict::child_volume_spread` | worst `max/min` child volume per coarse cell on one rung — pure ladder geometry |
+
+The multilinear pair is the piece that is not a deduplication. Conservation and
+adjointness relate an operator to **itself and to its partner**, so a pair that
+is wrong in matching ways passes both — which `hierarchy.rs` and
+`bench_halo_partition` already state as their own weakness. A field that is at
+most first degree in each coordinate closes that: the mean of a product of
+separable coordinates over a box is the product of the coordinate means, so
+sampling it at `cell_centroid` *is* the exact cell average, and a cell-centred
+tier gets the exact answer **pointwise, at round-off, with no refinement study**.
+It sits beside `analytic_scalar` / `analytic_vec3` rather than replacing them:
+their `sin`/`cos` terms are right when the check is an identity that holds for
+*any* field, and are exactly what destroys the closed form.
+
+`child_volume_spread` matters because a gate on conservation or adjointness is
+**vacuous on a uniform ladder**, where the weighted and unweighted means are one
+operator. A test has to know the grading before it may believe a green result.
+
+#### The FIELD rule — the named second consumer
+
+**`dev_field_fem`.** It needs exactly `volume_dot` for its `L²` norms and
+mass-matrix checks; `Q1` nodal interpolation is exact for multilinears, so
+`analytic_multilinear` gates its projection and interpolation at round-off
+instead of at second order; and it reads `child_volume_spread` to know the
+ladder's grading before choosing a smoother, since grading is what makes a point
+smoother's convergence anisotropic. A third consumer is **`dev_field_mr`**, whose
+enthalpy accounting is the same interior-only `Σ_c V_c T_c` this repo's
+`bench_conduction_transient` gates. Nothing promoted here knows any physics: the
+inputs are a mesh and a `&[f64]`.
+
+#### Unit gates on the new code — band `ROUNDOFF = 1e-13`
+
+`1e-13` is not a new band: it is the constant `bench_hierarchy_restrict/sweep.py`
+fixed before its first run, re-used verbatim. The largest sum here is 8192 cells,
+`sqrt(N)·eps ≈ 2e-14`, so it is ~450 eps — loose enough to absorb a
+summation-order or FMA difference between x86_64 and aarch64, and nine orders
+below any defect it separates from. Eight new `#[test]`s, six in `verify.rs` and
+two in `hierarchy.rs`:
+
+| test | what it proves | measured |
+|---|---|---|
+| `the_multilinear_field_integrates_to_its_closed_form_on_every_edge_array` | `Σ_c v_c f_c` equals `V_Ω · f(centroid Ω)` on a `32x32x8` mesh with four edge arrays: uniform, geometric y 1.12, geometric y 1.12 + z 1.20, and a deliberately **lumpy** array whose widest and narrowest cells differ by 14x (a geometric ladder has a constant neighbour ratio, so an implementation that got the array's *ordering* wrong could still land near the right integral; this one cannot) | worst relative `1.542e-15` (uniform), `8.304e-16`, `1.068e-15`, `1.305e-15` — all `< 1e-13` |
+| `a_field_that_is_not_multilinear_misses_the_closed_form_visibly` | the **negative control** the above needs: if the centroid rule held for any smooth field the test would measure nothing about multilinearity. `analytic_scalar` (with `x³` and `sin`) must miss an 8x-refined midpoint reference by `> 1e-6` | `3.197e-05`, i.e. 32x above the floor and 10 orders above `ROUNDOFF` |
+| `volume_dot_is_symmetric_and_agrees_with_a_hand_summed_reference` | `⟨a,b⟩ == ⟨b,a⟩` **bitwise** (same products, same mask, same order — so `==`, not a tolerance); agreement with the sum written out the way a caller would have written it, with the multiplication grouped the other way; and `⟨a,1⟩ == volume_integral(a)` bitwise | symmetry and the `⟨a,1⟩` identity exact on all four meshes; hand-sum relative difference **`0.000e0` on all four** |
+| `a_poisoned_ghost_cannot_change_an_interior_only_reduction` | the interior mask **proven, not asserted**: fill the ghost band with `POISON` (`-1.23e30`, so one leaked ghost would dominate by thirty orders) and separately with a finite-but-wrong `7.0`, and require all three reductions **bit-identical** between the two. Run serial *and* on a `2x2x1` decomposition, because that is where ghosts have owners and `is_local_cell` is not `c < n_local_cells()` | `volume_integral`, `volume_dot` and `interior_max_abs` bit-identical across the poison, on 4 meshes x 2 decompositions |
+| `the_closed_form_box_integral_is_the_mesh_free_half_of_the_reference` | the reference checked without any mesh, so a mesh failure cannot be blamed on it: additivity under splitting a box (which is what makes it a volume integral), `0.0` on a degenerate box, and asymmetry under all three index transpositions | additivity relative `< 1e-13`; degenerate box exactly `0.0` |
+| `an_interior_only_slice_is_rejected_rather_than_misindexed` | passing an interior-length slice is a *misindexing* bug, not a short read, so it panics instead of truncating | `should_panic` |
+| `child_volume_spread_is_exactly_one_on_a_uniform_ladder` | `assert_eq!(spread, 1.0)` — **exactly**, not within a tolerance: every child is built from the same bitwise `dx/dy/dz`, so `hi/lo` is a number over itself. This is what makes the uniform rung a *control*; a mesh whose "uniform" cells differed in the last bit would be caught here rather than absorbed | `1.0` on 3 ladder shapes x 2 rungs, and on a singleton-axis (1:1-coarsening) ladder |
+| `child_volume_spread_reports_the_grading_it_accumulates_down_the_ladder` | on the y1.12 / z1.20 four-level ladder the spread at rung `l` must be `(1.12·1.20)^(2^l)` — a **closed form**, because `coarsen_config` decimates every other edge so each rung squares the per-rung ratio | `1.344000000000002` / `1.806336000000002` / `3.2628497448960014` vs `1.344` / `1.806336` / `3.26284974489600`; relative `1.487e-15`, `9.834e-16`, `2.722e-16` |
+
+#### Refactor neutrality — the committed records, old against new
+
+Everything below is a **re-run** of a gate whose record was committed before this
+branch, compared against that record. Nothing was regenerated into the repo.
+
+**(1) `field_core`'s own hierarchy tests.** The differential test
+`the_unweighted_mean_is_what_volume_weighting_replaced` prints the four figures
+`VERIFICATION.md` records verbatim. Its two integral sums and two inner-product
+sums are now `volume_integral` / `volume_dot`:
+
+| | committed record (this file, "How measured") | re-run on this branch |
+|---|---|---|
+| `unweighted_integral_rel` | `2.0934201879897404e-4` | `2.0934201879897404e-4` |
+| `unweighted_adjoint_rel` | `4.3558783621590737e-4` | `4.3558783621590737e-4` |
+| `weighted_integral_rel` | `6.02551717099546e-16` | `6.02551717099546e-16` |
+| `weighted_adjoint_rel` | `7.556895240195036e-16` | `7.556895240195036e-16` |
+
+**Bit-identical, every digit.** That is not luck: the helpers were written with
+the same ascending traversal, the same `is_local_cell` mask and the same
+left-to-right multiplication grouping the copies used, which is the only way a
+refactor of a gate can be checked at all. The four-level test's `RESTRICT4` line
+likewise reproduces the committed table (`closed_form_rel` `3.216e-16` /
+`2.698e-16` / `4.294e-16`; unweighted `4.061e-03` / `1.455e-02` / `4.544e-02`).
+
+The hierarchy test count goes `9 → 11` and `field_core`'s lib suite `84 → 92`,
+which is exactly the 8 tests above and no deletions.
+
+**(2) `examples/bench_hierarchy_restrict`.** Deliberately **not touched** — its
+own goal owns that directory — but it is the strongest available check on the
+promoted code, because it still runs its *own* copies and so is an independent
+reimplementation. Re-run against this branch's `field_core`, all nine gates PASS
+with every figure identical to the committed entry:
+
+| gate | committed | re-run |
+|---|---|---|
+| `g_cons` worst | `4.810e-15` | `4.810e-15` |
+| `g_adj` worst | `5.816e-15` | `5.816e-15` |
+| `g_analytic` worst | `4.611e-16` | `4.611e-16` |
+| `g_rpx` worst | `4.005e-16` | `4.005e-16` |
+| `g_geom` worst | `2.610e-15` | `2.610e-15` |
+| `g_control` worst | `1.068e-15` | `1.068e-15` |
+| `g_defect` smallest | `2.733e-05` | `2.733e-05` |
+| `g_unequal` smallest stretched spread | `1.060x`, uniform `|spread-1| = 0` exactly | `1.0600`, uniform `0.0e+00` exactly |
+
+Two cross-checks fall out of that run and are the reason it is listed here as
+evidence rather than as a smoke test:
+
+- its `analytic_domain_integral=9.35836611328124901e-1` is **bitwise** the value
+  `field_core::verify::analytic_multilinear_box_integral([0;3], [1.3,0.75,0.45])`
+  returns, so the generalisation from one hardcoded box to `(lo, hi)` moved
+  nothing;
+- its `SPREAD` lines (`1.000000e0` uniform; `1.060000e0` / `1.123600e0` /
+  `1.262477e0` for y1.06) are the same numbers `MeshHierarchy::child_volume_spread`
+  returns, and match the `(ratio)^(2^l)` closed form the new unit test asserts.
+
+**(3) `examples/bench_conduction_transient`.** Both of its private copies are
+gone: `stepper::local_enthalpy` (its enthalpy-conservation gate) and
+`main::cell_integral` (its AMR-restriction gate) are now `volume_integral` at
+the call site. Its `sweep.py --run` was re-executed on mini-2 and the resulting
+`data/` compared **field by field against the committed `data_mac/` record** —
+both aarch64 runs of the same benchmark, so the only thing that could move a
+number is this change:
+
+```
+BITDIFF 1301/1301 numeric fields BIT-IDENTICAL to the committed data_mac/
+        record; 0 differ
+PASS cross-host agreement: worst relative deviation 0.000e+00 over 1301 numeric
+        fields (band 1e-08; 0 unstable negative-control fields excluded)
+PASS cross-host rank ladder: bitwise identical within each host
+        (data ['2edc5cc3492cacd6'], data_mac ['2edc5cc3492cacd6'])
+```
+
+`sweep.py --check` then re-asserted all 20 pass bands from that freshly written
+`data/`, `CHECKS PASSED`, with the two figures this change could plausibly have
+moved back at their recorded values: **enthalpy drift `4.253e-15`** uniform /
+`4.830e-15` stretched (band `< 1e-12`) and the AMR **cell integral `1.420e-14`**
+uniform / `2.293e-14` stretched, `R(P(x)) = x` `1.110e-16` / `1.665e-16`. Those
+are the numbers `VERIFICATION.md`'s summary row already carries.
+
+**(4) `examples/bench_halo_partition`.** Re-run on mini-2 against this branch:
+`ALL CHECKS PASSED`, the committed summary line (196 halo cases, 50488 diagonal
+ghosts, 22 decomposition runs, 3510 negative-control cells, 492 refusal
+combinations), the committed **aarch64** digests `01fa499138cb92c0` /
+`0dadffa51ff61025`, and its AMR rows at their recorded values —
+`hierarchy_stretch_1.12 restrict_integral_rel=6.025517e-16
+adjoint_rel=7.556895e-16` and `hierarchy_uniform` `1.0e-15` / `2.0e-15` /
+`1.8e-15` / `1.1e-15`.
+
+**It was, however, *not* switched over, because there is nothing left in it to
+switch** — and that is a correction to this goal's own premise, recorded rather
+than quietly worked around. The goal named it as one of three benches carrying a
+private copy of these sums. It did, until `050d4ed` / `603d2da` promoted its
+transfer-identity machinery into `field_transfer::identity::TransferIdentityCheck`,
+which takes per-level *volume and filter closures* rather than a mesh. There is
+no mesh for `volume_integral` to be handed at those call sites (the forest case's
+"coarse level" volumes come from a reconstructed `base_vol` array, not from a
+mesh at all), so routing them through the new helpers would mean widening
+`TransferIdentityCheck`'s interface, not narrowing a duplicate. That is a
+separate question and is left as a follow-up. The bench's role here is as a
+**re-run witness**, which is the stronger thing to be: it exercises the promoted
+code path (`MeshHierarchy::restrict`) with an independent reimplementation of
+the sums.
+
+#### Verified by running it — exit codes read directly, never through a pipe
+
+Primary host **`Elizabeths-Mac-Mini-2`** (Apple M6, `aarch64-apple-darwin`,
+OpenMPI 5.0.11) via `mac-run`, with an independent **x86-64 Linux** arm on
+elizabeth-hpc (`build` queue, job 7854). `mini-1` failed its health probe this
+sitting (`BAD cargo -V failed/hung: timeout`, the wedged-launcher mode the
+`mac-fleet` skill documents), so there is no second-Mac arm.
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** |
+| `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — identical |
+| `cargo build --release` | `0` | the default-member set |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`, all nine gates, every figure matching the committed entry |
+| `python3 examples/bench_conduction_transient/sweep.py --run --max-secs 300` | `0` | all 8 serial cases + the 1/2/4/8 rank ladder |
+| `python3 examples/bench_conduction_transient/sweep.py --check` | `0` | `CHECKS PASSED`, all 20 bands |
+| `python3 examples/bench_conduction_transient/sweep.py --cross-host` | `0` | worst relative deviation **`0.000e+00`** over 1301 fields |
+| field-by-field bit comparison of the re-run `data/` against committed `data_mac/` | `0` | **1301/1301 bit-identical** |
+| `python3 examples/bench_halo_partition/sweep.py` | `0` | `ALL CHECKS PASSED`, committed summary line and aarch64 digests |
+
+And on **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, `build` queue job 7854,
+`P4EST_PREFIX=$HOME/.local/p4est-validation` so `field_p4est` is in scope):
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — the same counts as on mini-2 |
+| `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 binaries, **156 passed, 0 failed, 10 ignored** |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`; **all nine gate figures identical to the aarch64 run and to the committed entry**, `analytic_domain_integral=9.35836611328124901e-1`, `child_vol_spread=1.000000e0` on every uniform rung |
+| `cargo build --release -p bench_conduction_transient` (job 7883) | `0` | the `[[bin]]` job 7854 had not built — see below |
+| `python3 examples/bench_conduction_transient/sweep.py --run --max-secs 300` (job 7883) | `0` | all 8 serial cases + the 1/2/4/8 rank ladder, re-run on x86-64 |
+| `python3 examples/bench_conduction_transient/sweep.py --check` | `0` | `CHECKS PASSED`, all 20 bands, x86-64 rank digest `e07d11d97d487c99` (the committed Linux value; aarch64 gives `2edc5cc3492cacd6`, which is the per-architecture split `RESULTS.md` already records) |
+| byte diff of the re-run x86-64 `data/` against the committed x86-64 record | — | **16 changed lines in 13 files, all of them `wall_seconds`** (see below) |
+
+**One thing that job got wrong, recorded rather than quietly dropped.** Its
+`sweep.py --run` step exited `1` with `missing target/release/bench_conduction_transient`:
+`cargo test --release --workspace` builds *test* binaries, not the `[[bin]]`
+target the sweep shells out to. So the x86-64 `data/` was not regenerated in
+that job, and the `git diff` it printed (`added=0 removed=0`) was **vacuous** —
+it compared the committed record against itself. It is recorded because a reader
+who saw only that line would have drawn a conclusion from nothing.
+
+A corrected job (**7883**: build the `[[bin]]` first, then `--run`, then diff,
+then `git checkout -- data/` to put the record back) then did the x86-64 arm
+properly:
+
+```
+LINUX2_RESULT build=0 cond_run=0 cond_check=0
+CONDDATA_DIFF added=16 removed=16    # 13 files
+```
+
+Those 16 changed lines are **every `wall_seconds` field in `data/` and nothing
+else** — which is checkable rather than asserted: `grep -c '"wall_seconds"'`
+over the committed `data/` gives exactly 16 across exactly those 13 files (4 of
+them inside `rank_ladder.json`, one each elsewhere), and every hunk in the
+printed diff is a `wall_seconds` line. `wall_seconds` is in `sweep.py`'s own
+`VOLATILE_FIELDS` by design. So the regenerated x86-64 record is **byte-identical
+to the committed one except for wall-clock timings**, and `--check` re-asserted
+all 20 bands from it with the x86-64 digest `e07d11d97d487c99` at all four rank
+counts. The refactor is neutral on both architectures, by two independent
+comparisons (field-by-field on aarch64, byte-level on x86-64).
+
+#### The downstream CFD tier
+
+`field_core` is substrate `dev_field_efvm` consumes, so the track rule requires
+it to still build and pass its gates. A scratch copy of `dev_field_efvm` with
+its `../field` path deps repointed at this branch, and its `grass_*` path deps
+repointed at the **same git source `field` itself pins** so the build resolves
+one `grass_app` instance rather than two (two make every shared trait mismatch;
+the local `grass` checkout is an ancestor of that git source, so this is a strict
+superset of what the path deps resolved to). On mini-2, `wall=86s`:
+
+| command | exit | what it reported |
+|---|---|---|
+| `cargo build --release --all-targets` | `0` | all targets, release |
+| `./validation/run.sh smoke` | `0` | `ALL VALIDATIONS PASSED (mode=smoke)` — isentropic vortex first order **0.889** (design 1.0), MUSCL **2.064** (design 2.0), plane Poiseuille matching the analytic parabola |
+
+#### Lints
+
+`cargo clippy -p field_core --all-targets` is **clean (0 warnings)** on
+elizabeth-hpc. `bench_conduction_transient` carries 25 pre-existing clippy
+warnings, all in `specfun.rs` / `analytic.rs` / untouched regions of
+`stepper.rs`; this branch adds none and removes one function's worth of code
+from the lint surface.
+
+`rustfmt` is repo-red already, which [an earlier entry](#the-multi-rank-p4est-gate-mpiruns-exit-code-now-means-what-it-says)
+records, so the honest statement is per-file and differential rather than a
+verdict. Counting `rustfmt --edition 2021 --check` diff hunks per file, this
+branch against `origin/main`: `verify.rs` **5 → 5**, `hierarchy.rs` **3 → 2**,
+`lib.rs`'s two hunks are both on pre-existing lines, and no hunk anywhere
+touches a line this branch adds in `bench_conduction_transient`. The lines added
+here were rustfmt-clean only after being made so deliberately — the first draft
+added nine hunks to `verify.rs` and four to `hierarchy.rs`, all from `assert!`
+argument lists exceeding rustfmt's default `fn_call_width`.
+
+The `--features field_core/mpi_backend` arm is worth one sentence, since
+`VERIFICATION.md` has an open finding that the feature *is built by no CI
+workflow*: this is the first recorded run of the whole workspace test suite with
+it on, and it was run on **both** architectures. It passes identically
+(156/156 on each, same as without it), which is the expected result — the feature
+only forwards to `grass_mpi/mpi_backend`, which the gates already get through
+`grass_mpi`'s defaults — but had not been observed before.
+
+#### Where this is weak
+
+- **This is a refactor gate, not new physics evidence.** Its strongest claim is
+  negative: nothing moved. A promotion that *introduced* a defect in a code path
+  no committed gate exercises would not be caught here, and the new unit tests
+  are the only positive evidence for the helpers themselves.
+- **The bit-identity is a property of how the helpers were written, and is
+  fragile.** `volume_integral` and `volume_dot` reproduce the deleted copies
+  bitwise only because they keep the ascending traversal and the left-to-right
+  multiplication grouping. Anyone who "improves" them to a compensated or
+  parallel-reduction sum will change every number in the tables above — which is
+  arguably correct, but it is a result change and must be recorded as one. The
+  doc comment says so; nothing enforces it.
+- **The multilinear closed form is still FIELD's own geometry.** It is an
+  independent *reference* for the transfer operators, but the cell volumes and
+  centroids it is summed against are `UniformMesh`'s. A systematic error in the
+  edge arrays that happened to preserve `Σ v_c = V_Ω` and the centroid
+  positions would be invisible — the same weakness `bench_hierarchy_restrict`
+  states for `g_geom`.
+- **Single rank.** Every new test runs serially; the `2x2x1` decomposition in
+  the poison test is a *decomposed mesh* on one process, not an MPI run, so the
+  interior mask is proven against ghost bands that exist but are never
+  exchanged. `bench_halo_partition`'s rank ladder covers the exchange, but it
+  does not use these helpers.
+- **`interior_max_abs` has no closed-form gate.** The other four new symbols are
+  checked against something outside themselves; this one is only checked by
+  substitution into tests that used to compute it inline, and by the poison
+  test.
+- **`child_volume_spread` is `O(cells)` and recomputed per call.** Harmless for
+  a gate, but a solver tier that reads it per V-cycle (one of the stated
+  motivations) will want it cached. Nothing stops that misuse.
+- **No second Mac.** `mini-1` was wedged all sitting, so there is no
+  Mac-to-Mac arm. Both architectures are covered (mini-2 and elizabeth-hpc) but
+  each by one machine.
+- **The two record comparisons are not the same comparison.** aarch64 is
+  field-by-field over numeric leaves with `wall_seconds`/`host`/`arch` excluded;
+  x86-64 is a byte diff of the JSON with the `wall_seconds` exclusion argued from
+  a `grep -c`. They agree, but a reader should not read "bit-identical" as one
+  uniform measurement.
+- **`validation/run.sh smoke` is a scratch-copy run, not `dev_field_efvm`'s own
+  CI.** It proves this `field_core` is a drop-in for that tier under the
+  one-GRASS-instance resolution described above. A defect that only appears with
+  `dev_field_efvm`'s *committed* dependency graph (two GRASS instances) would not
+  show up here — but that configuration does not build today either, so there is
+  nothing being hidden.
 
 ---
 

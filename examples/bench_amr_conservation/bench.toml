@@ -1,0 +1,18 @@
+# Per-example registry fragment — see `examples/ADDING-AN-EXAMPLE.md`.
+
+[bench]
+name    = "bench_amr_conservation"
+summary = "Does FIELD's coarse/fine AMR interface conserve? A strong blast (Mach 412-602) across a 2:1 refinement jump in a closed box, gated against an unrefined-forest control and a UniformMesh control at the same finest h, on a three-rung ladder."
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "## AMR coarse/fine conservation (`bench_amr_conservation`, added 2026-12-05)"
+
+[gate]
+script = "sweep.py"
+# 12 cases run concurrently, the finest rung's `noref` control being the long
+# pole at ~120 s on an Apple M6 (574,600 cells x 700 steps). A 4-core CI runner
+# is slower and runs fewer of them at once, hence the margin.
+timeout_minutes = 30
+needs_p4est = false

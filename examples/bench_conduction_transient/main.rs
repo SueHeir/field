@@ -56,12 +56,13 @@ use std::time::Instant;
 
 use field_core::prelude::*;
 use field_core::uniform::{factor_decomposition, rank_position};
+use field_core::verify::volume_integral;
 use field_core::{halo_exchange_forward_all, HaloTopology, MeshHierarchy};
 use grass_mpi::{finalize_mpi, get_mpi_world, CommBackend, MpiCommBackend, SendRecvOp};
 
 use jsonout::{fit_order, pairwise_orders, J};
 use stepper::{
-    copy_interior, euler_step, fill_boundary_ghosts, local_enthalpy, local_extremes, max_diagonal,
+    copy_interior, euler_step, fill_boundary_ghosts, local_extremes, max_diagonal,
     spacing_deviation, stretched_edges, Bc, Geom,
 };
 
@@ -259,10 +260,15 @@ impl Solve {
         local_extremes(&self.mesh, &fld.t)
     }
 
-    /// `Σ V_c T_c` of the current field over owned cells.
+    /// `Σ V_c T_c` of the current field over owned cells — the discrete total
+    /// enthalpy divided by `ρ c_p`. The reduction itself is
+    /// `field_core::verify::volume_integral`, which masks on
+    /// `FvMesh::is_local_cell` so halo copies are never double-counted; this
+    /// example carried its own copy of that loop in `stepper.rs` until the
+    /// helper was promoted.
     fn enthalpy(&self) -> f64 {
         let fld = self.reg.expect::<Temperature>("Temperature");
-        local_enthalpy(&self.mesh, &fld.t)
+        volume_integral(&self.mesh, &fld.t)
     }
 
     /// Volume-weighted L2 and L∞ of `T - reference(cell box)` over owned cells.
@@ -1370,7 +1376,7 @@ fn mode_enthalpy(budget: &Budget) -> J {
         let mut trace = Vec::new();
         s.advance(dt, steps, &SerialComm, |step, mesh, t| {
             if step % 200 == 0 || step == steps {
-                let h = local_enthalpy(mesh, t);
+                let h = volume_integral(mesh, t);
                 let rel = ((h - h0) / h0).abs();
                 worst = worst.max(rel);
                 trace.push(J::obj(vec![
@@ -1472,9 +1478,9 @@ fn mode_amr(budget: &Budget) -> J {
             let fmesh = hier.level(lv);
             let cmesh = hier.level(lv + 1);
             let mut coarse = vec![0.0f64; cmesh.n_cells_total()];
-            let integral_fine = cell_integral(fmesh, &fine);
+            let integral_fine = volume_integral(fmesh, &fine);
             hier.restrict(lv, &fine, &mut coarse);
-            let integral_coarse = cell_integral(cmesh, &coarse);
+            let integral_coarse = volume_integral(cmesh, &coarse);
             let integral_rel = ((integral_coarse - integral_fine) / integral_fine).abs();
 
             // R(P(x)) = x on the restricted (transient) field.
@@ -1558,17 +1564,6 @@ fn mode_amr(budget: &Budget) -> J {
         ("pass", J::B(pass)),
         ("variants", J::A(variants)),
     ])
-}
-
-/// `Σ V_c T_c` over a level's owned cells.
-fn cell_integral(mesh: &UniformMesh, t: &[f64]) -> f64 {
-    let mut acc = 0.0;
-    for c in 0..mesh.n_cells_total() {
-        if mesh.is_local_cell(c) {
-            acc += mesh.cell_volume(c) * t[c];
-        }
-    }
-    acc
 }
 
 /// Halve a config `k` times, matching `MeshHierarchy`'s own coarsening (edges

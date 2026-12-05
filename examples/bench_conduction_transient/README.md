@@ -478,3 +478,40 @@ Stated plainly, in rough order of how much it matters:
 9. **Enthalpy conservation is gated on one mesh size** (16³) and one step count.
    The drift is round-off-limited, so it will grow slowly with step count; the
    band would need revisiting for a much longer run.
+
+## Two reductions now come from the substrate (2026-12-05)
+
+`stepper::local_enthalpy` and `main::cell_integral` were two copies of one loop
+— `Σ_c V_c T_c` masked on `FvMesh::is_local_cell` so halo copies are never
+double-counted — and `examples/bench_hierarchy_restrict` and `field_core`'s own
+hierarchy tests carried two more. They are now
+**`field_core::verify::volume_integral(&mesh, &field)`**, with
+`volume_dot(&mesh, &a, &b)` (the volume-weighted inner product) and
+`interior_max_abs` beside it. Both copies here are deleted; the call sites read
+`volume_integral(mesh, t)`.
+
+This changes **no number**, on either architecture. The helper keeps the same
+ascending traversal, the same mask and the same multiplication grouping the
+copies used, and that was checked rather than assumed — `sweep.py --run` was
+re-executed on both hosts:
+
+- **aarch64** (`Elizabeths-Mac-Mini-2`): all **1301** numeric fields of the
+  resulting `data/` compared field-by-field against the committed `data_mac/`
+  record — **1301/1301 identical, 0 differ**, `--cross-host` worst relative
+  deviation `0.000e+00`, rank digest unchanged at `2edc5cc3492cacd6`.
+- **x86-64** (`elizabeth-hpc`, queue job 7883): the regenerated `data/` is
+  **byte-identical** to the committed x86-64 record except for the 16
+  `wall_seconds` fields (13 files, 16 changed lines, and `data/` contains exactly
+  16 `wall_seconds` lines), rank digest `e07d11d97d487c99`.
+
+`--check` then re-asserted all 20 bands on both, `CHECKS PASSED`, with enthalpy
+drift back at `4.253e-15` / `4.830e-15` and the AMR cell integral at `1.420e-14`
+/ `2.293e-14`.
+
+The one thing to know if you edit the helper: that bit-identity is a property of
+*how it is written*. Replacing its naive sum with a compensated or
+parallel-reduction one would change every figure in `data/`, legitimately — but
+it is a result change and has to be recorded as one, not slipped in as a
+cleanup. See `examples/VERIFICATION.md` for the full promotion entry, and
+`field_core::verify`'s module docs for why the interior-only mask is not a
+tolerance question.
