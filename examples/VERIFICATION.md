@@ -77,7 +77,33 @@ regenerating byte-identically (`sha256 6752a720…`, `git status` clean), and bo
 restriction residual `2.093420e-4` and its adjointness residual `4.355878e-4`.
 That last point is the reason to move the checker rather than rewrite it — the
 recorded non-conservative case is now produced by exactly the code that produces
-the passing ones. The digest multiplier was deliberately kept bit-identical to
+the passing ones.
+
+The promoted code also brought **23 new unit tests** (13 in `field_core`, 8 in
+`field_transfer`, 2 doctests), which is the other half of why the move is worth
+making: the bench could only ever test this machinery *in aggregate*, by whether
+the whole ladder passed. The unit tests pin it directly — that `digest_f64`
+separates two values one ULP apart (the case a 14-digit checksum cannot see),
+that `CellOracle::centre` is **bitwise** equal to `UniformMesh::cell_centroid`
+on every interior cell of four decompositions on both a uniform and a stretched
+grid, that a gather which does not tile the global grid panics rather than
+returning a digest, and — for the transfer identities — that each of the four
+catches a *different* defect, with a negative control per identity (an
+unweighted average over unequal children breaks only conservation; a shifted
+child ordering breaks only `R(P(x))` and adjointness; a 0.75/0.25 restriction
+against an equal-weight prolongation conserves both ways and is caught **only**
+by the adjointness test, which is the multigrid-killing case).
+
+```
+cargo test --release                                         ->  exit 0, 87 passed, 0 failed, 7 ignored   (elizabeth-hpc; 64 before this change)
+P4EST_PREFIX=~/.local/p4est-validation cargo test --release --workspace
+                                                             ->  exit 0, 91 passed, 0 failed, 8 ignored   (elizabeth-hpc; 68 before)
+cargo test --release                                         ->  exit 0, 87 passed, 0 failed, 7 ignored   (mini-2, via mac-run)
+cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition --all-targets -- -D warnings
+                                                             ->  exit 0                                   (elizabeth-hpc)
+RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive -p field_transfer -p field_p4est --lib
+                                                             ->  exit 0   (the docs-coverage missing_docs gate, over the new public surface)
+``` The digest multiplier was deliberately kept bit-identical to
 the bench's (one hex digit off the canonical FNV-64 prime, documented as such in
 `field_core::invariance`), because the value of a bitwise gate is that its
 reference numbers do not move.
