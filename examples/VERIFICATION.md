@@ -2278,23 +2278,35 @@ that leaks enthalpy is this defect with a different conserved variable).
 
 ### What was run, with exit codes captured directly (no pipes)
 
+All of it on the branch tip after merging `origin/main` (commit `7f3b56c`).
+
 ```
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run
+python3 tools/registry.py check                         exit 0  OK: 10 example directories,
+                                                                10 fragments, 9 gates, INDEX.md
+                                                                fresh (python 3.9.6, minitoml)
+python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED
+                                                                (12 cases, 14 gates); this run is
+                                                                what out/ holds
+
 # mini-1 (Apple M6, aarch64-apple-darwin), via mac-run
-python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED (12 cases, 14 gates)
-cargo test --release            (default members)       exit 0  101 -> 97 passed, 0 failed
+python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED; all 12 case
+                                                                JSONs byte-identical to mini-2's
+                                                                with host and wall_seconds removed
+cargo test --release            (default members)       exit 0  138 passed, 0 failed
                                                                 (no p4est on the minis)
 
 # elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
 # TMPDIR on disk (/tmp is tmpfs here)
-cargo test --release --workspace                        TEST_WS_EXIT=0   (job 7218)
-                                                                97 + 4 p4est = 101 passed, 0 failed
-                                                                over 20 test targets; field_amr 8,
-                                                                field_core 64, field_transfer 16
+cargo test --release --workspace                        TEST_WS_EXIT=0   (job 7246)
+                                                                142 passed, 0 failed; the 4 extra
+                                                                over the minis are field_p4est's
 
-# elizabeth-hpc, build queue, job 7217: a throwaway tree with sibling
-# dev_field_efvm (da60f9e), field (this branch, e888056) and grass (main,
+# elizabeth-hpc, build queue, job 7247: a throwaway tree with sibling
+# dev_field_efvm (da60f9e), field (this branch, 7f3b56c) and grass (main,
 # 7b38507), plus a .cargo/config.toml [patch] pointing the GRASS git URL that
-# FIELD's crates declare at the same sibling path dev_field_efvm uses
+# FIELD's crates declare at the same sibling path dev_field_efvm uses -- without
+# it the two GRASS sources are distinct crates and the graph does not typecheck
 cargo build --all-targets                               EFVM_BUILD_EXIT=0
 cargo test                                              EFVM_TEST_EXIT=0
 ./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
@@ -2309,5 +2321,5 @@ cargo test                                              EFVM_TEST_EXIT=0
 ```
 
 The two `cargo test` totals differ only by `field_p4est`'s 4 tests, which need a
-p4est install neither mini has. `bench_amr_conservation`'s ladder is `aarch64`
-only; it has never been run on x86-64.
+p4est install neither mini has. `bench_amr_conservation`'s ladder has run only
+on `aarch64`; it has never been run on x86-64.
