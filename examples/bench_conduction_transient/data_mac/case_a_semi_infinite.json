@@ -2,7 +2,7 @@
   "mode": "case-a",
   "title": "semi-infinite slab, step surface temperature, erfc profile",
   "tier": "analytic solution (closed-form erfc, cell-averaged)",
-  "reference": "Carslaw & Jaeger, Conduction of Heat in Solids, 2nd ed. (Clarendon Press, Oxford, 1959), Ch. II \"Linear Flow of Heat: The Infinite and Semi-infinite Solid\" (chapter title verified against the publisher's table of contents; the section number, reported as 2.5 by an independent secondary source, and the equation number could NOT be verified -- see README section 'Provenance of the analytic solutions')",
+  "reference": "Carslaw & Jaeger, Conduction of Heat in Solids, 2nd ed. (Clarendon Press, Oxford, 1959), Ch. II \"Linear Flow of Heat: The Infinite and Semi-infinite Solid\" (chapter title verified against the publisher's table of contents; the section number, reported as 2.5 by two independent secondary sources, and the equation number could NOT be verified -- see README section 'Provenance of the analytic solutions')",
   "alpha": 1.00000000000000000e0,
   "length": 1.00000000000000000e0,
   "t_init": 0.00000000000000000e0,
@@ -595,6 +595,6 @@
   ],
   "host": "Elizabeths-Mac-Mini-2",
   "arch": "aarch64-macos",
-  "wall_seconds": 4.95025254100000023e0,
+  "wall_seconds": 4.84612758399999954e0,
   "max_secs": 3.00000000000000000e2
 }

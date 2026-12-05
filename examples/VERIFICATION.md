@@ -849,13 +849,26 @@ and the mesh's `HaloPlan`, plus `field_transfer::gather` for point read-out and
 | 1/2/4/8-rank field digest | *Decomposition invariance* | same digest on one host | all four `e07d11d97d487c99`, **bitwise identical** | **PASS** |
 | cross-host agreement of every numeric field, `data/` vs `data_mac/` | *Cross-architecture reproducibility* | worst rel. dev. `< 1e-8` outside the unstable negative controls | **2.356e-09** over 1301 fields (`sweep.py --cross-host`) | **PASS** |
 
-**Also run on `mini-1` (aarch64-macos)**, full sweep plus the release test suite
-(**73 passed, 0 failed**: the example's own 9, `field_core` 43 + 6 + 1,
-`field_amr` 6, `field_transfer` 8). Every banded figure above is identical to the
-printed precision on both hosts. The rank digest is **not**: `e07d11d97d487c99`
-on x86-64 versus `2edc5cc3492cacd6` on aarch64, bitwise-invariant within each.
-That is the expected FMA/libm difference, and it is why the invariance claim is
-scoped to one host rather than stated unconditionally.
+**Also run in full on `mini-2` (aarch64-macos)** via `mac-run` (exit 0, 33 s),
+alongside the release test suite for the four crates this bench touches —
+`bench_conduction_transient`, `field_core`, `field_amr`, `field_transfer` —
+which is **108 passed, 0 failed** (including the `erfc`-vs-`mpmath` table and
+the doctests).
+
+Every banded figure above is identical to the printed precision on both hosts,
+and `sweep.py --cross-host` puts a number on it: comparing all 1301 numeric
+fields across the 13 records, the worst relative disagreement is **2.356e-09**,
+and that worst case is an `L∞` diagnostic rather than a gated quantity. The rank
+digest is the one thing that does **not** carry across — `e07d11d97d487c99` on
+x86-64 versus `2edc5cc3492cacd6` on aarch64, bitwise-invariant within each. That
+is the expected FMA/libm difference, and it is why the invariance claim is scoped
+to one host rather than stated unconditionally.
+
+The deliberately-unstable negative controls are excluded from that agreement
+figure by magnitude and compared as a *claim* instead: an unstable forward-Euler
+run amplifies last-bit differences without bound, so the two hosts' overshoots
+differ by up to 15% at `dt/dt_limit = 2` while agreeing exactly on what the gate
+asserts — that they violate, and that they first do so at `×2.0`.
 
 **Three measurements that changed these gates**, recorded because each was a
 wrong claim caught by its own evidence:

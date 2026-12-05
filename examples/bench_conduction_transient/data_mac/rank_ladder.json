@@ -40,7 +40,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "Elizabeths-Mac-Mini-2",
       "arch": "aarch64-macos",
-      "wall_seconds": 0.028493875,
+      "wall_seconds": 0.027686917,
       "max_secs": 300.0
     },
     {
@@ -66,7 +66,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "Elizabeths-Mac-Mini-2",
       "arch": "aarch64-macos",
-      "wall_seconds": 0.025169542,
+      "wall_seconds": 0.025479667,
       "max_secs": 300.0
     },
     {
@@ -92,7 +92,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "Elizabeths-Mac-Mini-2",
       "arch": "aarch64-macos",
-      "wall_seconds": 0.027341042,
+      "wall_seconds": 0.03085825,
       "max_secs": 300.0
     },
     {
@@ -118,7 +118,7 @@
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
       "host": "Elizabeths-Mac-Mini-2",
       "arch": "aarch64-macos",
-      "wall_seconds": 0.035507583,
+      "wall_seconds": 0.036173958,
       "max_secs": 300.0
     }
   ]
