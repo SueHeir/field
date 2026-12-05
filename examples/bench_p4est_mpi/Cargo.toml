@@ -1,0 +1,24 @@
+[package]
+name = "bench_p4est_mpi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Multi-rank p4est forest gate for FIELD: ghost/mirror bookkeeping plus forward and reverse halo value exchange over a 1/2/3/4/6/8 rank ladder."
+publish = false
+
+[[bin]]
+name = "bench_p4est_mpi"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_p4est = { path = "../../crates/field_p4est" }
+# Needed for the value exchange, and *only* for it. The bookkeeping half of
+# this gate (moved here from `crates/field_p4est/tests/mpi_two_rank.rs`) needed
+# no MPI binding at all: everything it reports is rank-local or comes from
+# p4est's own global leaf count, and the cross-rank sums are taken in
+# `sweep.py` from the per-rank stdout lines. `halo_exchange_forward{,_all}` and
+# `halo_exchange_reverse_all` take a `&dyn CommBackend`, so proving that they
+# move the right numbers does require the real backend.
+grass_mpi.workspace = true

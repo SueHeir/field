@@ -1,0 +1,53 @@
+# Per-example registry fragment -- see examples/bench_halo_partition/bench.toml
+# for what each field does and examples/ADDING-AN-EXAMPLE.md for the workflow.
+#
+# This fragment is the whole point of this directory existing. The gate it
+# declares used to be `crates/field_p4est/tests/mpi_two_rank_gate.py`: it
+# existed, it passed on elizabeth-hpc and on mini-2, and **nothing ran it**,
+# because CI discovers gates from the `[gate]` block of `examples/*/bench.toml`
+# and a crate test has no fragment. A gate nobody runs cannot stop the defect
+# it was written for from coming back. Now `tools/registry.py gates` -- the one
+# step `.github/workflows/ci.yml` invokes -- finds it like every other gate.
+
+[bench]
+name    = "bench_p4est_mpi"
+summary = "Multi-rank `field_p4est` forest gate over a 1/2/3/4/6/8 rank ladder: ghost/mirror bookkeeping, and forward + reverse halo exchange proved to move the owner's values."
+# NOT a default member: it depends on `field_p4est`, which links the p4est C
+# library through a build script that can find an install but cannot provision
+# one. A bare `cargo build` in a fresh clone must work with no p4est at all.
+# The `examples/bench_*` glob in the root Cargo.toml's `default-members` would
+# otherwise match this directory, so that glob is now written as the pair
+# `examples/bench_[!p]*` + `examples/bench_p[!4]*` -- "every bench_ example
+# except the p4est ones". See the comment there.
+# `tools/registry.py check` cross-checks this flag against `cargo metadata`.
+default_member = false
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### The multi-rank p4est gate, in CI, over a rank ladder, with values (`bench_p4est_mpi`)"
+
+[gate]
+script = "sweep.py"
+# Six mpirun invocations of a 2256-leaf forest plus one release build. The
+# runs themselves are seconds each; the cap is for the build on a cold cache.
+timeout_minutes = 15
+needs_p4est = true
+
+# `sweep.py` builds its own `mpirun` command line through `sweeplib.mpirun`,
+# which already retries `--oversubscribe` and the OpenMPI 5.x
+# `--map-by :OVERSUBSCRIBE` spelling, so the oversubscribe MCA variables below
+# are belt-and-braces for a launcher that accepts neither flag spelling.
+#   OMPI_MCA_mpi_yield_when_idle          sched_yield instead of busy-polling
+#                                         while blocked; what you want with 8
+#                                         ranks on a 4-core runner. Scheduling
+#                                         only -- it never changes a result.
+#   OMPI_MCA_rmaps_base_oversubscribe     = --oversubscribe on OpenMPI 4.x
+#   PRTE_MCA_rmaps_default_mapping_policy = --oversubscribe on OpenMPI 5.x
+#   OMPI_ALLOW_RUN_AS_ROOT{,_CONFIRM}     = --allow-run-as-root, inert for the
+#                                         non-root `runner` user
+[gate.env]
+OMPI_MCA_mpi_yield_when_idle          = "1"
+OMPI_MCA_rmaps_base_oversubscribe     = "yes"
+PRTE_MCA_rmaps_default_mapping_policy = ":oversubscribe"
+OMPI_ALLOW_RUN_AS_ROOT                = "1"
+OMPI_ALLOW_RUN_AS_ROOT_CONFIRM        = "1"

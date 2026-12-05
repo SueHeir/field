@@ -27,9 +27,11 @@ examples/bench_<name>/
 ```
 
 Use the `bench_<name>` prefix. It is the DIRT layout, and it is also what the
-`examples/bench_*` glob in the root `Cargo.toml`'s `default-members` matches, so
-the prefix is what makes a new benchmark part of the default build with no edit
-to that file.
+`default-members` globs in the root `Cargo.toml` match, so the prefix is what
+makes a new benchmark part of the default build with no edit to that file. The
+one exception is a benchmark that links p4est, which must *not* be a default
+member: name it `bench_p4est_<thing>` and the same globs keep it out, again with
+no edit — see "The three things that are still shared" below.
 
 ## `bench.toml` — the registry fragment
 
@@ -84,7 +86,7 @@ that git merges without help.
 | Shared file | Before | Now |
 |---|---|---|
 | root `Cargo.toml` `members` | one line per example | `examples/*` glob — no edit |
-| root `Cargo.toml` `default-members` | one line per example | `examples/bench_*` glob — no edit |
+| root `Cargo.toml` `default-members` | one line per example | `examples/bench_[!p]*` + `examples/bench_p[!4]*` globs — no edit, including for a p4est benchmark named `bench_p4est_<thing>` |
 | `.github/workflows/ci.yml` | one step per `sweep.py` | one step: `tools/registry.py gates`, which discovers them |
 | root `.gitignore` | would collect every example's scratch dirs | each example ignores its own |
 | `examples/INDEX.md` | did not exist | generated from the fragments, freshness-checked in CI |
@@ -106,13 +108,21 @@ Be honest about these; they are the remaining conflict surface.
 
 2. **A benchmark that links a hand-provisioned C library.** Today that means
    p4est. `default-members` is exactly "everything that builds in a fresh clone
-   with no C library beyond OpenMPI", and a glob cannot express "all benchmarks
-   except this one", so such a benchmark must be removed from `default-members`
-   by name — the one case that still needs a root `Cargo.toml` edit. Set
-   `default_member = false` in your fragment to match.
-   `tools/registry.py check` fails with that instruction if a default member
-   depends on `field_p4est`, so the trap is loud instead of surfacing as a red
-   "bare clone" CI step whose cause is unobvious.
+   with no C library beyond OpenMPI", so such a benchmark must stay out of it.
+   Set `default_member = false` in your fragment; `tools/registry.py check`
+   fails if a default member depends on `field_p4est`, so the trap is loud
+   instead of surfacing as a red "bare clone" CI step whose cause is unobvious.
+
+   **Name it `bench_p4est_<thing>` and there is no root `Cargo.toml` edit.**
+   Cargo cannot subtract a name from a glob — this section used to say the
+   benchmark "must be removed from `default-members` by name", which is not
+   something cargo can do — but it *can* take two globs, so the entry there is
+   now the pair `examples/bench_[!p]*` + `examples/bench_p[!4]*`: every `bench_`
+   example except those starting `bench_p4`. Measured 2026-12-05 when
+   `examples/bench_p4est_mpi/` was added. `bench_periodic_halo` stays in,
+   `bench_p4est_mpi` stays out, and no future non-p4est benchmark needs an edit
+   either. The one name the pattern cannot express is a directory called exactly
+   `examples/bench_p`.
 
 3. **`Cargo.lock`.** Cargo owns it, and adding a package adds a block to it.
    That block is mechanical, so a conflict there is resolved mechanically too:
