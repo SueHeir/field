@@ -1816,3 +1816,145 @@ the build fails before the probe is ever reached.
 
 Candidate goals for closing these gaps are listed as `FOLLOWUP` lines at the end
 of [`VALIDATION.md`](VALIDATION.md#missing-validation).
+
+---
+
+## Periodic rank-wrap halo (added 2026-12-05)
+
+### `HaloPeriodicity` — the per-axis periodic wrap (`bench_periodic_halo`, `periodic_halo_ladder.rs`)
+
+**What it establishes.** `field_core` had adjacent-rank halo links but no
+periodic wrap, so the ghost band at the edge of the process grid had no owner on
+*any* axis and a periodic problem could not be decomposed at all. The gap was
+measured from outside: `cfd_boundary::validate_periodic_mesh` refused every
+decomposed periodic mesh, `bench_vortex_order`'s rank gate was forced onto
+transmissive sides, and `bench_verification`'s periodic momentum-conservation
+gate stayed serial-only at `1e-11`/1000 steps while its multi-rank mass check
+could only manage 40 steps at `1e-10`. `HaloPeriodicity` is the opt-in that
+supplies the links; two gates establish that it is exact.
+
+**Tier.** *Exact identity* (bitwise) + *decomposition invariance* (bitwise) +
+*API contract*. Both gates are **self-consistent** in this document's sense: the
+reference is produced by the construction under test, at a different
+decomposition. Nothing here is physics and nothing here is compared against
+anything outside this repo.
+
+**Pass bands — every one exact bitwise equality, no tolerance:**
+
+| quantity | band |
+|---|---|
+| a wrap-owned ghost vs its owner's value (all columns) | bitwise equal |
+| `wrap_ghosts` per row | **> 0** (non-vacuity) |
+| `forward_max_err` | exactly `0.0` |
+| `outside_writes`, `reverse_mismatch` | 0 |
+| face / edge / corner ghosts (`full26`) | all bitwise exact |
+| edge + corner ghosts (`face_only`) | **0 filled** — the documented limitation, measured |
+| `boundary_faces`, fully periodic | 0 |
+| `boundary_faces`, periodic in x and z with y walls | > 0 |
+| links on a 1-rank periodic plan | 0, with `local_copies` > 0 |
+| gathered-field digest, every rung of the ladder | identical to the 1-rank run |
+| the same run with the wrap off | **must differ** |
+| the same run at `--steps 0` | **must differ** |
+
+**Measured result: PASS, on two architectures.**
+
+| run | result |
+|---|---|
+| `cargo test --release` (field, x86-64, queue job 6912) | `TEST_EXIT=0`; `field_core` 80 unit tests + 7 new `periodic_halo_ladder` integration tests + 6 doctests, all pass |
+| `python3 examples/bench_periodic_halo/sweep.py` (x86-64, elizabeth-hpc, job 6912) | `PERIODIC_SWEEP_EXIT=0`, `CHECKS PASSED: 288 halo rows bitwise exact, 39 relaxation runs partition-invariant, controls hold` |
+| the same sweep on **mini-1** (Apple M6, aarch64, via `mac-run`) | `exit=0`, same verdict: `288 halo rows bitwise exact, 39 relaxation runs partition-invariant` |
+| `python3 examples/bench_halo_partition/sweep.py` (x86-64, job 6918) | `HALO_PARTITION_SWEEP_EXIT=0`, `ALL CHECKS PASSED` — the non-periodic plan is unaffected by the change |
+| `dev_field_efvm` against this branch (x86-64, job 6911) | `BUILD_EXIT=0` (`--release --workspace --all-targets`), `TEST_EXIT=0` (`--release --workspace`), `VAL_EXIT=0` (`validation/run.sh smoke` → `ALL VALIDATIONS PASSED`) |
+
+Exit codes were captured directly from each process with no pipes. The two
+hosts' digests differ from each other (`28ee110767036c42` on x86-64 versus
+`675489f7e52ee098` on aarch64 for the fully periodic stretched case) because
+`libm` and FMA differ between the architectures; what is gated is that **within
+one host** every rung of the ladder agrees bit for bit with rung one, which is
+the host-independent statement. The committed figure deliberately draws no
+digest for the same reason. The committed figure itself **is** cross-host
+byte-identical: it was pulled back from the mini-1 run, and regenerating it on
+elizabeth-hpc afterwards (job 6919, `RESWEEP_EXIT=0`) left
+`git status --porcelain examples/bench_periodic_halo/plots` empty. That is by
+construction — every number the figure draws is an integer count or an exactly
+zero error.
+
+**How measured.** Two independent harnesses, because they fail for different
+reasons:
+
+- `crates/field_core/tests/periodic_halo_ladder.rs` (7 tests) builds **every**
+  rank's `UniformMesh` for a process grid in one process and exchanges between
+  them through the plans alone, pairing the `k`-th link from `a` to `b` with the
+  `k`-th from `b` to `a` exactly as untagged MPI post-order matching does. It
+  runs the 1/2/3/4/6/8 ladder with forced pencils, a 2x2, the 2x2x2 cube and the
+  8 x-pencil, on the uniform and the 1.12-stretched grid, at both topologies, for
+  a fully periodic box and for the walls-on-the-stretched-axis channel.
+- `examples/bench_periodic_halo/` runs the same ladder under `mpirun` on a real
+  communicator, which is what exercises the transport, the buffer sizing and the
+  batched `sendrecv_batch_f64_into` the wrap made necessary.
+
+Both gates were checked against **two deliberate mutations** of the
+implementation, each of which makes them fail: disabling the both-ends-equal
+link sort, and taking a self-wrap's source block from the same side as its
+destination instead of the opposite side.
+
+**Where this is weak.**
+
+- **It is not physics.** The invariance stencil is a deterministic 27-point
+  relaxation chosen to be bit-reproducible and to read all 26 neighbours; nobody
+  would use it to solve anything, and no consumer in this repo runs a periodic
+  solver at all. The downstream periodic gates this unblocks
+  (`bench_vortex_order`, `bench_verification`) live in `dev_field_efvm` and are
+  **not** switched over here — that is the next goal, not this one.
+- **`UniformMesh` only.** `field_amr::ForestMesh` and `field_p4est`'s forest
+  mesh build their own plans and are untouched. A periodic forest needs p4est's
+  own periodic connectivity and is separate work.
+- **A stretched periodic axis is index-exact but geometrically odd.** A periodic
+  ghost correctly carries the *image* position rather than the owner's
+  coordinate (the bench reports that gap as a measurement: `2.000e+00`, the
+  domain period on x). On a *stretched* periodic axis the extrapolated image
+  band's cell widths are the end cell's repeated rather than its images', so a
+  stretched axis that is also periodic is only proven index-exact, not
+  geometrically sensible. Periodicity implies homogeneity, so no consumer should
+  want one; the `periodic=xz` case is the realistic shape.
+- **The refusal is gated elsewhere.** `ng` wider than a rank's interior on a
+  periodic axis is refused (the self-wrap would pack out of the interior block
+  into the opposite ghost band). That is covered by one of the new unit tests and
+  by `bench_halo_partition`'s 492-combination refusal matrix, not by this bench,
+  which drops over-wide `ng` rows because they would measure nothing.
+- **No performance claim.** The exchange moved from one blocking `sendrecv` per
+  link to a single batched round, which should overlap independent swaps and be
+  faster. Nothing here measures that and no speedup is claimed.
+- **Reverse exchange across the wrap is gated against a hand-built expectation**
+  (one contribution per block that sends to the cell, accumulated in the plan's
+  own order) — i.e. against this repo's reading of its own contract, not against
+  an external reference.
+
+### Two recorded-but-ungated outcomes retired into gates (`bench_halo_partition`)
+
+`bench_halo_partition/sweep.py` carried two pre-fix constants that had become
+stale: both defects were fixed in the substrate on 2026-12-05, so the script's
+"RECORDED DEFECT CHANGED" / "RECORDED GEOMETRY DEVIATION" branches fired on
+every run and asked for a documentation update that had already happened. Both
+are now gates, so the *opposite* regression fails the sweep instead of printing:
+
+| was | is now | measured |
+|---|---|---|
+| `RECORDED GEOMETRY DEVIATION` note: a ghost's own `cell_centroid` differed from its owner's by up to `1.6e-01` on a 1.12-stretched axis | gate: `ghost_geom_max_dev == 0.0` **exactly**, on every halo row | **PASS**; 156 halo rows, uniform and stretched, 0 deviate |
+| `RECORDED DEFECT`: the stretched-grid `MeshHierarchy::restrict` was not conservative and not adjoint, excluded from the AMR loop's band | gate: `restrict_integral_rel` and `adjoint_rel` **< 1e-14** on the stretched ladder, and the stretched row is no longer excluded from the generic 1e-13 loop | **PASS**; `6.026e-16` and `7.557e-16` |
+
+`1e-14` is not fitted to the output: it is the script's generic `1e-13`
+round-off allowance less one decade, which a volume-weighted restriction on a
+1.12-graded ladder has no reason to exceed, and it sits two orders above the
+measured `~6e-16`. Verified by `python3 examples/bench_halo_partition/sweep.py`,
+queue job 6918, `HALO_PARTITION_SWEEP_EXIT=0`, `ALL CHECKS PASSED` (196 halo
+cases, 50,488 diagonal ghosts bitwise exact on `full26` and 0 filled on
+`face_only`, 22 decomposition/stencil runs byte-identical to serial, 492
+refusal-matrix combinations). `plots/halo_partition.svg` changed in this commit
+only because the figure's footer no longer calls the stretched hierarchy row a
+recorded defect.
+
+**Weakness of these two gates.** Both references are FIELD's own construction
+(its global edge array, and prolongation as restriction's adjoint partner), so
+they are *self-consistent*; and no solver in this repo runs a stretched MPI mesh
+or a V-cycle, so nothing with physics in it exercises either.

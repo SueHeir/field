@@ -327,8 +327,8 @@ fn widest_ng(cfg: &UniformMeshConfig, decomp: [i32; 3]) -> usize {
     let mut ng = 2usize;
     for pos in positions(decomp) {
         let (extent, _) = extent_offset(global, decomp, pos);
-        for a in 0..3 {
-            ng = ng.min(extent[a].max(1));
+        for e in extent {
+            ng = ng.min(e.max(1));
         }
     }
     ng

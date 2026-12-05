@@ -446,7 +446,7 @@ impl UniformMesh {
     /// On an axis marked periodic the process-grid neighbour lookup **wraps**, so
     /// the ranks at the two ends of that axis become neighbours, every ghost cell
     /// on the axis has an owner, and the faces on it stop being physical
-    /// boundaries ([`FvMesh::boundary_faces`] emits none there, so no boundary
+    /// boundaries ([`FvMesh::for_each_face`] emits no `patch` there, so no boundary
     /// condition is applied on top of the halo). When the axis is not split
     /// (`decomp[axis] == 1`) the wrapped owner is *this* rank and the block lands
     /// in [`HaloPlan::local_copies`] instead of in a message — which is what makes
@@ -569,7 +569,7 @@ impl UniformMesh {
         let rank_of =
             |px: i32, py: i32, pz: i32| -> i32 { px * (np[1] * np[2]) + py * np[2] + pz };
         // Face neighbours. `-1` means "physical boundary on that side", which is
-        // what `boundary_faces` tags a BC face from — so a periodic axis must
+        // what `for_each_face` tags a BC face from — so a periodic axis must
         // *not* be -1 there even when the process grid does not split it: the
         // wrapped owner is this rank, the face is interior to the period, and a
         // boundary condition applied on top of the halo would be wrong.

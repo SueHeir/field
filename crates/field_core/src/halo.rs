@@ -60,8 +60,8 @@
 //! - the edge ranks gain links to each other, and every ghost cell on a periodic
 //!   axis has an owner;
 //! - the wrapped face stops being a physical boundary, so
-//!   [`FvMesh::boundary_faces`](crate::FvMesh::boundary_faces) no longer emits a
-//!   face there and no BC is applied on top of the halo;
+//!   [`FvMesh::for_each_face`](crate::FvMesh::for_each_face) no longer emits a
+//!   `patch` there and no BC is applied on top of the halo;
 //! - a periodic ghost is filled with the owner's value **bitwise** — the wrap is
 //!   an index permutation, not an interpolation.
 //!
