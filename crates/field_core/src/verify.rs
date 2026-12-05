@@ -674,19 +674,26 @@ pub fn ghost_centroid_deviation<M: StructuredMesh>(
 }
 
 /// Largest absolute deviation between the mesh's **interior** cell spacing and
-/// the global one, over the y and z axes.
+/// the global one, over **all three** axes.
 ///
 /// Unlike [`ghost_centroid_deviation`] this *should* be exactly 0 on every grid,
 /// stretched included: an interior cell's edges are sliced from the global edge
 /// array, not extrapolated. A non-zero value means the partition offset and the
 /// mesh disagree.
+///
+/// It skipped x until 2026-12-05, because x could not be graded, so
+/// `spacing(0, i)` did not depend on `i` and the comparison was vacuous. Now
+/// that `x_edges` exists the x axis is the one most worth covering: it is the
+/// newest code path. On a non-graded x axis both sides are the same scalar
+/// `(hi - lo) / nx`, so every previously recorded value of this function is
+/// unchanged, exactly.
 pub fn interior_spacing_deviation<M: StructuredMesh>(
     mesh: &M,
     geom: &HaloGeometry,
     oracle: &CellOracle,
 ) -> f64 {
     let mut dev = 0.0f64;
-    for axis in 1..3 {
+    for axis in 0..3 {
         for i in 0..geom.dims[axis] {
             let want = oracle.spacing(axis, geom.offset[axis] + i);
             dev = dev.max((mesh.spacing(axis, i) - want).abs());
