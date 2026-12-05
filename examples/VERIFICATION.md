@@ -60,10 +60,16 @@ met: the bench now consumes the promoted APIs and reproduces every committed
 number exactly, on three hosts across two architectures.
 
 ```
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 50 s   (elizabeth-hpc, build queue, x86_64, job 6534)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 10 s   (mini-1, via mac-run, aarch64)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 20 s   (mini-2, via mac-run, aarch64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 50 s / 2x   (elizabeth-hpc, build queue, x86_64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 10 s        (mini-1, via mac-run, aarch64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 20 s / 13 s (mini-2, via mac-run, aarch64, 2x)
 ```
+
+mini-1's figure is from the first of the two sweeps. Between that run and the
+committed tree the only change under `crates/` outside a doc comment is one line
+inside a `#[cfg(test)]` unit test in `field_transfer`, which the bench binary
+does not compile, so it is the same program; elizabeth-hpc and mini-2 both
+re-ran on the committed tree.
 
 Identical summary line on all three — *196 halo cases (40 refused, 40 at the
 widest legal band, deepest ng=13), 50488 diagonal ghosts bitwise exact on

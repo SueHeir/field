@@ -528,9 +528,14 @@ above and every number in every table in this section reproduced exactly:
 
 | host | result | upwind digest | box27 digest | AMR stretched row |
 |---|---|---|---|---|
-| elizabeth-hpc (`build` queue, job 6534) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 50 s wall including the release rebuild the promotion forced | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | `2.093420e-4` / `4.355878e-4` |
+| elizabeth-hpc (`build` queue) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`; 50 s wall on the first run (a full release rebuild), 2× | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | `2.093420e-4` / `4.355878e-4` |
 | mini-1 (`Elizabeths-Mac-Mini`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 10 s wall end-to-end | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
-| mini-2 (`Elizabeths-Mac-Mini-2`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 20 s wall end-to-end | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
+| mini-2 (`Elizabeths-Mac-Mini-2`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 20 s then 13 s wall end-to-end, 2× | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
+
+mini-1's figure is from the first of the two sweeps; between that run and the
+committed tree the only change under `crates/` outside a doc comment is one line
+inside a `#[cfg(test)]` unit test in `field_transfer`, which the bench binary
+does not compile. elizabeth-hpc and mini-2 both re-ran on the committed tree.
 
 The summary line is character-for-character the same on all three: *196 halo
 cases (40 of them refused ghost bands, 40 at the widest legal band, deepest
