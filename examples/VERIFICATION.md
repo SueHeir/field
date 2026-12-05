@@ -843,10 +843,11 @@ and the mesh's `HaloPlan`, plus `field_transfer::gather` for point read-out and
 | maximum principle at and just inside `dt = 1/max_c D_c` | *Exact identity* | no violation at `×0.999`, `×1.0` | **0.000e+00** in all 8 configurations | **PASS** |
 | maximum-principle negative controls | *Negative control* | some `dt > dt_limit` must violate | first violation at **×2.0** everywhere (`×1.05`, `×1.25` do **not** violate) | **PASS** |
 | total enthalpy `Σ V_c T_c`, insulated, 4000 steps | *Exact identity* | `< 1e-12` rel. | **4.253e-15** (19.2 ε) uniform, **4.830e-15** (21.8 ε) stretched | **PASS** |
-| AMR restriction of a **transient** field: `R(P(x)) = x`, 4-level hierarchy | *Exact identity* | `< 1e-14` | **1.110e-16** on both meshes | **PASS** |
+| AMR restriction of a **transient** field: `R(P(x)) = x`, 4-level hierarchy | *Exact identity* | `< 1e-14` | **1.110e-16** uniform, **1.665e-16** stretched | **PASS** |
 | AMR cell integral under restriction, uniform | *Exact identity* | `< 1e-13` | **1.420e-14** | **PASS** |
-| AMR cell integral under restriction, **stretched** | *Measurement*, not gated | — | **6.424e-02** — `MeshHierarchy::restrict` is an unweighted child mean, so it is **not conservative on a stretched mesh**; see below | — |
+| AMR cell integral under restriction, **stretched** | *Exact identity* | `< 1e-13` | **2.293e-14** — gated as of this entry's re-run; was 6.424e-02 and ungated until `origin/main` `629ab09` made `MeshHierarchy::restrict` volume-weighted, see below | **PASS** |
 | 1/2/4/8-rank field digest | *Decomposition invariance* | same digest on one host | all four `e07d11d97d487c99`, **bitwise identical** | **PASS** |
+| cross-host agreement of every numeric field, `data/` vs `data_mac/` | *Cross-architecture reproducibility* | worst rel. dev. `< 1e-8` outside the unstable negative controls | **2.356e-09** over 1301 fields (`sweep.py --cross-host`) | **PASS** |
 
 **Also run on `mini-1` (aarch64-macos)**, full sweep plus the release test suite
 (**73 passed, 0 failed**: the example's own 9, `field_core` 43 + 6 + 1,
@@ -874,18 +875,33 @@ wrong claim caught by its own evidence:
 3. At `n = 24` the rank ladder's ghost-geometry deviation read **1.31e-14** — and
    not because the geometry agrees: the stretch map is symmetric about `ξ = ½`, so
    an even `n` puts a two-way split exactly on the symmetry point where adjacent
-   cell widths are equal. At `n = 25` the same figure is **1.19e-02** at 4 and 8
-   ranks, which is the real size of the discrepancy the stencil sidesteps by
-   indexing its spacings globally.
+   cell widths are equal. At `n = 25` the same figure was **1.19e-02** at 4 and 8
+   ranks, which was the real size of the discrepancy the stencil sidesteps by
+   indexing its spacings globally. That discrepancy has since been **fixed
+   upstream** (`origin/main` `629ab09` slices the ghost band from the global edge
+   array) and the column now reads **1.3663e-14** at every rank count. `n = 25`
+   is kept regardless: it is the only reason the figure is round-off for the
+   right reason rather than the symmetry-point one.
 
-**Finding for the substrate, reported not fixed.**
-`field_core::MeshHierarchy::restrict` averages the eight children *without*
-volume weighting (`crates/field_core/src/hierarchy.rs`, `acc / count`), so on a
-stretched mesh it does not preserve `Σ V_c T_c`: measured at **4.3e-03** (32³→16³)
-rising to **6.4e-02** (8³→4³), against `1.4e-14` on a uniform mesh.
-`field_amr::ForestMesh::restrict_to_base` documents itself as volume-weighted, so
-FIELD's two restriction operators disagree on a stretched mesh. Worth knowing
-before a multigrid cycle is built on either.
+**Two findings this bench raised, both since closed upstream — by another
+agent's change, not by this work.** When this entry was first written,
+`field_core::MeshHierarchy::restrict` averaged the eight children *without*
+volume weighting (`acc / count`), so on a stretched mesh it did not preserve
+`Σ V_c T_c`: measured here at **4.3e-03** (32³→16³) rising to **6.4e-02**
+(8³→4³), against `1.4e-14` on a uniform mesh. Separately, `UniformMesh`'s
+extrapolated ghost widths disagreed with the true neighbour widths by
+**1.19e-02** across a stretched rank boundary. `origin/main` **`629ab09`**
+(*"field: make stretched-mesh ghost geometry partition-invariant, and the
+multigrid restriction actually volume-weighted"*) fixed both. The same two
+measurements now read **2.293e-14** and **1.3663e-14**, the restricted field on
+the stretched mesh is ~50× more accurate (1.30e-02 → 1.90e-04 at the coarsest
+level), and the cell-integral check has been **promoted from a reported NOTE to a
+live gate** at the uniform mesh's own `1e-13` band — a gate strengthened, not
+widened.
+
+This bench is therefore independent evidence that those fixes work: neither
+number comes from the code that was fixed, both come from an external transient
+solve compared against closed-form solutions.
 
 **Provenance weakness, stated up front.** The goal required the series and `erfc`
 forms and all constants to come from Carslaw & Jaeger, *Conduction of Heat in
@@ -893,15 +909,21 @@ Solids*, 2nd ed. (Oxford, 1959), with section and equation numbers quoted. The
 **chapter titles are verified** against the publisher's own table of contents
 (Ch. I *General Theory*, Ch. II *Linear Flow of Heat: The Infinite and
 Semi-infinite Solid*, Ch. III *Linear Flow of Heat in the Solid Bounded by Two
-Parallel Planes*). The **section and equation numbers could not be verified** —
-the book is not on this machine or in the fleet's literature cache, and no full
-text was reachable (the Internet Archive's 1959 scans are lending-only; its one
-"downloadable 1st ed." item is an empty stub). What stands in for the citation is
+Parallel Planes*). Case (a)'s **section number is 2.5 on secondary
+attribution only** — two independent secondary sources place the semi-infinite
+prescribed-surface-temperature derivation there, consistent with the verified
+Ch. II placement. **No equation number anywhere could be verified**, nor the
+section numbers for (b) and (c): the book is not on this machine or in the
+fleet's literature cache, and the retrieval was retried from scratch rather than
+taken on trust. Three Internet Archive scans exist and all are lending-only; the
+one that lists a full OCR text returns HTTP 403 for it, and four separate
+search-inside endpoints return empty, 404 or the same 403. The one
+"downloadable 1st ed." item is a 13 kB stub. What stands in for the citation is
 substitution: `mode selfcheck` puts every closed form back into the PDE and its
 own BC/IC and requires the residual to vanish, and the `erfc` implementation is
 checked against an `mpmath` 40-digit table. That is a sharper check of the
-*formula* and **no check at all of the attribution**. Do not cite section numbers
-from this bench. See `examples/bench_conduction_transient/README.md`
+*formula* and **no check at all of the attribution**. Do not cite equation
+numbers from this bench. See `examples/bench_conduction_transient/README.md`
 § "Provenance of the analytic solutions".
 
 **Where this gate is weak.** One time integrator, and a first-order one — nothing
@@ -917,8 +939,10 @@ wide enough that a genuine degradation from 2.0 to 1.6 would pass, so the printe
 number matters more than the verdict.
 
 Artifacts: `examples/bench_conduction_transient/` — `README.md`, `RESULTS.md`,
-`sweep.py`, `data/*.json` (elizabeth-hpc), `data_mac/*.json` (mini-1),
+`sweep.py`, `data/*.json` (elizabeth-hpc), `data_mac/*.json` (mini-2),
 `plots/*.png` regenerated from the committed JSON by `sweep.py --plot`.
+`sweep.py --check` re-asserts all 20 bands from the committed JSON without
+re-running anything; `sweep.py --cross-host` re-asserts the two-host claim.
 
 ## Parallel (MPI) verification
 
@@ -1693,7 +1717,7 @@ the build fails before the probe is ever reached.
 | Stretched ghost geometry + volume-weighted restriction (added 2026-12-05) | a ghost cell's geometry is bitwise its owner's on a stretched mesh; `MeshHierarchy::restrict` conserves `Σ V u` and is the adjoint of `prolong` | exact identity (bitwise / to round-off), self-consistent | ghost centroid and volume bitwise equal to the owner's; both restriction identities `< 1e-14` | **PASS**; ghost deviation `4.037e-02 → 0.0` (stretched) and `2.220e-16 → 0.0` (uniform); cell integral `2.09e-04 → 6.03e-16`; adjointness `4.36e-04 → 7.56e-16` | 8 new unit tests, `TEST_WS_EXIT=0` (job 6539, 76 passed) and `mac-run` exit 0 on mini-1 and mini-2; independently re-confirmed by `bench_halo_partition`'s own binary, 30 stretched `halo` cases at 2/4/8 ranks plus serial `amr` (job 6540) | references are FIELD's own edge array and cell volumes; `bench_halo_partition`'s committed README numbers and plot showed the pre-fix values until the geometric-edge entry below re-ran its `sweep.py` on 2026-12-05 (`sweep.py`'s own recorded-defect constant is still the pre-fix one, by design); no solver runs a stretched MPI mesh or a V-cycle |
 | One geometric-stretch generator, a face-snapping guard, a named zero-cell-axis error (added 2026-12-05) | the four hand-rolled geometric edge generators become one `UniformMeshConfig::geometric_edges`; a geometry feature can be snapped onto a cell face with the displacement reported in cells; a zero-cell `y`/`z` axis returns `DecompositionError::ZeroCellAxis` instead of panicking | API contract + differential bit-identity, self-consistent | `ratio == 1.0` bitwise uniform; endpoints exact; strictly monotone; snap never more than half a cell; zero-cell axis returns an error on all 3 axes and for a `decomp` finer than the cell count (including `ng = 0`); **and** `sweep.py` output identical to the pre-change tree | **PASS**; 8 new unit tests + 3 doctests (`cargo test --release` 110/0/7, `--workspace` 114/0/8), clippy and `missing_docs` gates exit 0, `sweep.py` exit 0 `ALL CHECKS PASSED`, 308 output lines and `plots/halo_partition.svg` byte-identical to commit `73bb9ab` | queue job 6777 (clippy, docs gate, both test runs), 6778 and 6737 (the two sweeps diffed against each other); downstream `dev_field_efvm` scratch copy repointed at this branch: release build of all targets exit 0, `validation/run.sh smoke` → `ALL VALIDATIONS PASSED (mode=smoke)` exit 0, MUSCL fitted order 2.064 (jobs 6732, 6782) | the edge generator's reference is the code it replaces; `snap_to_face` has **no consumer in this repo yet** (`dev_field_efvm` is not switched over here); the zero-cell error is a refusal, not a repair, and both its tests are serial; the aarch64 run is one host (mini-2) only, and clippy's second lint is still red under the Macs' newer toolchain |
 | `bench_halo_partition` | `UniformMesh` halo exactness at both halo topologies, partition invariance for an axis-only and a 27-point stencil, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) + API contract | `forward_max_err == 0.0`, every owned ghost the topology promises bitwise exact, byte-identical gathered field, refusals exactly where required, AMR identities ≤ 1e-13 | **PASS** | ran it on elizabeth-hpc and in CI; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; neither invariance stencil is real physics; refusal matrix is serial; the CI rungs above 4 ranks are over-subscribed on a 4-core runner |
-| `bench_conduction_transient` | transient conduction vs. three closed-form solutions: spatial + temporal order, maximum principle at the stability limit, insulated enthalpy conservation, AMR restriction of a solver-produced field, 1/2/4/8-rank bitwise invariance | analytic solution + exact identity + self-convergence + decomposition invariance | see the entry's table (orders in `[1.85, 2.15]`, enthalpy `< 1e-12`, `R(P(x))=x < 1e-14`, same digest at 1/2/4/8 ranks on one host) | **PASS**; spatial order 2.0003 / 2.0005 / 1.9228 (uniform) and 1.9682 (stretched), temporal 1.0293, maximum principle 0.000e+00 at the limit with the first violation at ×2.0, enthalpy 4.253e-15, `R(P(x))=x` 1.110e-16, digest `e07d11d97d487c99` at all four rank counts | ran it on `elizabeth-hpc` (queue jobs 6604, 6617) and in full again on `mini-1` via `mac-run` (exit 0); `sweep.py --check` re-asserts every band from the committed JSON | **no primary-source page citation** (C&J section/equation numbers unverified; substitution into the PDE stands in); forward Euler only; constant `α`; AMR is the uniform hierarchy, not a forest; `x` never stretched; stretched order band is wide; bitwise digest is per-architecture |
+| `bench_conduction_transient` | transient conduction vs. three closed-form solutions: spatial + temporal order, maximum principle at the stability limit, insulated enthalpy conservation, AMR restriction of a solver-produced field, 1/2/4/8-rank bitwise invariance | analytic solution + exact identity + self-convergence + decomposition invariance | see the entry's table (orders in `[1.85, 2.15]`, enthalpy `< 1e-12`, `R(P(x))=x < 1e-14`, restriction cell integral `< 1e-13` on **both** meshes, same digest at 1/2/4/8 ranks on one host) | **PASS**, 20/20 gates; spatial order 2.0003 / 2.0005 / 1.9228 (uniform) and 1.9682 (stretched), temporal 1.0293, maximum principle 0.000e+00 at the limit with the first violation at ×2.0, enthalpy 4.253e-15, `R(P(x))=x` 1.110e-16, stretched restriction cell integral 2.293e-14, digest `e07d11d97d487c99` at all four rank counts | full sweep on **both** hosts: `elizabeth-hpc` (queue job 6785) and `mini-2` via `mac-run` (exit 0, 33 s); `sweep.py --check` re-asserts every band from the committed JSON and `--cross-host` re-asserts the two-host agreement (worst 2.356e-09 over 1301 fields) | **no primary-source page citation** (C&J equation numbers unverified everywhere, section number secondary-attribution only for case (a); substitution into the PDE stands in); forward Euler only; constant `α`; AMR is the uniform hierarchy, not a forest; `x` never stretched; stretched order band is wide; bitwise digest is per-architecture |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal, halo topology, ghost-width refusal | API contract | exact | **PASS**; 43/43 field_core | ran it, `cargo test --release --workspace` exit 0, 68 passed | **serial metadata only** — no `UniformMesh` data ever crosses a rank in `cargo test`; multi-rank coverage is `bench_halo_partition` |
 | `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 1 tests | ran it, `TEST_EXIT=0` | the p4est directory test is written for multi-rank but `cargo test` runs it at size 1 |

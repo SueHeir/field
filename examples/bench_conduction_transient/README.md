@@ -130,21 +130,40 @@ achieved.
 So case (a) belongs in Ch. II and case (b) in Ch. III, and that much is a citation
 rather than a recollection.
 
-**Not verified.** Section numbers and equation numbers. The book is not on this
-machine and is not in the fleet's literature cache
-(`~/.openclaw/workspace/coordinator/artifacts/cfd_literature/`, which holds only
-one *citation* of it, in `nas_txt/scidb_10.2514_1.36575.txt`: "Carslaw, H. S., and
-Jaeger, J. C., 'General Theory,' *Conduction of Heat in Solids*, 2nd ed., Oxford
-Univ. Press, Oxford, 1959, pp. 1–49"). No full text could be reached: the Internet
-Archive's two 1959 scans (`conductionofheat0000hsca`,
-`conductionofheat0000hsca_w2d9`) are lending-only and their search-inside API is
-dead; the one item labelled a downloadable 1st edition
-(`in.ernet.dli.2015.461869`) is a 13 kB stub with no pages. A single independent
-secondary source — a *Geophysical Journal International* paper on underground heat
-conduction — attributes the semi-infinite prescribed-surface-temperature
-derivation to "Carslaw & Jaeger (1959), Section 2.5", which is consistent with the
-Ch. II placement, but that is a *secondary* attribution and is labelled as such
-everywhere in `data/*.json`.
+**Partly verified, by secondary attribution only: case (a) is Section 2.5.** Two
+independent secondary sources place the semi-infinite, prescribed-surface-
+temperature derivation at C&J (1959) **Section 2.5** — a *Geophysical Journal
+International* paper on underground heat conduction near a spherical
+inhomogeneity, which says the result "is derived in a general form by Carslaw &
+Jaeger (1959) (Section 2.5), using Duhamel's theorem", and a second,
+independently retrieved secondary citation of the same section. That is
+consistent with the verified Ch. II placement. It remains a *secondary*
+attribution and is labelled as one everywhere in `data/*.json`.
+
+**Not verified.** Equation numbers anywhere, and section numbers for cases (b)
+and (c). The book is not on this machine and is not in the fleet's literature
+cache (`~/.openclaw/workspace/coordinator/artifacts/cfd_literature/`, which holds
+exactly one *citation* of it, in `nas_txt/scidb_10.2514_1.36575.txt`: "Carslaw,
+H. S., and Jaeger, J. C., 'General Theory,' *Conduction of Heat in Solids*, 2nd
+ed., Oxford Univ. Press, Oxford, 1959, pp. 1–49" — a page range for Ch. I, which
+is not one of the chapters this bench draws on).
+
+The full text could not be reached, and this was retried from scratch rather
+than taken on trust from the first attempt. Three Internet Archive scans exist
+(`conductionofheat0000hsca`, `conductionofheat0000hsca_w2d9`, and
+`conductionheatin0000hsca` — the last of which the first attempt had not found).
+All are lending-only. The third *does* list a 952 kB `_djvu.txt` and a 344 kB
+`_hocr_searchtext.txt.gz` in its file manifest, but every route to their content
+is closed: a direct fetch of the OCR text returns **HTTP 403, "Item not
+available"**, and four separate search-inside endpoints — `ia-petabox`'s
+`page_production/scrape.json`, `api.archivelab.org/books/<id>/searchinside`,
+`ia-fts.archive.org/api/v1/search/inside/`, and the legacy `fulltext/inside.php`
+— return empty, 404, or the same 403. The one item labelled a downloadable 1st
+edition (`in.ernet.dli.2015.461869`) is a 13 kB stub with no pages.
+
+So the conclusion stands, and not for want of trying: **do not cite equation
+numbers from this bench**, and cite Section 2.5 for case (a) only as a secondary
+attribution.
 
 **What stands in for the page citation, and why it is stronger.** `mode
 selfcheck` substitutes each closed form back into the PDE and its own boundary
@@ -240,21 +259,37 @@ Matching the structure of [`VALIDATION.md`](../VALIDATION.md) /
 | `time-ladder` | *Self-convergence* | fitted temporal order ∈ `[0.9, 1.15]` |
 | `maxprinciple` | *Exact identity* | no bound violation at `dt/dt_limit ∈ {0.999, 1.0}`; **some** multiplier in `{1.05, 1.25, 2.0, 4.0}` must violate |
 | `enthalpy` | *Exact identity* | `|Δ(Σ V_c T_c)| / Σ V_c T_c⁰ < 1e-12` over 4000 steps, insulated |
-| `amr` | *Exact identity* + *Self-convergence* | `max\|R(P(x)) − x\| < 1e-14`; cell integral gated only on the uniform mesh |
+| `amr` | *Exact identity* + *Self-convergence* | `max\|R(P(x)) − x\| < 1e-14`; cell integral `< 1e-13` on **both** the uniform and the stretched mesh |
 | `ranks` | *Decomposition invariance* | 1/2/4/8 ranks give the **same** field digest, on one host |
 
 Measured results, the host they ran on, and the arch are in `data/*.json`
-(`elizabeth-hpc`, `x86_64-linux`) and `data_mac/*.json` (`mini-1`,
+(`elizabeth-hpc`, `x86_64-linux`) and `data_mac/*.json` (`mini-2`,
 `aarch64-macos`) — `host`, `arch` and `wall_seconds` on every record — and are
-re-asserted by `sweep.py --check` without re-running anything. **See
-`RESULTS.md` for the measured numbers, both hosts, and the three measurements
-that changed the design of these gates.**
+re-asserted without re-running anything by
 
-Every banded quantity agrees on both hosts to every printed digit. The one thing
-that does *not* carry across is the bitwise rank digest (`e07d11d97d487c99` on
-x86-64, `2edc5cc3492cacd6` on aarch64) — expected FMA/libm difference, and the
-reason the decomposition-invariance claim is scoped to "the same digest at 1, 2,
-4 and 8 ranks **on one host**".
+```bash
+python3 examples/bench_conduction_transient/sweep.py --check       # the 20 bands
+python3 examples/bench_conduction_transient/sweep.py --cross-host  # data/ vs data_mac/
+```
+
+**See `RESULTS.md` for the measured numbers, both hosts, and the three
+measurements that changed the design of these gates.**
+
+Every banded quantity agrees on both hosts to every printed digit; `--cross-host`
+puts a number on that, comparing all 1301 numeric fields and finding a worst
+relative disagreement of **2.356e-09** (in an `L∞` diagnostic, not a gate). The
+one thing that does *not* carry across is the bitwise rank digest
+(`e07d11d97d487c99` on x86-64, `2edc5cc3492cacd6` on aarch64) — expected FMA/libm
+difference, and the reason the decomposition-invariance claim is scoped to "the
+same digest at 1, 2, 4 and 8 ranks **on one host**". `--cross-host` asserts both
+halves of that: bitwise-identical within each host, and different across them.
+
+The deliberately-unstable maximum-principle negative controls are the one place
+the two hosts genuinely diverge (by up to 15% at `dt/dt_limit = 2`), because an
+unstable forward-Euler run amplifies last-bit differences without limit. What the
+gate claims about them — *that* they violate, and at which multiplier — is
+identical on both, and `--cross-host` checks that separately rather than
+comparing their magnitudes.
 
 ### What stretching does to the order — reported, not hidden
 
@@ -331,7 +366,7 @@ order correctly but the reference is produced by the construction under test, so
 the tier is *self-convergence*. It detects an inconsistent or wrongly-scaled time
 integrator; it is not independent evidence of accuracy.
 
-### AMR restriction — and a measured finding about `MeshHierarchy::restrict`
+### AMR restriction — and a finding about `MeshHierarchy::restrict`, since closed
 
 `mode amr` steps the 3-D case on a 32³ base, then restricts the **solver's own
 field** down a 4-level `MeshHierarchy`, measuring three things per level:
@@ -339,13 +374,24 @@ field** down a 4-level `MeshHierarchy`, measuring three things per level:
 and the L2 of the restricted field against the analytic cell average on that
 level.
 
-`MeshHierarchy::restrict` is an **unweighted** mean of the eight children. That is
-exactly conservative on a uniform mesh and is **not** conservative on a stretched
-one, where children have unequal volumes. So the cell-integral check is gated on
-the uniform mesh and *reported* on the stretched mesh. This is a measurement about
-substrate code, raised as a `FOLLOWUP` rather than changed here (scope
-discipline); `field_amr::ForestMesh::restrict_to_base`, by contrast, documents
-itself as volume-weighted.
+When this bench was written, `MeshHierarchy::restrict` was an **unweighted** mean
+of the eight children — exactly conservative on a uniform mesh, and **not**
+conservative on a stretched one, where children have unequal volumes. This bench
+measured that at **4.3e-03** (32³→16³) rising to **6.4e-02** (8³→4³) against
+`1.4e-14` uniform, gated the cell integral on the uniform mesh only, *reported*
+it on the stretched mesh, and raised the discrepancy as a `FOLLOWUP` rather than
+patching substrate code (scope discipline).
+
+**That finding is now closed**, by another agent's change rather than by this
+work: `origin/main` `629ab09` made the operator volume-weighted. The same
+measurement reads **2.293e-14**, the restricted field on the stretched mesh is
+~50× more accurate, and the cell-integral check is **gated on both meshes** at
+the same `1e-13` band — so a regression in that operator turns this bench red
+instead of quietly changing a printed number. The `FOLLOWUP` is withdrawn.
+
+Because this bench's numbers come from an external transient solve compared
+against closed-form solutions, and not from the code that was fixed, they are
+independent evidence that the fix works.
 
 **Naming correction.** The goal for this bench said "`field_transfer`'s AMR
 restriction". `field_transfer` is the **particle ⇄ mesh** (cloud-in-cell)

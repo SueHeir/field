@@ -802,7 +802,7 @@ fn mode_case_a(levels: &[usize], budget: &Budget) -> J {
         ("mode", J::s("case-a")),
         ("title", J::s("semi-infinite slab, step surface temperature, erfc profile")),
         ("tier", J::s("analytic solution (closed-form erfc, cell-averaged)")),
-        ("reference", J::s("Carslaw & Jaeger, Conduction of Heat in Solids, 2nd ed. (Clarendon Press, Oxford, 1959), Ch. II \"Linear Flow of Heat: The Infinite and Semi-infinite Solid\" (chapter title verified against the publisher's table of contents; the section number, reported as 2.5 by an independent secondary source, and the equation number could NOT be verified -- see README section 'Provenance of the analytic solutions')")),
+        ("reference", J::s("Carslaw & Jaeger, Conduction of Heat in Solids, 2nd ed. (Clarendon Press, Oxford, 1959), Ch. II \"Linear Flow of Heat: The Infinite and Semi-infinite Solid\" (chapter title verified against the publisher's table of contents; the section number, reported as 2.5 by two independent secondary sources, and the equation number could NOT be verified -- see README section 'Provenance of the analytic solutions')")),
         ("alpha", J::N(ALPHA)),
         ("length", J::N(len)),
         ("t_init", J::N(t_init)),
