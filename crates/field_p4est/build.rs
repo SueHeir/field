@@ -39,6 +39,58 @@
 //! `libp4est.{a,so,dylib}` (`lib/`, `lib64/`, or a multiarch subdirectory such
 //! as `lib/x86_64-linux-gnu/`). Static archives are preferred when present,
 //! which keeps the link self-contained as it has always been here.
+//!
+//! # How the MPI install is found
+//!
+//! `csrc/shim.c` includes `<mpi.h>`, so this script needs MPI's include and
+//! library directories too. It used to probe only `pkg-config ompi` and then
+//! fall back to a hard-coded `/opt/homebrew/Cellar/open-mpi/5.0.9`. Neither
+//! Mac mini has `pkg-config` at all and their Open MPI lives under
+//! `~/compute/opt/openmpi`, so both probes missed and the shim failed at
+//! `csrc/shim.c:7` with `'mpi.h' file not found`. The order is now:
+//!
+//! 1. **The MPI compiler wrapper's own answer** — `mpicc --showme:incdirs` and
+//!    `mpicc --showme:libdirs`. This is the authoritative source: the wrapper
+//!    that will be used to *run* the code reports where its own headers and
+//!    libraries are, wherever they were installed. The wrapper is looked for as
+//!    `$MPICC`, then `$MPI_HOME/bin/mpicc`, then `mpicc` on `PATH`.
+//! 2. **`MPI_HOME` / `MPICC` read as a prefix** — `<MPI_HOME>/include` and
+//!    `<MPI_HOME>/lib`, or the grandparent of `$MPICC`. This covers a wrapper
+//!    that does not implement `--showme:` at all (MPICH's does not).
+//! 3. **`mpicc -show`** — parse `-I` and `-L` out of the command line the
+//!    wrapper prints. Both Open MPI and MPICH support this.
+//! 4. **`pkg-config ompi`** — the old first probe, kept because it is right
+//!    when it works, but demoted: a machine can have a perfectly good Open MPI
+//!    and no `pkg-config` binary, which is exactly the Mac minis.
+//! 5. **`/opt/homebrew/Cellar/open-mpi/5.0.9`** — the historical hard-coded
+//!    path, kept last so a box that used to build still builds.
+//!
+//! A candidate is accepted only if `mpi.h` is actually visible in one of the
+//! include directories it reports (or, when it reports none, in `/usr/include`,
+//! where a system install puts it). That is the precise check the old code
+//! lacked: `pkg-config`'s absence was reported as success-by-fallback onto a
+//! Cellar path that does not exist off one developer's Mac. As with p4est, a
+//! total miss panics with every location tried, and a hit is echoed as a
+//! `cargo:warning`.
+//!
+//! MPI is probed **before** p4est on purpose. p4est is the dependency more
+//! often missing (there is none on either Mac mini), and probing MPI first
+//! means such a host still prints a verified MPI line before the p4est panic —
+//! so one failed build tells you about both halves instead of one.
+//!
+//! # Finding Homebrew
+//!
+//! Both the p4est and MPI probes may want Homebrew, and `brew` is frequently
+//! *installed but not on `PATH`*: that is true of both Mac minis, where
+//! `/opt/homebrew/bin/brew` is executable but the non-login shell `mac-run`
+//! uses has never run `brew shellenv`. Invoking plain `brew` there fails with
+//! `No such file or directory`, which the old code reported as "no answer
+//! (Homebrew absent, or the formula is not installed)" — a message that cannot
+//! tell those two cases apart. The executable is therefore looked for by
+//! absolute path: `$HOMEBREW_PREFIX/bin/brew`, `/opt/homebrew/bin/brew`,
+//! `/usr/local/bin/brew`, and only then `brew` on `PATH`. The reason recorded
+//! distinguishes "no Homebrew executable anywhere" from "found at <path> but
+//! the query failed", and names the path used.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -51,6 +103,20 @@ const PROBE_HEADER: &str = "p8est_bits.h";
 /// p4est libraries, in link order (`p4est` depends on `sc`).
 const P4EST_LIBS: [&str; 2] = ["p4est", "sc"];
 
+/// The MPI header `csrc/shim.c` includes. An MPI candidate is accepted only
+/// when this file is reachable through the include directories it reported;
+/// that is the check whose absence let the old Cellar fallback "succeed" on
+/// machines where the path does not exist.
+const MPI_PROBE_HEADER: &str = "mpi.h";
+
+/// The historical hard-coded Open MPI location, now the last resort.
+const HOMEBREW_CELLAR_MPI: &str = "/opt/homebrew/Cellar/open-mpi/5.0.9";
+
+/// Homebrew's `brew`, looked for by absolute path because it is routinely
+/// installed without being on `PATH` (both Mac minis). `$HOMEBREW_PREFIX/bin`
+/// is prepended at runtime; see `brew_exe`.
+const BREW_ABSOLUTE_PATHS: [&str; 2] = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"];
+
 /// A resolved p4est install — everything the rest of the script needs.
 struct P4est {
     /// Which probe produced this, for the `cargo:warning` breadcrumb.
@@ -61,7 +127,26 @@ struct P4est {
     link_libs: Vec<String>,
 }
 
+/// A resolved MPI install: just the directories the shim compile and the link
+/// need, plus which probe produced them.
+struct Mpi {
+    /// Which probe produced this, for the `cargo:warning` breadcrumb.
+    source: String,
+    include_dirs: Vec<PathBuf>,
+    lib_dirs: Vec<PathBuf>,
+}
+
 fn main() {
+    // MPI first, so a host with MPI but no p4est still gets a verified MPI
+    // line printed before the p4est panic. See the module docs.
+    let mpi = discover_mpi();
+    println!(
+        "cargo:warning=field_p4est: MPI from {} (include: {}, lib: {})",
+        mpi.source,
+        display_dirs(&mpi.include_dirs),
+        display_dirs(&mpi.lib_dirs)
+    );
+
     let p4est = discover_p4est();
     println!(
         "cargo:warning=field_p4est: p4est from {} (libs: {})",
@@ -69,20 +154,8 @@ fn main() {
         p4est.link_libs.join(", ")
     );
 
-    // Ask pkg-config for the active Open MPI installation. Keep the historical
-    // Homebrew paths as a fallback for machines where `ompi.pc` is absent.
-    let mpi = pkg_config::Config::new()
-        .cargo_metadata(false)
-        .probe("ompi")
-        .ok();
-    let mpi_includes = mpi
-        .as_ref()
-        .map(|lib| lib.include_paths.clone())
-        .unwrap_or_else(|| vec![PathBuf::from("/opt/homebrew/Cellar/open-mpi/5.0.9/include")]);
-    let mpi_libs = mpi
-        .as_ref()
-        .map(|lib| lib.link_paths.clone())
-        .unwrap_or_else(|| vec![PathBuf::from("/opt/homebrew/Cellar/open-mpi/5.0.9/lib")]);
+    let mpi_includes = mpi.include_dirs;
+    let mpi_libs = mpi.lib_dirs;
 
     let mut build = cc::Build::new();
     build.file("csrc/shim.c");
@@ -109,6 +182,23 @@ fn main() {
     println!("cargo:rerun-if-env-changed=P4EST_PREFIX");
     println!("cargo:rerun-if-env-changed=PKG_CONFIG_PATH");
     println!("cargo:rerun-if-env-changed=HOME");
+    println!("cargo:rerun-if-env-changed=MPI_HOME");
+    println!("cargo:rerun-if-env-changed=MPICC");
+    println!("cargo:rerun-if-env-changed=HOMEBREW_PREFIX");
+}
+
+/// Render a directory list for the `cargo:warning` breadcrumb. An empty list is
+/// legitimate (a system install needs no `-I`/`-L`) and says so, rather than
+/// printing nothing and looking like a bug.
+fn display_dirs(dirs: &[PathBuf]) -> String {
+    if dirs.is_empty() {
+        "<compiler defaults>".to_string()
+    } else {
+        dirs.iter()
+            .map(|d| d.display().to_string())
+            .collect::<Vec<_>>()
+            .join(":")
+    }
 }
 
 /// Run the probe order documented at the top of this file; panic with the full
@@ -141,16 +231,7 @@ fn discover_p4est() -> P4est {
     {
         Ok(lib) => return from_pkg_config(lib),
         Err(e) => {
-            // pkg_config's own Display runs to a dozen lines (the full command
-            // line plus pkg-config's stdout). Keep its first real line, so the
-            // ordered list of locations tried stays readable.
-            let reason = e
-                .to_string()
-                .lines()
-                .map(str::trim)
-                .find(|line| !line.is_empty())
-                .unwrap_or("not found")
-                .to_string();
+            let reason = first_line(&e.to_string());
             tried.push(format!(
                 "pkg-config `p4est`: {reason} (set PKG_CONFIG_PATH=<prefix>/lib/pkgconfig for \
                  an install outside the default pkg-config path; note Debian/Ubuntu ship \
@@ -170,21 +251,25 @@ fn discover_p4est() -> P4est {
     // 4. Homebrew at a non-default prefix. `brew --prefix p4est` answers with
     //    the keg itself when the formula is installed; `brew --prefix` is the
     //    fallback for an install linked into the main tree.
-    for args in [&["--prefix", "p4est"][..], &["--prefix"][..]] {
-        match brew_prefix(args) {
-            Some(prefix) => match from_prefix(&format!("brew {}", args.join(" ")), &prefix) {
-                Ok(found) => return found,
-                Err(why) => tried.push(format!(
-                    "brew {} -> {}: {why}",
-                    args.join(" "),
-                    prefix.display()
-                )),
-            },
-            None => tried.push(format!(
-                "brew {}: no answer (Homebrew absent, or the formula is not installed)",
-                args.join(" ")
-            )),
+    //
+    //    The executable is resolved once, by absolute path, because `brew` is
+    //    routinely installed without being on `PATH` — see the module docs.
+    //    Resolving it once also means "no Homebrew anywhere" is reported once
+    //    rather than twice, and the two queries report only their own failures.
+    match brew_exe() {
+        Ok(brew) => {
+            for args in [&["--prefix", "p4est"][..], &["--prefix"][..]] {
+                let label = format!("{} {}", brew.display(), args.join(" "));
+                match brew_prefix(&brew, args) {
+                    Ok(prefix) => match from_prefix(&format!("brew {}", args.join(" ")), &prefix) {
+                        Ok(found) => return found,
+                        Err(why) => tried.push(format!("{label} -> {}: {why}", prefix.display())),
+                    },
+                    Err(why) => tried.push(format!("{label}: {why}")),
+                }
+            }
         }
+        Err(why) => tried.push(why),
     }
 
     // 5. The toy-cfd sibling checkout, last.
@@ -207,6 +292,290 @@ fn discover_p4est() -> P4est {
          clone does not need p4est at all.",
         tried.join("\n  ")
     );
+}
+
+/// Run the MPI probe order documented at the top of this file; panic with the
+/// full ordered list of misses if nothing is found.
+fn discover_mpi() -> Mpi {
+    let mut tried: Vec<String> = Vec::new();
+
+    // 1. The wrapper's own answer. Authoritative when the wrapper supports it:
+    //    `mpicc` reports where *its* headers and libraries live, whatever
+    //    prefix they were installed under.
+    for wrapper in mpicc_candidates() {
+        let label = format!("{} --showme:incdirs/--showme:libdirs", wrapper.label);
+        match showme_dirs(&wrapper.exe) {
+            Ok((includes, libs)) => match accept_mpi(&label, includes, libs) {
+                Ok(found) => return found,
+                Err(why) => tried.push(format!("{label}: {why}")),
+            },
+            Err(why) => tried.push(format!("{label}: {why}")),
+        }
+    }
+
+    // 2. MPI_HOME / MPICC read as a prefix. Covers a wrapper with no
+    //    `--showme:` support (MPICH), and a prefix named without a working
+    //    wrapper on PATH at build time.
+    for (label, prefix) in mpi_prefix_candidates() {
+        match from_mpi_prefix(&label, &prefix) {
+            Ok(found) => return found,
+            Err(why) => tried.push(format!("{label}: {why}")),
+        }
+    }
+
+    // 3. `mpicc -show`: parse -I/-L out of the printed command line.
+    for wrapper in mpicc_candidates() {
+        let label = format!("{} -show", wrapper.label);
+        match show_dirs(&wrapper.exe) {
+            Ok((includes, libs)) => match accept_mpi(&label, includes, libs) {
+                Ok(found) => return found,
+                Err(why) => tried.push(format!("{label}: {why}")),
+            },
+            Err(why) => tried.push(format!("{label}: {why}")),
+        }
+    }
+
+    // 4. pkg-config `ompi` — the old first probe, demoted. Right when it
+    //    works, but absent entirely on both Mac minis.
+    match pkg_config::Config::new()
+        .cargo_metadata(false)
+        .probe("ompi")
+    {
+        Ok(lib) => match accept_mpi(
+            "pkg-config `ompi`",
+            lib.include_paths.clone(),
+            lib.link_paths.clone(),
+        ) {
+            Ok(found) => return found,
+            Err(why) => tried.push(format!("pkg-config `ompi`: {why}")),
+        },
+        Err(e) => tried.push(format!("pkg-config `ompi`: {}", first_line(&e.to_string()))),
+    }
+
+    // 5. The historical hard-coded Homebrew Cellar path, last.
+    let cellar = PathBuf::from(HOMEBREW_CELLAR_MPI);
+    match from_mpi_prefix(&format!("Homebrew Cellar {HOMEBREW_CELLAR_MPI}"), &cellar) {
+        Ok(found) => return found,
+        Err(why) => tried.push(format!("{HOMEBREW_CELLAR_MPI}: {why}")),
+    }
+
+    panic!(
+        "no MPI install found, but csrc/shim.c includes <{MPI_PROBE_HEADER}>. Tried, in order:\n  {}\n\n\
+         Fix it with any one of:\n\
+         \x20 - Debian/Ubuntu: `sudo apt-get install -y libopenmpi-dev openmpi-bin`\n\
+         \x20 - macOS: `brew install open-mpi`\n\
+         \x20 - an install in a private directory: put its `bin` on PATH so `mpicc` is\n\
+         \x20   found, or set `MPI_HOME=<prefix>` (holding include/{MPI_PROBE_HEADER} and lib/),\n\
+         \x20   or `MPICC=<prefix>/bin/mpicc`\n\n\
+         field_p4est and examples/p4est_crossrank_halo are outside the workspace's \
+         default-members for exactly this reason, so a plain `cargo build` in a fresh \
+         clone needs neither p4est nor MPI headers.",
+        tried.join("\n  ")
+    );
+}
+
+/// An MPI compiler wrapper to interrogate, with a label naming where the path
+/// came from so the list of locations tried stays self-explanatory.
+struct Wrapper {
+    label: String,
+    exe: PathBuf,
+}
+
+/// Wrappers to ask, in order: `$MPICC`, `$MPI_HOME/bin/mpicc`, then `mpicc`
+/// from `PATH`. Duplicates are not filtered — a repeated miss costs one
+/// process spawn and makes the reported list match the documented order.
+fn mpicc_candidates() -> Vec<Wrapper> {
+    let mut out = Vec::new();
+    if let Some(mpicc) = non_empty_env("MPICC") {
+        out.push(Wrapper {
+            label: format!("$MPICC ({mpicc})"),
+            exe: PathBuf::from(mpicc),
+        });
+    }
+    if let Some(home) = non_empty_env("MPI_HOME") {
+        let exe = PathBuf::from(&home).join("bin").join("mpicc");
+        out.push(Wrapper {
+            label: format!("$MPI_HOME/bin/mpicc ({})", exe.display()),
+            exe,
+        });
+    }
+    out.push(Wrapper {
+        label: "mpicc (PATH)".to_string(),
+        exe: PathBuf::from("mpicc"),
+    });
+    out
+}
+
+/// Prefixes named by environment, for a wrapper that cannot be interrogated.
+/// `$MPICC`'s grandparent is the prefix: `<prefix>/bin/mpicc` -> `<prefix>`.
+fn mpi_prefix_candidates() -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    if let Some(home) = non_empty_env("MPI_HOME") {
+        out.push((format!("$MPI_HOME={home}"), PathBuf::from(home)));
+    }
+    if let Some(mpicc) = non_empty_env("MPICC") {
+        if let Some(prefix) = PathBuf::from(&mpicc)
+            .parent()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+        {
+            out.push((
+                format!("$MPICC={mpicc} -> prefix {}", prefix.display()),
+                prefix,
+            ));
+        }
+    }
+    out
+}
+
+/// `mpicc --showme:incdirs` / `--showme:libdirs`. Open MPI prints one
+/// whitespace-separated line each; a wrapper without `--showme:` exits
+/// non-zero, which is reported rather than silently ignored.
+///
+/// Whitespace is the only separator Open MPI offers here, so a prefix
+/// containing a space is not representable — the same limitation `mpicc -show`
+/// has. Such a path must be given through `MPI_HOME` instead (probe 2).
+fn showme_dirs(exe: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+    let includes = capture(exe, &["--showme:incdirs"])?;
+    let libs = capture(exe, &["--showme:libdirs"])?;
+    Ok((split_dirs(&includes), split_dirs(&libs)))
+}
+
+/// `mpicc -show`: the full compiler command line. Pull `-I` and `-L` out of
+/// it, joined or separated (`-I/p` and `-I /p` both occur).
+fn show_dirs(exe: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+    let line = capture(exe, &["-show"])?;
+    let mut includes = Vec::new();
+    let mut libs = Vec::new();
+    let mut pending: Option<char> = None;
+    for token in line.split_whitespace() {
+        if let Some(flag) = pending.take() {
+            let sink = if flag == 'I' {
+                &mut includes
+            } else {
+                &mut libs
+            };
+            sink.push(PathBuf::from(token));
+            continue;
+        }
+        for (flag, sink) in [('I', &mut includes), ('L', &mut libs)] {
+            let prefix = format!("-{flag}");
+            if token == prefix {
+                pending = Some(flag);
+            } else if let Some(rest) = token.strip_prefix(&prefix) {
+                sink.push(PathBuf::from(rest));
+            }
+        }
+    }
+    if includes.is_empty() && libs.is_empty() {
+        return Err(format!("no -I or -L in `{} -show` output", exe.display()));
+    }
+    Ok((includes, libs))
+}
+
+/// Build an `Mpi` from a prefix: `<prefix>/include` plus whichever of `lib`,
+/// `lib64` exists. Rejected unless `include/mpi.h` is there, so a bare
+/// `MPI_HOME` pointing somewhere wrong fails loudly instead of producing an
+/// include path the shim compile then chokes on.
+fn from_mpi_prefix(source: &str, prefix: &Path) -> Result<Mpi, String> {
+    let include = prefix.join("include");
+    if !include.join(MPI_PROBE_HEADER).exists() {
+        return Err(format!("no {}", include.join(MPI_PROBE_HEADER).display()));
+    }
+    let lib_dirs = ["lib", "lib64"]
+        .iter()
+        .map(|d| prefix.join(d))
+        .filter(|d| d.is_dir())
+        .collect();
+    Ok(Mpi {
+        source: source.to_string(),
+        include_dirs: vec![include],
+        lib_dirs,
+    })
+}
+
+/// Accept a probe's answer only if `mpi.h` is genuinely reachable through it.
+///
+/// An empty include list is legitimate — a system install (`/usr/include/mpi.h`
+/// on Debian) needs no `-I` at all — so that case is checked against
+/// `/usr/include` rather than rejected. Everything else must name a directory
+/// that actually holds the header; otherwise the probe "succeeded" while
+/// leaving the shim compile to fail at `csrc/shim.c:7`, which is the bug this
+/// ordering exists to fix.
+fn accept_mpi(
+    source: &str,
+    include_dirs: Vec<PathBuf>,
+    lib_dirs: Vec<PathBuf>,
+) -> Result<Mpi, String> {
+    if include_dirs.is_empty() {
+        let system = Path::new("/usr/include").join(MPI_PROBE_HEADER);
+        if !system.exists() {
+            return Err(format!(
+                "reported no include directory and there is no {}",
+                system.display()
+            ));
+        }
+    } else if !include_dirs
+        .iter()
+        .any(|dir| dir.join(MPI_PROBE_HEADER).exists())
+    {
+        return Err(format!(
+            "no {MPI_PROBE_HEADER} under any of {}",
+            display_dirs(&include_dirs)
+        ));
+    }
+    Ok(Mpi {
+        source: source.to_string(),
+        include_dirs,
+        lib_dirs,
+    })
+}
+
+/// Run a command and return its trimmed stdout, or a reason it was no use.
+/// A missing executable, a non-zero exit and empty output are three different
+/// outcomes and are reported as three different strings.
+fn capture(exe: &Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(exe)
+        .args(args)
+        .output()
+        .map_err(|e| format!("cannot run {}: {e}", exe.display()))?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(format!(
+            "`{} {}` exited {} ({})",
+            exe.display(),
+            args.join(" "),
+            out.status
+                .code()
+                .map_or("by signal".to_string(), |c| c.to_string()),
+            first_line(&stderr)
+        ));
+    }
+    let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if text.is_empty() {
+        return Err(format!(
+            "`{} {}` printed nothing",
+            exe.display(),
+            args.join(" ")
+        ));
+    }
+    Ok(text)
+}
+
+/// Split a whitespace-separated directory list, as `--showme:incdirs` prints.
+fn split_dirs(text: &str) -> Vec<PathBuf> {
+    text.split_whitespace().map(PathBuf::from).collect()
+}
+
+/// The first non-blank line of a multi-line error. `pkg_config`'s own `Display`
+/// runs to a dozen lines (the full command line plus pkg-config's stdout);
+/// keeping one line each is what makes the ordered list of misses readable.
+fn first_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("not found")
+        .to_string()
 }
 
 /// Prefixes searched when nothing explicit is given, system scope first.
@@ -237,15 +606,80 @@ fn toy_cfd_prefix() -> PathBuf {
         .join("p4est-install")
 }
 
-/// Ask Homebrew for a prefix. Returns `None` when `brew` is missing or the
-/// query fails (e.g. the formula is not installed).
-fn brew_prefix(args: &[&str]) -> Option<PathBuf> {
-    let out = Command::new("brew").args(args).output().ok()?;
-    if !out.status.success() {
-        return None;
+/// Locate the `brew` executable by absolute path.
+///
+/// `PATH` is checked only last, because the failure this exists to fix is a
+/// Homebrew that *is* installed and *is not* on `PATH`: on both Mac minis
+/// `/opt/homebrew/bin/brew` is executable, but the non-interactive shell
+/// `mac-run` uses has never run `brew shellenv`, so plain `brew` is simply not
+/// found. The `Err` distinguishes that from a machine with no Homebrew at all
+/// by naming every path examined and why each was rejected.
+fn brew_exe() -> Result<PathBuf, String> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(prefix) = non_empty_env("HOMEBREW_PREFIX") {
+        candidates.push(PathBuf::from(prefix).join("bin").join("brew"));
     }
-    let path = String::from_utf8(out.stdout).ok()?.trim().to_string();
-    (!path.is_empty()).then(|| PathBuf::from(path))
+    candidates.extend(BREW_ABSOLUTE_PATHS.iter().map(PathBuf::from));
+
+    let mut rejected: Vec<String> = Vec::new();
+    for candidate in &candidates {
+        match executable_file(candidate) {
+            Ok(()) => return Ok(candidate.clone()),
+            Err(why) => rejected.push(format!("{}: {why}", candidate.display())),
+        }
+    }
+
+    // Last resort: a Homebrew at a prefix nobody named, reachable only through
+    // PATH. `brew --prefix` with no further argument is harmless and tells us
+    // whether the name resolves at all.
+    match Command::new("brew").arg("--prefix").output() {
+        Ok(_) => return Ok(PathBuf::from("brew")),
+        Err(e) => rejected.push(format!("brew (PATH): {e}")),
+    }
+
+    Err(format!(
+        "no Homebrew executable found, so neither `brew --prefix p4est` nor \
+         `brew --prefix` could be run. Examined: {}. If Homebrew is installed \
+         somewhere else, set HOMEBREW_PREFIX, or run `eval \"$(<prefix>/bin/brew \
+         shellenv)\"` so brew is on PATH",
+        rejected.join("; ")
+    ))
+}
+
+/// Whether `path` is a file this process could execute. The exec bit matters:
+/// the diagnostic has to separate "the file is not there" from "the file is
+/// there but unusable", because those need different fixes.
+fn executable_file(path: &Path) -> Result<(), String> {
+    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err("not a regular file".to_string());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & 0o111 == 0 {
+            return Err("not executable".to_string());
+        }
+    }
+    Ok(())
+}
+
+/// Ask a located Homebrew for a prefix. `Err` carries why the query was no
+/// use — most often that the formula is not installed — which is a different
+/// finding from Homebrew being absent and is reported as such.
+fn brew_prefix(brew: &Path, args: &[&str]) -> Result<PathBuf, String> {
+    let path = capture(brew, args)?;
+    Ok(PathBuf::from(path))
+}
+
+/// An environment variable that is set to something other than whitespace.
+/// An empty `FOO=` is treated as unset throughout this script: a variable
+/// cleared to the empty string means "no opinion", not "use the empty path".
+fn non_empty_env(key: &str) -> Option<String> {
+    std::env::var(key)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 /// Validate one install prefix. `Err` carries the reason, which ends up either
