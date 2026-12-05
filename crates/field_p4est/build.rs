@@ -49,20 +49,27 @@
 //! `~/compute/opt/openmpi`, so both probes missed and the shim failed at
 //! `csrc/shim.c:7` with `'mpi.h' file not found`. The order is now:
 //!
-//! 1. **The MPI compiler wrapper's own answer** — `mpicc --showme:incdirs` and
-//!    `mpicc --showme:libdirs`. This is the authoritative source: the wrapper
-//!    that will be used to *run* the code reports where its own headers and
-//!    libraries are, wherever they were installed. The wrapper is looked for as
-//!    `$MPICC`, then `$MPI_HOME/bin/mpicc`, then `mpicc` on `PATH`.
-//! 2. **`MPI_HOME` / `MPICC` read as a prefix** — `<MPI_HOME>/include` and
-//!    `<MPI_HOME>/lib`, or the grandparent of `$MPICC`. This covers a wrapper
-//!    that does not implement `--showme:` at all (MPICH's does not).
-//! 3. **`mpicc -show`** — parse `-I` and `-L` out of the command line the
-//!    wrapper prints. Both Open MPI and MPICH support this.
-//! 4. **`pkg-config ompi`** — the old first probe, kept because it is right
+//! 1. **An explicit override: `$MPICC`, then `$MPI_HOME`.** Each is read every
+//!    way it can be read, best first: the wrapper's own answer
+//!    (`mpicc --showme:incdirs` / `--showme:libdirs`), then `mpicc -show`, then
+//!    the prefix itself (`<MPI_HOME>/include` + `<MPI_HOME>/lib`, or the
+//!    grandparent of `$MPICC`). The prefix form is what covers a wrapper with
+//!    no `--showme:` support at all — MPICH's has none.
+//!
+//!    If either variable is set and **nothing** usable can be derived from it,
+//!    the script panics instead of falling through, exactly as `P4EST_PREFIX`
+//!    does. Falling through would compile the shim against a *different* MPI
+//!    than the operator named; an `mpi.h` that disagrees with the `libmpi` the
+//!    rest of the process links shows up as a corrupt run or a confusing
+//!    runtime abort, not as a build failure, so a named-but-wrong override has
+//!    to be fatal.
+//! 2. **`mpicc` on `PATH`** — the same two questions, `--showme:` first and
+//!    `-show` second. This is the no-configuration case and the one that holds
+//!    on all three hosts the fleet builds on.
+//! 3. **`pkg-config ompi`** — the old first probe, kept because it is right
 //!    when it works, but demoted: a machine can have a perfectly good Open MPI
 //!    and no `pkg-config` binary, which is exactly the Mac minis.
-//! 5. **`/opt/homebrew/Cellar/open-mpi/5.0.9`** — the historical hard-coded
+//! 4. **`/opt/homebrew/Cellar/open-mpi/5.0.9`** — the historical hard-coded
 //!    path, kept last so a box that used to build still builds.
 //!
 //! A candidate is accepted only if `mpi.h` is actually visible in one of the
@@ -70,8 +77,8 @@
 //! where a system install puts it). That is the precise check the old code
 //! lacked: `pkg-config`'s absence was reported as success-by-fallback onto a
 //! Cellar path that does not exist off one developer's Mac. As with p4est, a
-//! total miss panics with every location tried, and a hit is echoed as a
-//! `cargo:warning`.
+//! total miss panics with every location tried — naming `MPI_HOME` and `MPICC`
+//! as the way to fix it — and a hit is echoed as a `cargo:warning`.
 //!
 //! MPI is probed **before** p4est on purpose. p4est is the dependency more
 //! often missing (there is none on either Mac mini), and probing MPI first
@@ -299,43 +306,40 @@ fn discover_p4est() -> P4est {
 fn discover_mpi() -> Mpi {
     let mut tried: Vec<String> = Vec::new();
 
-    // 1. The wrapper's own answer. Authoritative when the wrapper supports it:
-    //    `mpicc` reports where *its* headers and libraries live, whatever
-    //    prefix they were installed under.
-    for wrapper in mpicc_candidates() {
-        let label = format!("{} --showme:incdirs/--showme:libdirs", wrapper.label);
-        match showme_dirs(&wrapper.exe) {
-            Ok((includes, libs)) => match accept_mpi(&label, includes, libs) {
+    // 1. An explicit override, `$MPICC` or `$MPI_HOME`. Set-but-unusable is
+    //    fatal, never a fall-through onto some other MPI: see the module docs.
+    let overrides = mpi_env_candidates();
+    if !overrides.is_empty() {
+        let mut why: Vec<String> = Vec::new();
+        for candidate in &overrides {
+            match resolve_mpi(candidate) {
                 Ok(found) => return found,
-                Err(why) => tried.push(format!("{label}: {why}")),
-            },
-            Err(why) => tried.push(format!("{label}: {why}")),
+                Err(reasons) => why.extend(reasons),
+            }
         }
+        panic!(
+            "{} set, but no usable MPI install can be derived. Tried:\n  {}\n\n\
+             Set MPI_HOME=<prefix> (holding include/{MPI_PROBE_HEADER} and lib/), or \
+             MPICC=<prefix>/bin/mpicc, or unset both — with neither set this build script \
+             asks `mpicc` on PATH and then pkg-config `ompi`.",
+            set_override_names(),
+            why.join("\n  ")
+        );
+    }
+    tried.push("$MPICC, $MPI_HOME: unset (or empty)".to_string());
+
+    // 2. `mpicc` on PATH, asked the same two ways. The authoritative source
+    //    when it exists: the wrapper that will be used to *run* the code
+    //    reports where its own headers and libraries are.
+    match resolve_mpi(&MpiCandidate::Wrapper {
+        label: "mpicc (PATH)".to_string(),
+        exe: PathBuf::from("mpicc"),
+    }) {
+        Ok(found) => return found,
+        Err(reasons) => tried.extend(reasons),
     }
 
-    // 2. MPI_HOME / MPICC read as a prefix. Covers a wrapper with no
-    //    `--showme:` support (MPICH), and a prefix named without a working
-    //    wrapper on PATH at build time.
-    for (label, prefix) in mpi_prefix_candidates() {
-        match from_mpi_prefix(&label, &prefix) {
-            Ok(found) => return found,
-            Err(why) => tried.push(format!("{label}: {why}")),
-        }
-    }
-
-    // 3. `mpicc -show`: parse -I/-L out of the printed command line.
-    for wrapper in mpicc_candidates() {
-        let label = format!("{} -show", wrapper.label);
-        match show_dirs(&wrapper.exe) {
-            Ok((includes, libs)) => match accept_mpi(&label, includes, libs) {
-                Ok(found) => return found,
-                Err(why) => tried.push(format!("{label}: {why}")),
-            },
-            Err(why) => tried.push(format!("{label}: {why}")),
-        }
-    }
-
-    // 4. pkg-config `ompi` — the old first probe, demoted. Right when it
+    // 3. pkg-config `ompi` — the old first probe, demoted. Right when it
     //    works, but absent entirely on both Mac minis.
     match pkg_config::Config::new()
         .cargo_metadata(false)
@@ -352,7 +356,7 @@ fn discover_mpi() -> Mpi {
         Err(e) => tried.push(format!("pkg-config `ompi`: {}", first_line(&e.to_string()))),
     }
 
-    // 5. The historical hard-coded Homebrew Cellar path, last.
+    // 4. The historical hard-coded Homebrew Cellar path, last.
     let cellar = PathBuf::from(HOMEBREW_CELLAR_MPI);
     match from_mpi_prefix(&format!("Homebrew Cellar {HOMEBREW_CELLAR_MPI}"), &cellar) {
         Ok(found) => return found,
@@ -374,58 +378,103 @@ fn discover_mpi() -> Mpi {
     );
 }
 
-/// An MPI compiler wrapper to interrogate, with a label naming where the path
-/// came from so the list of locations tried stays self-explanatory.
-struct Wrapper {
-    label: String,
-    exe: PathBuf,
+/// Where a candidate MPI came from, and therefore how to interrogate it.
+enum MpiCandidate {
+    /// An MPI compiler wrapper: ask it where its own MPI lives.
+    Wrapper { label: String, exe: PathBuf },
+    /// An install prefix: read `<prefix>/include` and `<prefix>/lib` directly.
+    Prefix { label: String, prefix: PathBuf },
 }
 
-/// Wrappers to ask, in order: `$MPICC`, `$MPI_HOME/bin/mpicc`, then `mpicc`
-/// from `PATH`. Duplicates are not filtered — a repeated miss costs one
-/// process spawn and makes the reported list match the documented order.
-fn mpicc_candidates() -> Vec<Wrapper> {
-    let mut out = Vec::new();
-    if let Some(mpicc) = non_empty_env("MPICC") {
-        out.push(Wrapper {
-            label: format!("$MPICC ({mpicc})"),
-            exe: PathBuf::from(mpicc),
-        });
-    }
-    if let Some(home) = non_empty_env("MPI_HOME") {
-        let exe = PathBuf::from(&home).join("bin").join("mpicc");
-        out.push(Wrapper {
-            label: format!("$MPI_HOME/bin/mpicc ({})", exe.display()),
-            exe,
-        });
-    }
-    out.push(Wrapper {
-        label: "mpicc (PATH)".to_string(),
-        exe: PathBuf::from("mpicc"),
-    });
-    out
-}
+/// How a wrapper can be asked, best answer first. `--showme:` is unambiguous
+/// where it exists (Open MPI); `-show` has to be parsed out of a compiler
+/// command line but is understood by MPICH too.
+type DirProbe = fn(&Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String>;
+const WRAPPER_PROBES: [(&str, DirProbe); 2] = [
+    ("--showme:incdirs/--showme:libdirs", showme_dirs),
+    ("-show", show_dirs),
+];
 
-/// Prefixes named by environment, for a wrapper that cannot be interrogated.
-/// `$MPICC`'s grandparent is the prefix: `<prefix>/bin/mpicc` -> `<prefix>`.
-fn mpi_prefix_candidates() -> Vec<(String, PathBuf)> {
+/// The candidates named by the environment, in probe order: `$MPICC` as a
+/// wrapper then as a prefix, then `$MPI_HOME` the same way. Empty when neither
+/// variable is set — which is what tells `discover_mpi` that falling through
+/// to `PATH` is allowed rather than a silent substitution.
+///
+/// `$MPICC`'s grandparent is its prefix: `<prefix>/bin/mpicc` -> `<prefix>`.
+fn mpi_env_candidates() -> Vec<MpiCandidate> {
     let mut out = Vec::new();
-    if let Some(home) = non_empty_env("MPI_HOME") {
-        out.push((format!("$MPI_HOME={home}"), PathBuf::from(home)));
-    }
     if let Some(mpicc) = non_empty_env("MPICC") {
+        out.push(MpiCandidate::Wrapper {
+            label: format!("$MPICC={mpicc}"),
+            exe: PathBuf::from(&mpicc),
+        });
         if let Some(prefix) = PathBuf::from(&mpicc)
             .parent()
             .and_then(Path::parent)
             .map(Path::to_path_buf)
         {
-            out.push((
-                format!("$MPICC={mpicc} -> prefix {}", prefix.display()),
+            out.push(MpiCandidate::Prefix {
+                label: format!("$MPICC={mpicc} -> prefix {}", prefix.display()),
                 prefix,
-            ));
+            });
         }
     }
+    if let Some(home) = non_empty_env("MPI_HOME") {
+        let exe = PathBuf::from(&home).join("bin").join("mpicc");
+        out.push(MpiCandidate::Wrapper {
+            label: format!("$MPI_HOME/bin/mpicc ({})", exe.display()),
+            exe,
+        });
+        out.push(MpiCandidate::Prefix {
+            label: format!("$MPI_HOME={home}"),
+            prefix: PathBuf::from(home),
+        });
+    }
     out
+}
+
+/// Which override variables are actually set, for the panic message — so the
+/// error names the variable the operator has to correct, not just a path.
+fn set_override_names() -> String {
+    let set: Vec<&str> = ["MPICC", "MPI_HOME"]
+        .into_iter()
+        .filter(|key| non_empty_env(key).is_some())
+        .collect();
+    match set.as_slice() {
+        [one] => format!("${one} is"),
+        many => format!(
+            "{} are",
+            many.iter()
+                .map(|k| format!("${k}"))
+                .collect::<Vec<_>>()
+                .join(" and ")
+        ),
+    }
+}
+
+/// Try one candidate every way it can be read, in order. Returns the first
+/// answer through which `mpi.h` is genuinely reachable, or one reason per
+/// attempt so the caller can report what it would have taken to match.
+fn resolve_mpi(candidate: &MpiCandidate) -> Result<Mpi, Vec<String>> {
+    match candidate {
+        MpiCandidate::Wrapper { label, exe } => {
+            let mut why = Vec::new();
+            for (how, probe) in WRAPPER_PROBES {
+                let source = format!("{label} {how}");
+                match probe(exe) {
+                    Ok((includes, libs)) => match accept_mpi(&source, includes, libs) {
+                        Ok(found) => return Ok(found),
+                        Err(reason) => why.push(format!("{source}: {reason}")),
+                    },
+                    Err(reason) => why.push(format!("{source}: {reason}")),
+                }
+            }
+            Err(why)
+        }
+        MpiCandidate::Prefix { label, prefix } => {
+            from_mpi_prefix(label, prefix).map_err(|why| vec![format!("{label}: {why}")])
+        }
+    }
 }
 
 /// `mpicc --showme:incdirs` / `--showme:libdirs`. Open MPI prints one
