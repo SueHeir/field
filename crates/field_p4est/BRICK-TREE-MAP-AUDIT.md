@@ -10,8 +10,13 @@ bit-interleaved order, so
 
 > the tree index of brick cell `(cx, cy, cz)` is **not** `cx + Tx*(cy + Ty*cz)`.
 
-On a 3×5×2 brick, 23 of the 30 trees land on a different index under the two
-orders. The fix is not "stop doing arithmetic" — it is to do it **once**, at
+Measured (`map_agrees_with_p4est_on_every_padding_shape`): **27 of 30** trees
+differ on a 3×5×2 brick, 94 of 105 on a 3×5×7, 80 of 90 on a 5×3×6 — and **56
+of 64 on a 4×4×4**, whose every tree count is a power of two. Padding is not the
+only thing that reorders; a Morton interleave is not a row-major walk even over
+an exact power-of-two box. The two orders coincide only when the interleave has
+nothing to shuffle: at most one axis with more than one tree, or every tree count
+≤ 2 (measured true for `6×1×1`, `2×2×1`, `2×2×2`; false for `4×4×1` and `4×4×4`). The fix is not "stop doing arithmetic" — it is to do it **once**, at
 construction, against the only authority there is
 (`p8est_qcoord_to_vertex(conn, t, 0, 0, 0)` *is* tree `t`'s integer brick cell),
 refuse to build a forest whose table is not a bijection onto the brick's cells,
@@ -72,7 +77,7 @@ spatial decision is grouped with anything else.
 
 | # | site | line | verdict |
 |---|---|---|---|
-| 29 | `BrickTreeMap` (`src/brick.rs`) | 44–127 | the map type: `tree_at_cell`, `cell_of_tree`, `tree_ids`, `trees`, `n_trees`, and `is_lexicographic` (exposed so a test can assert it is **false** on the brick it checks — a 2×2×2 or 4×4×1 map test would pass against the old arithmetic too). `cell_of_tree` is built by inverting `tree_of_cell`, so the two directions cannot disagree | **FIXED** (is the fix) |
+| 29 | `BrickTreeMap` (`src/brick.rs`) | 44–127 | the map type: `tree_at_cell`, `cell_of_tree`, `tree_ids`, `trees`, `n_trees`, and `is_lexicographic` (exposed so a test can assert it is **false** on the brick it checks — a `2×2×2` map test would pass against the old arithmetic, since there the Morton interleave of one bit per axis *is* the lexicographic index). `cell_of_tree` is built by inverting `tree_of_cell`, so the two directions cannot disagree | **FIXED** (is the fix) |
 | 30 | `ForestGrid::new` (`src/forest.rs`) | 341 | reads the shim's table once, here, into the grid. The brick topology does not change under refine/coarsen — only the quadrants inside each tree do — so the map is built once and never invalidated | **FIXED** |
 | 31 | `ForestGrid::owner_rank_at` | 700 | FFI to (6). Now O(log P) and no longer formally a function of who asked | **FIXED** |
 | 32 | `ForestGrid::find_leaf_at` | 616 | FFI to (7) | **FIXED** |
@@ -114,10 +119,16 @@ spatial decision is grouped with anything else.
 
 `tests/brick_tree_map.rs`, on a **3×5×2** brick over non-dyadic, off-origin
 bounds. 3×5×2 is the smallest shape that pads asymmetrically on more than one
-axis (3→4, 5→8, 2→2), which is the whole point: on a 2×2×2 or 4×4×1 brick the
+axis (3→4, 5→8, 2→2). `is_lexicographic()` is asserted **false** first, so the
+rest of the file is a gate rather than a tautology: on a `2×2×2` brick the
 bit-interleaved order *coincides* with the lexicographic one and a map test
-would pass against the defect. `is_lexicographic()` is asserted **false** first,
-so the rest of the file is a gate rather than a tautology.
+there would pass against the very defect this replaced.
+`map_agrees_with_p4est_on_every_padding_shape` then repeats the map-vs-p4est
+check over five shapes — `3×5×2`, `3×5×7` (padded on all three axes, by three
+different amounts), `5×3×6`, `4×4×1` (all powers of two and still **not**
+lexicographic: 8 of 16 trees differ) and `6×1×1` (the one-dimensional case,
+where it **is**) — so the claim about *which* shapes coincide is measured rather
+than assumed.
 
 1. `map_agrees_with_p4est_vertex_query_for_every_tree` — all 30 trees, both
    directions, against `tree_lower_corner` (= `p8est_qcoord_to_vertex`); the

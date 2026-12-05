@@ -132,7 +132,9 @@ MPI line before the p4est failure, and one build tells you about both halves.
 `p8est_connectivity_new_brick` pads `(Tx, Ty, Tz)` up to powers of two and
 numbers its root trees by walking that padded box in a **bit-interleaved**
 order. The tree index of brick cell `(cx, cy, cz)` is therefore *not*
-`cx + Tx*(cy + Ty*cz)`: on a 3x5x2 brick, 23 of the 30 trees land elsewhere.
+`cx + Tx*(cy + Ty*cz)`: on a 3x5x2 brick, **27 of the 30** trees land
+elsewhere, and on a 4x4x4 brick 56 of 64 do -- all-powers-of-two is no
+protection, because Morton order is not row-major order either.
 Assuming otherwise is a defect this crate has already shipped once — it routed
 strictly interior coupling points to a rank that did not hold their cell from
 np = 4 up.

@@ -4,11 +4,14 @@
 //! # Why a 3×5×2 brick
 //!
 //! `p8est_connectivity_new_brick` pads the tree counts up to powers of two and
-//! numbers its trees by walking that padded box in a bit-interleaved order. When
-//! every count is already a power of two the padding is empty and the numbering
-//! *coincides* with the lexicographic `cx + Tx*(cy + Ty*cz)` — so a map test on
-//! a 2×2×2 or 4×4×1 brick passes against the arithmetic that caused the
-//! cross-rank routing defect of 2026-12-05 as happily as against the fix.
+//! numbers its trees by walking that padded box in a bit-interleaved order. On a
+//! `2×2×2` brick that interleave has one bit per axis, so it *coincides* with
+//! the lexicographic `cx + Tx*(cy + Ty*cz)` — and a map test there would pass
+//! against the arithmetic that caused the cross-rank routing defect of
+//! 2026-12-05 as happily as against the fix. (Being all powers of two is not
+//! itself enough to make them coincide: `4×4×1` and `4×4×4` are, and 8 of 16
+//! and 56 of 64 trees respectively still differ. See
+//! `map_agrees_with_p4est_on_every_padding_shape`, which measures that.)
 //!
 //! 3×5×2 is the smallest shape that pads on **all three** axes at once
 //! (3→4, 5→8, 2→2 keeps z unpadded, so x and y pad and z does not — the
@@ -90,7 +93,10 @@ fn cell_from_p4est(grid: &ForestGrid, tree: i32) -> [i32; 3] {
         .tree_lower_corner(tree)
         .unwrap_or_else(|| panic!("tree {tree} has no lower corner"));
     let extent = grid.layout().tree_extent();
-    let org = origin();
+    // From the grid's own layout, not the module constants, so this helper is
+    // usable on any brick shape (see `map_agrees_with_p4est_on_every_padding_shape`).
+    let lay = grid.layout();
+    let org = [lay.xmin, lay.ymin, lay.zmin];
     let mut cell = [0i32; 3];
     for axis in 0..3 {
         let u = (corner[axis] - org[axis]) / extent[axis];
@@ -512,5 +518,134 @@ fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
              exact-face tie on a non-dyadic brick; the documented difference \
              between the two containment bases no longer exists"
         );
+    }
+}
+
+/// The map against p4est's own vertex query, tree by tree, on five brick shapes
+/// — so that *which* shapes reorder is measured rather than assumed.
+///
+/// | shape | padded to | `is_lexicographic()` | why it is here |
+/// |---|---|---|---|
+/// | `3×5×2` | 4×8×2 | false | the shape the rest of this file uses: two axes pad, z does not |
+/// | `3×5×7` | 4×8×8 | false | **all three** axes pad, by three different amounts — the strongest asymmetry |
+/// | `5×3×6` | 8×4×8 | false | the largest pad on a different axis, and z pads too |
+/// | `4×4×1` | 4×4×1 | false | every count a **power of two**, no padding at all, and the orders *still* differ (8 of 16 trees) — this row is why "pads up to powers of two" is not the whole story: a Morton interleave is not a row-major walk |
+/// | `6×1×1` | 8×1×1 | **true** | the one-dimensional case, where the interleave has only one axis's bits and therefore *is* the lexicographic order. The control: without a row that is genuinely lexicographic, `is_lexicographic()` could be stuck returning false and every other row would pass |
+///
+/// Each shape gets non-dyadic, off-origin bounds with a *different* per-axis
+/// extent (0.3, 0.7, 1.1), so the affine map being inverted is not the same one
+/// twice and an anisotropic brick is covered as well.
+///
+/// The `is_lexicographic()` column is the measured fact, from this test; see
+/// [`BrickTreeMap::is_lexicographic`] for what it means.
+#[test]
+fn map_agrees_with_p4est_on_every_padding_shape() {
+    // (trees, expected is_lexicographic) — see the table in this test's docs.
+    let shapes: [([i32; 3], bool); 5] = [
+        ([3, 5, 2], false),
+        ([3, 5, 7], false),
+        ([5, 3, 6], false),
+        ([4, 4, 1], false),
+        ([6, 1, 1], true),
+    ];
+
+    for (trees, expect_lex) in shapes {
+        // Deliberately different, non-dyadic extents per axis and a non-zero,
+        // non-symmetric origin.
+        let org = [-0.45, 0.1, -0.2];
+        let ext = [0.3, 0.7, 1.1];
+        let layout = ForestLayout {
+            trees_x: trees[0],
+            trees_y: trees[1],
+            trees_z: trees[2],
+            xmin: org[0],
+            xmax: org[0] + ext[0] * trees[0] as f64,
+            ymin: org[1],
+            ymax: org[1] + ext[1] * trees[1] as f64,
+            zmin: org[2],
+            zmax: org[2] + ext[2] * trees[2] as f64,
+            min_level: 0,
+        };
+        let grid = ForestGrid::new(layout).expect("forest creation");
+        let map = grid.brick_tree_map();
+        let n = (trees[0] * trees[1] * trees[2]) as usize;
+
+        assert_eq!(map.trees(), trees, "{trees:?}: tree counts");
+        assert_eq!(map.n_trees(), n, "{trees:?}: table length");
+        assert_eq!(
+            grid.n_trees() as usize,
+            n,
+            "{trees:?}: n_trees disagrees with the map"
+        );
+        assert_eq!(
+            map.is_lexicographic(),
+            expect_lex,
+            "{trees:?}: is_lexicographic() should be {expect_lex}. The orders \
+             coincide only when the interleave has nothing to shuffle (one axis \
+             with more than one tree, or every count <= 2); being all powers of \
+             two is not enough -- 4x4x1 pads not at all and still reorders"
+        );
+
+        // Every tree, both directions, against p4est itself; and a bijection.
+        let mut seen: BTreeSet<[i32; 3]> = BTreeSet::new();
+        for tree in 0..n as i32 {
+            let cell = cell_from_p4est(&grid, tree);
+            for axis in 0..3 {
+                assert!(
+                    (0..trees[axis]).contains(&cell[axis]),
+                    "{trees:?}: tree {tree} maps to out-of-brick cell {cell:?}"
+                );
+            }
+            assert_eq!(
+                map.tree_at_cell(cell),
+                Some(tree),
+                "{trees:?}: map disagrees with p4est's vertex query at cell {cell:?}"
+            );
+            assert_eq!(
+                map.cell_of_tree(tree),
+                Some(cell),
+                "{trees:?}: inverse map disagrees for tree {tree}"
+            );
+            assert_eq!(
+                grid.brick_tree_at_cell(cell),
+                Some(tree),
+                "{trees:?}: the shim's own table disagrees at cell {cell:?}"
+            );
+            assert!(
+                seen.insert(cell),
+                "{trees:?}: cell {cell:?} claimed by two trees"
+            );
+        }
+        assert_eq!(
+            seen.len(),
+            n,
+            "{trees:?}: the map is not onto the brick's cells"
+        );
+
+        // And the point reduction agrees with the map at every cell centre --
+        // including on the axes that padded, where the lexicographic guess would
+        // name a different tree.
+        for cz in 0..trees[2] {
+            for cy in 0..trees[1] {
+                for cx in 0..trees[0] {
+                    let cell = [cx, cy, cz];
+                    let centre = [
+                        org[0] + (cx as f64 + 0.5) * ext[0],
+                        org[1] + (cy as f64 + 0.5) * ext[1],
+                        org[2] + (cz as f64 + 0.5) * ext[2],
+                    ];
+                    assert_eq!(
+                        grid.brick_cell_at(centre),
+                        Some(cell),
+                        "{trees:?}: the reduction put {centre:?} outside cell {cell:?}"
+                    );
+                    assert_eq!(
+                        grid.tree_at_point(centre),
+                        map.tree_at_cell(cell),
+                        "{trees:?}: tree_at_point disagrees with the map at {cell:?}"
+                    );
+                }
+            }
+        }
     }
 }

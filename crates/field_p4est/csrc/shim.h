@@ -172,8 +172,10 @@ int amr_forest_owner_rank_by_partition_walk(const AmrForest *f,
  *
  * p8est_connectivity_new_brick numbers its trees in a bit-interleaved
  * (Morton-like) order over a power-of-two PADDED box, not lexicographically:
- * on a 3x5x2 brick the padding is asymmetric on every axis and 23 of the 30
- * trees land on a different index than `cx + Tx*(cy + Ty*cz)` would predict.
+ * on a 3x5x2 brick 27 of the 30 trees land on a different index than
+ * `cx + Tx*(cy + Ty*cz)` would predict -- and 56 of 64 do on a 4x4x4 brick,
+ * whose every tree count is a power of two, because a Morton interleave is not
+ * a row-major walk even when there is no padding at all.
  * So any site needing "which root tree holds this brick cell" must ask the
  * connectivity, never arithmetic. amr_forest_new builds the map ONCE from
  * p8est_qcoord_to_vertex(conn, t, 0, 0, 0) -- tree t's lower corner in the
