@@ -31,10 +31,14 @@ type AmrCoarsenFn =
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LeafInfo {
+    /// Index of the root tree (brick cell) this leaf belongs to.
     pub tree_id: i32,
+    /// Refinement level: 0 is a whole root tree, each level halves the edge.
     pub level: i8,
     _pad: [i8; 7],
+    /// Cell centre in physical units.
     pub center: [f64; 3],
+    /// Full cell extent `[dx, dy, dz]` in physical units.
     pub size: [f64; 3],
 }
 
@@ -43,15 +47,23 @@ pub struct LeafInfo {
 #[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Face {
+    /// Low-x face (p4est face 0).
     XLo = 0,
+    /// High-x face (p4est face 1).
     XHi = 1,
+    /// Low-y face (p4est face 2).
     YLo = 2,
+    /// High-y face (p4est face 3).
     YHi = 3,
+    /// Low-z face (p4est face 4).
     ZLo = 4,
+    /// High-z face (p4est face 5).
     ZHi = 5,
 }
 
 impl Face {
+    /// The six faces in p4est order (x-, x+, y-, y+, z-, z+). Iterating this
+    /// keeps a face loop's `dir` index consistent with `axis = dir / 2`.
     pub fn all() -> [Face; 6] {
         [Face::XLo, Face::XHi, Face::YLo, Face::YHi, Face::ZLo, Face::ZHi]
     }
@@ -64,8 +76,11 @@ impl Face {
 /// is on the physical domain boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NeighborSet {
+    /// The face is on the physical domain boundary — no neighbour.
     Boundary,
+    /// One rank-local neighbour at the same refinement level.
     Same(usize),
+    /// One rank-local neighbour one level coarser (this leaf is the fine side).
     Coarser(usize),
     /// Four finer neighbors covering this leaf's face. Each slot's index is a
     /// local leaf index, unless the corresponding `ghost_mask` bit is set, in
@@ -195,7 +210,10 @@ pub fn finalize() {
 /// Errors from the p4est wrapper.
 #[derive(Debug)]
 pub enum Error {
+    /// `amr_init` (`MPI_Init` / `sc_init` / `p4est_init`) or forest construction
+    /// failed.
     InitFailed,
+    /// A VTK output path contained an interior NUL byte and cannot cross FFI.
     InvalidPath(NulError),
 }
 
@@ -220,15 +238,25 @@ impl std::error::Error for Error {}
 /// (zmax-zmin)/trees_z`. The `validate` method enforces this.
 #[derive(Debug, Clone, Copy)]
 pub struct ForestLayout {
+    /// Root trees along x.
     pub trees_x: i32,
+    /// Root trees along y.
     pub trees_y: i32,
+    /// Root trees along z.
     pub trees_z: i32,
+    /// Physical domain lower bound in x.
     pub xmin: f64,
+    /// Physical domain upper bound in x.
     pub xmax: f64,
+    /// Physical domain lower bound in y.
     pub ymin: f64,
+    /// Physical domain upper bound in y.
     pub ymax: f64,
+    /// Physical domain lower bound in z.
     pub zmin: f64,
+    /// Physical domain upper bound in z.
     pub zmax: f64,
+    /// Uniform refinement level every tree starts at (0 = one cell per tree).
     pub min_level: i32,
 }
 

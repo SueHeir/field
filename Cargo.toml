@@ -15,14 +15,16 @@ members = [
 
 # What a bare `cargo build` / `cargo test` in a fresh clone compiles.
 #
-# `field_p4est` links the p4est C library through a build script that needs an
-# existing p4est install, located via `P4EST_PREFIX`; with that unset the build
-# script panics. `examples/p4est_crossrank_halo` depends on it. Neither can
-# build on a machine without p4est, so they are out of the *default* set and
-# opted into by name:
+# `field_p4est` links the p4est C library through a build script, and
+# `examples/p4est_crossrank_halo` depends on it. The build script now *finds* a
+# p4est install by itself (pkg-config, /usr, /usr/local, $HOME/.local, Homebrew;
+# `P4EST_PREFIX` only overrides that — see crates/field_p4est/build.rs), but it
+# still cannot *provision* one: on a machine with no p4est at all it panics, by
+# design. So they deliberately stay out of the *default* set and are opted into
+# by name — this is why the discovery fix did not move them in:
 #
-#     cargo build                                 # no C deps beyond OpenMPI
-#     P4EST_PREFIX=/usr cargo build --workspace   # adds the p4est forest mesh
+#     cargo build                   # no C deps beyond OpenMPI; works anywhere
+#     cargo build --workspace       # adds the p4est forest mesh, needs p4est
 #
 # They remain full workspace members, so `--workspace` (what CI runs) still
 # builds and tests them, and they share this workspace's single Cargo.lock.

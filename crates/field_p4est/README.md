@@ -43,7 +43,11 @@ grid.refine(2, |cx, cy, cz, _h| cx * cx + cy * cy + cz * cz < 0.25);
 let mesh = ForestMesh::new(grid);
 ```
 
-Builds require p4est and sc libraries discoverable through `P4EST_PREFIX`.
+Builds require the p4est and `sc` libraries. `build.rs` finds them without any
+environment variable from a distro package (`libp4est-dev`), a Homebrew keg, or
+anything on `pkg-config`'s path; `P4EST_PREFIX=<prefix>` overrides the search
+and `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` covers a private source build. The
+build fails with the full list of locations tried when p4est is absent.
 
 ## License
 
