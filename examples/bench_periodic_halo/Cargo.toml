@@ -1,0 +1,19 @@
+[package]
+name = "bench_periodic_halo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Multi-rank MPI gate for FIELD's periodic rank-wrap halo: ghost exactness, partition invariance, and the no-wrap control."
+publish = false
+
+[[bin]]
+name = "bench_periodic_halo"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+grass_app.workspace = true
+grass_io.workspace = true
+grass_mpi.workspace = true
+serde.workspace = true
