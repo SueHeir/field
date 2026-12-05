@@ -909,11 +909,11 @@ def fig_omega(omega_rows, factor_rows, failed, path):
                              "band   blue = uniform, amber = stretched   "
                              "number under a pair = level count",
                      size=10, color=MUTED))
-    parts += sweeplib.footer(
+    parts.append(sweeplib.footer(
         H, "Every pair shares a geometry, level count, schedule and "
            "prolongation; only the relaxation weight differs, so the segment "
            "length is the band's sensitivity to the one input the primary "
-           "source leaves ambiguous.")
+           "source leaves ambiguous."))
     sweeplib.write_svg(path, parts, cwd=REPO_ROOT)
 
 

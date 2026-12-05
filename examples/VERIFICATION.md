@@ -4819,8 +4819,8 @@ is that claim: a geometric-multigrid V-cycle on `MeshHierarchy`, with
 
 **Reference and pass band** — Briggs, Henson & McCormick, *A Multigrid Tutorial*,
 2nd ed., SIAM 2000. Model problem **(4.8)**, p. 64; **Table 4.2**, p. 67, Full
-Weighting restriction + Linear interpolation column; `ω = 2/3` for damped Jacobi
-from **p. 21**. Two quantities, both bands fixed before the first run:
+Weighting restriction + Linear interpolation column. Two quantities, both bands
+fixed before the first run:
 
 | quantity | what it is | band |
 |---|---|---|
@@ -4829,12 +4829,26 @@ from **p. 21**. Two quantities, both bands fixed before the first run:
 
 Bands: Jacobi V(1,1) 0.35, V(2,1) 0.24; RBGS V(1,1) 0.06, V(2,1) 0.04.
 
-**Result — the convergence factor FAILS, on all 48 cases, and the failure is
-diagnostic.** Measured 2026-12-05 on `elizabeth-hpc` (x86-64 / Linux / rustc
-1.96.1) and reproduced to all 17 printed digits on `Elizabeths-Mac-Mini-2`
-(aarch64 / macOS), 64², `ng = 1`, `HaloTopology::Full26`, over 2 geometries × 3 level counts ×
-2 schedules × 2 smoothers × 2 prolongations. **No band was widened.** The
-headline numbers (`rho_asym`, uniform ladder):
+**The one band input the text leaves open, and it mattered.** The damped-Jacobi
+weight is cited as `ω = 2/3` from **p. 21** — but that derivation is for the
+**one-dimensional** model problem of Chapter 2. Briggs' Chapter 4 **Exercise
+8(c), p. 70** redoes it in **two** dimensions for the same scheme and gets
+`ω = 4/5` (*"the optimal smoothing factor is obtained with ω = 4/5 and ... its
+value is μ = |G(±π, ±π)| = 0.6"*). Model problem (4.8) **is** two-dimensional,
+and the text never states which weight Table 4.2's Jacobi rows used — the only ω
+named near that experiment is the 2/3 of the 1-D illustration on p. 61. So the
+benchmark runs the whole Jacobi matrix at **both** of the source's own values
+(24 extra cases, same band, unwidened) rather than choosing one. `--omega` accepts
+only those two tags; a free float would make the band's citation a fiction.
+
+**Result — the convergence factor FAILS on all 48 cases of the main matrix and
+PASSES on 6 of the 24 cases of the Jacobi-weight arm, and the split between them
+is the finding.** Measured 2026-12-05 on `elizabeth-hpc` (x86-64 / Linux / rustc
+1.96.1) and reproduced to all 17 printed digits on `Elizabeths-Mac-Mini`
+(aarch64 / macOS), 64², `ng = 1`, `HaloTopology::Full26`, over 2 geometries × 3
+level counts × 2 schedules × 2 smoothers × 2 prolongations, plus the Jacobi half
+of that matrix again at `ω = 4/5`. **No band was widened anywhere.** The headline
+numbers (`rho_asym`, uniform ladder, `ω = 2/3`):
 
 | smoother / schedule | band | `MeshHierarchy::prolong` (injection), 3 / 4 / 5 levels | bilinear control, 3 / 4 / 5 levels |
 |---|---|---|---|
@@ -4863,6 +4877,24 @@ Two things in that table are the finding:
    on `rho_table`, by ~40% for RBGS), which is consistent with the one mismatch
    that cannot be removed from here: Briggs' operators are **vertex-centred** and
    `MeshHierarchy` is **cell-centred**.
+3. **At Briggs' two-dimensional Jacobi weight the control arm MEETS the band,
+   and the substrate arm still does not.** This is the arm that converts "the
+   cycle is probably right" into a positive result. At `ω = 4/5`, uniform +
+   bilinear reaches `rho_table = 0.3087 / 0.3088 / 0.3088` against a band of
+   **0.35** at V(1,1) and `0.1844` against **0.24** at V(2,1) — PASS on both
+   verdicts at all three level counts, where the same six cases missed by 2–3% at
+   `ω = 2/3`. That near-miss was the weight. Meanwhile injection misses at both
+   weights and still degrades with every level added at both (uniform V(1,1),
+   3/4/5 levels: 0.784 → 1.137 → 1.446 at `ω = 4/5`, as 1.021 → 1.588 → 2.158 at
+   `ω = 2/3`), so the relaxation weight is **excluded** as the explanation for the
+   injection miss. `ω = 4/5` is better on all 24 cases without exception, which is
+   what the 2-D derivation predicts.
+
+   Read the 6 passes narrowly: the prolongation that passes lives in the example,
+   not in `field`, and only the uniform ladder passes. The stretched ladder misses
+   with bilinear at either weight (0.647 against 0.613 at V(1,1)), and there is no
+   published cell-centred graded-mesh factor to say how much of that is
+   legitimate.
 
 Each missed case is held at a **two-sided post-hoc pin** at the factor FIELD
 actually produces, ±20% — the convention `bench_mesh_operators` and

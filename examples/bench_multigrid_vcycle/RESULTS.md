@@ -34,11 +34,11 @@ regression *and* on a fix rather than being permanently red.
 
 | | |
 |---|---|
-| hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and `Elizabeths-Mac-Mini-2` (aarch64, macOS, via `mac-run`) |
-| toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on elizabeth-hpc; current stable on mini-2 |
+| hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and `Elizabeths-Mac-Mini` = `mini-1` (aarch64, macOS, via `mac-run`). An earlier full matrix also ran on `Elizabeths-Mac-Mini-2` and agreed; the committed aarch64 set is mini-1's because mini-2 was saturated by other fleet jobs when the final matrix was run. |
+| toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on elizabeth-hpc; current stable on the Macs |
 | date | 2026-12-05 |
 | branch | `auto/cfd-field-multigrid-vcycle-gate`, merged with `origin/main` `caf0e40` |
-| command | `bash examples/bench_multigrid_vcycle/run_all.sh` → `LINUX_EXIT=0` |
+| command | `bash examples/bench_multigrid_vcycle/run_all.sh` on each host |
 | resolution | 64 × 64 × 1, `ng = 1`, `HaloTopology::Full26`, `HaloPeriodicity::NONE` |
 | stretched ladder | y axis geometric, fixed total `h_max/h_min = 4` |
 | coarse solve | 200 relaxation sweeps (fixed, not residual-triggered) |
@@ -51,9 +51,18 @@ Unit tests, same run: `bench_multigrid_vcycle` **11 passed, 0 failed**;
 
 ### Second host
 
-The whole matrix was then rerun on **`Elizabeths-Mac-Mini-2`** (Apple silicon,
-aarch64, macOS, current stable rust) via `mac-run`, exit 0, 13 s wall, with the
-same 14 unit tests passing, the same 48 pinned misses and the same 8 rank arms.
+The whole matrix was then rerun on **`Elizabeths-Mac-Mini`** (`mini-1`, Apple
+silicon, aarch64, macOS, current stable rust) via `mac-run`, exit 0, 7 s wall,
+with the same 15 unit tests passing, the same 66 pinned misses, the same 6 band
+passes and the same 8 rank arms.
+
+**Three machines, two architectures.** The matrix also ran complete on
+`Elizabeths-Mac-Mini-2` and on `mini-1` earlier in the session with the same
+verdicts throughout; the committed `results_aarch64/` is mini-1's because mini-2
+was at 4/4 slots with other fleet jobs when the final matrix was run, and two
+concurrent `--pull` runs into one directory would have raced. So the aarch64
+*committed record* is one machine, and the agreement statement below is between
+mini-1 and elizabeth-hpc.
 
 **The two architectures agree to all 17 printed digits on every field.** Not
 "within tolerance" — the committed JSON for a case differs between
@@ -68,7 +77,7 @@ the comparison cannot be misread:
 CROSS-HOST AGREEMENT  (results/ x86-64 vs results_aarch64/ aarch64; every field but host, arch and wall_secs)
 ========================================================================
   results_aarch64/ (this machine) vs results/ (the other architecture)
-  72 cases compared: Elizabeths-Mac-Mini-2 (aarch64) vs elizabeth-hpc (x86_64)
+  96 cases compared: Elizabeths-Mac-Mini (aarch64) vs elizabeth-hpc (x86_64)
   worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
 ```
 
@@ -86,9 +95,11 @@ but it is worth gating, because it is also the cheapest possible detector for an
 uninitialised read or an iteration-order dependence that happens to be stable on
 one platform.
 
-`mini-1` was unusable for the entire session (wedged launcher: every non-system
-binary hangs at `_dyld_start`, `mac-run --status` reports `BAD cargo -V
-failed/hung`). Reported, not worked around; there is no third host.
+`mini-1` had been unusable earlier in this work (wedged launcher: every
+non-system binary hung at `_dyld_start`, `mac-run --status` reported `BAD cargo
+-V failed/hung`). It recovered, and the committed aarch64 record is from it. That
+is worth writing down rather than quietly fixing the host name: the earlier
+version of this file said there was no third host, and there is.
 
 ## 1. Rank invariance — PASS
 
@@ -361,8 +372,11 @@ this directory can be reviewed as a function of the committed data.
 
 The committed `results/*.json` are *not* byte-reproducible, and exactly one field
 is responsible: `wall_secs`. Verified rather than assumed — after a full re-run,
-`git diff --unified=0 results/` touches 72 files and the set of changed keys is
-exactly `{wall_secs}`. Every physical number, every digest and every verdict is
+`git diff --unified=0 results/ results_aarch64/` touches every case file and the
+set of changed keys, extracted mechanically from the diff, is exactly
+`{wall_secs}`. That check was repeated on the merged tree after `origin/main`
+moved 40-odd commits under this branch, and again after the `ω = 4/5` arm was
+added. Every physical number, every digest and every verdict is
 bit-stable across re-runs on one host and across the two architectures. The
 timing field is kept rather than dropped because the fleet requires a host and a
 wall time recorded with any performance number; it is in `CROSS_HOST_EXEMPT`
