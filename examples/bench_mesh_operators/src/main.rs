@@ -69,8 +69,8 @@ const NG: usize = 2;
 
 /// Total expansion of the graded family along y: the last cell is `GRADE_Y`
 /// times the first. Fixed, resolution-independent — see the discussion in
-/// [`field_core::operators::two_point_laplacian`] on why the *sequence* and not just the mesh is
-/// part of the claim.
+/// [`field_core::operators::two_point_laplacian`] on why the *sequence*, and not
+/// just the mesh, is part of the claim.
 const GRADE_Y: f64 = 3.0;
 /// Total **contraction** along z, so the family grades in both directions and a
 /// dimensionally wrong product would show up with opposite signs on the two
@@ -604,9 +604,8 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     };
     // On the forest both variants come out of a single face pass, which is what
     // makes `div_flat_delta` a bit-exact zero independent of codegen; see
-    // `field_core::operators::face_divergence_pair`. The structured families
-    // have no jump face and
-    // so only one variant to compute.
+    // `field_core::operators::face_divergence_pair`. The structured families have
+    // no jump face and so only one variant to compute.
     let (div_stored, div_corrected) = if is_forest {
         face_divergence_pair(mesh, |f| mms::face_flux_pair(f, &b.boxes, levels))
     } else {
