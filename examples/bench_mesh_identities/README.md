@@ -30,15 +30,15 @@ the physical domain* is the substrate's own documented extrapolation rule
 restated, and the reflux cross-check compares two enumerations built in the same
 loop. Both are called out in [Where this is weak](#where-this-is-weak), which
 also records that the ghost band *inside* the domain is no longer in that
-position — it has an independent reference now, and this bench's oracle has not
-caught up to it.
+position — it has an independent reference now, the owner rank's own geometry,
+and this bench's oracle reads it the same way the owner does.
 
 ## Result in one line
 
 All three families satisfy **every** identity to round-off (most of them to
-*exactly* zero) on every run that this bench's oracle still describes
-correctly — including bitwise-exact normal antisymmetry across the ghost layer
-on four ranks — and `for_each_face` emits every face exactly once on all three.
+*exactly* zero) on **all six runs** — including bitwise-exact normal
+antisymmetry across the ghost layer on four ranks — and `for_each_face` emits
+every face exactly once on all three.
 
 That is a **change of result**. As first measured, `field_amr`'s `ForestMesh`
 satisfied every **area** and **volume** identity exactly — the 2:1 sub-faces
@@ -51,12 +51,14 @@ fix. The five rows that were pinned expected failures are now gated against the
 same plain bands as everything else, so the gate goes **red on a regression**
 rather than expecting the defect.
 
-Two of the eighteen runs are nevertheless **red**, for a reason that predates
-this change and is not the forest: `629ab09`'s change to `UniformMesh`'s ghost
-edges left *this bench's* analytic boxes behind, so the `stretched` family's two
-4-rank arms that split a graded axis fail. That is measured as pre-existing on
-`main` and derived in [The gate as a whole is RED, and not because of this
-change](#the-gate-as-a-whole-is-red-and-not-because-of-this-change).
+Two of the eighteen runs used to be **red**, and the red was *this bench's*
+fault: `629ab09` changed `UniformMesh` to slice every in-domain ghost edge out
+of the global edge array, and `StructuredSpec::boxes` went on extrapolating the
+rank-local end spacing, so the `stretched` family's two 4-rank arms that split a
+graded axis failed by exactly `r^ng − 1`. The oracle now slices the global array
+too, the gate is green, and the derivation and the before/after exit codes are
+in [The gate was red because the oracle was
+stale](#the-gate-was-red-because-the-oracle-was-stale).
 
 ## The five identities
 
@@ -199,43 +201,51 @@ on regression" bought.
 
 ## Measured results
 
-### Re-measured 2026-12-05, after the `field_amr` fix
+### How the committed numbers were produced
 
-Re-run on **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1, `build` queue),
-from branch `auto/cfd-field-amr-face-geometry-defects` rebased on `main` at
-`df4ab58`. That is the host the committed `results/*.json` and
-`plots/mesh_identities.svg` in this directory were produced on, and a fresh run
-reproduces all six JSON files and the figure **byte for byte** — which is also
-the check that nothing in the sweep is host- or run-dependent. It was run again
-after `df4ab58` rebuilt `UniformMesh`'s ghost geometry, and **nothing in this
-bench moved**, including the two red `stretched` rows below: that change fixes
-the ghost band an *adjacent rank* does not own, while this bench's red is its
-own stale oracle for the band one does.
+Two architectures, by the convention `tools/benchcompare.py` fixes for this
+directory: `results/*.json`, `plots/mesh_identities.svg` and `crosscheck.json`
+come from **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1, `build` queue) — the
+platform CI gates on — and `results_arm64/*.json` from **`mini-2`**
+(aarch64 Darwin, current stable rustc) via `mac-run`. Both arms ran the CI entry
+point, `python3 tools/registry.py gates --only bench_mesh_identities`, so what is
+recorded here is the gate and not a hand-driven invocation of `sweep.py`. The
+whole sweep is seconds-cheap by design — six processes, the largest four ranks —
+so it can never be the arm of a goal that runs out of wall clock.
 
-`cargo test --release` (the default-member set) passes on the same host:
-**142 passed, 0 failed, 9 ignored, exit 0**, which includes the three new
-`field_amr` tests the fix is locked down with (`field_amr` is 9 of those 142,
-up from 6). The whole sweep is seconds-cheap by design — six processes, the
-largest four ranks — so it can never be the arm of a goal that runs out of wall
-clock.
+**One host short of what was intended, and said rather than hidden.**
+`results_arm64/` previously came from `mini-1`; it now comes from `mini-2`
+because `mini-1` was at its `mac-run` slot limit with other agents' jobs for the
+whole measurement window (`mac-run --status` → `OK active=4/4`, repeatedly, over
+about an hour) and never got a slot. So this revision has **two** hosts and two
+architectures, not three, and the aarch64 arm is one machine. `mini-2` ran the
+full six-case sweep twice, before and after the final doc edits, and reproduced
+`results_arm64/` byte for byte the second time; four of its six files differ
+from `mini-1`'s previous copy in the `host` string alone.
 
-**Both Macs were unavailable** when this was measured: `mini-1` was in the
-documented wedged-launcher state (`mac-run --status` → `BAD cargo -V
-failed/hung: timeout`) and `mini-2` was at its slot limit with other agents'
-jobs for the whole window, so `mac-run` never got a slot. Per the fleet rule
-that is the case where `qsub` on `elizabeth-hpc` is the fallback, and it is
-recorded rather than papered over: **this arm has one host and one
-architecture.** The earlier, pre-fix runs of this bench were cross-checked on
-`mini-1` and `elizabeth-hpc` and agreed to the last printed digit, which is the
-basis for expecting the same here, but it is not a measurement of this tree.
+**The gate passes on both architectures and the two records are bit-identical**
+over every compared field; the cross-architecture comparator reports that rather
+than gating it, for the reason given in [The record
+comparators](#the-record-comparators). `i3_vol` and `i3_cellcent` are
+`0.000000000000e0` on every `stretched` case on both.
 
-**The forest arm is now clean, and that is the result this bench was built to
-produce:**
+**One thing this does *not* make green, and it is not this bench.** On the same
+host and the same tree, `cargo test --release` (the default-member set, which is
+CI's second step) fails to **compile** at
+`examples/bench_amr_conservation/main.rs:797` — `error[E0063]: missing field
+x_edges in initializer of UniformMeshConfig`, from `field_core`'s new x-grading
+axis. That file is untouched by this change and the same error is on
+`origin/main` at `3f42048`; the *Validation gates* step is now green, and that
+one is the step this benchmark owns, but FIELD's CI job still stops before
+reaching it. Recorded here rather than silently fixed, because an example that
+is not this one is out of scope; it is carried as a `FOLLOWUP`.
+
+**All six runs are now green, on all three families:**
 
 | family | runs | worst round-off residual (band `1e-14`) | worst cell-scale residual (band `1e-9`) | exact-zero counts |
 |---|---|---:|---:|---|
 | `uniform` | all 6 | `4.649e-15` | `4.750e-15` | all 0 |
-| `stretched` | serial, `mpi-r1`, `mpi-r2`, `mpi-r4-411` | `8.565e-15` | `2.314e-14` | all 0 |
+| `stretched` | all 6 | `8.565e-15` | `2.314e-14` | all 0 |
 | `forest` | serial | `1.348e-16` | `3.553e-15` | all 0 |
 
 | former pinned row | before the fix | after the fix | gated at |
@@ -258,9 +268,14 @@ What the family rows mean in detail:
 - **`stretched`** — same, with the largest figures in the sweep: `i3_cent_flat`
   reaches `2.314e-14` in *cell* units on the translated case, where
   `|x|/h ≈ 41`, and `7.12e-16` in *domain* units on the same row. That pair is
-  the clearest illustration of why two normalisations are reported. Two of its
-  six runs are **red for a reason that has nothing to do with this change** —
-  see the next section.
+  the clearest illustration of why two normalisations are reported. All six of
+  its runs now report the **identical** worst figures — `8.565e-15` round-off
+  and `2.314e-14` cell-scale — and `i3_vol` and `i3_cellcent` are **exactly
+  `0.0`** on every one of them, serial and 4-rank alike. That is not a
+  tolerance being met; it is the partition-invariance of `629ab09` showing up as
+  a bitwise identity once the oracle reads the global edge array the way the
+  owner rank does. Two of these six runs were red before that change landed in
+  the oracle — see the next section.
 - **`forest`** — now every identity to round-off, areas, volumes *and* sampling
   points: `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`,
   `i3_cellcent`, `i3_lattice`, `i4cf_telescope` and `i4cf_antisym` are still
@@ -291,48 +306,73 @@ area bitwise equal. `g_not_two`, `g_same_rank`, `g_sign_bad`, `g_area_bad` and
 `g_nokey` are **0** at every grid, and `g_cent ≤ 4.75e-16` of the domain
 diagonal. The single-rank MPI control finds **0** cross-rank faces, as it must.
 
-### The gate as a whole is RED, and not because of this change
+### The gate was red because the oracle was stale
 
-`sweep.py` exits **1** with **20 violations**, all of them `stretched`
-`i3_vol` / `i3_cellcent` on the two 4-rank grids that split a **stretched** axis
-(`mpi-r4` = `2,2,1`, `mpi-r4-122` = `1,2,2`). This is **pre-existing on `main`**
-and was measured as such rather than assumed: the identical sweep run from
-`bf2cc65` — plain `main`, none of this branch's changes — on the **same host**
-produces **the same 20 violations with the same magnitudes**, while the five
-forest pins still *held* there. So the before/after is unambiguous: this change
-moves the forest rows from "pinned defect" to "round-off" and moves nothing
-else.
+For two revisions of this directory `sweep.py` exited **1** with **20
+violations**, all of them `stretched` `i3_vol` / `i3_cellcent` on the two 4-rank
+grids that split a **stretched** axis (`mpi-r4` = `2,2,1`, `mpi-r4-122` =
+`1,2,2`), and that red was the one thing keeping FIELD's CI *Validation gates*
+step failing. **It was this bench's own analytic model that was wrong, not
+`UniformMesh`.** That is now fixed in `StructuredSpec::boxes`.
 
-That reading is corroborated independently of this branch:
-[VERIFICATION.md](../VERIFICATION.md) records the same **20** violations with
-the same two magnitudes against `main` at `d2dfa15`, measured on **`mini-2`**
-by the goal that registered this bench's `bench.toml` — a different host, a
-different tree and a different worker. Two of the eighteen runs in this
-directory are red on `main` and are still red here; nothing else is.
+**Before and after, exit codes read from the process and not from a pipe**, both
+through the CI entry point (`python3 tools/registry.py gates --only
+bench_mesh_identities`) rather than `sweep.py` directly:
 
-**Root cause, diagnosed but deliberately not fixed here.** The residuals are
-exactly `1.15² − 1 = 0.3225` on a y-split and `1.15²/0.9² − 1 = 0.6327` when y
-and z are both split — i.e. a `ratio^ng` discrepancy on each split stretched
-axis, with `ng = 2`. That is the signature of comparing a *geometric* edge slice
-against a *linear* extrapolation over two cells. `src/main.rs`'s analytic
-ghost-box model builds the ghost band as `interior[0] − k·d_left`, which is
-**verbatim the rule `field_core` used before commit `629ab09`** ("make
-stretched-mesh ghost geometry partition-invariant"). That commit changed the
-substrate to slice every ghost edge out of the *global* array wherever the
-ghost has an owner — the right rule, and exactly the one this README's
-[Where this is weak](#where-this-is-weak) item 1 said the substrate *should*
-adopt. `629ab09` and this bench's green run were developed on branches that
-forked from each other, and they met for the first time in the merge `bf2cc65`
-with nobody re-running the sweep. **The substrate is right and the bench's
-"exact" model is stale.** The fix is in
-`examples/bench_mesh_identities/src/main.rs::StructuredSpec::boxes` — slice the
-ghost edges from `self.edges(d)` and extrapolate only the band outside the
-physical domain — and it is carried as a `FOLLOWUP` rather than folded in here,
-because it is a different defect with a different cause and `field_core`'s
-stretched-ghost geometry is being worked concurrently.
+| tree | host | gate exit | result |
+|---|---|---:|---|
+| the oracle as it stood (`main` at `5c1dc20`) | `mini-2` / aarch64 | **1** | `CHECKS FAILED: 20 gate violation(s)` |
+| this branch | `mini-2` / aarch64 | **0** | `ALL CHECKS PASSED: 117 rows over 6 cases` |
+| this branch | `elizabeth-hpc` / x86-64 | **0** | `ALL CHECKS PASSED: 117 rows over 6 cases` |
 
-The committed `results/*.json` and `plots/mesh_identities.svg` are this red run,
-not a doctored one. The plot's own footer says `GATE: FAILED`.
+The 20 before-violations were exactly the ten `stretched` variants × two metrics
+on the two grids, at the magnitudes derived below:
+
+```
+mpi-r4      stretched/{base,translate,dilate2,dilate1p3,shrink}
+            i3_vol      = 3.225000e-01   i3_cellcent = 7.942712e-03
+mpi-r4-122  stretched/{base,translate,dilate2,dilate1p3,shrink}
+            i3_vol      = 6.327160e-01   i3_cellcent = 1.251831e-02
+```
+
+**The derivation, which is what identifies the stale side.** The residuals are
+exactly `1.15² − 1 = 0.3225` on the y-split grid and `1.15²/0.9² − 1 =
+0.632716` when y and z are both split. A linear extrapolation gives the `k`-th
+ghost the end cell's own width where the truth is that width graded `k` cells
+further on, so the relative *width* error is a clean power of the ratio —
+`r^k − 1` on the low side, `r^−k − 1` on the high side — and relative *volume*
+errors multiply across axes. At `ng = 2` that is `1.15²` on the `2,2,1` grid (a
+y-low ghost) and `1.15²/0.9²` on `1,2,2` (y-low and z-high in one corner cell),
+to the last printed digit. Nothing but a geometric-against-linear comparison
+produces powers of the ratio on the nose, which is what says the comparison, not
+the mesh, is at fault. `src/main.rs`'s ghost-box model built the band as
+`interior[0] − k·d_left`, which is **verbatim the rule `field_core` used before
+commit `629ab09`** ("make stretched-mesh ghost geometry partition-invariant").
+That commit changed the substrate to slice every ghost edge out of the *global*
+array wherever the ghost has an owner — the right rule, and exactly the one this
+README's [Where this is weak](#where-this-is-weak) item 1 said the substrate
+*should* adopt. `629ab09` and this bench's green run were developed on branches
+that forked from each other and met for the first time in the merge `bf2cc65`,
+with nobody re-running the sweep. **The substrate was right and the bench's
+"exact" model was stale**, so the oracle is what moved.
+
+`StructuredSpec::boxes` now takes every edge out of `self.edges(d)` wherever the
+global edge index `off − ng + k` is in `[0, n_global]`, and extrapolates from
+the **global** end spacing only outside the physical domain — the same two
+branches, in the same order, as `field_core`'s `build_local_arrays`. The result
+is not "inside the band" but **bitwise**: `i3_vol` and `i3_cellcent` are
+`0.000000000000e0` on every `stretched` case, serial and 4-rank alike, and all
+six `stretched` runs now report the identical worst figures. The out-of-domain
+band is untouched, which is why the boundary ranks' numbers and the whole serial
+run are unchanged to the last digit from the previously committed records.
+
+Nothing in `field_core`, `field_amr` or any other `src/` was touched: the whole
+change is `examples/bench_mesh_identities/src/main.rs`, and the diff is confined
+to the per-axis edge loop inside `StructuredSpec::boxes`.
+
+The committed `results/*.json`, `results_arm64/*.json`,
+`plots/mesh_identities.svg` and `crosscheck.json` are the green run. The plot's
+own footer now says `GATE: PASSED`.
 
 ## The two defects this found
 
@@ -557,8 +597,9 @@ than inside `dev_field_efvm`:
 
 ## Where this is weak
 
-1. ***Self-consistent* outside the domain; a stale oracle inside it.** The
-   caveat this item used to carry has split in two, and only one half survives.
+1. ***Self-consistent* outside the domain; partition-invariant, not
+   independent, inside it.** The caveat this item used to carry has split in
+   two, and both halves have moved since it was written.
 
    **Outside** the physical domain no rank owns the cell, so there is still no
    independent definition of the truth. `UniformMesh` extrapolates the global end
@@ -586,15 +627,28 @@ than inside `dev_field_efvm`:
    bench's ladder reports `ghost_geom_max_dev = 0.000e+00` on every row, uniform
    and stretched alike.
 
-   What is actually weak now is **this bench's oracle**, not the substrate.
-   `StructuredSpec::boxes` still builds the ghost band by extrapolating the
-   *rank-local* end spacing — precisely the rule `UniformMesh` stopped using. On a
-   uniform axis the two agree to within a rounding step, so five of the six cases
-   are unaffected; wherever a *geometric* axis is actually split, the oracle is the
-   wrong side of the comparison and the gate fails. That is measured, derived and
-   dated in the note at the top of *Measured results*. Correcting it means
-   changing this bench's code, which the revision that found it was not scoped to
-   do. Interior owned cells have no such caveat in any case.
+   The oracle has now caught up. `StructuredSpec::boxes` used to build the whole
+   ghost band by extrapolating the *rank-local* end spacing — precisely the rule
+   `UniformMesh` stopped using — which on a uniform axis agreed to within a
+   rounding step and on a split geometric axis put the **bench** on the wrong side
+   of the comparison, by `r^ng − 1`, for 20 rows. It now slices `self.edges(d)`
+   wherever the global edge index is in range and extrapolates from the global end
+   spacing only outside the domain. See [The gate was red because the oracle was
+   stale](#the-gate-was-red-because-the-oracle-was-stale) for the derivation and
+   the before/after exit codes.
+
+   **The honest residual weakness is what the in-domain check now *is*.** The
+   oracle and the substrate evaluate the same rule on the same global edge array,
+   so they agree bitwise — which is a strong statement about
+   partition-invariance and a weak one about the *rule*. What is genuinely
+   independent here is that the closed-form geometric law
+   (`geometric_edges`, a partial-sum formula rather than a running product) and
+   `UniformMesh`'s array arrive at the same edges at all, and that every rank
+   agrees with every other. A conceptual error shared by both — a stretching law
+   that is not the intended one — would pass. Putting the owner rank's
+   *exchanged* value on the other side of the comparison, rather than a restated
+   rule, is carried as a `FOLLOWUP`; it is what would make this an exchange-level
+   check rather than a geometry-level one.
 
 2. ***Self-consistent*, the reflux cross-check.** `i4cf_reflux_*` compares
    `for_each_face`'s jump faces against `AdaptiveMesh::for_each_coarse_fine_face`.
