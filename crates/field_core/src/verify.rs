@@ -342,6 +342,7 @@ pub fn analytic_multilinear_box_integral(lo: Vec3, hi: Vec3) -> f64 {
 /// # Panics
 ///
 /// If `field.len() != mesh.n_cells_total()`.
+#[must_use]
 pub fn volume_integral<M: FvMesh + ?Sized>(mesh: &M, field: &[f64]) -> f64 {
     assert_eq!(
         field.len(),
@@ -371,6 +372,7 @@ pub fn volume_integral<M: FvMesh + ?Sized>(mesh: &M, field: &[f64]) -> f64 {
 /// # Panics
 ///
 /// If either slice's length differs from `mesh.n_cells_total()`.
+#[must_use]
 pub fn volume_dot<M: FvMesh + ?Sized>(mesh: &M, a: &[f64], b: &[f64]) -> f64 {
     assert_eq!(
         a.len(),
@@ -403,6 +405,7 @@ pub fn volume_dot<M: FvMesh + ?Sized>(mesh: &M, a: &[f64], b: &[f64]) -> f64 {
 /// # Panics
 ///
 /// If `field.len() != mesh.n_cells_total()`.
+#[must_use]
 pub fn interior_max_abs<M: FvMesh + ?Sized>(mesh: &M, field: &[f64]) -> f64 {
     assert_eq!(
         field.len(),
