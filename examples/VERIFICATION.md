@@ -4937,8 +4937,11 @@ pre-registration provenance:
 **What was wrong, as a class.** `p8est_connectivity_new_brick` pads
 `(Tx, Ty, Tz)` up to powers of two and numbers its root trees by walking that
 padded box in a bit-interleaved, Morton-like order. The tree index of brick cell
-`(cx, cy, cz)` is therefore **not** `cx + Tx*(cy + Ty*cz)`. On a 3×5×2 brick, 23
-of the 30 trees land on a different index under the two orders. `field_p4est`
+`(cx, cy, cz)` is therefore **not** `cx + Tx*(cy + Ty*cz)`. Measured here: **27
+of the 30** trees land on a different index on a 3×5×2 brick, 94 of 105 on a
+3×5×7, 80 of 90 on a 5×3×6 — and **56 of 64 on a 4×4×4**, whose every tree count
+is a power of two, because a Morton interleave is not a row-major walk even when
+there is no padding at all. `field_p4est`
 shipped that arithmetic in `amr_forest_owner_rank` and, from np = 4 up, routed
 **strictly interior** points to a rank that did not hold their cell (measured
 2026-12-05, recorded earlier in this file). The predecessor fix removed the
@@ -5054,14 +5057,16 @@ refinement to level 3). 3×5×2 is the smallest shape that pads **asymmetrically
 (3→4, 5→8, 2→2: two axes pad, one does not, so the Morton interleave mixes a
 padded axis with an unpadded one). `BrickTreeMap::is_lexicographic()` is
 asserted **false** first, and that at least half the trees differ from the
-lexicographic order — without that, a map test on a 2×2×2 or 4×4×1 brick would
-pass against the very arithmetic that caused the defect.
+lexicographic order — without that, a map test on a `2×2×2` brick would pass
+against the very arithmetic that caused the defect (there the interleave has one
+bit per axis and *is* the lexicographic index).
 
 | test | what it gates |
 |---|---|
 | `map_agrees_with_p4est_vertex_query_for_every_tree` | all **30** trees, both directions, against `tree_lower_corner` (= `p8est_qcoord_to_vertex(conn, t, 0, 0, 0)`); the recovered logical coordinate asserted integral to `1e-9` so a silent `round()` cannot paper over a disagreement; bijectivity onto the 30 cells; the shim's table checked directly as well as the Rust copy; out-of-range → `None` on every axis and both directions; and every brick cell's **centre** reducing to that cell |
 | `fast_owner_query_matches_the_partition_walk_it_replaced` | **810** interior probes (30 cells × 27 offsets, all off every multiple of `1/2^max_level`): the O(log P) owner query against the O(trees) partition walk it shares no code with, each resolved leaf's p4est `which_tree` against the map, the integer leaf search against the float vertex-bbox one, and the owner/leaf-search biconditional — on every rank |
 | `point_reduction_is_half_open_on_every_axis` | both domain boundaries on all three axes (lower in, upper out), `NaN`, `±∞`, out-of-domain; and that at an interior tree face the owner and the local leaf search still agree, with every rank either query can name owning a cell that touches the face |
+| `map_agrees_with_p4est_on_every_padding_shape` | the same map-vs-p4est check, tree by tree and at every cell centre, over **five** shapes with five different padding patterns and three different per-axis extents: `3×5×2`, `3×5×7` (all three axes pad, by three different amounts), `5×3×6`, `4×4×1` and `6×1×1`. It pins the `is_lexicographic()` verdict per shape, which turns "which bricks reorder" from an assumption into a measurement — and it **corrected** one: `4×4×1` pads not at all and its orders still differ in 8 of 16 trees, so "every count a power of two ⇒ lexicographic", as the first draft of this change claimed, is false. `6×1×1` is the control that is genuinely lexicographic, without which the other four rows could pass on a stuck `false` |
 | `exact_leaf_face_is_a_tie_between_adjacent_cells` | the one place the two containment bases legitimately differ — a point computed as `origin + v*scale` on a non-dyadic brick is a half-ulp tie, and on this brick the level-1 `x` face at `-0.45 + 0.5*0.3` really is one. Asserts the tied leaves are face-adjacent across that axis and overlap on the other two, that `owner_rank_at` still agrees with `find_leaf_at` anyway (they share the reduction), and — on the one rank that can observe it — that the tie still occurs, so the documented claim cannot go stale silently |
 
 ### What was actually run
@@ -5070,16 +5075,17 @@ pass against the very arithmetic that caused the defect.
 # elizabeth-hpc, build queue, x86_64, rustc 1.96.1,
 # P4EST_PREFIX=$HOME/.local/p4est-validation (p4est 2.8.7)
 cargo clippy --release -p field_p4est --all-targets, RUSTFLAGS='-D warnings'
-                                          ->  CLIPPY_P4EST_EXIT=0        (job 8139)
-cargo test --release -p field_p4est       ->  P4EST_TEST_EXIT=0          (job 8139)
-     brick_tree_map            4 passed, 0 failed
+                                          ->  CLIPPY_P4EST_EXIT=0        (job 8222)
+cargo test --release -p field_p4est       ->  P4EST_TEST_EXIT=0          (job 8222)
+     lib                       1 passed, 0 failed
+     brick_tree_map            5 passed, 0 failed
      forest_mesh               2 passed, 0 failed
      partition_directory       2 passed, 0 failed
-     mpi_two_rank              status=PASS
+     mpi_two_rank              status=PASS   (custom harness, not libtest-counted)
 cargo test --release -p field_amr -p field_transfer -p field_derive
                                           ->  OTHER_TEST_EXIT=0          (job 8139)
 python3 crates/field_p4est/tests/mpi_two_rank_gate.py
-                                          ->  MPI_GATE_EXIT=0            (job 8139)
+                                          ->  MPI_GATE_EXIT=0            (jobs 8139, 8222)
      np1_leaves=2256 np1_ghosts=0  np2_leaves=2256 np2_ghosts=296
      np4_leaves=2256 np4_ghosts=624  checks_failed=0  ALL CHECKS PASSED
 cargo run --release -p field_p4est --example point_query_cost -- 50000 3
@@ -5095,8 +5101,10 @@ rustfmt --check on the three files this branch adds
 **The brick-map gate under `mpirun`, at the rank counts where the defect bit.**
 The original routing defect only appeared from np = 4 up, so the `brick_tree_map`
 binary was run under `mpirun --oversubscribe` at np = **1, 2, 4 and 8** (job
-8124, elizabeth-hpc): **every one of the 15 rank-instances reports
-`test result: ok. 4 passed; 0 failed`, with 0 panics.** `mpirun` itself still
+8222, elizabeth-hpc): **every one of the 15 rank-instances reports `running 5
+tests` and `test result: ok. 5 passed; 0 failed`, with 0 panics and 0 `FAILED`**
+(at np = 8 one rank's result line is split by output interleaving, so a literal
+grep counts 7 of 8; the `running 5 tests` count is 8 and the panic count is 0). `mpirun` itself still
 exits **1** at every rank count, for the documented `prun:proc-exit-no-sync`
 reason any libtest harness without a matching `MPI_Finalize` gets — which is
 precisely why `tests/mpi_two_rank.rs` uses `harness = false` and why
@@ -5110,6 +5118,7 @@ OpenMPI 5.0.11; `mac-run ... exit=0 host=mini-2`):
 ```
 cargo test --release -p field_p4est                   ->  P4EST_TEST_EXIT=0
      1 + 4 + 2 + 2 passed, 0 failed; mpi_two_rank status=PASS
+     (that aarch64 run predates the fifth brick_tree_map test; see the note below)
 cargo test --release -p field_amr -p field_transfer -p field_derive
                                                       ->  OTHER_TEST_EXIT=0
 python3 crates/field_p4est/tests/mpi_two_rank_gate.py ->  MPI_GATE_EXIT=0
@@ -5123,15 +5132,21 @@ cargo run --release -p field_p4est --example point_query_cost -- 50000 3
                                                       ->  COST_EXIT=0, 0 disagreements
 ```
 
-`RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets`
-exits **101** on the Mac, on the **pre-existing** `clippy::manual_slice_fill` at
-`crates/field_core/src/operator.rs:191` — FIELD `src/`, outside this branch's
-diff, already recorded above in this file as a Mac-only extra lint under the
-newer clippy. `RUSTFLAGS` applies to dependencies too, so clippy never reaches
-`field_p4est` in that form; re-run as
-`cargo clippy --release -p field_p4est --all-targets -- -D warnings`, where the
-lint flags apply only to the crate being built, `field_p4est` itself is clean on
-both hosts.
+**Clippy cannot be measured on `field_p4est` alone on the Mac**, and the reason
+is worth recording. `RUSTFLAGS='-D warnings' cargo clippy --release
+-p field_p4est --all-targets` exits **101** there, on the **pre-existing**
+`clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191` — FIELD
+`src/`, outside this branch's diff, already recorded above in this file as a
+Mac-only extra lint under the newer clippy (0.1.100 vs 0.1.96 here). `RUSTFLAGS`
+reaches dependencies, so clippy dies before it sees `field_p4est`. Moving the
+flag to the crate-scoped form, `-p field_p4est --all-targets -- -D warnings`,
+does **not** help: `clippy-driver` applies its `--` arguments to every path
+dependency cargo drives it for, not only the selected package, so the same
+`field_core` lint fires (measured: `CLIPPY_P4EST_ONLY_EXIT=101`, mini-2). The
+crate's clippy status is therefore recorded on **elizabeth-hpc only**
+(`CLIPPY_P4EST_EXIT=0`, clippy 0.1.96, job 8139); under the Macs' newer clippy
+it is **unmeasured**, and that is a gap, not a pass. Fixing the `operator.rs`
+lint is a follow-up, not made here.
 
 That run found a real defect **in the gate**, now fixed: the staleness guard
 `assert!(ties > 0)` in `exact_leaf_face_is_a_tie_between_adjacent_cells` is a
@@ -5228,4 +5243,4 @@ It is out of this goal's scope and is carried as a follow-up rather than fixed
 here; what this branch can say is that every crate that compiles on
 `origin/main` still compiles and still passes with this change applied, on both
 architectures, and that `field_p4est`'s own suite goes from 5 libtest tests to
-9, all passing.
+10, all passing.

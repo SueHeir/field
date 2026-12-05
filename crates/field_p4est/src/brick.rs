@@ -8,9 +8,13 @@
 //! `p8est_connectivity_new_brick` pads `(Tx, Ty, Tz)` up to powers of two and
 //! numbers its trees by walking that padded box in a bit-interleaved,
 //! Morton-like order, keeping the in-range cells. So the tree index of brick
-//! cell `(cx, cy, cz)` is **not** `cx + Tx*(cy + Ty*cz)`, and on a brick whose
-//! tree counts are not powers of two the two orders disagree almost everywhere:
-//! on a 3×5×2 brick, 23 of the 30 trees land on a different index.
+//! cell `(cx, cy, cz)` is **not** `cx + Tx*(cy + Ty*cz)`, and the two orders
+//! disagree almost everywhere. Measured, by
+//! `tests/brick_tree_map.rs::map_agrees_with_p4est_on_every_padding_shape`:
+//! **27 of 30** trees differ on a 3×5×2 brick, 94 of 105 on a 3×5×7, 80 of 90
+//! on a 5×3×6 — and **56 of 64 on a 4×4×4**, whose every tree count is a power
+//! of two. Padding is not the only thing that reorders: a Morton interleave is
+//! not a row-major walk even over an exact power-of-two box.
 //!
 //! Assuming the lexicographic order is a defect this crate has already shipped
 //! once: `owner_rank_at` computed it that way, and from np = 4 up it routed
@@ -123,11 +127,19 @@ impl BrickTreeMap {
     }
 
     /// Whether p4est's numbering happens to coincide with the lexicographic
-    /// order on this brick (it does only when every tree count is a power of
-    /// two, so the padded box is the brick itself).
+    /// order `cx + Tx*(cy + Ty*cz)` on this brick.
     ///
-    /// Exposed so a test can assert it is **false** on the brick it checks —
-    /// a map test on a 2×2×2 brick would pass against the buggy arithmetic too.
+    /// It coincides only when the bit-interleave has nothing to shuffle:
+    /// **at most one axis with more than one tree**, or **every tree count ≤ 2**
+    /// (one bit per axis, where the interleave *is* the lexicographic index).
+    /// Being all powers of two is **not** enough — measured false on `4×4×1`
+    /// (8 of 16 trees differ) and `4×4×4` (56 of 64), measured true on `6×1×1`,
+    /// `1×6×1`, `1×1×6`, `2×2×1` and `2×2×2`.
+    ///
+    /// Exposed so a test can assert it is **false** on the brick it checks — a
+    /// map test on a `2×2×2` brick would pass against the buggy arithmetic too.
+    /// `tests/brick_tree_map.rs::map_agrees_with_p4est_on_every_padding_shape`
+    /// is where the shapes above are measured rather than assumed.
     pub fn is_lexicographic(&self) -> bool {
         self.tree_of_cell
             .iter()
