@@ -1054,7 +1054,8 @@ mod tests {
             assert_eq!(
                 interior_spacing_deviation(&mesh, &geom, &oracle),
                 0.0,
-                "graded-x interior spacing must be sliced from the global x                  edges: decomp={decomp:?} pos={pos:?}"
+                "graded-x interior spacing must be sliced from the global x \
+                 edges: decomp={decomp:?} pos={pos:?}"
             );
         }
 
