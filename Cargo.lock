@@ -27,6 +27,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "bench_amr_conservation"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+]
+
+[[package]]
 name = "bench_conduction_transient"
 version = "0.1.0"
 dependencies = [
@@ -42,6 +50,21 @@ version = "0.1.0"
 dependencies = [
  "field_amr",
  "field_core",
+]
+
+[[package]]
+name = "bench_ghost_band_bc_order"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+]
+
+[[package]]
+name = "bench_graded_x_axis"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "grass_mpi",
 ]
 
 [[package]]
@@ -79,6 +102,15 @@ version = "0.1.0"
 dependencies = [
  "field_amr",
  "field_core",
+]
+
+[[package]]
+name = "bench_multigrid_vcycle"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "grass_mpi",
+ "matrixfree_laplacian",
 ]
 
 [[package]]
