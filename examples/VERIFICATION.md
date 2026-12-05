@@ -5349,7 +5349,12 @@ plans, and both of which need a convergence-rate claim before choosing a
 smoother. The Laplacian, the cycle and both smoothers stay in `examples/`.
 
 **What was run.** On the `build` queue on `elizabeth-hpc`, from this branch
-**merged with `origin/main` `80dbaaf`** (job ids are this box's queue):
+**merged with `origin/main` `80dbaaf`** (job ids are this box's queue). The whole
+set below was then re-checked after a second merge, with `origin/main` at
+`3f42048`: `cargo test --release` 181 passed / 0 failed / 9 ignored,
+`sweep.py --reuse` exit 0 with the same 66 pinned misses and the same 96
+cross-host comparisons, `tools/registry.py check` clean and `INDEX.md` unchanged
+(job 8234). That second merge touched no file in this branch's diff:
 
 ```
                                                                    elizabeth-hpc
