@@ -509,7 +509,8 @@ exists. Three things follow, and all three are measured:
 | `PRE … div_flat_delta` | `0`, bit-exact | `0`, bit-exact |
 
 Provenance of those two columns, because they are **not the same host**. The
-`before` column is the run committed on `main` at `c74de9b`, measured on
+`before` column is the run committed on `main` (unchanged from `bd46a85`
+through `df4ab58`), measured on
 `Elizabeths-Mac-Mini-2` (Apple M6, `aarch64`) — it is the `orders` block of the
 `results/operators.json` that file replaced. The `after` column is the run
 `results/operators.json` now holds, measured on `elizabeth-hpc` (x86-64, both

@@ -203,14 +203,18 @@ on regression" bought.
 
 Re-run on **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1, `build` queue),
 from branch `auto/cfd-field-amr-face-geometry-defects` rebased on `main` at
-`c74de9b`. That is the host the committed `results/*.json` and
+`df4ab58`. That is the host the committed `results/*.json` and
 `plots/mesh_identities.svg` in this directory were produced on, and a fresh run
 reproduces all six JSON files and the figure **byte for byte** — which is also
-the check that nothing in the sweep is host- or run-dependent.
+the check that nothing in the sweep is host- or run-dependent. It was run again
+after `df4ab58` rebuilt `UniformMesh`'s ghost geometry, and **nothing in this
+bench moved**, including the two red `stretched` rows below: that change fixes
+the ghost band an *adjacent rank* does not own, while this bench's red is its
+own stale oracle for the band one does.
 
 `cargo test --release` (the default-member set) passes on the same host:
-**139 passed, 0 failed, 9 ignored, exit 0**, which includes the three new
-`field_amr` tests the fix is locked down with (`field_amr` is 9 of those 139,
+**142 passed, 0 failed, 9 ignored, exit 0**, which includes the three new
+`field_amr` tests the fix is locked down with (`field_amr` is 9 of those 142,
 up from 6). The whole sweep is seconds-cheap by design — six processes, the
 largest four ranks — so it can never be the arm of a goal that runs out of wall
 clock.
