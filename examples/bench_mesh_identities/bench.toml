@@ -16,10 +16,13 @@ summary = "Exact geometric-metric identities (closed-surface closure, divergence
 # `cargo build` in a fresh clone includes it.
 default_member = true
 
-# The write-up already exists -- examples/VERIFICATION.md line 365 as of this
-# commit. This points at it rather than adding a second one; `registry.py
-# check` requires the heading line to match verbatim, so a rename of that
-# section can no longer leave a dead anchor in INDEX.md.
+# The write-up already exists -- the `### Mesh metrics against closed form`
+# section of examples/VERIFICATION.md (line 446 on `main` at d2dfa15; it was
+# line 365 before that merge, which is why a line number is a bad anchor and
+# the heading text is the one recorded here). This points at that section
+# rather than adding a second write-up; `registry.py check` requires the
+# heading line to match verbatim, so a rename of it can no longer leave a dead
+# anchor in INDEX.md.
 [[entry]]
 doc     = "VERIFICATION.md"
 heading = "### Mesh metrics against closed form (`bench_mesh_identities`)"

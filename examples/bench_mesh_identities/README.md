@@ -175,12 +175,13 @@ pin after seeing a number.
 
 > **Superseded in part — 2026-12-05.** Everything below this note was measured
 > before [`629ab09`](../VERIFICATION.md) landed on `main`. Against `main` at
-> `ae5cec4` the `stretched` family's two **4-rank** arms now **FAIL**, because
+> `d2dfa15` the `stretched` family's two **4-rank** arms now **FAIL**, because
 > this bench's analytic ghost boxes and `UniformMesh` no longer agree on what an
 > *in-domain* ghost's cell edges are. Nothing else moved; no band and no pinned
-> value is touched; and the substrate is not at fault. Measured on `mini-2`
-> (Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11) through
-> `~/projects/fleet/bin/mac-run`, exit code read directly:
+> value is touched; the committed `results/*.json` and `plots/` here are still
+> the earlier passing run, left alone deliberately; and the substrate is not at
+> fault. Measured on `mini-2` (Apple M6, `aarch64-apple-darwin`, OpenMPI
+> 5.0.11) through `~/projects/fleet/bin/mac-run`, exit code read directly:
 >
 > ```
 > python3 tools/registry.py gates --only bench_mesh_identities   ->  exit 1

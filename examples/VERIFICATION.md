@@ -225,31 +225,49 @@ per-case host, so the committed evidence still says where each number came from.
 
 **Registered in the registry, and red there — 2026-12-05 (later).** This bench
 landed without an `examples/bench_mesh_identities/bench.toml`, so
-`python3 tools/registry.py check` exited **1** on pristine `main` at `ae5cec4`
+`python3 tools/registry.py check` exited **1** on pristine `main`
 ("bench.toml is missing"), the bench had no row in the generated
 [`INDEX.md`](INDEX.md), and `tools/registry.py gates` never discovered its
 `sweep.py` — three separate workers hit that red gate and reported it. The
 fragment now exists and points at the entry below rather than duplicating it.
-All exit codes read directly, no pipe:
+Re-measured against `main` at **`d2dfa15`** (the `before` column is that tree,
+the `after` column is that tree plus this change); all exit codes read
+directly from the shell, never through a pipe:
 
 ```
-                                                              before (ae5cec4)   after
-python3 tools/registry.py check                                     exit 1       exit 0   (mini-2 via mac-run, python 3.9.6, toml reader: minitoml)
-python3 tools/registry.py check                                     exit 1       exit 0   (elizabeth-hpc, python 3.14.4, tomllib)
-FIELD_TOML_BACKEND=fallback python3 tools/registry.py check         exit 1       exit 0   (elizabeth-hpc, minitoml)
-python3 tools/registry.py index                                     exit 0       exit 0   (both hosts; after, INDEX.md is unchanged by a re-run)
-python3 tools/registry.py gates --only bench_mesh_identities   exit 1 "no gate named"   exit 1  (mini-2 — the gate now runs, and FAILS)
-python3 tools/test_minitoml.py                                   17 tests OK   17 tests OK  (elizabeth-hpc; 10 run / 7 skipped on mini-2, no tomllib)
+                                                        before (d2dfa15)   after
+python3 tools/registry.py check                               exit 1       exit 0   (mini-2 via mac-run, python 3.9.6, toml reader: minitoml)
+FIELD_TOML_BACKEND=fallback python3 tools/registry.py check   exit 1       exit 0   (mini-2 — same reader either way, there being no tomllib)
+python3 tools/registry.py check                               exit 1       exit 0   (elizabeth-hpc, python 3.14.4, tomllib)
+FIELD_TOML_BACKEND=fallback python3 tools/registry.py check   exit 1       exit 0   (elizabeth-hpc, minitoml)
+python3 tools/registry.py index                               exit 0       exit 0   (both hosts; after, a re-run leaves INDEX.md byte-identical)
+python3 tools/registry.py gates --only bench_mesh_identities  exit 1       exit 1   (before: "no gate named"; after: the gate runs, and FAILS — below)
+python3 tools/test_minitoml.py                             Ran 17, OK   Ran 17, OK  (elizabeth-hpc; mini-2 reports `OK (skipped=7)`, no tomllib)
 ```
+
+**How the `before` column was taken on the Mac.** `mac-run` ships the worktree
+without `.git`, so there is no `git checkout` to make on the far side: the
+fragment was moved aside and `registry.py index` re-run, which reproduces
+pristine `main`'s index exactly — that file hashes `sha256 80bb7967…` on
+mini-2, byte-identical to the `examples/INDEX.md` committed on `main` at
+`d2dfa15`. Restoring the fragment and re-running the generator gives
+`sha256 fb95bf1d…`, which is the `INDEX.md` committed here. On elizabeth-hpc
+the same two states were produced with `git checkout origin/main --` instead,
+with the same exit codes.
 
 **Running it for the first time found it red, and the bench's own oracle is
-why.** Registering the gate is what made anything run it, and on `mini-2` it
-exits 1 with **20 violations**, all of them the `stretched` family's two 4-rank
-arms: `mpi-r4` (`2,2,1`) `i3_vol = 3.225000e-01`, `i3_cellcent = 7.942712e-03`;
-`mpi-r4-122` (`1,2,2`) `i3_vol = 6.327160e-01`, `i3_cellcent = 1.251831e-02`,
-each across all five variants. Every other case — `uniform` all six,
-`stretched` serial / `mpi-r1` / `mpi-r2` / `mpi-r4-411`, `forest`, and all five
-pinned expected-failure rows — is unchanged from the table above.
+why.** Registering the gate is what made anything run it, and on `mini-2`
+(`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11,
+via `~/projects/fleet/bin/mac-run`) it exits 1 with **20 violations**, all of
+them the `stretched` family's two 4-rank arms: `mpi-r4` (`2,2,1`)
+`i3_vol = 3.225000e-01`, `i3_cellcent = 7.942712e-03`; `mpi-r4-122` (`1,2,2`)
+`i3_vol = 6.327160e-01`, `i3_cellcent = 1.251831e-02`, each across all five
+variants. Every other case — `uniform` all six, `stretched` serial / `mpi-r1` /
+`mpi-r2` / `mpi-r4-411`, `forest`, and all five pinned expected-failure rows —
+is unchanged from the table above. The committed `results/*.json` and
+`plots/mesh_identities.svg` in the bench directory are the **earlier, passing**
+run and are deliberately left alone: refreshing them is a sweep re-record,
+which this change is not.
 
 The substrate is **not** at fault, and no band was touched. `629ab09` (the
 stretched-ghost fix recorded further down this file) made an in-domain ghost's
