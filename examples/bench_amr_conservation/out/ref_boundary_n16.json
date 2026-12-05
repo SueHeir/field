@@ -1,7 +1,7 @@
 {
   "leg": "ref_boundary",
   "mesh": "ForestMesh",
-  "host": "Elizabeths-Mac-Mini.local",
+  "host": "Elizabeths-Mac-Mini-2.local",
   "arch": "aarch64",
   "n_coarse_base": 16,
   "h_fine": 3.750000000000e-2,
@@ -15,7 +15,7 @@
   "t_final": 8.000000000000e-1,
   "steps": 158,
   "timed_out": false,
-  "wall_seconds": 6.380470800000e-2,
+  "wall_seconds": 9.377545900000e-2,
   "n_cells_total": 4128,
   "n_cells_local": 2480,
   "n_leaves_coarse": 1632,

@@ -155,9 +155,12 @@ sharpened (see section 6 and the commit named above), not the bands.
 
 ## 4. Measured results
 
-Host for every number below: **`mini-1` — Elizabeths-Mac-Mini, Apple M6,
-12 cores, `aarch64-apple-darwin`**, via `mac-run`. Wall times are from that host
-and are not comparable to elizabeth-hpc timings.
+Hosts: both Mac minis — **Apple M6, 12 cores, `aarch64-apple-darwin`**, via
+`mac-run`. The committed `out/` is the **mini-2** run; **mini-1** ran the same
+ladder and every one of the twelve case JSONs is **byte-identical** with `host`
+and `wall_seconds` removed, so every gate quantity below is reproduced on two
+machines. `out_prefix/` is from mini-1. Wall times are from the host that wrote
+the JSON and are not comparable to elizabeth-hpc timings.
 
 ![AMR conservation ladder](plots/amr_conservation.svg)
 
@@ -167,16 +170,16 @@ and are not comparable to elizabeth-hpc timings.
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | `ref_interior` | 16 | 2,672 | 832 | 672 | 158 | 0.1 | 2.570e-16 | 1.645e-16 | 2.569e-16 | 6.846e-18 | 0 |
 | `ref_boundary` | 16 | 4,128 | 2,496 | 512 | 158 | 0.1 | 1.285e-16 | 1.495e-16 | 1.496e-16 | 1.416e-18 | 0 |
-| `noref` | 16 | 11,560 | 0 | 0 | 158 | 0.8 | 1.285e-16 | 1.495e-16 | 1.471e-16 | 4.189e-18 | 0 |
-| `uniform` | 16 | 11,560 | 0 | 0 | 158 | 0.1 | 1.285e-16 | 1.495e-16 | 1.515e-16 | 2.523e-18 | 0 |
-| `ref_interior` | 32 | 20,296 | 9,984 | 3,200 | 327 | 1.4 | 1.285e-16 | 1.687e-16 | 1.669e-16 | 2.070e-18 | 0 |
-| `ref_boundary` | 32 | 26,120 | 16,640 | 2,048 | 330 | 1.7 | 1.285e-16 | 1.687e-16 | 1.698e-16 | 1.822e-18 | 0 |
-| `noref` | 32 | 78,408 | 0 | 0 | 330 | 7.2 | 1.285e-16 | 1.687e-16 | 1.695e-16 | 1.168e-18 | 0 |
-| `uniform` | 32 | 78,408 | 0 | 0 | 330 | 2.9 | 1.285e-16 | **0.0** | 1.285e-16 | 3.290e-19 | 0 |
-| `ref_interior` | 64 | 157,984 | 90,944 | 13,664 | 695 | 18.9 | 1.285e-16 | 1.671e-16 | 1.678e-16 | 7.206e-19 | 0 |
-| `ref_boundary` | 64 | 180,720 | 116,928 | 8,192 | 700 | 19.4 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 3.498e-19 | 0 |
-| `noref` | 64 | 574,600 | 0 | 0 | 700 | 121.4 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 4.449e-19 | 0 |
-| `uniform` | 64 | 574,600 | 0 | 0 | 700 | 34.0 | **0.0** | **0.0** | 5.221e-19 | 6.852e-20 | 0 |
+| `noref` | 16 | 11,560 | 0 | 0 | 158 | 0.5 | 1.285e-16 | 1.495e-16 | 1.471e-16 | 4.189e-18 | 0 |
+| `uniform` | 16 | 11,560 | 0 | 0 | 158 | 0.2 | 1.285e-16 | 1.495e-16 | 1.515e-16 | 2.523e-18 | 0 |
+| `ref_interior` | 32 | 20,296 | 9,984 | 3,200 | 327 | 1.1 | 1.285e-16 | 1.687e-16 | 1.669e-16 | 2.070e-18 | 0 |
+| `ref_boundary` | 32 | 26,120 | 16,640 | 2,048 | 330 | 1.1 | 1.285e-16 | 1.687e-16 | 1.698e-16 | 1.822e-18 | 0 |
+| `noref` | 32 | 78,408 | 0 | 0 | 330 | 6.4 | 1.285e-16 | 1.687e-16 | 1.695e-16 | 1.168e-18 | 0 |
+| `uniform` | 32 | 78,408 | 0 | 0 | 330 | 2.8 | 1.285e-16 | **0.0** | 1.285e-16 | 3.290e-19 | 0 |
+| `ref_interior` | 64 | 157,984 | 90,944 | 13,664 | 695 | 15.3 | 1.285e-16 | 1.671e-16 | 1.678e-16 | 7.206e-19 | 0 |
+| `ref_boundary` | 64 | 180,720 | 116,928 | 8,192 | 700 | 15.9 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 3.498e-19 | 0 |
+| `noref` | 64 | 574,600 | 0 | 0 | 700 | 80.7 | 1.285e-16 | 1.671e-16 | 1.669e-16 | 4.449e-19 | 0 |
+| `uniform` | 64 | 574,600 | 0 | 0 | 700 | 31.1 | **0.0** | **0.0** | 5.221e-19 | 6.852e-20 | 0 |
 
 Static audits, after the fix: `audit_area_closure ≤ 4.3e-19`,
 `audit_telescope ≤ 1.028e-15`, `audit_restrict_integral_rel = 0.0` **exactly**
@@ -341,9 +344,11 @@ honesty:
   refined block is ~20% of the cells. A mesh that is mostly fine, or a
   refinement pattern with many isolated single-cell patches, exercises more
   distinct face topologies than this does.
-- **One host.** Every number here is from `mini-1` (Apple M6, `aarch64`). No
-  x86-64 reproduction of this ladder exists, so a platform-dependent round-off
-  difference would not show up.
+- **One architecture.** Reproduced byte-for-byte on both Mac minis, but both
+  are Apple M6 / `aarch64`. No x86-64 run of this ladder exists, so a
+  platform-dependent round-off difference would not show up — and the bands have
+  five orders of magnitude of headroom, so it probably would not matter if it
+  did.
 
 ## 7. Running it
 
@@ -361,9 +366,15 @@ wait
 python3 examples/bench_amr_conservation/sweep.py --no-run   # gate + plot only
 ```
 
-`sweep.py` exits **0** iff all fourteen gates pass, and nonzero otherwise, so it
-works as a CI gate unchanged. It uses no third-party Python — the plot is
-hand-built SVG, so it regenerates byte-identically.
+`sweep.py` exits **0** iff all fourteen gates pass, and nonzero otherwise. It
+uses no third-party Python — the plot is hand-built SVG, so it regenerates
+byte-identically.
+
+`bench.toml` declares it as a gate, so `tools/registry.py gates` discovers it
+and CI runs it with no edit to the workflow. That has **not** yet been observed
+on a GitHub runner: the `noref` leg at n = 64 is 574,600 cells x 700 steps
+single-threaded (121 s on an M6), and `timeout_minutes = 30` is sized for a
+4-core runner by estimate, not by measurement.
 
 Do **not** run two `mac-run` jobs from the same worktree against the same Mac
 concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)
