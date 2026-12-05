@@ -1,0 +1,16 @@
+[package]
+name = "bench_amr_conservation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Conservation gate for FIELD's coarse/fine AMR interface: a strong blast across a 2:1 refinement jump against an unrefined-forest control."
+publish = false
+
+[[bin]]
+name = "bench_amr_conservation"
+path = "main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }
