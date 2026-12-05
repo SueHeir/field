@@ -205,15 +205,23 @@ bench.
 - **mini-1**, `MAC_RUN_HOST=Elizabeths-Mac-Mini` (Apple M6, 12 cores,
   `aarch64-apple-darwin`, Darwin 27.2.0 arm64, rustc 1.100.1, OpenMPI 5.0.11,
   python 3.9.6), through `~/projects/fleet/bin/mac-run --host mini-1` —
-  **CHECKS PASSED**, `sweep.py` exit 0, `mac-run` exit 0. Raw output, with the
-  host in its header: `results/graded_x_axis-mini-1.txt`.
+  **CHECKS PASSED**, `sweep.py` exit 0, `mac-run` exit 0, 2 s wall. mini-1 was
+  oversubscribed by other fleet agents (`mac-run --status` reported
+  `active=5/4`) for about nine minutes; `mac-run` was given
+  `MAC_RUN_WAIT=2700` and queued for a slot rather than being abandoned, which
+  is why this arm exists at all — an earlier sitting recorded it WITHHELD for
+  exactly that contention. Raw output, with the host in its header:
+  `results/graded_x_axis-mini-1.txt`.
 - **mini-2**, `MAC_RUN_HOST=Elizabeths-Mac-Mini-2` (same hardware and
   toolchain), through `mac-run --host mini-2` — **CHECKS PASSED**, `sweep.py`
   exit 0, `mac-run` exit 0, 3 s wall off a warm sccache. Raw output:
   `results/graded_x_axis-mini-2.txt`.
 
-**The two Macs reproduce each other exactly.** The mini-1 and mini-2 raw files
-are **byte-identical in all 32 lines, `digest_u` included**. That is a stronger
+**The two Macs reproduce each other exactly, in both artefacts.** The mini-1
+and mini-2 raw files are **byte-identical in all 32 lines, `digest_u`
+included**, and so is the SVG each regenerates (sha256
+`3a6b6a1c2dc5536b…` on both; the committed Linux figure is
+`4062c6c6daf50ef3…`). That is a stronger
 statement than "both passed": it says the 4-rank ladder's gathered-field digests
 are a property of the architecture and toolchain, not of the individual machine,
 so a future one-host disagreement is a real signal rather than noise. An earlier
@@ -395,7 +403,10 @@ FIELD rule imposes belongs to the substrate PR that landed `x_edges`, and
     glibc and macOS `libm` (see [Linux vs macOS](#linux-vs-macos)). The
     practical limit: the artefact-reproduction check is only meaningful on the
     host the plot was committed from, so it cannot become a cross-host CI gate
-    as written.
+    as written. The delta is **per-architecture, not per-machine** — the two
+    Macs regenerate the same SVG byte for byte (`3a6b6a1c2dc5536b…`) — so the
+    check *would* be meaningful if it were made per-architecture, and that is
+    the shape the FOLLOWUP should take rather than deleting it.
 11. **The falsifications are reconstructions, not reverts.**
     `legacy_ghost_x_dev` restates the old extrapolation rule in this bench's own
     code rather than running the old substrate. It is therefore self-consistent

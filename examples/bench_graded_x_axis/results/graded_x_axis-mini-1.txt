@@ -6,12 +6,19 @@
 # OpenMPI      mpirun (Open MPI) 5.0.11
 # python       3.9.6
 # run          2026-12-05, via ~/projects/fleet/bin/mac-run --host mini-1,
-#              from branch auto/cfd-field-graded-x-axis-ladder-bench on main 3f42048.
-# verdict      CHECKS PASSED, sweep.py exit 0, mac-run exit 0, wall 0 s (warm sccache).
+#              from branch auto/cfd-field-graded-x-axis-ladder-bench on main dbff790
+#              (re-measured on that base; the earlier run on 3f42048 produced
+#              this file byte for byte. mini-1 sat at active=5/4 for ~9 min
+#              before a slot freed, which is why mac-run was given
+#              MAC_RUN_WAIT=2700 rather than being retried by hand).
+# verdict      CHECKS PASSED, sweep.py exit 0, mac-run exit 0, wall 2 s (warm sccache).
 #
 # This is the file sweep.py wrote on mini-1, verbatim. It is BYTE-IDENTICAL to
 # results/graded_x_axis-mini-2.txt -- all 32 lines, digest_u included -- so the
-# two Macs reproduce each other exactly, not merely inside a band. Against the
+# two Macs reproduce each other exactly, not merely inside a band. The SVG the
+# two Macs regenerate is byte-identical too (sha256 3a6b6a1c2dc5536b...), which
+# is what makes the 10-line macOS plot delta in README.md 'Linux vs macOS' an
+# architecture property rather than one machine's. Against the
 # elizabeth-hpc / x86_64 run in graded_x_axis.txt, 7 of 32 lines differ and in
 # exactly one field each, digest_u; masking digest_u makes the files identical.
 # See README.md 'Linux vs macOS'.
