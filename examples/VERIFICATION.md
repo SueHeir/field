@@ -2159,3 +2159,158 @@ INDEX.md fresh`. Nothing about the periodic wrap changed with it.
 (its global edge array, and prolongation as restriction's adjoint partner), so
 they are *self-consistent*; and no solver in this repo runs a stretched MPI mesh
 or a V-cycle, so nothing with physics in it exercises either.
+
+## Operator order of accuracy (added 2026-12-05)
+
+### Operator order of accuracy by MMS on three mesh families (`bench_mesh_operators`)
+
+**Tier:** *self-convergence against a manufactured solution*. The reference is a
+closed-form analytic field this benchmark chose, differentiated by hand, so the
+comparison is **exact** and sharp about *order* — but it is not independent of
+FIELD. It establishes operator consistency and nothing about any physical model.
+
+**What it gates, and why it is a separate directory from
+[`bench_mesh_identities`](#mesh-metrics-against-closed-form-bench_mesh_identities).**
+That bench proves FIELD's mesh substrate stores the right *numbers*. Exact
+identities are necessary and **not sufficient**: a mesh can get every area,
+volume and sampling point exactly right and still carry a discrete operator that
+is inconsistent, and no identity there would notice. This bench measures the
+**observed order of accuracy** of the two operators every finite-volume scheme on
+FIELD is built from:
+
+| operator | discrete form | who reads it |
+|---|---|---|
+| **face divergence** | `D_c = (1/V_c) Σ_f s_f ( F(x_f) · A_f n̂_f )` | `dev_field_efvm`'s flux loop; every conservation law on FIELD |
+| **two-point Laplacian** | `L_c = (1/V_c) Σ_f s_f A_f (u_o − u_c) / (n̂_f·(x_o − x_c))` | `matrixfree_laplacian`, `bench_conduction_transient`, every conduction and viscous term |
+
+**MMS only.** No identity from that bench is re-measured here; the handful of
+`PRE` rows are preconditions of *this* bench's own construction.
+
+**What was run.** Three mesh families × six resolutions = 18 cases, **one process
+per case**, six concurrent `mac-run --host auto` jobs, each with `--max-secs 240`.
+All 18 completed; **nothing withheld**. `uniform` and `graded` (`UniformMesh`,
+`n³` on `[0,1]³`, 2 ghost layers, `n = 8…64`); `forest`
+(`field_amr::ForestMesh`, `nc³` coarse cells with every coarse cell whose centre
+lies in a **geometrically fixed** ball split 2×2×2, `nc = 8…40`). The graded
+family is refined by **keeping the stretching map and raising `n`** (per-cell
+ratio `q = R^(1/(n−1)) → 1`), which is the difference between order 2 and order 0
+for the Laplacian arm and is itself gated: `grade_dq` decays with fitted slope
+**+1.043** against `h`.
+
+**Pass bands: 30 order bands plus 8 fixed preconditions, all derived from a
+stencil expansion of each operator and committed at `3a6549e` — before the first
+production run, and never adjusted after.** Order is the least-squares slope of
+`log|e|` vs `log h` over the finest four rungs; which fit is gated was fixed in
+advance too.
+
+| gate | result | status |
+|---|---|---|
+| `uniform` face divergence and Laplacian, L∞/L2/L1, band `[1.85, 2.15]` | **+1.984 / +2.000 / +2.000** and **+1.989 / +2.000 / +2.000** | **PASS** |
+| `graded` face divergence, L∞/L2/L1, band `[1.80, 2.20]` | **+1.981 / +2.018 / +2.015** | **PASS** |
+| `graded` Laplacian, band `[1.80, 2.20]` | **+1.018** (L∞), **+1.552** (L2), +1.972 (L1) | **FAIL**, pinned — see below |
+| **`forest` face divergence, stored centroid, L∞, band `[−0.25, 0.25]`, predicted order 0** | **−0.014**: max error 1.145 → 1.290 across a factor 5 in `h`. An `O(1)`, refinement-proof error | **PASS** (the prediction was that it does not converge) |
+| `forest` face divergence, stored, L2 band `[0.25, 0.75]` / L1 band `[0.75, 1.25]`, predicted 1/2 and 1 | **+0.500** / **+1.035** — the volume fraction `O(h)` of the interface layer, to the digit | **PASS** |
+| `forest` face divergence, stored, **away from the jump**, band `[1.70, 2.30]` | **+1.974 / +2.019 / +2.027** | **PASS** |
+| **`forest` two-point Laplacian, L∞, band `[−1.25, −0.75]`, predicted order −1** | **−0.940**: max error **grows** 39.6 → 180.0 while `h` shrinks 5× | **PASS** (the prediction was that it diverges) |
+| `forest` Laplacian, L2 band `[−0.75, −0.25]` / L1 band `[−0.25, 0.25]`, predicted −1/2 and 0 | **−0.420** / **+0.073** | **PASS** |
+| `forest` Laplacian, **away from the jump**, band `[1.70, 2.30]` | **+1.982 / +2.010 / +2.010** | **PASS** |
+| `forest` face divergence, **corrected** centroid, band `[1.70, 2.30]`, predicted 2 | **+0.884** (L∞), **+1.589** (L2), +1.997 (L1) | **FAIL**, pinned — see below |
+| preconditions: `cells_nofaces = 0`, `nonorth_flat ≤ 1e-15`, `nonorth_jump = √2/3`, `lattice_res ≤ 1e-9`, `parity_bad = level_bad = ghostflag_bad = 0`, `vol_rel`/`cellcent_rel ≤ 1e-14`, `div_flat_delta = 0` bit-exactly | `0`, `2.098e-16`, `4.714045207910e-1` at every rung, `2.842e-14`, `0`, `0`/`2.220e-16`, `0` exactly | **PASS** |
+
+**Totals: 25 of 30 pre-registered bands met, 5 missed on three arms, nothing
+withheld.** The five misses are pinned two-sided at a second, **post-hoc** derived
+order ±0.25, so the gate goes red if any of them moves — including if the
+underlying defect is fixed. Same convention `bench_mesh_identities` uses for its
+pinned defects, and the same caveat: a band derived from the data that produced
+it is weaker evidence than one registered in advance, and re-registering these
+five against an independent run is carried as a FOLLOWUP.
+
+**Two defects this measured, and which explanation applies to which.** The goal
+of splitting this rung off was that an AMR arm reading a degraded order should
+come with a geometric explanation rather than a confound. There turn out to be
+**two independent** geometric problems at a 2:1 interface, and they are
+separated here by construction, not by argument:
+
+1. **The stored coarse/fine face centroid** (`bench_mesh_identities`' defect 1)
+   is what makes the face divergence order 0. The controlled experiment: re-sample
+   at the geometrically correct sub-face centroid, changing **nothing else**
+   (`div_flat_delta = 0` bit-exactly, and that bit-exactness is structural — both
+   variants come out of one face pass, so a same-level face's flux is computed
+   once and added to both accumulators). The order goes **−0.014 → +0.884**.
+   **So fixing the centroid takes the AMR flux divergence from inconsistent to
+   consistent, and not to second order.** The remaining first order is localised
+   (post-hoc) entirely to the **coarse** side — `jumpcoarse` **+0.884**,
+   `jumpfine` **+2.024** — because a 2×2 composite midpoint rule on the jump side
+   against a single midpoint on the opposite side breaks the opposite-face error
+   cancellation that makes the box midpoint rule second order at all. Second
+   order at a 2:1 interface additionally needs a genuine flux correction
+   (`AdaptiveMesh::for_each_coarse_fine_face` exists for exactly this and is
+   deliberately **not** used here).
+2. **Cell-centroid non-collinearity** is what makes the two-point Laplacian
+   diverge, and it is **not** defect 1: that operator never reads a face centroid,
+   so the quantity defect 1 corrupts cannot be the cause. The cause is measured:
+   `nonorth_jump`, the fraction of the centroid-to-centroid vector the two-point
+   flux ignores, is `√2/3 = 0.4714` at every rung and exactly `0` on every
+   same-level face. The post-hoc split confirms the mechanism the band table
+   asserted in advance — `jumpfine` **−0.940** (the error grows), `jumpcoarse`
+   **+0.011** (the `O(1)` transverse terms cancel over the four sub-faces,
+   leaving `O(1)`), `flat` **+1.982**. This is not a FIELD bug: a two-point flux
+   across a non-matching interface is first order in the gradient in *any*
+   cell-centred FV code. It is a design constraint on any AMR conduction or
+   viscous solver on FIELD.
+
+**A third defect this found, in `field_core`.** On a **graded** `UniformMesh` the
+two-point Laplacian is second order in the interior (**+1.994**) and **first
+order in the one-cell-deep boundary layer** (**+1.018**), because
+`UniformMesh`'s ghost layer repeats the outermost interior cell's width outward
+and that is not the stretching map's own continuation: the boundary face's
+gradient error is exactly `0` where the interior faces' is a smooth `O(h²)`, so
+nothing cancels and the Laplacian error is `O(h²)/h`. Three controls confirm the
+cause is the ghost *width*: `uniform lap bdry` = **+1.987** (with `q = 1` the
+constant-width ghost *is* the continuation), `graded div bdry` = **+1.981** (the
+divergence never reads a cell-to-cell distance), and the `grade_dq` slope gate
+passes. This is a `crates/field_core` change — extrapolate the ghost width by the
+map's own ratio — so it is **recorded, not patched**: this is an
+examples-and-docs benchmark. It is carried as a FOLLOWUP with this bench as the
+reproducer, and it quantifies the soft spot `bench_mesh_identities` already
+flagged ("the only possible definition of the truth outside the domain").
+
+**Where this is weak.**
+- The reference is this bench's own analytic field, not an external code. A
+  second operator with the same sign error in the same place would agree with it.
+- **Serial only.** Every case is one process; this bench does **not** prove a
+  decomposed run reproduces these orders. The halo machinery is gated separately
+  (`bench_halo_partition`, `bench_periodic_halo`, `bench_mesh_identities`'
+  cross-rank I4), but the orders themselves are not. That is the obvious next rung.
+- Two operators, not a scheme: no limiter, no reconstruction, no time
+  integration, no Riemann solve.
+- `field_p4est`'s forest is not covered (no p4est on the Macs, which are this
+  track's first-choice compute). `bench_mesh_identities` found the same
+  coarse/fine centroid defect on a real p4est forest on `elizabeth-hpc`, so the
+  defect is not `field_amr`-specific — the *orders* measured here are.
+- One refinement pattern, two levels only (`ForestMesh` is two-level by
+  construction); one graded map, and only two of three axes graded because
+  `UniformMesh` carries explicit edges in y and z only.
+- Five of 30 bands were missed and their replacements are post-hoc. The honest
+  reading is 25 pre-registered bands met and three arms explained afterwards.
+- `forest div corrected` is a **diagnostic counterfactual**, not a scheme anybody
+  runs: FIELD does not sample at the corrected point. The `stored` arm is the
+  number a solver on FIELD actually gets.
+
+**How it was obtained.** `python3 examples/bench_mesh_operators/sweep.py --jobs 6`
+on 2026-12-05, 18 cases on `Elizabeths-Mac-Mini-2` (Apple M6,
+`aarch64-apple-darwin`) through `~/projects/fleet/bin/mac-run`, exit 0 with the
+five pinned misses reported; `cargo clippy -p bench_mesh_operators --all-targets
+-- -D warnings` exit 0 on `elizabeth-hpc` (x86_64, rustc 1.96.1). Every residual,
+every successive-pair order and every per-rung mesh statistic is in
+`examples/bench_mesh_operators/results/operators.json`; the figure is
+`plots/mesh_operators.svg`. Full write-up, derivations and pre-registration
+provenance:
+[`bench_mesh_operators/README.md`](bench_mesh_operators/README.md) and
+[`bench_mesh_operators/RESULTS.md`](bench_mesh_operators/RESULTS.md).
+
+> **Not added to the summary table above.** The summary table and the main
+> section list are the repo's biggest concurrent-merge surface and several agents
+> are landing benchmarks the same day; `examples/ADDING-AN-EXAMPLE.md` says to
+> keep the edit to one's own appended block. This section is self-contained and
+> the generated [`INDEX.md`](INDEX.md) row points at it.

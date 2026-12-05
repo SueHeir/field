@@ -1,0 +1,20 @@
+[package]
+name = "bench_mesh_operators"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Observed order of accuracy by MMS for FIELD's face divergence and two-point Laplacian, on three mesh families (MMS only; the exact metric identities are gated in bench_mesh_identities)."
+publish = false
+
+# Pure Rust: `field_core` + `field_amr`, and no MPI. One process per resolution
+# is the parallelism here (see sweep.py), so there is nothing for a
+# communicator to do and `grass_mpi` is deliberately absent — that is also what
+# keeps every case runnable on the Macs, which have no p4est.
+[[bin]]
+name = "bench_mesh_operators"
+path = "src/main.rs"
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }
