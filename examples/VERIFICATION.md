@@ -4340,3 +4340,81 @@ Three riders, unchanged from the pre-merge measurement and still honest:
   doubles the leaf count, which `field_amr`'s own *Known costs and limits*
   section states.
 
+
+### Re-run on the second merged tree, 2026-12-05, branch tip `c899a6c`
+
+`origin/main` advanced again under this branch — to `2d9e56c`, adding
+`bench_hierarchy_restrict` and a volume-weighted restriction in
+`field_core/src/hierarchy.rs`. The branch was merged onto it and every claim in
+this entry re-measured on the result. Two shared registry files conflicted and
+were resolved by keeping **both** entries: `examples/INDEX.md` was regenerated
+by its own generator rather than hand-merged, and `examples/VERIFICATION.md`
+keeps the incoming `bench_hierarchy_restrict` section ahead of this one.
+
+**Why the merge could not move these numbers, stated before the re-run.**
+`bench_amr_conservation` imports only `field_amr` and
+`field_core::{FvMesh, UniformMesh, UniformMeshConfig, Vec3}`. The
+`restrict_to_base` / `prolong_from_base` it audits are `field_amr`'s own
+`AdaptiveMesh` implementation, **not** `field_core::hierarchy::MeshHierarchy`,
+which is what `2d9e56c` changed. The re-run below confirms that prediction
+rather than discovering it.
+
+```
+# elizabeth-hpc, local, at c899a6c
+python3 tools/registry.py check                         exit 0  OK: 13 example directories,
+                                                                13 fragments, 12 gates, INDEX.md fresh
+                                                                (python 3.14.4, tomllib)
+python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED, 14/14, gating the
+                                                                committed out/; plot regenerated
+                                                                byte-identically (git status clean)
+
+# elizabeth-hpc, build queue, jobs 7822 and 7830,
+# P4EST_PREFIX=$HOME/.local/p4est-validation, TMPDIR on disk (/tmp is tmpfs here)
+cargo test --release --workspace                        WS_TEST_EXIT=0   150 passed, 0 failed,
+                                                                10 ignored, 28 harness suites
+cargo test --release  (default members, no p4est)       DM_TEST_EXIT=0   145 passed, 0 failed,
+                                                                9 ignored
+                                                                the 5-test difference is exactly
+                                                                field_p4est's (1 unit + 2 forest_mesh
+                                                                + 2 partition_directory)
+
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run
+cargo test --release --workspace                        exit 0  150 passed, 0 failed, 10 ignored,
+                                                                28 harness suites -- the same totals
+                                                                elizabeth-hpc reports, so the suite
+                                                                agrees across both architectures.
+                                                                p4est from
+                                                                /Users/suehr/compute/opt/p4est,
+                                                                OpenMPI 5.0.11; field_p4est's
+                                                                harness=false tests/mpi_two_rank
+                                                                printed status=PASS
+python3 examples/.../sweep.py                           exit 0  all 12 cases re-run from scratch,
+                                                                ALL GATES PASSED (14/14), 38 s wall
+```
+
+**The ladder reproduced bit-for-bit.** The 12 freshly written case files were
+pulled back over the committed `out/` and diffed: the diff is **exactly 24
+lines, two per file, both of them `wall_seconds`**. Every other numeric field of
+every sample — drifts, residuals, wall leaks, aliasing counts, Mach numbers,
+cell and step counts — is identical to the committed data on a tree whose
+`field_core` had changed underneath it. The timing-only churn was reverted, so
+`out/` still matches the wall times quoted in the README. The fresh long pole
+(`uniform_n64`) read 32.1 s against the committed 31.2 s.
+
+**Downstream, job 7823.** A throwaway tree with sibling `dev_field_efvm`,
+`grass` (main) and `field` cloned at this branch, plus the
+`.cargo/config.toml` `[patch]` that points the GRASS git URL FIELD's crates
+declare at the same sibling path `dev_field_efvm` uses:
+`./validation/run.sh smoke` reported `ALL VALIDATIONS PASSED (mode=smoke)` with
+`EFVM_SMOKE_EXIT=0`, the Poiseuille gate included (relative L2 7.610e-4 against
+a 0.005 tolerance, with its wrong-viscosity negative control at 3.661e-1). The
+smoke script runs only after `cargo build --all-targets`, so the build
+necessarily succeeded; `qstat -f` tails 15 lines, so the two earlier echoed exit
+codes scrolled out of reach and are **not quoted here from this job**.
+
+**What this pass does not cover.** `mini-1` was `BAD` (`cargo -V failed/hung:
+timeout`, the wedged-launcher mode) for its whole duration, so the two-mini
+cross-check in the section above was **not** repeated — this pass is mini-2 plus
+elizabeth-hpc only. The committed `out_x86/` cross-architecture comparison is
+re-read and re-reported by every gate run (12/12 cases, 924 numeric fields,
+worst relative difference 0.000e+00) but was not itself regenerated.
