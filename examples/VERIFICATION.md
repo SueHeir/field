@@ -5081,15 +5081,33 @@ bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0   (job
      (at omega = 2/3: 0 of 24)"
 ```
 
-`sweep.py` also gates the two architectures against each other
-(`gate_cross_host`, `CROSS_HOST_RTOL = 0.0`, **96 comparisons**) against the
-committed `results_aarch64/` set measured on `Elizabeths-Mac-Mini` (`mini-1`,
-aarch64 / macOS). That gate passing at `rtol = 0` on the merged tree is also the
-evidence that **the merge changed no number in this benchmark**: the x86-64
-re-run reproduces the aarch64 set exactly, field by field, and re-running on
-`elizabeth-hpc` leaves the four committed SVGs **byte-identical** and changes
-exactly one key — `wall_secs` — in all 96 committed `results/*.json`
-(checked mechanically: `git diff --unified=0 results/` touches only that key).
+and on **`Elizabeths-Mac-Mini-2`** (`mini-2`, aarch64 / macOS, current stable)
+via `mac-run --host auto`, also on the merged tree:
+
+```
+                                                                   mini-2
+                                                                   aarch64 / macOS
+bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0, 10 s wall
+  same 11 + 4 unit tests, same 66 pinned misses,
+  same 6 band passes, same 8 rank arms
+```
+
+`sweep.py` gates the two architectures against each other (`gate_cross_host`,
+`CROSS_HOST_RTOL = 0.0`, **96 comparisons**, every field but `host`, `arch` and
+`wall_secs`):
+
+```
+  96 cases compared: elizabeth-hpc (x86_64) vs Elizabeths-Mac-Mini-2 (aarch64)
+  worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
+```
+
+Three machines, two architectures: the pre-merge `mini-1` aarch64 set this
+replaced differs from `mini-2`'s post-merge set in exactly `host` and
+`wall_secs`, so **the merge is known to have moved no number**, not inferred to
+have. Re-running on `elizabeth-hpc` also leaves the four committed SVGs
+**byte-identical** and changes exactly one key — `wall_secs` — in all 96
+committed `results/*.json` (checked mechanically: `git diff --unified=0
+results/` touches only that key).
 
 Lint, registry and downstream, all on `elizabeth-hpc` and all on the merged tree:
 
@@ -5136,24 +5154,22 @@ silently degrade into the thing it controls for).
 
 #### Honest weaknesses
 
-- **Two hosts and two architectures, but one *machine class*, and the aarch64
-  set was not re-measured on the merged tree.** Every number above was produced
-  on `elizabeth-hpc` (x86-64, Linux, rustc 1.96.1) and reproduced on
-  `Elizabeths-Mac-Mini` (`mini-1`, aarch64, macOS, current stable), and the two
-  agree to **all 17 printed digits on every field** — every residual history,
-  every `partition_digest`, every factor, every window, every verdict, every
-  model-problem error. The two JSON sets differ only in `host`, `arch` and
-  `wall_secs`, and `sweep.py` gates that at `rtol = 0` over 96 comparisons (see
-  `results/` vs `results_aarch64/`). The matrix also ran complete on
-  `Elizabeths-Mac-Mini-2` earlier in the work with the same verdicts; the
-  committed aarch64 record is `mini-1`'s. **The committed `results_aarch64/` was
-  measured before this branch was merged with `origin/main` `80dbaaf`** — both
-  Macs were at or over their slot limit with other fleet jobs for the whole
-  merge-verification window, and `mac-run --wait` never got a slot. That the
-  x86-64 re-run on the merged tree reproduces that pre-merge aarch64 set exactly,
-  at `rtol = 0` on every field, is strong evidence the merge changed nothing, but
-  it is not the same statement as a post-merge aarch64 run and is not claimed as
-  one.
+- **Three machines and two architectures, but one *machine class*.** Every
+  number above was produced on `elizabeth-hpc` (x86-64, Linux, rustc 1.96.1) and
+  reproduced on **both** Mac minis (aarch64, macOS, current stable):
+  `Elizabeths-Mac-Mini` (`mini-1`) before the merge with `origin/main` `80dbaaf`
+  and `Elizabeths-Mac-Mini-2` (`mini-2`) after it. All three agree to **all 17
+  printed digits on every field** — every residual history, every
+  `partition_digest`, every factor, every window, every verdict, every
+  model-problem error. The committed JSON sets differ only in `host`, `arch` and
+  `wall_secs`, and `sweep.py` gates that at `rtol = 0` over **96 comparisons**
+  (`results/` = elizabeth-hpc vs `results_aarch64/` = mini-2, both post-merge).
+  The two aarch64 runs differ from each other in exactly `host` and `wall_secs`,
+  which is why the merge is known to have moved no number rather than inferred
+  to have. What is still untested is a *different* machine class: all three hosts
+  are current desktop CPUs with IEEE-754 f64 and no FMA contraction, so this is
+  evidence against an uninitialised read or an iteration-order dependence, not
+  evidence about a long-double or fused-multiply-add platform.
 - **One operator, no variable coefficients.** A constant-coefficient negative
   Laplacian and nothing else. A convergence factor is a property of the operator
   as much as the cycle; nothing here says what an advection–diffusion operator, a

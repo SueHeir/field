@@ -34,7 +34,7 @@ regression *and* on a fix rather than being permanently red.
 
 | | |
 |---|---|
-| hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and `Elizabeths-Mac-Mini` = `mini-1` (aarch64, macOS, via `mac-run`). An earlier full matrix also ran on `Elizabeths-Mac-Mini-2` and agreed; the committed aarch64 set is mini-1's because mini-2 was saturated by other fleet jobs when the final matrix was run. |
+| hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and both Mac minis (aarch64, macOS, via `mac-run`). The committed `results_aarch64/` is **`Elizabeths-Mac-Mini-2`** (`mini-2`), measured on the merged tree; `Elizabeths-Mac-Mini` (`mini-1`) ran the same matrix pre-merge and agreed on every field but `host` and `wall_secs`. Three machines, two architectures — see *Re-verification on the merged tree*. |
 | toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on elizabeth-hpc; current stable on the Macs |
 | date | 2026-12-05 |
 | branch | `auto/cfd-field-multigrid-vcycle-gate`, merged with `origin/main` `80dbaaf` (re-verified on that merge: see *Re-verification on the merged tree* below) |
@@ -69,11 +69,30 @@ bitwise the previous behaviour — and the whole x86-64 matrix was then re-run o
   at `CROSS_HOST_RTOL = 0.0`, which is itself the proof that the merge moved no
   number: the post-merge x86-64 run reproduces the pre-merge aarch64 set exactly.
 
-**The aarch64 set was not re-measured post-merge.** Both Macs sat at or over
-their 4-slot limit with other fleet jobs for the whole merge-verification window
-and `mac-run --wait` never got a slot, so `results_aarch64/` is still the
-pre-merge mini-1 measurement. The rtol-0 agreement above makes that a strong
-inference and not a measurement, and it is not claimed as one.
+**The aarch64 set was then re-measured post-merge too, on a third machine.**
+Both Macs were at or over their 4-slot limit with other fleet jobs for most of
+this window; `mac-run --host auto --wait 3600` held the request and took the
+first slot that opened, which was on **`Elizabeths-Mac-Mini-2`** (`mini-2`):
+`run_all.sh` exit 0, 10 s wall, same 11 + 4 unit tests, same 66 pinned misses,
+same 6 band passes, same 8 rank arms. The committed `results_aarch64/` is now
+that run, and it differs from the pre-merge `mini-1` set it replaced in exactly
+**two** keys — `host` and `wall_secs`. Every residual history, every
+`partition_digest`, every iterate sum, every factor, every window boundary,
+every verdict and every model-problem error is byte-for-byte what `mini-1`
+produced before the merge.
+
+So the agreement now spans **three machines and two architectures**:
+`elizabeth-hpc` (x86-64, post-merge), `mini-1` (aarch64, pre-merge) and `mini-2`
+(aarch64, post-merge), all identical on every physical field. The committed
+cross-host gate compares the first and the last:
+
+```
+CROSS-HOST AGREEMENT  (results/ x86-64 vs results_aarch64/ aarch64; every field but host, arch and wall_secs)
+========================================================================
+  results/ (this machine) vs results_aarch64/ (the other architecture)
+  96 cases compared: elizabeth-hpc (x86_64) vs Elizabeths-Mac-Mini-2 (aarch64)
+  worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
+```
 
 Also on the merged tree, `elizabeth-hpc`: `cargo test --release` over field's
 default members **181 passed, 0 failed, 9 ignored** (job 8125); clippy with
@@ -88,18 +107,18 @@ scratch (job 8107, exit 101) — and this branch adds the one prescribed
 
 ### Second host
 
-The whole matrix was then rerun on **`Elizabeths-Mac-Mini`** (`mini-1`, Apple
-silicon, aarch64, macOS, current stable rust) via `mac-run`, exit 0, 7 s wall,
-with the same 15 unit tests passing, the same 66 pinned misses, the same 6 band
-passes and the same 8 rank arms.
+The whole matrix was rerun on both Apple-silicon Mac minis (aarch64, macOS,
+current stable rust) via `mac-run`, exit 0 each time, 7–10 s wall, with the same
+15 unit tests passing, the same 66 pinned misses, the same 6 band passes and the
+same 8 rank arms.
 
-**Three machines, two architectures.** The matrix also ran complete on
-`Elizabeths-Mac-Mini-2` and on `mini-1` earlier in the session with the same
-verdicts throughout; the committed `results_aarch64/` is mini-1's because mini-2
-was at 4/4 slots with other fleet jobs when the final matrix was run, and two
-concurrent `--pull` runs into one directory would have raced. So the aarch64
-*committed record* is one machine, and the agreement statement below is between
-mini-1 and elizabeth-hpc.
+**Three machines, two architectures.** `Elizabeths-Mac-Mini` (`mini-1`) ran the
+matrix before this branch was merged with `origin/main` `80dbaaf`;
+`Elizabeths-Mac-Mini-2` (`mini-2`) ran it after. The committed
+`results_aarch64/` is **mini-2's post-merge run**, and it differs from the
+mini-1 set it replaced in exactly two keys, `host` and `wall_secs` — so all
+three machines agree on every physical field. The agreement statement below is
+between `elizabeth-hpc` and `mini-2`, both on the merged tree.
 
 **The two architectures agree to all 17 printed digits on every field.** Not
 "within tolerance" — the committed JSON for a case differs between
@@ -134,9 +153,18 @@ one platform.
 
 `mini-1` had been unusable earlier in this work (wedged launcher: every
 non-system binary hung at `_dyld_start`, `mac-run --status` reported `BAD cargo
--V failed/hung`). It recovered, and the committed aarch64 record is from it. That
-is worth writing down rather than quietly fixing the host name: the earlier
-version of this file said there was no third host, and there is.
+-V failed/hung`). It recovered, ran the matrix, and its numbers are what the
+post-merge `mini-2` run reproduces exactly. That history is worth writing down
+rather than quietly fixing the host name: an earlier version of this file said
+there was no third host, and there is.
+
+Which Mac ran the committed set was not chosen. Both minis were at or over their
+4-slot limit with other fleet jobs for most of the merge-verification window, so
+`mac-run --host auto --wait 3600` simply took the first slot that opened. That
+is why the committed aarch64 host name changed between the pre- and post-merge
+runs, and it is also why the `host` field is in `CROSS_HOST_EXEMPT`: the gate has
+to be indifferent to which machine of a class produced the data, and the *other*
+95 fields per case are what it actually compares.
 
 ## 1. Rank invariance — PASS
 
