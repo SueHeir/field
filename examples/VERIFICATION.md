@@ -3525,7 +3525,8 @@ the two minis.
 | command | host | exit | what it reported |
 |---|---|---|---|
 | `cargo build --release` | mini-2 | `0` | the default-member set |
-| `cargo test --release` | mini-2 | `0` | 22 suites, **143 passed, 0 failed, 9 ignored**; the `hierarchy` suite is 9 of those, including the new four-level test |
+| `cargo test --release` | mini-2 | `0` | 22 test binaries, **143 passed, 0 failed, 9 ignored** (the 9 ignored are doctests) |
+| `cargo test --release -p field_core hierarchy::` | mini-2 | `0` | **9 passed, 75 filtered out** — the whole `hierarchy::tests` module, the new four-level test among them |
 | `python3 examples/bench_hierarchy_restrict/sweep.py` | mini-2 | `0` | `ALL CHECKS PASSED`, all nine gates |
 | `cargo run -q -p bench_hierarchy_restrict` (debug) | elizabeth-hpc | `0` | the x86_64 arm of the comparison below |
 | `python3 tools/registry.py check` | elizabeth-hpc | `0` | `registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh` |
