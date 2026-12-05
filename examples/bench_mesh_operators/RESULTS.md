@@ -75,108 +75,111 @@ Everything above this section was produced **before** that move, so the move had
 to be *shown* arithmetic-neutral rather than asserted to be. **Nothing above has
 been re-baselined; no band, no pin and no committed number was touched.**
 
-### The reproduction, run exactly the way the record was produced
+### The reproduction, old against new
+
+The record this branch has to reproduce is the one on `main` *after*
+`auto/cfd-field-amr-face-geometry-defects` re-recorded it: `results/operators.json`
+and `plots/mesh_operators.svg` as committed, produced on **`elizabeth-hpc`**
+(x86_64-unknown-linux-gnu, rustc 1.96.1), 18 of 18 cases, nothing withheld. So
+the comparison runs there too — one host for the cases *and* the fit, which is
+the tightest form this bench's reproducibility claim can take.
+
+Three runs of the full 18-case ladder through `sweep.py --local --jobs 6`, two of
+them from pristine `git archive` directory copies so that neither can inherit a
+stale artefact:
+
+| run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
+|---|---|---|---|
+| **old** — the committed record | `origin/main`, as committed | `f9ad5612…9ba66` | `bbf9456c…08d5` |
+| **old, re-measured** | pristine copy of `origin/main` | `f9ad5612…9ba66` | `bbf9456c…08d5` |
+| **new** — the promotion | pristine copy of this branch | `f9ad5612…9ba66` | `bbf9456c…08d5` |
 
 ```
-python3 examples/bench_mesh_operators/sweep.py --jobs 6     (18 cases on mini-2 via mac-run; fit on elizabeth-hpc)
-  -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
-  -> git status --porcelain examples/bench_mesh_operators/   ->   EMPTY
+sha256  results/operators.json     f9ad561290b3cbd5fabb6926b5729629ffa3960550a9b7143ba459131c89ba66
+sha256  plots/mesh_operators.svg   bbf9456c264edd8a801abe9d9b038212bd894b021b4737750a36f08afc0608d5
+both re-measured runs -> CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met), exit 0
 ```
 
-`results/operators.json` and `plots/mesh_operators.svg` came out **byte-identical
-to the committed files**: the sweep overwrote both and git sees no change.
+`cmp` reports **no difference** between any pair of the three, in either
+artefact. **No digit moved.** The same `PASS`, the same `22/30`, the same eight
+pins, the same empty `failures` and `withheld` lists, and every one of the 5 106
+scalars in the JSON — every residual at every rung, every fitted order, every
+successive-pair order, every precondition — bit-identical. Every number in every
+table in this file and in README.md re-prints as written.
+
+The middle row is what makes the bottom row mean something: it shows the
+committed artefact is reproducible *at all* on this host before the promotion is
+introduced, so the bottom row's agreement is evidence about the refactor rather
+than about the environment. And because both the cases and the fit ran on one
+machine, nothing is left to a cross-host or cross-architecture explanation: the
+arithmetic moved verbatim, summation order included, which is the part a refactor
+of a face loop is most likely to disturb.
+
+### The rest of the gates, at this commit
 
 ```
-sha256  results/operators.json     cc31b264ed40c9aef5e96bd64d0e1a418032ee34d4911584f559f8a7340a8871
-sha256  plots/mesh_operators.svg   fef518b1ed87550c7206a61477a0c1b3a80174c88f131528dc2fe4adc182fa7c
-```
-
-All 5 079 scalars in the JSON — every residual at every rung, every fitted order,
-every successive-pair order, every precondition, the five pins — are therefore
-unchanged, and every number in the tables above re-prints as written. Old against
-new, the whole table is the same table.
-
-The rest of the gates at the same commit:
-
-```
-cargo test --release                                            (mini-2, aarch64, rustc 1.100.0)
-  -> TEST_EXIT=0; 21 suites, 158 passed, 0 failed, 9 ignored
-cargo test --workspace                                          (elizabeth-hpc, x86_64, rustc 1.96.1)
+cargo test --release --workspace            (mini-2, aarch64-apple-darwin, rustc 1.100.0)
+  -> WS_TEST_EXIT=0; 28 suites, 170 passed, 0 failed, 10 ignored
+     (--workspace, so field_p4est and p4est_crossrank_halo are included; the Macs
+      do have p4est now. The new tests/operators_closed_form.rs suite is in it.)
+cargo test --release                        (mini-2, aarch64-apple-darwin)
+  -> TEST_EXIT=0; 23 suites, 165 passed, 0 failed, 9 ignored
+cargo test --workspace                      (elizabeth-hpc, x86_64, rustc 1.96.1)
   -> WS_TEST_EXIT=0; 26 suites, 162 passed, 0 failed, 10 ignored
-                     (--workspace, not the default set, so it includes field_p4est;
-                       P4EST_PREFIX=~/.local/p4est-validation. The Macs have no
-                       p4est, so --workspace cannot run there and the Mac runs the
-                       default member set instead.)
+     (P4EST_PREFIX=~/.local/p4est-validation)
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
-                                                                (elizabeth-hpc, x86_64)
+                                            (elizabeth-hpc, x86_64, rustc 1.96.1)
   -> exit 0
-cargo clippy --all-targets -- -D warnings                       (mini-2, aarch64, rustc 1.100.0)
-  -> exit 101, on ONE pre-existing lint in code this change does not touch:
-     clippy::manual_slice_fill at crates/field_core/src/operator.rs:191
-     (CellVector::fill). The lint is new in clippy 1.100 and does not exist in
-     the 1.96.1 the gate runs on. Reported as a FOLLOWUP, not fixed here.
 ```
 
-### The same statement, isolated from the hardware
+**One red that is not this branch's.** `cargo clippy --all-targets -- -D warnings`
+on a Mac exits **101** on a single lint, `clippy::manual_slice_fill` at
+`crates/field_core/src/operator.rs:191` (`CellVector::fill`) — code this branch
+does not touch. The lint is new in clippy 1.100, which is what the Macs run; the
+1.96.1 on `elizabeth-hpc` that the gates are specified against does not have it.
+Carried as a FOLLOWUP rather than fixed here, so that this branch's diff stays
+the promotion and nothing else.
 
-The reproduction above still runs the *fit* on a different machine from the
-*cases*, which is how this bench has always worked. Two further runs pin down
-each half separately.
+`python3 tools/registry.py check` still reports exactly one problem and it is the
+same pre-existing one recorded above (`examples/bench_mesh_identities/bench.toml`
+is missing); this branch adds no example and touches no registry file.
 
-**Same host, before against after: byte-identical.** The full 18-case ladder was
-run twice on `elizabeth-hpc` (x86_64-unknown-linux-gnu, rustc 1.96.1) from two
-directory copies — one a pristine `git archive` of the parent commit `ae5cec4`,
-one of the promoted tree — both through `sweep.py --local --jobs 6`, so cases
-*and* fit ran on one machine:
+### What the closed-form unit tests add that the ladder cannot
 
-```
-sha256  results/operators.json     2d5a1d12d2e6604a832d5f531bb93a560a5e1401e8fde538c119d3f24e560266   (both runs)
-sha256  plots/mesh_operators.svg   318e0bf8a4f5fd46193923d5408820e3f7542198a1ee4468359fdf6aa959b4d5   (both runs)
-both -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
-```
+`crates/field_core/tests/operators_closed_form.rs` — 19 gates, every assertion an
+exact value derived by hand *before* it was run. The reason they exist alongside
+an 18-case MMS ladder is that a ladder cannot fail loudly on a dropped sub-face
+area, a flipped scatter sign or a skipped volume division: any of those shifts a
+fitted slope by less than the slack in any band here. An `assert_eq!` against a
+closed form does fail loudly.
 
-`cmp` reports no difference in either artefact, so the promotion moved the
-arithmetic verbatim — summation order included, which is the part a refactor of a
-face loop is most likely to disturb.
+| gate | exact value, and why it is exact |
+|---|---|
+| `face_divergence`, uniform / stretched / 2:1 mesh | `F = [x², y², z²]` → exactly `2(x+y+z)`. `F·n` is *constant* on each side of a box, so the midpoint rule is exact; the divergence theorem makes the face sum exactly `V_c·avg_c(∇·F)`; the cell average of a linear function is its centroid value. A coarse side covered by four sub-faces is then a composite midpoint rule on a constant — still exact, which is what gates the sub-face area partition |
+| `two_point_laplacian`, uniform / stretched | `u = x²` → exactly `2`; `u` linear → exactly `0` (which gates closed-cell face closure *through* the operator) |
+| `two_point_laplacian` at a 2:1 interface | the hand-evaluated discrete values **1.75** (coarse cell) and **2.5** (jump-adjacent fine cell) against an exact `Δu = 2`, and exactly `2` one layer away. Gating the discrete value rather than a tolerance around `2` pins the arithmetic far tighter |
+| `non_orthogonality`, orthogonal mesh | exactly `0` — see the caveat below |
+| `non_orthogonality`, skewed pair | `6/8 = 0.75` and `|(0,3,4)|/8 = 0.625` by hand, and `√2/3` on all four sub-faces of a 2:1 interface |
+| the 2:1 fixture itself | the face-area vectors sum to **exactly** zero on every owned cell, the volumes tile `[0,2]×[0,1]²` to exactly `2`, and there are exactly four jump faces — so the exactness arguments above rest on measured geometry rather than on the fixture being assumed correct |
 
-**Cross-architecture, quantified rather than hedged.** Those x86_64 numbers are
-*not* byte-identical to the committed aarch64 record, and the "Reproducing"
-section below said so before this change. Of 5 079 scalars, **395 differ**, all
-in the last three or four significant figures; worst relative difference
-**3.8e-9** (a successive-pair order), worst on a residual **2.0e-9**. All 30 band
-verdicts, all five pins, `pre_registered_met = 25` and the empty `failures` and
-`withheld` lists are identical. The two architectures agree to about nine digits
-and disagree about nothing that is gated.
+Two findings came out of writing them, both recorded rather than smoothed over:
 
-### One digit that moved, and why it is not this change
+1. **`non_orthogonality` is bit-exactly `0` on an orthogonal mesh only when the
+   face areas are dyadic.** `|A n̂| = sqrt(A·A)` is not bit-exactly `A` otherwise,
+   so the unit normal is off by an ulp and a relative-`O(ε)` sliver of the
+   *normal* component leaks into the transverse residual. This is why this bench
+   pre-registered `nonorth_flat ≤ 1e-15` rather than `== 0`, and measured
+   `2.098e-16`. The arithmetic is unchanged and the precondition is untouched;
+   what changed is that the docs and the two gates now say which claim is which
+   (`== 0` for `n` a power of two, `≤ 1e-15` otherwise).
+2. **A stretched *mesh sequence* at fixed per-cell ratio is not second order.**
+   `h_max` tends to a constant, so the error plateaus; the first draft of the
+   order gate used such a sequence and read `+0.95` (divergence) and `+0.15`
+   (Laplacian) off a correct operator. The caveat was already in the stencil
+   analysis — it is the difference between this bench's `graded` family and a
+   naive one — and it is now a test, because the distinction is invisible in the
+   code and anyone who gets it wrong will come looking for a bug in `field_core`.
 
-An intermediate experiment ran the whole sweep *including the fit* on mini-2
-(`sweep.py --local` inside one `mac-run` job) instead of fitting on
-elizabeth-hpc. That run's **residuals were byte-identical** to the committed
-record — all 12-digit values, every `OP` line, every `PRE` line, zero differences
-— but **52 of 5 079 scalars differed**, every one of them a Python-side derived
-quantity (`order`, `order_full_ladder`, `pairwise`), at a worst relative
-difference of **9.3e-13**. Ten of the thirty gated orders moved in their 15th
-significant digit; none moved at the three decimals this file prints, and no
-verdict or pin changed.
-
-That is not attributable to the operators, and the test that shows it is cheap:
-re-fit both residual sets with one interpreter. Since the residuals are
-identical, `fit_slope` returns the identical value for all 30 arms — verified.
-Fitting the committed residuals on elizabeth-hpc (CPython 3.14.4) reproduces the
-committed orders **30/30 exactly**; the same residuals fitted on mini-2 reproduce
-20/30. The only libm call in `fit_slope` is `math.log`, so the last two or three
-bits of a fitted order depend on **which host runs the fit**, not on the mesh,
-the operator or the compiler.
-
-Recorded rather than smoothed over because it is a real limitation of this
-directory's byte-reproducibility claim: `results/operators.json` is
-byte-reproducible when the cases run on the host they were recorded on *and* the
-fit runs on the host it was recorded on. Storing the fitted orders rounded (they
-are reported to three decimals everywhere) would remove the dependence
-altogether, and is carried as a FOLLOWUP rather than changed here — editing
-`sweep.py`'s output format in the same commit that moves the operators would
-destroy the very comparison this section rests on.
 
 ## Pre-registration provenance
 
