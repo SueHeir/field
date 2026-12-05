@@ -27,7 +27,19 @@ env:
 jobs:
   missing-docs:
     name: missing_docs gate (deny)
-    runs-on: ubuntu-latest
+    # Pinned for the same reason `ci.yml` is, and necessarily so: this job
+    # builds `field_core`, which takes `grass_mpi` with its default
+    # `mpi_backend` feature, so it compiles `mpi` 0.8.0 (rsmpi) too -- and on
+    # the ubuntu-26.04 image that `ubuntu-latest` has pointed at since
+    # 2026-11-28 rsmpi fails with `no field MPI_SOURCE` / `no field MPI_TAG`
+    # on an opaque `ompi_status_public_t`. See ci.yml for the full evidence.
+    #
+    # So this gate has been red on every branch since 2026-11-28, failing in
+    # `mpi` before ever reaching a FIELD crate: run 47464712958 (this branch,
+    # 2026-12-05) is one of many. Adding `-p field_p4est` below would have
+    # been meaningless while the job could not get as far as compiling it.
+    # Unpin together with ci.yml, once rsmpi builds on the 26.04 image.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout field
         uses: actions/checkout@v4

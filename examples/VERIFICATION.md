@@ -470,7 +470,7 @@ per-index `spacing(axis, i)` accessor that exists for it are untested.
 | Workflow | What it gates | Honest read |
 |---|---|---|
 | `.github/workflows/ci.yml` | takes GRASS as a git dependency (no sibling checkout), installs OpenMPI + `libp4est-dev`, builds and tests the default members from a bare clone, then `P4EST_PREFIX=/usr cargo build --workspace --all-targets` and `cargo test --workspace`, then **all four** `sweep.py` gates, each as its own step | All four gates run on every push and PR as of 2026-12-05, `p4est_crossrank_halo` included (that step also carries the mpirun environment the runner needs). Two caveats: the job is pinned to **`ubuntu-24.04`**, because `mpi` 0.8.0 does not compile on the ubuntu-26.04 image `ubuntu-latest` now points at — so CI runs against OpenMPI 4.1.6 while this machine measures on 5.0.10 — and `--features mpi_backend` is still never built explicitly (the gates get the real backend only through `grass_mpi`'s default feature). |
-| `.github/workflows/docs-coverage.yml` | flips `#![warn(missing_docs)]` to `-D warnings` and builds `field_core`, `field_amr`, `field_derive`, `field_transfer` **and `field_p4est`** with `--lib`; installs `libp4est-dev` and sets no `P4EST_PREFIX`, so it also gates the build script's prefix discovery | All five library crates are now gated (`field_p4est` joined on 2026-12-05 with the prefix-discovery change; it had been excluded because its build script needed a hand-set `P4EST_PREFIX`). Still `--lib` only: nothing gates the documentation of the example binaries, and this row is read from the workflow file — the GitHub run itself is not observable from this machine. The equivalent gate was replicated locally (`RUSTFLAGS="-D warnings" cargo build -p field_core -p field_amr -p field_derive -p field_transfer -p field_p4est --lib`, exit 0). |
+| `.github/workflows/docs-coverage.yml` | flips `#![warn(missing_docs)]` to `-D warnings` and builds `field_core`, `field_amr`, `field_derive`, `field_transfer` **and `field_p4est`** with `--lib`; installs `libp4est-dev` and sets no `P4EST_PREFIX`, so it also gates the build script's prefix discovery | All five library crates are now gated (`field_p4est` joined on 2026-12-05 with the prefix-discovery change; it had been excluded because its build script needed a hand-set `P4EST_PREFIX`). **This job was red on every branch from 2026-11-28 to 2026-12-05** for the same rsmpi/ubuntu-26.04 reason as `ci.yml` — it still said `runs-on: ubuntu-latest`, so it failed inside `mpi` 0.8.0 before compiling any FIELD crate (run 47464712958 on this branch is one instance), which means neither the old four-crate gate nor the new five-crate one was actually gating anything. Pinned to `ubuntu-24.04` here, matching `ci.yml`. Still `--lib` only: nothing gates the documentation of the example binaries. The equivalent gate was also replicated locally (cases K and L below). |
 
 **Honest read.** Both workflows run on `push` to `main` and on `pull_request`,
 which is right, and `cargo build --workspace --all-targets` plus
@@ -505,7 +505,10 @@ process, never through a pipe.
 
 **elizabeth-hpc** (Linux x86_64, rustc 1.96.1, `build` queue; cases A-L re-run
 end to end as job 6171 and case C2 as job 6183, both after the change was
-rebased on `main`).
+rebased on `main`, and cases A-L re-measured a third time from scratch as job
+**6342** — `A=0 B=0 D=101 E=101 F=0 G=0 H1=0 H2=0 K=0 L=101`, every line of
+this table reproduced, with case G again giving `recv=22 changed=22
+cross_rank_refinement_faces=14 max_abs_err=0.000e+00`).
 Real p4est install at `$HOME/.local/p4est-validation` (archives only, `p4est.pc`
 present):
 
@@ -536,7 +539,11 @@ unset and **no p4est installed at all**:
 
 Measured on both hosts in this form: `MAC SUMMARY Elizabeths-Mac-Mini: M1=0
 M2=0 M3=101 M4=101` and `MAC SUMMARY Elizabeths-Mac-Mini-2: M1=0 M2=0 M3=101
-M4=101`.
+M4=101` — re-measured on both minis a second time on 2026-12-05 (two
+concurrent `mac-run --host` jobs), byte-identical summaries, and each run also
+recorded `pkg-config: NONE  brew-on-PATH: NOT-ON-PATH  brew-file:
+/opt/homebrew/bin/brew`, which is the direct evidence for the `brew --prefix`
+caveat below.
 
 A harness trap worth recording, because it first produced a *false negative*
 that looked like a discovery bug: `MAC_RUN_WORKDIR` is **relative** to the
