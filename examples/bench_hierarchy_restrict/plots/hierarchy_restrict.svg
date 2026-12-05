@@ -59,7 +59,7 @@
 <text x="878" y="256" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">weighted, cell integral</text>
 <rect x="862.0" y="266.0" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
 <text x="878" y="274" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">weighted, adjointness</text>
-<text x="24" y="396" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">2. Error grows with coarsening depth -- case yz1.12, multilinear field (the unweighted mean only; weighted stays at round-off)</text>
+<text x="24" y="396" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">2. Error vs coarsening depth -- case yz1.12, multilinear field: the unweighted mean grows with the child-volume spread, the weighted one does not</text>
 <rect x="60" y="410" width="790" height="220" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="60" y1="610.6" x2="850" y2="610.6" stroke="#e2e8f0" stroke-width="1"/>
 <text x="52" y="614.5882352941177" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-16</text>
@@ -101,7 +101,7 @@
 <rect x="253.5" y="591.5" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
 <rect x="451.0" y="598.1" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
 <rect x="648.5" y="603.2" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
-<text x="60" y="674" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">child-volume spread is max/min child volume in a coarse cell; it doubles every level a stretched axis is coarsened</text>
+<text x="60" y="674" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">child-volume spread is max/min child volume within a coarse cell; coarsening a geometrically graded axis squares it, so the deepest transfer is the worst one</text>
 <circle cx="866.0" cy="516.0" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
 <text x="878" y="520" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">unweighted, cell integral</text>
 <rect x="862.0" y="530.0" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
