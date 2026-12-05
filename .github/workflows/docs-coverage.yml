@@ -9,10 +9,12 @@ name: docs-coverage
 # checked out beside this repo. The default build links libmpi via grass_mpi's
 # default `mpi_backend` feature, hence OpenMPI below.
 #
-# field_p4est is intentionally excluded: it wraps the p4est C library through
-# a build script that needs a p4est install (`P4EST_PREFIX`), and it is out of
-# the workspace's `default-members` for the same reason. Its
-# `#![warn(missing_docs)]` opt-in and gap fix are deferred to a follow-up.
+# field_p4est is gated here too, as of the build-script prefix discovery
+# change. It wraps the p4est C library, so this job installs `libp4est-dev`
+# exactly as ci.yml does; the build script finds that install at the standard
+# `/usr` prefix on its own, so no `P4EST_PREFIX` is set. (It stays out of the
+# workspace's `default-members` regardless: a bare clone must build without a
+# p4est install at all.)
 
 on:
   push:
@@ -25,22 +27,38 @@ env:
 jobs:
   missing-docs:
     name: missing_docs gate (deny)
-    runs-on: ubuntu-latest
+    # Pinned for the same reason `ci.yml` is, and necessarily so: this job
+    # builds `field_core`, which takes `grass_mpi` with its default
+    # `mpi_backend` feature, so it compiles `mpi` 0.8.0 (rsmpi) too -- and on
+    # the ubuntu-26.04 image that `ubuntu-latest` has pointed at since
+    # 2026-11-28 rsmpi fails with `no field MPI_SOURCE` / `no field MPI_TAG`
+    # on an opaque `ompi_status_public_t`. See ci.yml for the full evidence.
+    #
+    # So this gate has been red on every branch since 2026-11-28, failing in
+    # `mpi` before ever reaching a FIELD crate: run 47464712958 (this branch,
+    # 2026-12-05) is one of many. Adding `-p field_p4est` below would have
+    # been meaningless while the job could not get as far as compiling it.
+    # Unpin together with ci.yml, once rsmpi builds on the 26.04 image.
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout field
         uses: actions/checkout@v4
 
-      - name: Install OpenMPI
+      - name: Install OpenMPI and p4est
         run: |
           sudo apt-get update
-          sudo apt-get install -y libopenmpi-dev openmpi-bin
+          sudo apt-get install -y libopenmpi-dev openmpi-bin libp4est-dev
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
 
-      # p4est-free library crates only; `--lib` gates the public surface.
+      # Every FIELD library crate; `--lib` gates the public surface only.
+      # No P4EST_PREFIX: field_p4est's build script discovers the libp4est-dev
+      # install at /usr, which is also the regression gate for that discovery.
       - name: cargo build (field libs, docs = deny)
         env:
           RUSTFLAGS: -D warnings
-        run: cargo build -p field_core -p field_amr -p field_derive -p field_transfer --lib
+        run: |
+          cargo build -p field_core -p field_amr -p field_derive \
+                      -p field_transfer -p field_p4est --lib

@@ -14,9 +14,15 @@
 //! let mesh = ForestMesh::new(grid); // implements FvMesh + AdaptiveMesh
 //! ```
 //!
-//! Build: links the prebuilt `libp4est.a`/`libsc.a` located via `P4EST_PREFIX`
-//! (see `build.rs`). Multi-rank forests expose p4est's ghost layer as FIELD
-//! ghost cells and a `HaloPlan`.
+//! Build: links p4est + `sc` from an install discovered by `build.rs`, which
+//! tries, in order, `P4EST_PREFIX`, `pkg-config p4est`, the standard prefixes
+//! (`/usr/local`, `/usr`, `$HOME/.local`, `/opt/homebrew`, `/opt/local`),
+//! `brew --prefix`, and finally a `toy-cfd` sibling checkout. `apt install
+//! libp4est-dev` or `brew install p4est` therefore needs no environment
+//! variable; see `build.rs` for the full rules. Multi-rank forests expose
+//! p4est's ghost layer as FIELD ghost cells and a `HaloPlan`.
+
+#![warn(missing_docs)]
 
 mod forest;
 mod mesh;

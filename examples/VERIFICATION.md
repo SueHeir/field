@@ -765,7 +765,7 @@ per-index `spacing(axis, i)` accessor that exists for it are untested.
 | Workflow | What it gates | Honest read |
 |---|---|---|
 | `.github/workflows/ci.yml` | takes GRASS as a git dependency (no sibling checkout), installs OpenMPI + `libp4est-dev`, builds and tests the default members from a bare clone, then `P4EST_PREFIX=/usr cargo build --workspace --all-targets` and `cargo test --workspace`, then **all four** `sweep.py` gates, each as its own step | All four gates run on every push and PR as of 2026-12-05, `p4est_crossrank_halo` included (that step also carries the mpirun environment the runner needs). Two caveats: the job is pinned to **`ubuntu-24.04`**, because `mpi` 0.8.0 does not compile on the ubuntu-26.04 image `ubuntu-latest` now points at — so CI runs against OpenMPI 4.1.6 while this machine measures on 5.0.10 — and `--features mpi_backend` is still never built explicitly (the gates get the real backend only through `grass_mpi`'s default feature). |
-| `.github/workflows/docs-coverage.yml` | flips `#![warn(missing_docs)]` to `-D warnings` and builds `field_core`, `field_amr`, `field_derive`, `field_transfer` with `--lib` | **`field_p4est` is intentionally excluded** (its build script needs a p4est install), as the workflow's own comment states. So the public surface of the production AMR backend has no documentation gate. |
+| `.github/workflows/docs-coverage.yml` | flips `#![warn(missing_docs)]` to `-D warnings` and builds `field_core`, `field_amr`, `field_derive`, `field_transfer` **and `field_p4est`** with `--lib`; installs `libp4est-dev` and sets no `P4EST_PREFIX`, so it also gates the build script's prefix discovery | All five library crates are now gated (`field_p4est` joined on 2026-12-05 with the prefix-discovery change; it had been excluded because its build script needed a hand-set `P4EST_PREFIX`). **This job was red on every branch from 2026-11-28 to 2026-12-05** for the same rsmpi/ubuntu-26.04 reason as `ci.yml` — it still said `runs-on: ubuntu-latest`, so it failed inside `mpi` 0.8.0 before compiling any FIELD crate (run 47464712958 on this branch is one instance), which means neither the old four-crate gate nor the new five-crate one was actually gating anything. Pinned to `ubuntu-24.04` here, matching `ci.yml`: with that one-line change run **47468923662** is green and its log shows `field_p4est: p4est from standard prefix /usr (libs: static=p4est, static=sc)` — the gate and the discovery both demonstrably run now. Still `--lib` only: nothing gates the documentation of the example binaries. The equivalent gate was also replicated locally (cases K and L below). |
 
 **Honest read.** Both workflows run on `push` to `main` and on `pull_request`,
 which is right, and `cargo build --workspace --all-targets` plus
@@ -783,10 +783,113 @@ and exit codes rather than pointing at the badge, because the numbers here were
 taken on elizabeth-hpc and CI's are taken on a different OpenMPI. They agree
 exactly for the p4est halo gate (recv 22 / changed 22 / 14 faces / 0.000e+00
 on both). Note also that CI builds
-`field_p4est` against a distro `libp4est-dev` at `P4EST_PREFIX=/usr`, while this
-machine uses a local prefix (`$HOME/.local/p4est-validation`) — the build script
-searches multiarch `lib/` subdirectories to accommodate both — so the p4est link
-path CI exercises is not bit-for-bit the one measured in this document.
+`field_p4est` against a distro `libp4est-dev` (headers in `/usr/include`,
+archives in `/usr/lib/x86_64-linux-gnu`), while this machine uses a local prefix
+(`$HOME/.local/p4est-validation`). Since 2026-12-05 the build script discovers
+either without an environment variable — `pkg-config p4est` first, then the
+standard prefixes, with multiarch `lib/` subdirectories searched under each — so
+the p4est link path CI exercises is still not bit-for-bit the one measured in
+this document, and the Mac minis have no p4est install at all, which is why the
+p4est gates are Linux-only.
+
+### p4est prefix discovery (`crates/field_p4est/build.rs`)
+
+Added 2026-12-05 with the build-script probe-order change. Tier: **API contract**
+(build plumbing, no numerics). Exit codes below were captured directly from each
+process, never through a pipe.
+
+**elizabeth-hpc** (Linux x86_64, rustc 1.96.1, `build` queue; cases A-L re-run
+end to end as job 6171 and case C2 as job 6183, both after the change was
+rebased on `main`, and cases A-L re-measured a third time from scratch as job
+**6342** — `A=0 B=0 D=101 E=101 F=0 G=0 H1=0 H2=0 K=0 L=101`, every line of
+this table reproduced, with case G again giving `recv=22 changed=22
+cross_rank_refinement_faces=14 max_abs_err=0.000e+00`).
+Real p4est install at `$HOME/.local/p4est-validation` (archives only, `p4est.pc`
+present):
+
+| Case | What it probes | Expected | Result |
+|---|---|---|---|
+| A | `P4EST_PREFIX=$HOME/.local/p4est-validation` | explicit prefix wins | rc 0, `p4est from P4EST_PREFIX=…`, `static=p4est, static=sc` |
+| B | `PKG_CONFIG_PATH` only, `P4EST_PREFIX` unset | pkg-config branch | rc 0, `p4est from pkg-config \`p4est\`` |
+| C | neither set; `HOME` pointed at a staged prefix with a Debian-shaped `lib/x86_64-linux-gnu/` | standard-prefix branch + multiarch lib dir | rc 0, `p4est from standard prefix …/.local` |
+| C2 | as C but with *empty placeholder* files and a plain `lib/` (`libp4est.a` + `libsc.so`) | selection must succeed, and the link spec must be per-library | rc 101 *after* selecting: `p4est from standard prefix …/.local (libs: static=p4est, sc)` — static for the archive, plain for the shared one — then the expected `fatal error: p8est_communication.h` from the empty header. Proves selection and `link_spec` independently of a real install |
+| D | neither set, nothing installed | panic naming every location tried, in order | rc 101, 9-line ordered list + three install recipes |
+| E | `P4EST_PREFIX` set to a directory with no p4est | hard failure, **no** fall-through | rc 101, names the missing header |
+| F | `cargo test -p field_p4est`, pkg-config discovery only | crate tests pass with no env var | rc 0, 4/4 test binaries ok |
+| G | `python3 examples/p4est_crossrank_halo/sweep.py`, pkg-config discovery only | multi-rank gate passes with no env var | rc 0; ranks 2, recv 22, changed 22, AMR faces 14, `max_abs_err 0.000e+00` |
+| H | `cargo build` + `cargo test` (default members), nothing provisioned | unchanged by this work | rc 0 / rc 0, 14 test binaries ok |
+| K | `RUSTFLAGS="-D warnings"` over all five libs incl. `field_p4est`, after `cargo clean -p` of each | the new docs gate passes from clean | rc 0, 5 units compiled |
+| L | same gate with an undocumented `pub fn` appended to `field_p4est` | gate must **fail** | rc 101, `error: missing documentation for a function` (file restored byte-identically afterwards) |
+
+**mini-1 and mini-2** (`Elizabeths-Mac-Mini`, `Elizabeths-Mac-Mini-2`,
+aarch64-apple-darwin, rustc 1.100.1, via `mac-run`), both with `P4EST_PREFIX`
+unset and **no p4est installed at all**:
+
+| Case | Expected | Result (identical on both minis) |
+|---|---|---|
+| M1 | `cargo build` (default members) unaffected | rc 0 |
+| M2 | `cargo test` (default members) unaffected | rc 0, 14 test binaries ok |
+| M3 | `cargo build -p field_p4est` fails with the ordered probe list | rc 101; the list names, in order, `P4EST_PREFIX: unset`, the failed `pkg-config p4est` call, `/usr/local`, `/usr`, `/Users/suehr/.local`, `/opt/homebrew`, `/opt/local`, both `brew --prefix` forms, and the toy-cfd path resolved absolutely to `/Users/suehr/compute/work/toy-cfd/third_party/p4est-install` — then the three install recipes |
+| M4 | with a placeholder prefix at `$HOME/.local`, the probe selects it | rc 101 *after* selecting it: `p4est from standard prefix /Users/suehr/p4est-probe-fake-home/.local (libs: static=p4est, sc)`, then `shim.c:7:10: fatal error: 'mpi.h' file not found` — the pre-existing MPI defect below, not a discovery failure |
+
+Measured on both hosts in this form: `MAC SUMMARY Elizabeths-Mac-Mini: M1=0
+M2=0 M3=101 M4=101` and `MAC SUMMARY Elizabeths-Mac-Mini-2: M1=0 M2=0 M3=101
+M4=101` — re-measured on both minis a second time on 2026-12-05 (two
+concurrent `mac-run --host` jobs), byte-identical summaries, and each run also
+recorded `pkg-config: NONE  brew-on-PATH: NOT-ON-PATH  brew-file:
+/opt/homebrew/bin/brew`, which is the direct evidence for the `brew --prefix`
+caveat below.
+
+A harness trap worth recording, because it first produced a *false negative*
+that looked like a discovery bug: `MAC_RUN_WORKDIR` is **relative** to the
+remote `$HOME`, so staging M4's fake prefix at `$MAC_RUN_WORKDIR/fake-home` and
+exporting that as `HOME` hands the build script a relative `HOME`; `$HOME/.local`
+then resolves against the build script's CWD and matches nothing, and the probe
+correctly reports "no p4est install found". The code was right and the test was
+wrong. Stage such a prefix at an absolute path, and pin `CARGO_HOME` and
+`RUSTUP_HOME` as well, since redirecting `HOME` otherwise detaches rustup and
+the build fails before the probe is ever reached.
+
+**Honest read / where this is weak.**
+
+- The distro case (`/usr`) is **now measured end to end, on a real install**,
+  but not on this box, which has no root. The `docs-coverage` job on
+  `ubuntu-24.04` installs `libp4est-dev 2.3.6-1build2`, sets no `P4EST_PREFIX`
+  at all, and its build script log reads
+  `field_p4est: p4est from standard prefix /usr (libs: static=p4est, static=sc)`
+  before the five-crate `-D warnings` gate finishes green (run **47468923662**,
+  2026-12-05, 33 s). That is the whole point of the change observed working on
+  a machine nobody configured by hand, and it confirms the two indirect checks
+  that preceded it: the package's own file list (headers flat in `/usr/include`,
+  `libp4est.a` + `libsc.a` in `/usr/lib/x86_64-linux-gnu`, and a *versioned*
+  `p4est-2.3.6.pc` that `pkg-config p4est` does **not** match — so the hit lands
+  on step 3, exactly as the log shows, not step 2), and case C, which stages
+  that same directory shape locally and links against it.
+- Neither mini has p4est, so macOS discovery is proven only for *selection*
+  (case M4, placeholder files), not for a real compile and link. Case M4 also
+  exposes a **separate, pre-existing defect** that this change does not fix:
+  once p4est *is* found, the shim fails at `shim.c:7` on `mpi.h`, because
+  `pkg-config` is absent on the minis (`pkg-config: NONE`) and the MPI half of
+  the script then falls back to a hard-coded
+  `/opt/homebrew/Cellar/open-mpi/5.0.9` while the minis' OpenMPI lives in
+  `~/compute/opt/openmpi`. So `field_p4est` still cannot build on a Mac even
+  after `brew install p4est`: the p4est half of the probe is fixed, the MPI
+  half's *fallback* is not. Out of scope here (the goal is the p4est prefix),
+  recorded as a follow-up. Note this is why M4's expected outcome is a non-zero
+  exit: the case proves the probe *chose* correctly, and `mpi.h` is as far as
+  any Mac build can currently get.
+- `brew --prefix` was never exercised against a *reachable* Homebrew. On the
+  minis `/opt/homebrew/bin/brew` exists and is executable, but it is not on
+  `PATH` in the `mac-run` job environment, and the build script invokes plain
+  `brew` — so both forms returned "no answer (Homebrew absent, or the formula is
+  not installed)". The branch is therefore argued, not measured, and the panic
+  text it produces cannot distinguish "no Homebrew" from "Homebrew not on
+  PATH".
+- The docs gate was replicated locally (cases K and L) *and* read back from the
+  GitHub run itself, which is observable with `gh run view`: run **47468923662**
+  (2026-12-05, commit c6f9b4a) is green, and the run immediately before it on
+  the parent commit, 47464712958, is red in `mpi` 0.8.0 — the two differ only
+  in the `ubuntu-latest` -> `ubuntu-24.04` pin.
 
 ---
 
@@ -808,7 +911,8 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on 4 of 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch (run 47457017284, 2m17s); **FAIL on `main`** since 2026-11-28 — `mpi` 0.8.0 will not compile on the ubuntu-26.04 image | ran the workflow, read the logs | runner pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break; `field_p4est` exempt from the docs gate; `mpi_backend` never built explicitly |
+| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini, plus the `/usr` path on a CI runner | ran them all, exit codes captured directly, no pipes (queue jobs 6171, 6183 and 6342; `mac-run --host mini-1` / `--host mini-2`, `MAC SUMMARY ... M1=0 M2=0 M3=101 M4=101` on both, twice); the distro case read off GitHub run 47468923662, whose log says `p4est from standard prefix /usr` with no `P4EST_PREFIX` set | macOS discovery proven for *selection* only (neither mini has p4est, and the MPI half of the script then fails on `mpi.h` — a separate pre-existing defect); `brew --prefix` never met a reachable Homebrew |
+| CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on all 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch — CI run 47468923709 and `docs-coverage` run 47468923662, both green on commit c6f9b4a; **`docs-coverage` FAILS on `main`** (and failed on every branch from 2026-11-28) because it still ran on `ubuntu-latest` = ubuntu-26.04, where `mpi` 0.8.0 will not compile | ran both workflows, read the logs | both runners now pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break, and must be unpinned together; `mpi_backend` never built explicitly; `--lib` only, so example-binary docs are ungated |
 
 ## What is not verified
 
