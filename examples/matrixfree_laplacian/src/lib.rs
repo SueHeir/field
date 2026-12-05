@@ -350,9 +350,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [3.0, 1.0, 1.0],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         });
         let mut u = CellVector::from_mesh(&mesh);
         let total = mesh.total_dims();
@@ -399,9 +397,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0, 1.0, 1.0],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         });
         let mut u = CellVector::from_mesh(&mesh);
         u.fill(1.0);
@@ -432,9 +428,8 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0, 1.0, 1.0],
-            x_edges: None,
             y_edges: Some(UniformMeshConfig::geometric_edges(8, 0.0, 1.0, 1.3)),
-            z_edges: None,
+            ..Default::default()
         };
         let mesh = UniformMesh::from_config(&cfg);
         let m = AxisMetrics::from_mesh(&mesh);
@@ -478,14 +473,13 @@ mod tests {
                 ng: 1,
                 bounds_lo: [0.0; 3],
                 bounds_hi: [1.0, 1.0, 1.0],
-                x_edges: None,
                 y_edges: Some(UniformMeshConfig::geometric_edges(
                     n,
                     0.0,
                     1.0,
                     4.0f64.powf(1.0 / (n as f64)),
                 )),
-                z_edges: None,
+                ..Default::default()
             };
             let mesh = UniformMesh::from_config(&cfg);
             let u_exact = |p: [f64; 3]| (PI * p[0]).sin() * (PI * p[1]).sin();

@@ -889,19 +889,29 @@ pub fn ghost_centroid_deviation<M: StructuredMesh>(
 }
 
 /// Largest absolute deviation between the mesh's **interior** cell spacing and
-/// the global one, over the y and z axes.
+/// the global one, over **all three** axes.
 ///
 /// Unlike [`ghost_centroid_deviation`] this *should* be exactly 0 on every grid,
 /// stretched included: an interior cell's edges are sliced from the global edge
 /// array, not extrapolated. A non-zero value means the partition offset and the
 /// mesh disagree.
+///
+/// It looped `1..3` -- y and z only -- from the day it was written until
+/// 2026-12-05, because x was uniform-only and `spacing(0, i)` could not vary.
+/// Once [`UniformMeshConfig::x_edges`](crate::UniformMeshConfig::x_edges) made x
+/// gradable, that left a *graded* x axis unchecked by every caller of this
+/// function, which is the one axis a wall-normal-in-x problem grades on. The
+/// loop is `0..3` now. Nothing a caller already measured moved: on a non-graded
+/// x axis the mesh stores `dx = (hi-lo)/nx` in every entry of its `dx_arr` and
+/// [`CellOracle::spacing`] returns that same expression, so the x term is
+/// bitwise 0 and the max over three axes equals the max over two.
 pub fn interior_spacing_deviation<M: StructuredMesh>(
     mesh: &M,
     geom: &HaloGeometry,
     oracle: &CellOracle,
 ) -> f64 {
     let mut dev = 0.0f64;
-    for axis in 1..3 {
+    for axis in 0..3 {
         for i in 0..geom.dims[axis] {
             let want = oracle.spacing(axis, geom.offset[axis] + i);
             dev = dev.max((mesh.spacing(axis, i) - want).abs());
@@ -1013,6 +1023,69 @@ mod tests {
     }
 
     #[test]
+    fn interior_spacing_deviation_checks_a_graded_x_axis() {
+        // `interior_spacing_deviation` looped `1..3` until 2026-12-05, so a
+        // *graded x* axis -- the one a wall-normal-in-x problem grades on -- was
+        // not checked by any caller. Two halves here: the gate (it is exactly 0
+        // on a correct graded-x mesh, serial and with the cut inside x), and the
+        // falsification (it is non-zero when the x spacing disagrees, which is
+        // what the `1..3` loop could not see).
+        let mut c = cfg([16, 6, 4], 2);
+        c.x_edges = Some(UniformMeshConfig::geometric_edges(16, 0.0, 1.0, 1.12));
+        let global = [c.nx, c.ny, c.nz];
+        let oracle = CellOracle::new(&c);
+
+        // The x grading has to be real, or both halves below are vacuous.
+        let e = c.x_edges.as_ref().unwrap();
+        assert!(
+            (e[1] - e[0]) < 0.5 * (e[16] - e[15]),
+            "the fixture's x axis must actually be graded"
+        );
+
+        for (decomp, pos) in [
+            ([1, 1, 1], [0, 0, 0]),
+            ([2, 1, 1], [1, 0, 0]),
+            ([4, 1, 1], [2, 0, 0]),
+            ([2, 2, 1], [1, 1, 0]),
+        ] {
+            let (_extent, offset) = extent_offset(global, decomp, pos);
+            let mesh = UniformMesh::from_config_decomposed(&c, decomp, pos);
+            let geom = HaloGeometry::from_mesh(&mesh, offset, global);
+            assert_eq!(
+                interior_spacing_deviation(&mesh, &geom, &oracle),
+                0.0,
+                "graded-x interior spacing must be sliced from the global x                  edges: decomp={decomp:?} pos={pos:?}"
+            );
+        }
+
+        // Falsification: an oracle graded on x with a *different* ratio, y and z
+        // untouched. The deviation must now be non-zero and must come from x.
+        let mut wrong = c.clone();
+        wrong.x_edges = Some(UniformMeshConfig::geometric_edges(16, 0.0, 1.0, 1.30));
+        let wrong_oracle = CellOracle::new(&wrong);
+        let mesh = UniformMesh::from_config(&c);
+        let geom = HaloGeometry::from_mesh(&mesh, [0, 0, 0], global);
+        let dev = interior_spacing_deviation(&mesh, &geom, &wrong_oracle);
+        assert!(
+            dev > 1e-3,
+            "a wrong x grading must be caught, but the deviation was {dev:e} -- \
+             this test is no longer checking the x axis"
+        );
+        // And the y/z terms alone are still 0, so `dev` is the x axis talking.
+        let mut yz_only = 0.0f64;
+        for axis in 1..3 {
+            for i in 0..geom.dims[axis] {
+                let want = wrong_oracle.spacing(axis, geom.offset[axis] + i);
+                yz_only = yz_only.max((mesh.spacing(axis, i) - want).abs());
+            }
+        }
+        assert_eq!(
+            yz_only, 0.0,
+            "the y/z terms must be clean, or the falsification is not about x"
+        );
+    }
+
+    #[test]
     fn ghost_classes_count_the_axes_a_cell_is_outside_on() {
         let c = cfg([4, 4, 4], 1);
         let mesh = UniformMesh::from_config(&c);
@@ -1121,9 +1194,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         };
         // Deliberately irregular rather than graded: a geometric ladder has a
         // constant ratio between neighbours, so an implementation that got the

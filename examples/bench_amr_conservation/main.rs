@@ -801,9 +801,7 @@ fn main() {
                 ng: 1,
                 bounds_lo: prob.lo,
                 bounds_hi: prob.hi,
-                x_edges: None,
-                y_edges: None,
-                z_edges: None,
+                ..Default::default()
             };
             let mesh = UniformMesh::from_config(&cfg);
             let a = audit(&mesh, 0);

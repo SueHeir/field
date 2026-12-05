@@ -1577,9 +1577,7 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         }
     }
 
@@ -2441,9 +2439,9 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            x_edges: None,
             y_edges: Some(UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12)),
             z_edges: Some(UniformMeshConfig::geometric_edges(NZ, 0.0, 1.0, 0.88)),
+            ..Default::default()
         };
         let global_n = [NX, NY, NZ];
 
@@ -2554,9 +2552,8 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            x_edges: None,
             y_edges: Some(edges.clone()),
-            z_edges: None,
+            ..Default::default()
         };
         let d_first = edges[1] - edges[0];
         let d_last = edges[NY] - edges[NY - 1];
@@ -2702,9 +2699,8 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
-            x_edges: None,
             y_edges: Some(edges.clone()),
-            z_edges: None,
+            ..Default::default()
         };
         let ng = c.ng;
 
@@ -2797,11 +2793,10 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0, y_lo, 0.0],
             bounds_hi: [1.0, y_hi, 1.0],
-            // This test grades y only; `x_edges: None` is a compile-only
-            // addition and keeps every number it asserts unchanged.
-            x_edges: None,
+            // This test grades y only; x and z take the default (ungraded),
+            // so every number it asserts is unchanged.
             y_edges: Some(edges.clone()),
-            z_edges: None,
+            ..Default::default()
         };
         let period = edges[NY] - edges[0];
         let d_first = edges[1] - edges[0];
@@ -2978,10 +2973,9 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            // Grades y only; `x_edges: None` is a compile-only addition.
-            x_edges: None,
+            // Grades y only; x and z take the default (ungraded).
             y_edges: Some(edges.clone()),
-            z_edges: None,
+            ..Default::default()
         };
         let d_first = edges[1] - edges[0];
         let d_last = edges[NY] - edges[NY - 1];
@@ -3044,9 +3038,8 @@ mod tests {
                 ng,
                 bounds_lo: [0.0, 0.0, 0.0],
                 bounds_hi: [1.3, 0.75, 0.45],
-                x_edges: None,
                 y_edges: Some(UniformMeshConfig::geometric_edges(ny, 0.0, 0.75, 1.12)),
-                z_edges: None,
+                ..Default::default()
             };
             for &decomp in &[[1i32, 1, 1], [2, 1, 1], [4, 1, 1], [2, 2, 1]] {
                 if decomp[0] as usize > nx || decomp[1] as usize > ny {

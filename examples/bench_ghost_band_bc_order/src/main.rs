@@ -179,9 +179,8 @@ fn main() {
         ng: NG,
         bounds_lo: [0.0; 3],
         bounds_hi: [1.0; 3],
-        x_edges: None,
         y_edges: Some(edges.clone()),
-        z_edges: None,
+        ..Default::default()
     };
     let mesh = UniformMesh::from_config_decomposed(&cfg, [1, 1, 1], [0, 0, 0]);
     let (fc, fd) = field_axis(&mesh);

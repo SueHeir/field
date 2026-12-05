@@ -62,7 +62,8 @@
 //! - **No solver.** Nothing here runs a V-cycle, so this says nothing about
 //!   multigrid *convergence rate* — only that the transfer pair is conservative
 //!   and adjoint, which is the precondition for a conservative cycle.
-//! - **x is never stretched.** `UniformMeshConfig` has no `x_edges`, so x stays
+//! - **x is never stretched.** `UniformMeshConfig` can grade x (`x_edges`,
+//!   added 2026-12-05), but this bench leaves it at the default, so x stays
 //!   uniform in every case. The unequal-child situation is produced on y and z.
 //! - **Piecewise-constant prolongation.** `P` is injection, not linear
 //!   interpolation. The adjointness statement is about this `P`.
@@ -124,11 +125,9 @@ fn ladder(ry: f64, rz: f64) -> MeshHierarchy {
         ng: NG,
         bounds_lo: [0.0; 3],
         bounds_hi: BOUNDS_HI,
-        // Compile-only addition for field_core's new `x_edges` grading axis.
-        // This bench grades y/z only, so every number it records is unchanged.
-        x_edges: None,
-        y_edges: None,
-        z_edges: None,
+        // This bench grades y/z only, so x takes the default (ungraded) and
+        // every number it records is unchanged.
+        ..Default::default()
     }
     .geometric_y_edges(ry)
     .geometric_z_edges(rz);

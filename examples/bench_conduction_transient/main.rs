@@ -147,9 +147,7 @@ fn cfg_1d(nx: usize, len: f64) -> UniformMeshConfig {
         ng: 1,
         bounds_lo: [0.0, 0.0, 0.0],
         bounds_hi: [len, 1.0, 1.0],
-        x_edges: None,
-        y_edges: None,
-        z_edges: None,
+        ..Default::default()
     }
 }
 
@@ -171,11 +169,11 @@ fn cfg_3d(n: usize, len: f64, amp: f64) -> UniformMeshConfig {
         ng: 1,
         bounds_lo: [0.0; 3],
         bounds_hi: [len; 3],
-        // x_edges: None — this bench's stretched case grades y and z only; the
-        // new x grading axis is gated by field_core's own unit tests.
-        x_edges: None,
+        // This bench's stretched case grades y and z only, so x takes the
+        // default (ungraded); x grading is gated by field_core's unit tests.
         y_edges: edges.clone(),
         z_edges: edges,
+        ..Default::default()
     }
 }
 
