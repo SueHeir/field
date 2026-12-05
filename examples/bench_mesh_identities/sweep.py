@@ -40,9 +40,24 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+import benchcompare  # noqa: E402
+
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "mesh_identities.svg")
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
+# A second architecture's copy of the same six cases, compared field by field
+# and *reported* -- never gated. See `tools/benchcompare.py`.
+ARCH_DIR = os.path.join(SCRIPT_DIR, "results_x86")
+# The stamped recorded-baseline comparison, rewritten on every run and citable
+# only by the run that wrote it.
+# Deliberately NOT inside results/: that directory is loaded wholesale as the
+# record set, so a comparison record living in it would be read back as a
+# seventh case and refuse the comparison it exists to describe.
+CROSSCHECK = os.path.join(SCRIPT_DIR, "crosscheck.json")
+# What a record pair must agree on before its numbers are worth diffing: a
+# 4-rank record against a 1-rank one produces a number that means nothing.
+TARGET_KEYS = ("case", "mode", "ranks", "decomp")
 
 # --------------------------------------------------------------------------
 # Bands
@@ -383,6 +398,7 @@ def main():
     pins_seen = set()
     all_rows = []
     hosts = set()
+    records = {}
 
     for mode, ranks, decomp in CASES:
         out, label = run_case(exe, mode, ranks, decomp)
@@ -406,6 +422,8 @@ def main():
         if not rows:
             failures.append(f"{label}: produced no IDENT/XFORM rows at all")
         all_rows.extend(rows)
+        records[label] = {"case": label, "mode": mode, "ranks": ranks,
+                          "decomp": decomp, "host": case_host, "rows": rows}
         with open(os.path.join(RESULTS_DIR, f"{label}.json"), "w") as f:
             # The host goes in the JSON on purpose -- a residual has to say
             # which architecture produced it -- which is also why it is *not* in
@@ -434,6 +452,25 @@ def main():
     multi = {c for c, f in fams if c.startswith("mpi-r4")}
     if len(multi) < 3:
         failures.append(f"expected three 4-rank process grids, got {sorted(multi)}")
+
+    # ── record comparators (tools/benchcompare.py) ──────────────────────────
+    # `results/*.json` is both this run's output and the committed record every
+    # claim in README.md rests on, so the committed copy *is* the recorded
+    # baseline: a re-run that moves a digit must say which one, and must not be
+    # able to pass by dropping a case. `write=False` because the loop above
+    # already wrote these files in this bench's own committed schema, byte for
+    # byte, and adopting the shared module must not rewrite them. `numify`
+    # because the rows are parsed from the binary's `k=v` stdout, so every
+    # field arrives as a string and only the numeric path can tell a last-bit
+    # difference from a real one.
+    #
+    # A *refusal* joins `failures`: a comparison that could not be performed
+    # must never be quieter than one that ran and passed.
+    failures += benchcompare.compare_and_report(
+        records, RESULTS_DIR, target_keys=TARGET_KEYS, repo_root=REPO_ROOT,
+        arch_dir=ARCH_DIR, crosscheck=CROSSCHECK, set_target="bench_mesh_identities",
+        write=False, transform=benchcompare.numify,
+    )
 
     write_plot(all_rows, bool(failures))
 

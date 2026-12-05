@@ -1,0 +1,25 @@
+{
+ "baseline": "examples/bench_mesh_identities/results/ at HEAD",
+ "cases": [
+  "mpi-r1",
+  "mpi-r2",
+  "mpi-r4",
+  "mpi-r4-122",
+  "mpi-r4-411",
+  "serial-r1"
+ ],
+ "current": "examples/bench_mesh_identities/results/ (this run)",
+ "fields": 3980,
+ "kind": "recorded-baseline",
+ "run_id": "elizabeth-hpc/x86_64/ab70629f8b01",
+ "summary": "identical to the recorded baseline over 6 cases, 3980 fields",
+ "target": [
+  "<6 cases>"
+ ],
+ "unchanged": true,
+ "volatile": [
+  "host",
+  "arch",
+  "wall_seconds"
+ ]
+}

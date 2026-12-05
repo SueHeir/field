@@ -378,22 +378,32 @@ def compare_arch(a, b, volatile=VOLATILE, gate=False):
 class BaselineReport:
     """A run against a recorded "before" set, over a key set proven equal."""
 
-    def __init__(self, cases, leaves, diffs, target, volatile):
+    def __init__(self, cases, leaves, diffs, target, volatile, target_keys=()):
         self.cases = cases
         self.leaves = leaves
         self.diffs = diffs
+        # The single target every pair agreed on, or `None` when the set spans
+        # several -- which is normal: a benchmark's cases are different
+        # measurements by design, and what was checked is that each *pair*
+        # agreed. `target_keys` is then what to report instead.
         self.target = target
+        self.target_keys = tuple(target_keys)
         self.volatile = volatile
         self.worst = worst_diff(diffs)
+
+    def target_text(self):
+        if self.target is not None:
+            return "target (" + ", ".join(repr(v) for v in self.target) + ")"
+        return (f"{len(self.cases)} case pairs, each agreeing on "
+                + ", ".join(repr(k) for k in self.target_keys))
 
     @property
     def unchanged(self) -> bool:
         return self.worst is None
 
     def report(self, label_a="results/", label_b="out_prefix/") -> str:
-        tgt = ", ".join(f"{v!r}" for v in self.target)
         head = (f"recorded baseline ({label_b}): {len(self.cases)} cases, "
-                f"{self.leaves} fields, target ({tgt})")
+                f"{self.leaves} fields, {self.target_text()}")
         if self.unchanged:
             return head + f"\n  identical to the recorded baseline ({self.leaves} fields)"
         w = self.worst
@@ -418,7 +428,8 @@ class BaselineReport:
             "kind": "recorded-baseline",
             "current": label_a,
             "baseline": label_b,
-            "target": list(self.target),
+            "target": list(self.target) if self.target is not None else None,
+            "target_keys": list(self.target_keys),
             "cases": list(self.cases),
             "fields": self.leaves,
             "volatile": list(self.volatile),
@@ -428,7 +439,7 @@ class BaselineReport:
 
 
 def compare_baseline(current, baseline, target_keys=("target",),
-                     volatile=VOLATILE):
+                     volatile=VOLATILE, set_target=None, baseline_set_target=None):
     """Diff a run against a recorded baseline, or refuse.
 
     Unlike `compare_arch`, this one **raises**. It is a regression check against
@@ -446,9 +457,20 @@ def compare_baseline(current, baseline, target_keys=("target",),
       number means nothing.
 
     `target_keys` names the record fields that identify what was measured, e.g.
-    `("case", "mode", "ranks", "decomp")`. They are compared *before* the walk,
-    and are also excluded from the walk, since they are the comparison's
-    premise rather than part of its result.
+    `("case", "mode", "ranks", "decomp")`. They are compared **per case pair**
+    -- the current record for a case against the baseline record for that same
+    case -- because a benchmark's record set deliberately spans many cases, and
+    what must not differ is what a *pair* measured. A case renamed or
+    re-decomposed between the baseline and now still lines its file stems up,
+    and that is precisely the pair whose difference means nothing.
+
+    `set_target` / `baseline_set_target` are an optional second, coarser
+    identity for the whole comparison -- a benchmark name, a mesh family -- and
+    are refused when they disagree. Pass them when the two record *directories*
+    could plausibly be about different things.
+
+    Target keys are checked before the walk and excluded from it, since they are
+    the comparison's premise rather than part of its result.
     """
     if not current or not baseline:
         raise KeySetDisagreement(
@@ -468,23 +490,28 @@ def compare_baseline(current, baseline, target_keys=("target",),
         )
     cases = sorted(current)
 
-    # 2. one target per side, and the same target on both
-    tc = {target_of(current[k], target_keys) for k in cases}
-    tb = {target_of(baseline[k], target_keys) for k in cases}
-    if len(tc) != 1 or len(tb) != 1:
-        raise TargetMismatch(
-            "refusing to compare: a record set spans more than one target "
-            f"(current {sorted(tc)}, baseline {sorted(tb)})"
-        )
-    t_cur, t_base = tc.pop(), tb.pop()
-    if t_cur != t_base:
-        raise TargetMismatch(
-            "refusing to compare records from two different targets: "
-            f"current {t_cur} vs baseline {t_base} "
-            f"(target keys {', '.join(repr(k) for k in target_keys)})"
-        )
+    # 2. the coarse set-level identity, when the caller declared one
+    if set_target is not None or baseline_set_target is not None:
+        if set_target != baseline_set_target:
+            raise TargetMismatch(
+                "refusing to compare two different targets: current "
+                f"{set_target!r} vs baseline {baseline_set_target!r}")
 
-    # 3. the field key set of every record, before its values are judged
+    # 3. every case pair must describe the same target, checked before any
+    #    value of that pair is judged
+    targets = []
+    for k in cases:
+        t_cur = target_of(current[k], target_keys)
+        t_base = target_of(baseline[k], target_keys)
+        if t_cur != t_base:
+            raise TargetMismatch(
+                f"refusing to compare records from two different targets: case "
+                f"{k!r} is {t_cur} now and {t_base} in the baseline "
+                f"(target keys {', '.join(repr(x) for x in target_keys)})")
+        targets.append(t_cur)
+    t_cur = targets[0] if len(set(targets)) == 1 else None
+
+    # 4. the field key set of every record, before its values are judged
     skip = tuple(volatile) + tuple(target_keys)
     diffs, leaves = [], 0
     structural = []
@@ -504,7 +531,8 @@ def compare_baseline(current, baseline, target_keys=("target",),
             f"{len(structural)} place(s), first at {w.path} ({w.why})"
         )
 
-    return BaselineReport(cases, leaves, diffs, t_cur, tuple(volatile))
+    return BaselineReport(cases, leaves, diffs, t_cur, tuple(volatile),
+                          target_keys)
 
 
 # ───────────────────── 3. citing a committed comparison ─────────────────────
@@ -564,3 +592,167 @@ def cite_comparison(comparison, run_id, what="comparison"):
             f"{stamped!r}, and the run writing this document is {run_id!r}. "
             "Re-run the sweep so the record and the document come from one run.")
     return comparison.get("summary", "")
+
+
+def numify(value):
+    """Recursively turn numeric-looking strings into `int`/`float`.
+
+    FIELD's sweeps parse their binaries' `k=v k=v` result lines, so every field
+    arrives as a *string*. A comparator that can only test strings for equality
+    cannot tell a last-bit difference from a real one: it reports "0.1250000001
+    vs 0.1250000002" as a structural mismatch of equal weight to a dropped
+    field, and it can never say "bit-identical to within 2.2e-16". Applied to
+    both sides of a comparison, this makes the numeric path available to records
+    that came from stdout rather than from `serde_json`.
+
+    Non-numeric strings are left alone, so `decomp="1,2,1"`, `periodic="all"`
+    and `status="PASS"` keep comparing as strings. `True`/`False` are left as
+    booleans rather than collapsed to 1/0 — see `_kind`.
+    """
+    if isinstance(value, dict):
+        return {k: numify(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [numify(v) for v in value]
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            pass
+        try:
+            return float(value)
+        except ValueError:
+            return value
+    return value
+
+
+# ───────────────── 4. the glue every sweep would otherwise copy ─────────────────
+#
+# The comparators above are the product; this section is what stops the *calling*
+# code from becoming the fifth copy of the same twenty lines. A sweep that wants
+# both comparators needs `write_records` + `compare_and_report` and nothing else.
+
+def write_records(directory, records, indent=1):
+    """Persist `{stem: record}` as `<directory>/<stem>.json`.
+
+    `sort_keys` and a trailing newline on purpose: these files are committed and
+    diffed in review, so a re-run that changed no number must produce no diff.
+    """
+    os.makedirs(directory, exist_ok=True)
+    for stem, rec in sorted(records.items()):
+        with open(os.path.join(directory, f"{stem}.json"), "w") as fh:
+            json.dump(rec, fh, indent=indent, sort_keys=True)
+            fh.write("\n")
+
+
+def committed_records(directory, repo_root=None, rev="HEAD", suffix=".json"):
+    """Load the **committed** copy of `<directory>/*.json` at `rev`.
+
+    This is the recorded baseline that needs no second committed directory. A
+    benchmark whose sweep rewrites its own record directory already has a
+    recorded "before" in git, and the useful regression check is the fresh run
+    against it. Without this, adopting the baseline comparator means committing
+    a duplicate copy of every record, which then goes stale on its own.
+
+    `{}` when the path is not in `rev` at all (a benchmark whose records are
+    new on this branch) — that is a skip, not a failure.
+    """
+    repo_root = repo_root or REPO_ROOT
+    rel = os.path.relpath(os.path.abspath(directory), repo_root)
+    try:
+        listing = subprocess.run(
+            ["git", "ls-tree", "-r", "--name-only", rev, "--", rel],
+            cwd=repo_root, capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return {}
+    out = {}
+    for path in listing.split():
+        if not path.endswith(suffix):
+            continue
+        blob = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=repo_root,
+                              capture_output=True, text=True, check=True).stdout
+        out[os.path.basename(path)[: -len(suffix)]] = json.loads(blob)
+    return out
+
+
+def compare_and_report(records, record_dir, target_keys, repo_root=None,
+                       arch_dir=None, rev="HEAD", gate=False, run_id=None,
+                       crosscheck=None, set_target=None, out=print,
+                       write=True, transform=None):
+    """Write a run's records, run both comparators, print both reports.
+
+    Returns a list of failure strings — empty unless a comparison *refused*, or
+    unless `gate=True` and the cross-architecture reproduction moved. A refusal
+    is always a failure: it means a check the sweep claims to perform was not
+    performed, which must never be quieter than a check that ran and passed.
+
+    `crosscheck`, when given, is a path the stamped baseline comparison record
+    is written to and then immediately cited back through `cite_comparison`, so
+    the sweep proves on every run that the record beside its document belongs to
+    the run that wrote it.
+
+    `write=False` for a sweep that already persists its own records in its own
+    committed schema — it must keep writing them itself, byte for byte, or
+    adopting this module would rewrite every committed record.
+
+    `transform` is applied to both sides before comparing and to neither side
+    before writing; pass `numify` for records parsed out of a `k=v` stdout line.
+    """
+    repo_root = repo_root or REPO_ROOT
+    run_id = run_id or current_run_id(repo_root)
+    failures = []
+    name = os.path.relpath(record_dir, repo_root)
+
+    if write:
+        write_records(record_dir, records)
+        out(f"\nwrote {len(records)} record(s) to {name}/")
+    else:
+        out(f"\ncomparing {len(records)} record(s) in {name}/")
+
+    xf = transform or (lambda v: v)
+    cur = xf(records)
+
+    # ── recorded baseline: this run against the committed copy of itself ──
+    base = xf(committed_records(record_dir, repo_root, rev))
+    if not base:
+        out(f"recorded baseline: {name}/ is not committed at {rev} yet, "
+            "so there is no recorded 'before' to compare against")
+    else:
+        try:
+            rep = compare_baseline(cur, base, target_keys=target_keys,
+                                   set_target=set_target,
+                                   baseline_set_target=set_target)
+        except ComparatorRefusal as e:
+            failures.append(f"recorded baseline REFUSED: {e}")
+            out(f"REFUSED recorded baseline ({name}/ at {rev}): {e}")
+        else:
+            out(rep.report(f"{name}/ (this run)", f"{name}/ at {rev}"))
+            if crosscheck:
+                rec = rep.as_record(run_id, f"{name}/ (this run)",
+                                    f"{name}/ at {rev}")
+                os.makedirs(os.path.dirname(crosscheck) or ".", exist_ok=True)
+                with open(crosscheck, "w") as fh:
+                    json.dump(rec, fh, indent=1, sort_keys=True)
+                    fh.write("\n")
+                try:
+                    line = cite_comparison(crosscheck, run_id,
+                                           "recorded-baseline comparison")
+                except StaleRecord as e:
+                    failures.append(f"citation REFUSED: {e}")
+                    out(f"REFUSED citation: {e}")
+                else:
+                    out(f"  citable as of run {run_id}: {line}")
+
+    # ── cross-architecture reproduction ──
+    if arch_dir is None:
+        pass
+    elif not os.path.isdir(arch_dir):
+        out(f"no {os.path.relpath(arch_dir, repo_root)}/ present: the "
+            "cross-architecture comparison is skipped")
+    else:
+        rep = compare_arch(cur, xf(load_records(arch_dir)), gate=gate)
+        out(rep.report(f"{name}/", f"{os.path.relpath(arch_dir, repo_root)}/"))
+        if not rep.ok:
+            failures.append(
+                "cross-architecture reproduction moved: "
+                + (rep.worst.describe() if rep.worst else "?"))
+    return failures

@@ -24,6 +24,7 @@ intersection, and the worst field reported is deterministic.
 import copy
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -281,12 +282,52 @@ class TestBaselineTarget(unittest.TestCase):
         self.assertIn("4", str(cm.exception))
         self.assertIn("1", str(cm.exception))
 
-    def test_refuses_a_record_set_spanning_two_targets(self):
+    def test_a_set_spanning_many_cases_is_fine_when_each_pair_agrees(self):
+        """A benchmark's record set deliberately spans cases; what must not
+        differ is what a *pair* measured."""
         a = {"c0": record(ranks=1), "c1": record(case="x", ranks=4)}
         b = copy.deepcopy(a)
+        r = compare_baseline(a, b, target_keys=("mode", "ranks"))
+        self.assertTrue(r.unchanged)
+        self.assertEqual(r.cases, ["c0", "c1"])
+        # A set spanning several targets names the keys each pair agreed on,
+        # rather than inventing a single target it does not have.
+        self.assertIsNone(r.target)
+        self.assertIn("2 case pairs, each agreeing on 'mode', 'ranks'",
+                      r.report())
+
+    def test_a_single_target_set_names_the_target_itself(self):
+        a, b = pair()
+        r = compare_baseline(a, b, target_keys=TARGET)
+        self.assertEqual(r.target, ("ref_boundary_n64", "forest", 1, "auto"))
+        self.assertIn("target ('ref_boundary_n64', 'forest', 1, 'auto')",
+                      r.report())
+
+    def test_refuses_a_case_re_decomposed_since_the_baseline(self):
+        """The file stems still line up, which is exactly the trap: the pair is
+        a 4-rank run against a 1-rank one."""
+        a = {"c0": record(ranks=1), "c1": record(case="x", ranks=4)}
+        b = copy.deepcopy(a)
+        b["c1"]["ranks"] = 2
         with self.assertRaises(TargetMismatch) as cm:
             compare_baseline(a, b, target_keys=("mode", "ranks"))
-        self.assertIn("more than one target", str(cm.exception))
+        self.assertIn("'c1'", str(cm.exception))
+        self.assertIn("two different targets", str(cm.exception))
+
+    def test_refuses_two_different_set_targets(self):
+        a, b = pair()
+        with self.assertRaises(TargetMismatch) as cm:
+            compare_baseline(a, b, target_keys=TARGET,
+                             set_target="bench_periodic_halo",
+                             baseline_set_target="bench_mesh_identities")
+        self.assertIn("two different targets", str(cm.exception))
+        self.assertIn("bench_mesh_identities", str(cm.exception))
+
+    def test_matching_set_targets_pass_through(self):
+        a, b = pair()
+        r = compare_baseline(a, b, target_keys=TARGET, set_target="x",
+                             baseline_set_target="x")
+        self.assertTrue(r.unchanged)
 
     def test_refuses_a_record_that_declares_no_target(self):
         a, b = pair()
@@ -416,8 +457,9 @@ class TestCitation(unittest.TestCase):
             self.assertIn("does not exist", str(cm.exception))
 
     def test_the_record_carries_what_a_reviewer_needs(self):
-        for k in ("run_id", "kind", "current", "baseline", "target", "cases",
-                  "fields", "volatile", "unchanged", "summary"):
+        for k in ("run_id", "kind", "current", "baseline", "target",
+                  "target_keys", "cases", "fields", "volatile", "unchanged",
+                  "summary"):
             self.assertIn(k, self.rec)
         self.assertEqual(self.rec["volatile"], list(bc.VOLATILE))
         self.assertTrue(self.rec["unchanged"])
@@ -465,6 +507,178 @@ class TestLoadRecords(unittest.TestCase):
                 json.dump(record(), fh, indent=1, sort_keys=True)
             got = bc.load_records(d)
             self.assertTrue(compare_arch({"c0": record()}, got).bit_identical)
+
+
+# ───────────────── the glue: records on disk, and in git ─────────────────
+
+def _git(repo, *args):
+    return subprocess.run(("git",) + args, cwd=repo, capture_output=True,
+                          text=True, check=True).stdout
+
+
+class TestGlue(unittest.TestCase):
+    """`compare_and_report` against a throwaway git repo, so the committed
+    baseline is a real `git show` and not a mock of one."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = self.tmp.name
+        self.rec_dir = os.path.join(self.repo, "examples", "b", "results")
+        _git(self.repo, "init", "-q", "-b", "main")
+        _git(self.repo, "config", "user.email", "t@t")
+        _git(self.repo, "config", "user.name", "t")
+        self.records = {"c0": record(), "c1": record(case="other")}
+        bc.write_records(self.rec_dir, self.records)
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "records")
+        self.addCleanup(self.tmp.cleanup)
+
+    def run_it(self, records, **kw):
+        lines = []
+        f = bc.compare_and_report(
+            records, self.rec_dir, target_keys=TARGET, repo_root=self.repo,
+            run_id="test/run/0", out=lines.append, **kw)
+        return f, "\n".join(str(x) for x in lines)
+
+    def test_write_records_round_trips_and_is_diff_stable(self):
+        before = bc.load_records(self.rec_dir)
+        bc.write_records(self.rec_dir, self.records)
+        self.assertEqual(_git(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(sorted(before), ["c0", "c1"])
+
+    def test_committed_records_reads_the_commit_not_the_worktree(self):
+        mutated = copy.deepcopy(self.records)
+        mutated["c0"]["steps"] = 999
+        bc.write_records(self.rec_dir, mutated)
+        committed = bc.committed_records(self.rec_dir, self.repo)
+        self.assertEqual(committed["c0"]["steps"], 318)
+        self.assertEqual(bc.load_records(self.rec_dir)["c0"]["steps"], 999)
+
+    def test_committed_records_is_empty_for_an_uncommitted_directory(self):
+        self.assertEqual(
+            bc.committed_records(os.path.join(self.repo, "nope"), self.repo), {})
+
+    def test_an_unchanged_rerun_reports_identical_and_fails_nothing(self):
+        f, text = self.run_it(copy.deepcopy(self.records))
+        self.assertEqual(f, [])
+        self.assertIn("identical to the recorded baseline", text)
+
+    def test_a_moved_number_is_reported_with_both_values(self):
+        r = copy.deepcopy(self.records)
+        r["c0"]["samples"][2]["energy_drift"] = 9.9e-12
+        f, text = self.run_it(r)
+        self.assertEqual(f, [])          # reported, not gated
+        self.assertIn("c0/samples[2]/energy_drift", text)
+        self.assertIn("9.9e-12", text)
+
+    def test_a_refusal_is_a_failure_not_a_quieter_pass(self):
+        r = copy.deepcopy(self.records)
+        del r["c1"]
+        f, text = self.run_it(r)
+        self.assertEqual(len(f), 1)
+        self.assertIn("REFUSED", f[0])
+        self.assertIn("case key sets disagree", f[0])
+
+    def test_a_re_decomposed_case_is_refused_through_the_glue(self):
+        r = copy.deepcopy(self.records)
+        r["c1"]["ranks"] = 4
+        f, _ = self.run_it(r)
+        self.assertEqual(len(f), 1)
+        self.assertIn("two different targets", f[0])
+
+    def test_the_crosscheck_record_is_written_stamped_and_cited(self):
+        cc = os.path.join(self.repo, "examples", "b", "crosscheck.json")
+        f, text = self.run_it(copy.deepcopy(self.records), crosscheck=cc)
+        self.assertEqual(f, [])
+        with open(cc) as fh:
+            rec = json.load(fh)
+        self.assertEqual(rec["run_id"], "test/run/0")
+        self.assertIn("citable as of run test/run/0", text)
+        # ...and the same file is refused to a later run, which is the defect.
+        with self.assertRaises(StaleRecord):
+            cite_comparison(cc, "test/run/1")
+
+    def test_a_stale_crosscheck_left_by_an_earlier_run_is_refused(self):
+        cc = os.path.join(self.repo, "examples", "b", "crosscheck.json")
+        with open(cc, "w") as fh:
+            json.dump({"run_id": "an/earlier/run", "summary": "all good"}, fh)
+        # The glue rewrites it, so the refusal has to come from a run that
+        # cannot rewrite it -- the document-writing side.
+        with self.assertRaises(StaleRecord) as cm:
+            cite_comparison(cc, "test/run/0")
+        self.assertIn("an/earlier/run", str(cm.exception))
+
+    def test_write_false_leaves_the_record_directory_alone(self):
+        """A sweep with its own committed schema must keep writing it."""
+        r = copy.deepcopy(self.records)
+        r["c0"]["steps"] = 777
+        f, text = self.run_it(r, write=False)
+        self.assertIn("comparing 2 record(s)", text)
+        self.assertEqual(bc.load_records(self.rec_dir)["c0"]["steps"], 318)
+        self.assertIn("c0/steps", text)              # still compared
+
+    def test_transform_is_applied_to_both_sides(self):
+        r = copy.deepcopy(self.records)
+        r["c0"]["steps"] = "318"                     # a string, as stdout gives
+        f, text = self.run_it(r, write=False, transform=bc.numify)
+        self.assertEqual(f, [])
+        self.assertIn("identical to the recorded baseline", text)
+        # ...and without the transform the same pair is a difference
+        f2, text2 = self.run_it(copy.deepcopy(r), write=False)
+        self.assertIn("c0/steps", text2)
+
+    def test_an_absent_arch_dir_is_a_skip_with_a_reason(self):
+        f, text = self.run_it(copy.deepcopy(self.records),
+                              arch_dir=os.path.join(self.repo, "x86"))
+        self.assertEqual(f, [])
+        self.assertIn("cross-architecture comparison is skipped", text)
+
+    def test_a_present_arch_dir_is_compared_and_reported(self):
+        arch = os.path.join(self.repo, "examples", "b", "results_x86")
+        other = copy.deepcopy(self.records)
+        other["c0"]["host"] = "elizabeth-hpc"
+        other["c0"]["arch"] = "x86_64-Linux"
+        other["c0"]["samples"][1]["energy_drift"] = 6.1e-13 * (1 + 2.2e-16)
+        bc.write_records(arch, other)
+        f, text = self.run_it(copy.deepcopy(self.records), arch_dir=arch)
+        self.assertEqual(f, [])
+        self.assertIn("x86_64-Linux", text)
+        self.assertIn("c0/samples[1]/energy_drift", text)
+        # gate=True turns the same difference into a failure
+        f2, _ = self.run_it(copy.deepcopy(self.records), arch_dir=arch, gate=True)
+        self.assertEqual(len(f2), 1)
+        self.assertIn("cross-architecture reproduction moved", f2[0])
+
+
+class TestNumify(unittest.TestCase):
+    """`numify` is what gives a stdout-parsed record access to the numeric
+    path; without it every moved digit is a structural mismatch."""
+
+    def test_converts_numbers_and_leaves_everything_else(self):
+        got = bc.numify({"a": "318", "b": "1.0984e-12", "c": "-0.5",
+                         "decomp": "1,2,1", "periodic": "all",
+                         "status": "PASS", "flag": True, "n": None,
+                         "rows": [{"x": "0"}, {"x": "2"}]})
+        self.assertEqual(got["a"], 318)
+        self.assertIsInstance(got["a"], int)
+        self.assertEqual(got["b"], 1.0984e-12)
+        self.assertEqual(got["c"], -0.5)
+        self.assertEqual(got["decomp"], "1,2,1")
+        self.assertEqual(got["periodic"], "all")
+        self.assertEqual(got["status"], "PASS")
+        self.assertIs(got["flag"], True)
+        self.assertIsNone(got["n"])
+        self.assertEqual(got["rows"], [{"x": 0}, {"x": 2}])
+
+    def test_a_last_bit_difference_becomes_relative_not_structural(self):
+        a = {"c0": {"target": "t", "rows": [{"v": "0.12500000000000003"}]}}
+        b = {"c0": {"target": "t", "rows": [{"v": "0.125"}]}}
+        raw = compare_arch(a, b)
+        self.assertTrue(raw.worst.structural)        # strings: equality only
+        num = compare_arch(bc.numify(a), bc.numify(b))
+        self.assertFalse(num.worst.structural)
+        self.assertLess(num.worst.rel, 1e-15)
+        self.assertEqual(num.worst.path, "c0/rows[0]/v")
 
 
 if __name__ == "__main__":
