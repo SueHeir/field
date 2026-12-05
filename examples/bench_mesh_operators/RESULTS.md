@@ -100,9 +100,10 @@ The rest of the gates at the same commit:
 
 ```
 cargo test --release                                            (mini-2, aarch64, rustc 1.100.0)
-  -> TEST_EXIT=0; 158 unit/integration tests + doc-tests, 0 failed, 9 ignored
+  -> TEST_EXIT=0; 21 suites, 158 passed, 0 failed, 9 ignored
 cargo test --workspace                                          (elizabeth-hpc, x86_64, rustc 1.96.1)
-  -> WS_TEST_EXIT=0   (--workspace, not the default set, so it includes field_p4est;
+  -> WS_TEST_EXIT=0; 26 suites, 162 passed, 0 failed, 10 ignored
+                     (--workspace, not the default set, so it includes field_p4est;
                        P4EST_PREFIX=~/.local/p4est-validation. The Macs have no
                        p4est, so --workspace cannot run there and the Mac runs the
                        default member set instead.)
