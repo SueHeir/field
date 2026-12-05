@@ -23,6 +23,13 @@ import math
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+
+# The build scaffolding is shared, not copied: see tools/sweeplib.py for why
+# (the hand-written copies of `sh()` and `build()` had begun to drift). What
+# this sweep still owns is its cases, its conservation gate and its figure.
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+from sweeplib import build_release  # noqa: E402  (after the sys.path fix-up)
+
 SWEEP_DIR = os.path.join(SCRIPT_DIR, "sweep")
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "transfer_conservation_errors.svg")
@@ -42,20 +49,6 @@ RESULT_RE = re.compile(
     r"density_rel_err=([-\d.eE+]+)\s+affine_max_err=([-\d.eE+]+)\s+"
     r"elastic_energy=([-\d.eE+]+)"
 )
-
-
-def sh(cmd, **kw):
-    print("+", " ".join(cmd))
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kw)
-
-
-def build():
-    sh(["cargo", "build", "--release", "-q", "-p", "mpm_elastic_bar"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "mpm_elastic_bar")
-    if not os.path.exists(exe):
-        print(f"CHECKS FAILED: binary not found at {exe}")
-        sys.exit(2)
-    return exe
 
 
 def config_for(nx, particles):
@@ -243,7 +236,7 @@ def plot_results(rows):
 
 
 def main():
-    exe = build()
+    exe = build_release("mpm_elastic_bar")
     rows, ok = run_cases(exe)
     plot_results(rows)
     worst_mass = max(r[3] for r in rows)

@@ -55,6 +55,16 @@ OMPI_MCA_mpi_yield_when_idle = "1"
 `examples/bench_halo_partition/bench.toml` is the worked example, with every
 field commented.
 
+Keep a fragment to that shape. `tools/registry.py` reads it with `tomllib`
+where the interpreter has it (Python 3.11+) and with `tools/minitoml.py` where
+it does not — the fleet's Mac minis have only Apple's `/usr/bin/python3` 3.9.6
+— and `minitoml` covers tables, arrays of tables, strings, numbers, booleans
+and arrays, and *refuses* the rest of TOML rather than guess at it. So an
+inline table (`a = { b = 1 }`), a triple-quoted string or a date in a fragment
+will pass CI and fail on a Mac, with a message saying so. If you genuinely need
+one, extend `tools/minitoml.py` and `tools/test_minitoml.py` together; the test
+parses every committed fragment with both readers and asserts they agree.
+
 ## Then run the generator, and nothing else
 
 ```sh
