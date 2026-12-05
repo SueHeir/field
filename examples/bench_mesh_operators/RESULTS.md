@@ -1,16 +1,37 @@
 # bench_mesh_operators — measured results
 
 **Run on 2026-12-05** on `Elizabeths-Mac-Mini-2` (Apple M6, `aarch64-apple-darwin`,
-macOS), through `~/projects/fleet/bin/mac-run --host auto`, six concurrent
-`mac-run` jobs, one process per `(family, resolution)` case, each with
-`--max-secs 240`. 18 of 18 cases completed; **nothing withheld**.
+macOS), through `~/projects/fleet/bin/mac-run --host auto`, five to six
+concurrent `mac-run` jobs, one process per `(family, resolution)` case, each
+with `--max-secs 240`. 18 of 18 cases completed; **nothing withheld**.
+
+The first run of the ladder spread across both Macs (`Elizabeths-Mac-Mini` and
+`Elizabeths-Mac-Mini-2`) and produced the same numbers as the runs that landed
+entirely on `-2`; by the final run `mac-run --status` was reporting `mini-1` in
+the documented wedged-launcher state (`cargo -V failed/hung: timeout`), so the
+table below records `-2`. Nothing here is a timing, so the single-host result is
+not a limitation of the measurement — but `aarch64-apple-darwin` is the only
+architecture these residuals were produced on, and the last bits could differ on
+x86-64 Linux.
 
 ```
-python3 examples/bench_mesh_operators/sweep.py --jobs 6
+python3 examples/bench_mesh_operators/sweep.py --jobs 6                 (mini-2, aarch64)
   -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
-cargo clippy -p bench_mesh_operators --all-targets -- -D warnings
-  -> exit 0 (elizabeth-hpc, x86_64, rustc 1.96.1)
+cargo test --release                                                    (mini-2, aarch64)
+  -> TEST_EXIT=0; 130 unit/integration tests + 6 doc-tests, 0 failed
+cargo clippy -p bench_mesh_operators --all-targets -- -D warnings       (elizabeth-hpc, x86_64)
+  -> exit 0 (rustc 1.96.1)
+python3 tools/registry.py index                                         (elizabeth-hpc)
+  -> wrote examples/INDEX.md; `registry.py check` then reports exactly one
+     problem, and it is pre-existing on origin/main and not this bench's:
+     examples/bench_mesh_identities/bench.toml is missing
 ```
+
+**Byte-reproducibility.** The sweep was run **four** times end to end. Every
+residual, every fitted order and `plots/mesh_operators.svg` came out identical
+each time; the only thing that moved was the per-case `build_secs`, which is
+why it is no longer in the committed JSON. After the final run
+`git status --porcelain` is empty for every committed file in this directory.
 
 ## Pre-registration provenance
 
