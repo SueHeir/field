@@ -134,6 +134,15 @@ void amr_forest_face_neighbors(const AmrForest *f,
  * domain). */
 int64_t amr_forest_search_point(const AmrForest *f, double x, double y, double z);
 
+/* The reference leaf search: the float basis amr_forest_search_point used
+ * before the brick map -- a physical bounding box per visited quadrant from two
+ * p8est_qcoord_to_vertex calls, including one per root tree. Kept as the oracle
+ * the integer reduction is gated against and as the "before" number in the cost
+ * comparison. See the comment on the definition for the one way the two bases
+ * can differ (a half-ulp tie at an exact face on a non-dyadic brick). */
+int64_t amr_forest_search_point_by_vertex_bbox(const AmrForest *f,
+                                               double x, double y, double z);
+
 /* Owner rank of a physical point from p8est's global partition directory
  * (global_first_position), or -1 when no cell contains it. The call is local:
  * every rank already carries the compact partition markers, and the answer is

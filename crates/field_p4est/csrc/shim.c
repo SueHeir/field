@@ -557,6 +557,76 @@ static int search_point_qf(p8est_t *p4est,
   return 1;
 }
 
+/* The reference leaf search: the float basis `amr_forest_search_point` used
+ * before the brick map. It builds each visited quadrant's physical bounding box
+ * from two `p8est_qcoord_to_vertex` calls and tests `[x0, x1)` containment --
+ * including once per root tree, since it has no way to know which tree can
+ * contain the point.
+ *
+ * Kept, exported, and sharing no code with the fast path, for the same reason
+ * `amr_forest_owner_rank_by_partition_walk` is: it is the oracle that says the
+ * integer reduction resolves the same leaf as p4est's own vertex arithmetic
+ * (tests/brick_tree_map.rs) and the "before" number in
+ * examples/point_query_cost.rs.
+ *
+ * The two bases are NOT identical for a point within an ulp of a cell face on a
+ * non-dyadic brick: this one compares against `origin + v*scale`, the fast path
+ * divides the affine map out, and at an exact face those can land on opposite
+ * sides by half an ulp. That is a tie between two adjacent cells, and the
+ * invariant that matters -- owner_rank and search_point answering about the
+ * same cell -- is preserved because those two share the reduction, not this. */
+typedef struct {
+  double            x, y, z;
+  int64_t           result;
+  const AmrForest  *forest;
+} bbox_search_ctx_t;
+
+static int search_point_bbox_qf(p8est_t *p4est,
+                                p4est_topidx_t which_tree,
+                                p8est_quadrant_t *q,
+                                p4est_locidx_t local_num,
+                                void *point) {
+  (void) point;
+  bbox_search_ctx_t *ctx = (bbox_search_ctx_t *) p4est->user_pointer;
+  const AmrForest *f = ctx->forest;
+
+  double v0[3], v1[3];
+  p4est_qcoord_t qlen = P8EST_QUADRANT_LEN(q->level);
+  p8est_qcoord_to_vertex(f->conn, which_tree, q->x,        q->y,        q->z,        v0);
+  p8est_qcoord_to_vertex(f->conn, which_tree, q->x + qlen, q->y + qlen, q->z + qlen, v1);
+
+  double x0 = f->origin[0] + v0[0] * f->scale[0];
+  double y0 = f->origin[1] + v0[1] * f->scale[1];
+  double z0 = f->origin[2] + v0[2] * f->scale[2];
+  double x1 = f->origin[0] + v1[0] * f->scale[0];
+  double y1 = f->origin[1] + v1[1] * f->scale[1];
+  double z1 = f->origin[2] + v1[2] * f->scale[2];
+
+  if (ctx->x <  x0 || ctx->x >= x1 ||
+      ctx->y <  y0 || ctx->y >= y1 ||
+      ctx->z <  z0 || ctx->z >= z1) {
+    return 0;
+  }
+  if (local_num >= 0) {
+    ctx->result = (int64_t) local_num;
+  }
+  return 1;
+}
+
+int64_t amr_forest_search_point_by_vertex_bbox(const AmrForest *f,
+                                               double x, double y, double z) {
+  bbox_search_ctx_t ctx = { x, y, z, -1, f };
+  void *prev = f->p8est->user_pointer;
+  f->p8est->user_pointer = &ctx;
+  p8est_search_local(f->p8est,
+                     /* call_post */ 0,
+                     search_point_bbox_qf,
+                     /* point_fn  */ NULL,
+                     /* points    */ NULL);
+  f->p8est->user_pointer = prev;
+  return ctx.result;
+}
+
 int64_t amr_forest_search_point(const AmrForest *f, double x, double y, double z) {
   const double p[3] = { x, y, z };
   search_ctx_t ctx;

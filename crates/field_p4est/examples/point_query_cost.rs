@@ -12,10 +12,14 @@
 //! * `owner_rank_at` — the "after". One `BrickTreeMap` lookup, then a binary
 //!   search over the replicated partition markers: O(log P), no per-tree work.
 //!
-//! The sweep raises the tree count per axis, so the two curves separate in the
-//! brick size — which is the whole claim. `find_leaf_at` is timed too: it shares
-//! the same reduction, so it now prunes a non-target root tree in three integer
-//! compares instead of two `p8est_qcoord_to_vertex` calls and a bbox build.
+//! The same before/after is available for the rank-local leaf search, whose
+//! float basis is kept as `find_leaf_at_by_vertex_bbox`: it builds a physical
+//! bounding box from two `p8est_qcoord_to_vertex` calls per visited quadrant,
+//! where `find_leaf_at` now prunes a non-target root tree in three integer
+//! compares.
+//!
+//! The sweep raises the tree count per axis, so the curves separate in the
+//! brick size — which is the whole claim.
 //!
 //! Run (release, or the numbers are meaningless):
 //!
@@ -72,8 +76,16 @@ fn main() {
     println!("# field_p4est point-query cost");
     println!("# points={points} max_level={max_level}");
     println!(
-        "# {:>5} {:>6} {:>8} {:>14} {:>14} {:>8} {:>14} {:>6}",
-        "T/ax", "trees", "leaves", "owner_map_ns", "owner_walk_ns", "speedup", "find_leaf_ns",
+        "# {:>5} {:>6} {:>8} {:>13} {:>13} {:>8} {:>12} {:>13} {:>8} {:>8}",
+        "T/ax",
+        "trees",
+        "leaves",
+        "owner_map_ns",
+        "owner_walk_ns",
+        "owner_x",
+        "leaf_int_ns",
+        "leaf_bbox_ns",
+        "leaf_x",
         "disagree"
     );
 
@@ -167,11 +179,24 @@ fn main() {
         }
         let leaf_ns = start.elapsed().as_secs_f64() * 1e9 / points as f64;
 
+        let start = Instant::now();
+        let mut acc_bbox = 0i64;
+        for &p in &probes {
+            acc_bbox += grid
+                .find_leaf_at_by_vertex_bbox(p[0], p[1], p[2])
+                .map_or(-1, |i| i as i64);
+        }
+        let bbox_ns = start.elapsed().as_secs_f64() * 1e9 / points as f64;
+        assert_eq!(
+            acc_leaf, acc_bbox,
+            "the two leaf searches resolved different leaves on this sample"
+        );
+
         assert_eq!(acc, acc_walk, "the two owner queries summed differently");
         assert!(acc_leaf >= -(points as i64), "leaf search accumulator sanity");
 
         println!(
-            "  {:>5} {:>6} {:>8} {:>14.1} {:>14.1} {:>7.1}x {:>14.1} {:>6}",
+            "  {:>5} {:>6} {:>8} {:>13.1} {:>13.1} {:>7.1}x {:>12.1} {:>13.1} {:>7.1}x {:>8}",
             t,
             grid.n_trees(),
             grid.leaf_count(),
@@ -179,13 +204,17 @@ fn main() {
             walk_ns,
             walk_ns / map_ns,
             leaf_ns,
+            bbox_ns,
+            bbox_ns / leaf_ns,
             disagree,
         );
     }
 
     println!(
-        "# owner_map = BrickTreeMap lookup + p8est_comm_find_owner (O(log P));\n\
-         # owner_walk = p8est_search_partition point callback per root tree (O(T))."
+        "# owner_map  = BrickTreeMap lookup + p8est_comm_find_owner  (O(log P))\n\
+         # owner_walk = p8est_search_partition callback per root tree (O(T)) -- the \"before\"\n\
+         # leaf_int   = same reduction, then integer containment in the descent\n\
+         # leaf_bbox  = p8est_qcoord_to_vertex bbox per visited quadrant (O(T)) -- the \"before\""
     );
     if all_agree {
         println!("RESULT: all sampled points agree between the two owner queries");
