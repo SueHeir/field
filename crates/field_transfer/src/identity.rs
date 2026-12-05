@@ -605,7 +605,7 @@ mod tests {
         // four are run.
         let nc = 5;
         let (nf, _) = ladder(nc);
-        let fine_vol = |c: usize| if c % 2 == 0 { 0.3f64 } else { 0.7f64 };
+        let fine_vol = |c: usize| if c.is_multiple_of(2) { 0.3f64 } else { 0.7f64 };
         let coarse_vol = |_: usize| 1.0f64;
         let r = good_restrict(nc); // plain average: wrong for unequal children
         let p = good_prolong(nc);

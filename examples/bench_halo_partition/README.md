@@ -68,6 +68,53 @@ image points read the same corner data. None of them has adopted it yet (filed
 as a follow-up); `dev_field_lbm` builds its mesh with
 `UniformMeshPlugin::new(grid)` today, one builder call away from the fix.
 
+## The bench is now a consumer, not the author
+
+Three pieces of machinery this bench grew for itself are not benchmark code at
+all — they are the substrate's own *verification* machinery, and three other
+mesh tiers each need them and each hand-rolled a weaker version. They have been
+promoted into FIELD, and this bench now calls the promoted APIs. Nothing in the
+move is physics; every input is a mesh, a global index, or a closure.
+
+| promoted to | API | what the bench used to keep locally |
+|---|---|---|
+| `field_core::invariance` | `gather_cells_to_root`, `digest_f64`, `GlobalFieldSummary`, `partition_digest`, `global_index` | the gather-to-rank-zero-in-global-index-order path out of `run_advect`, and the FNV-1a-style digest over raw IEEE-754 bytes |
+| `field_core::uniform` | `extent_offset` | the base/remainder partition split, restated here *and* inside `UniformMesh::try_from_config_decomposed_with`. Now one copy, called by both |
+| `field_core::verify` | `CellOracle`, `analytic_scalar`, `analytic_vec3`, `POISON`, `prefill_interior_and_poison`, `HaloGeometry`, `GhostClass`, `tally_ghosts`, `GhostTally`, `ghost_centroid_deviation`, `interior_spacing_deviation` | the whole halo verification harness: the `Oracle` and its `centre`, the two non-symmetric analytic fields, the poison prefill, and the ghost classifier that labels a ghost face / edge / corner by how many axes it lies outside the interior on |
+| `field_transfer::identity` | `TransferIdentityCheck`, `Level`, `TransferIdentities`, `ParentGrid`, `recover_leaf_parents`, `verify_leaf_parent_map` | the AMR transfer identity checker (restriction and prolongation conserving the cell integral, `R(P(x)) == x`, the volume-weighted adjointness test) together with the geometric leaf-to-parent recovery and its `restrict(1) == 1` and volume-tiling self-checks |
+
+**The second consumers, named** — this is the FIELD rule ("useful for me, and
+useful for someone else"), so each promoted piece has to be wanted by a tier
+other than CFD:
+
+- **`dev_field_lbm`** and **`dev_field_fem`** — their `VALIDATION.md` documents
+  hand-rolled, *weaker* versions of this bench's digest: checksums agreeing to
+  **14 digits** rather than bitwise. Routed through
+  `field_core::invariance::partition_digest` those become bitwise gates with no
+  change of intent, and the difference is not cosmetic — a one-cell-stale halo
+  perturbs a smooth field by a quantity that is indistinguishable from round-off
+  at step one. `dev_field_lbm`'s D3Q27 stream also needs exactly the edge/corner
+  columns of `GhostTally`, because a face-only plan is *correct* with zero
+  diagonal ghosts filled and *broken* for D3Q27 in the same breath.
+- **`dev_soil_mpm`** — runs the same `UniformMesh` halo for its background grid
+  and today has **no halo gate of its own at all**. Its grid momentum column is
+  a `Fn(cell) -> f64` like any other, so `field_core::verify` applies unchanged.
+- **`field_amr`'s own `ForestMesh`**, plus a future **conduction or
+  material-response solver** — the consumers of the transfer identities. The
+  forest's restriction already rides them here; a material-response solver
+  coupled to the CFD tier will add its own level-to-level transfer and needs the
+  same four facts checked, not a convergence study that a non-conservative
+  restriction would pass.
+
+Two things deliberately did **not** move. `global_edges` (the geometric-stretch
+edge generator) stays local: it is already recorded as a separate promotion
+candidate targeting `UniformMeshConfig`, and doing it here would collide. And
+the digest **multiplier is kept bit-identical** to the one this bench has always
+used — one hex digit longer than the canonical FNV-64 prime — and documented as
+such in `field_core::invariance`, because the whole value of a bitwise gate is
+that its reference numbers do not move. Every digest in this README is
+unchanged.
+
 ```bash
 python3 examples/bench_halo_partition/sweep.py     # builds, runs the ladder, regenerates the plot
 ```
@@ -472,6 +519,31 @@ on **2026-12-05**, on **four** hosts across **two** architectures:
 | mini-1 (`Elizabeths-Mac-Mini`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.27 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
 | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 6.35 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
 | GitHub Actions `ubuntu-24.04` (CI gate, 4 cores) | `x86_64-unknown-linux-gnu` | OpenMPI 4.1.6 | step green, `ALL CHECKS PASSED` (run **47474398474**) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
+
+**Re-run after the promotion (2026-12-05).** Switching the bench from its local
+copies to `field_core::invariance`, `field_core::verify`,
+`field_core::uniform::extent_offset` and `field_transfer::identity` changed
+**nothing** in the output. The full ladder was re-run on three of the four hosts
+above and every number in every table in this section reproduced exactly:
+
+| host | result | upwind digest | box27 digest | AMR stretched row |
+|---|---|---|---|---|
+| elizabeth-hpc (`build` queue, job 6534) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 50 s wall including the release rebuild the promotion forced | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | `2.093420e-4` / `4.355878e-4` |
+| mini-1 (`Elizabeths-Mac-Mini`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 10 s wall end-to-end | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
+| mini-2 (`Elizabeths-Mac-Mini-2`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 20 s wall end-to-end | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
+
+The summary line is character-for-character the same on all three: *196 halo
+cases (40 of them refused ghost bands, 40 at the widest legal band, deepest
+ng=13), 50488 diagonal ghosts bitwise exact on full26 and 0 filled on face_only,
+22 decomposition/stencil runs bitwise identical to serial, negative control
+differs in 3510 cells, 492 refusal-matrix combinations, 3 AMR transfer cases, 4
+plugin-parity rank counts.* `plots/halo_partition.svg` regenerated
+byte-identically on elizabeth-hpc (`git status` clean afterwards, same
+`sha256 6752a720…`). The two recorded limitations came back at their recorded
+values: the stretched-hierarchy restriction residual `2.093420e-4` and its
+adjointness residual `4.355878e-4`, which is the point of having moved the
+identity checker rather than rewritten it — the *recorded non-conservative* case
+is produced by exactly the code that produces the passing ones.
 
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code

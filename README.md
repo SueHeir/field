@@ -151,6 +151,34 @@ prototype it replaces. Three deliberate departures:
 - **`field_derive`** — `#[derive(FieldData)]` generating resize + forward/reverse/
   zero from `#[forward]`/`#[reverse]`/`#[zero]`-tagged `Vec<C: Component>` columns.
   Uniform over `f64`, `[f64; N]`, `bool`, and physics structs (anything `Component`).
+- **`field_core::invariance` + `field_core::verify`** — the substrate's own
+  *verification* machinery, promoted out of `examples/bench_halo_partition` once
+  three other mesh tiers needed it. `invariance` reduces any distributed cell
+  field to a **partition-independent 64-bit digest** (gather to rank 0 in global
+  index order, then a digest over the raw IEEE-754 bytes) via
+  `partition_digest`; `verify` is the halo verification harness (`CellOracle`
+  for global-index-exact cell centres, two non-symmetric analytic fields, the
+  `POISON` prefill, and the ghost classifier that labels a ghost face/edge/corner
+  by how many axes it lies outside the interior on). Both are physics-free and
+  their inputs are closures.
+
+  **Second consumers**, which is why they are in the substrate and not in the
+  bench: **`dev_field_lbm`** and **`dev_field_fem`**, whose `VALIDATION.md`
+  records multi-rank agreement as hand-rolled checksums agreeing to 14 digits —
+  `partition_digest` turns those into bitwise gates, and `dev_field_lbm`'s D3Q27
+  stream specifically needs the edge/corner columns of `GhostTally`;
+  **`dev_soil_mpm`**, which runs the same `UniformMesh` halo for its background
+  grid and today has **no halo gate of its own at all**; and `dev_field_efvm`,
+  via the bench.
+- **`field_transfer::identity`** — the four AMR grid-transfer identities
+  (`R` conserves the cell integral, `P` conserves it the other way,
+  `R(P(x)) == x`, and `R` is `P`'s volume-weighted adjoint) plus the geometric
+  leaf→parent recovery and its `restrict(1) == 1` and volume-tiling self-checks.
+  Generic over the operator pair, so the **second consumers** are `field_amr`'s
+  own `ForestMesh` across a real refinement jump, `field_core::MeshHierarchy`'s
+  uniform multigrid ladder (including the stretched case FIELD records as *not*
+  conservative), and a future conduction / material-response solver's own level
+  transfer; `dev_field_fem`'s element-level restriction is the third.
 - **MPI decomposition** — `CommPlugin` (serial no-op or real MPI backend),
   `FieldDefaultPlugins` bundle, and a `PreSetup` system that factors the rank count
   into a process grid, records it on the comm, and rebuilds the local partition
