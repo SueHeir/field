@@ -38,9 +38,11 @@ block went with them:
 | `tests/mpi_two_rank.rs` (`harness = false` test target) | `examples/bench_p4est_mpi/main.rs` (plain `[[bin]]`) |
 | `tests/mpi_two_rank_gate.py` (run by nothing) | `examples/bench_p4est_mpi/sweep.py` (run by `tools/registry.py gates`) |
 
-`cargo test -p field_p4est` still runs that crate's serial coverage
-(`tests/forest_mesh.rs`, `tests/partition_directory.rs`, the lib tests); what it
-no longer carries is a test target that only ever meant anything under `mpirun`.
+`cargo test -p field_p4est` still runs that crate's serial coverage — on the
+base this is measured against, **ten** libtest tests (1 in the lib, 5 in
+`tests/brick_tree_map.rs`, 2 in `tests/forest_mesh.rs`, 2 in
+`tests/partition_directory.rs`), all passing. What it no longer carries is a
+test *target* that only ever meant anything under `mpirun`.
 
 ## The defect this gate protects
 
@@ -169,15 +171,21 @@ be tuned from outside is a gate that can be tuned until it passes.
 
 ## Measured, on both arches
 
-Both hosts, same ladder, same gate. **Every gated integer is identical between
-them**, as is the whole `RESULT` line and all six `boundary_owners` strings.
+Both hosts, same ladder, same gate. The agreement is stronger than "every gated
+integer matches": the **whole `P4EST_MPI` line is byte-identical** between
+`x86_64-unknown-linux-gnu` and `aarch64-apple-darwin` for all 24 rank-lines
+across the six rungs — including `ghost_spread`, which is an `f64` range over
+the exchanged ghosts and the one reported field that is not an integer — as are
+the `RESULT` line and all six `boundary_owners` strings. Checked by diffing the
+two logs rather than by eye (see the fifth-base section in
+[`VERIFICATION.md`](../VERIFICATION.md) for the commands).
 
 | | elizabeth-hpc | mini-1 |
 |---|---|---|
 | target | `x86_64-unknown-linux-gnu` | `aarch64-apple-darwin` (`uname -m` = `arm64`) |
 | launcher | Open MPI 5.0.x `mpirun` (PRRTE) | Open MPI 5.0.11 |
 | p4est | `P4EST_PREFIX=$HOME/.local/p4est-validation` | 2.8.7 at `$HOME/compute/opt/p4est`, from `~/compute/env.sh`; nothing set on the `mac-run` line |
-| how | build-queue jobs 8367 / 8385 / 8443, re-checked on the rebased tree as job **8451** | `mac-run --host auto`, `MAC_RUN_HOST=Elizabeths-Mac-Mini`, `slot=2/4` |
+| how | build-queue jobs 8367 / 8385 / 8443 / **8451**, and job **8511** on the fifth base (`origin/main` `95e7e9d`) | `mac-run --host mini-1` (job on the fifth base), earlier `--host auto`; `MAC_RUN_HOST=Elizabeths-Mac-Mini`, `slot=2/4` |
 | verdict | `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS` | same |
 | worst forward / reverse error | `0.000e0` at every rung | `0.000e0` at every rung |
 
@@ -196,13 +204,23 @@ bit-exact against own-value + one contribution per mirroring link. Σ local leaf
 volume is `0.25` exactly at every rung. Per-cell geometric closure is
 `worst_closure=0.000e0` on every rank at every rung.
 
-Supporting gates on the final tree (job **8443**, elizabeth-hpc):
+Supporting gates on the final tree — the **fifth** base, `origin/main`
+`95e7e9d`, elizabeth-hpc jobs **8511 / 8513 / 8518 / 8519** and `mini-2`:
 `tools/registry.py gates --only bench_p4est_mpi` → `::: PASS bench_p4est_mpi
-(exit 0)`; `tools/registry.py check` → *16 example directories, 16 fragments, 15
-gates, INDEX.md fresh*; `cargo clippy -p bench_p4est_mpi --all-targets -D
-warnings` → exit 0; `cargo test --workspace` → **186 passed, 0 failed**; and
-with `P4EST_PREFIX` **unset**, `cargo build` and `cargo test` both exit 0 (the
+(exit 0)`; `tools/registry.py gates` (the whole suite, as CI runs it, on
+`mini-2`) → **16 passed, 0 failed, 0 skipped of 16**; `tools/registry.py check`
+→ *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* (same under
+`tomllib` on 3.12 and the `minitoml` fallback on the Macs' python 3.9.6);
+`cargo clippy -p bench_p4est_mpi --all-targets -- -D warnings` → exit 0;
+`cargo test --workspace` → **191 passed, 0 failed, 10 ignored**; and with
+`P4EST_PREFIX` **unset**, `cargo build` and `cargo test` both exit 0 (the
 bare-clone gate the `default-members` glob rewrite had to preserve).
+
+> Both exit codes in that last pair, and clippy's, are read from the command
+> itself and not from the tail of a pipe. An earlier draft of this run's job
+> script wrote `cargo clippy … | tail -10; echo $?`, which reports *`tail`'s*
+> status and would have called a red clippy green; the numbers above come from
+> re-runs that redirect to a file and read `$?` directly.
 
 ## Pass bands
 
@@ -311,9 +329,11 @@ both hosts.
   that has already exited non-zero, so it cannot turn a passing gate red.
   Scope of that measurement, exactly: 15 gates were what the repo had when job
   8401 ran. A 16th, `bench_graded_x_axis`, landed on `origin/main` while this
-  branch was finishing and this branch was rebased onto it; that gate is **not**
-  covered by the all-gates run above. It calls `sweeplib.mpirun` like the
-  others, so the argument covers it even though the measurement does not.
+  branch was finishing and this branch was rebased onto it; that gate was **not**
+  covered by job 8401's all-gates run. It now is: on the fifth base the whole
+  suite was re-run on `mini-2` and reports **16 passed, 0 failed, 0 skipped of
+  16**, so the blast-radius claim is measured over every gate in the repo rather
+  than over the 15 that existed when the fix was made.
 - **`bench_p4est_mpi`'s own failure message was misattributing crashes, now
   fixed.** It asserted "this is the MPI_Finalize defect" on *any* non-zero
   `mpirun` exit. That defect's signature is every rank passing and `mpirun`
