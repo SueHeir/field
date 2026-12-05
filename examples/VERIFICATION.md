@@ -5759,6 +5759,157 @@ rustfmt --check on the three files this branch adds
                                           ->  clean (brick.rs, brick_tree_map.rs, point_query_cost.rs)
 ```
 
+**Re-confirmed on the branch tip after a THIRD rebase, and this is the record
+that matters.** `origin/main` moved again, from `3f42048` to **`dbff790`** (the
+`bench_multigrid_vcycle` benchmark, the `bench_mesh_identities` global-edges
+oracle, and the `matrixfree_laplacian` lib/bin split landed). PR #52 had been
+approved on the `3f42048` base but no longer merged cleanly, so the branch was
+rebased onto `dbff790` and the whole gate set re-run. The only conflict was in
+this file — both sides append a section to it — and it was resolved by keeping
+**both**, main's `bench_multigrid_vcycle` section first and this one after it;
+no line of `crates/field_p4est/` conflicted, so the code this branch adds is
+byte-identical across all three bases.
+
+elizabeth-hpc build queue job **8360**, `HEAD=db86a36`, `BASE=dbff790`,
+`rustc 1.96.1`, `clippy 0.1.96`, p4est 2.8.7 via
+`P4EST_PREFIX=$HOME/.local/p4est-validation`:
+
+```
+RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets
+                                                   ->  F3_CLIPPY_EXIT=0
+RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive \
+    -p field_transfer -p field_p4est --lib         ->  F3_DOCS_GATE_EXIT=0
+cargo build --release --workspace --all-targets    ->  F3_WORKSPACE_BUILD_EXIT=0
+cargo test --release -p field_p4est                ->  F3_P4EST_TEST_EXIT=0
+     lib 1, brick_tree_map 5, forest_mesh 2, partition_directory 2 passed, 0 failed
+     mpi_two_rank status=PASS  (harness = false, not libtest-counted)
+cargo test --release -p field_core                 ->  F3_FIELD_CORE_TEST_EXIT=0
+     102 + 6 + 9 + 1 + 7 passed, 0 failed
+cargo test --release -p field_amr -p field_transfer -p field_derive
+                                                   ->  F3_OTHER_TEST_EXIT=0
+cargo test --release --workspace                   ->  F3_WORKSPACE_TEST_EXIT=0
+python3 crates/field_p4est/tests/mpi_two_rank_gate.py
+                                                   ->  F3_MPI_GATE_EXIT=0
+     np1_leaves=2256 np1_ghosts=0  np2_ghosts=296  np4_ghosts=624
+     checks_failed=0  ALL CHECKS PASSED
+python3 -I tools/registry.py check                 ->  F3_REG_CHECK_EXIT=0
+     15 example directories, 15 fragments, 14 gates, INDEX.md fresh
+cargo run --release -p field_p4est --example point_query_cost -- 50000 3
+                                                   ->  F3_COST_EXIT=0, 0 disagreements
+```
+
+**Two of those lines are new results, not re-runs, and one is a correction to
+what this section said on the earlier bases.** `cargo build --release
+--workspace --all-targets`, `cargo test --release --workspace` and `cargo test
+--release -p field_core` were all **red on the two earlier bases** — the four
+unmigrated `x_edges` struct literals documented at the end of this section. On
+`dbff790` all four sites are migrated upstream (`crates/field_core/src/hierarchy.rs`,
+`crates/field_core/src/verify.rs`, `examples/bench_amr_conservation/main.rs`,
+`examples/bench_ghost_band_bc_order/src/main.rs`), so the whole workspace now
+builds and tests green and `field_core`'s own suite goes from `101` (did not
+compile) to `0`, 102 lib tests passing. That red was never this branch's and is
+now gone; the correction is recorded rather than quietly dropped.
+
+On this base the cost table reproduces the earlier ones in **shape** — flat
+against linear in the tree count — on a box carrying more concurrent fleet load,
+so the absolute nanoseconds are higher throughout and are not comparable to the
+earlier tables:
+
+| trees/axis | trees | leaves | `owner_rank_at` ns/pt | partition walk ns/pt | speedup | `find_leaf_at` ns/pt | vertex-bbox ns/pt | speedup | disagreements |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 8 | 512 | 62.2 | 331.0 | 5.3× | 547.9 | 1 337.3 | 2.4× | 0 |
+| 4 | 64 | 3 088 | 38.9 | 1 979.1 | 50.9× | 1 476.9 | 4 394.3 | 3.0× | 0 |
+| 6 | 216 | 10 072 | 34.6 | 6 716.1 | 194.1× | 3 162.8 | 12 626.2 | 4.0× | 0 |
+| 8 | 512 | 22 464 | 24.8 | 8 576.7 | 345.9× | 3 663.1 | 14 412.6 | 3.9× | 0 |
+| 10 | 1 000 | 43 000 | 49.6 | 16 852.4 | **340.0×** | 8 730.6 | 30 050.0 | 3.4× | 0 |
+
+`owner_rank_at` stays within 25–62 ns/point as the brick grows **125×** in tree
+count while the partition walk it replaced rises 331 → 16 852 ns/point, a factor
+**50.9** for that factor 125. The `T/ax = 10` row's 49.6 ns is the noisiest cell
+in any of these tables (20.9, 21.4 and 49.6 ns across three runs of the same
+code on the same host), which is the honest size of the per-point noise on a
+loaded box; the `O(T)` → `O(1)` shape does not depend on it.
+
+**The `mpirun` owner cross-check, re-run on this base** (job **8377**, np = 1, 2,
+4, 8, 16, 20 000 points per rank per row): **31 of 31** rank-instances printed
+`RESULT: all sampled points agree between the two owner queries` — 1 + 2 + 4 + 8
++ 16 — with **0** `RESULT: FAIL` and the per-row `disagree` column `0` in every
+row of every rank. At np = 16 that is 16 × 5 × 20 000 = **1.6 million** point
+comparisons between the map-based query and the partition walk, which share no
+line of code. This is the regime the original defect lived in.
+
+`owner_rank_at` on the 1 000-tree row across that ladder, median over each run's
+ranks:
+
+| np | median ns/point | ranks' spread | partition walk, median |
+|---|---|---|---|
+| 1 | 60.3 | — | 30 080 |
+| 2 | 38.4 | 37.4–38.4 | 31 881 |
+| 4 | 47.7 | 41.4–49.3 | 32 377 |
+| 8 | 56.3 | 44.2–57.8 | 33 303 |
+| 16 | 63.3 | 55.2–210.3 | 40 019 |
+
+**1.05×** for a **16×** rise in `P` — flatter than the 2.0× the earlier base's
+ladder showed, and still not a fitted `log P`: np = 8 and 16 over-subscribe a
+busy 32-thread box, which is visible in the walk's own 30 080 → 40 019 rise
+over the same ladder from contention alone. Read it as "the query does not blow
+up in the rank count". The rank-local leaf search falls the other way as it
+should, 13 642 → 446 ns/point median from np = 1 to 16, each rank holding a
+sixteenth of the leaves.
+
+**The brick-map gate itself under `mpirun` on this base** (job **8389**, np = 1,
+2, 4, 8): **all 15 rank-instances** report `running 5 tests` and `test result:
+ok. 5 passed; 0 failed`, with **0** `FAILED`, 0 panics and 0 signals. `mpirun`
+itself exits **1** at every rank count for the documented
+`prun:proc-exit-no-sync` reason any libtest harness without a matching
+`MPI_Finalize` gets.
+
+> **A measurement defect found and fixed in the harness, not the code.** The
+> first attempt at this leg (job 8377) **SEGV'd at np = 2** — `[libsc 1] Caught
+> signal SEGV`, stack in `MPI_Isend` → `mca_btl_sm_sendi` → `mca_btl_sm_alloc`.
+> The cause is libtest, not p4est and not this branch: libtest's default is one
+> thread per test, these five tests each build a forest that calls MPI
+> collectives, and concurrent MPI from several threads is not safe under this
+> OpenMPI build. Adding `--test-threads=1` makes the leg measure the gate
+> instead of the harness, and it then passes 15/15 as above. Worth recording
+> because the earlier bases' runs of this same leg did not serialize the
+> harness and happened not to crash — so their 15/15 was luck, and the number
+> quoted here is the one obtained deterministically.
+
+**The aarch64 arm on this base: both minis, through `mac-run`, exit codes read
+directly.** p4est 2.8.7 found at `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
+exactly as `~/compute/env.sh` exports it, `rustc 1.100.1`, OpenMPI 5.0.11:
+
+| host | `-p field_p4est` | `-p field_amr/transfer/derive` | `--workspace --all-targets` | `mpi_two_rank_gate.py` | `point_query_cost` |
+|---|---|---|---|---|---|
+| `Elizabeths-Mac-Mini-2` (mini-2) | `M_P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `=0` | `M_WORKSPACE_BUILD_EXIT=0` | `=0`, `ALL CHECKS PASSED` | `M_COST_EXIT=0`, 0 disagreements |
+| `Elizabeths-Mac-Mini` (mini-1) | `M_P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `=0` | `M_WORKSPACE_BUILD_EXIT=0` | `=0`, `ALL CHECKS PASSED` | `M_COST_EXIT=0`, 0 disagreements |
+
+`mac-run` reported `exit=0 host=mini-2 wall=15s` and `exit=0 host=mini-1
+wall=14s`. The workspace build is **new on this base** and green on both minis,
+for the same upstream `x_edges` reason as on x86_64. Both report the MPI gate's
+rank-summed line identically to each other and to elizabeth-hpc:
+`np1_leaves=2256 np1_ghosts=0 np2_ghosts=296 np4_ghosts=624 checks_failed=0
+status=PASS`, and every rank's `boundary_owners` list is bit-identical across
+all three hosts.
+
+The cost table on this base from **both** minis — unlike the earlier bases,
+where only mini-2 was reached:
+
+| trees/axis | trees | mini-1 `owner_rank_at` | mini-1 walk | mini-1 speedup | mini-2 `owner_rank_at` | mini-2 walk | mini-2 speedup |
+|---|---|---|---|---|---|---|---|
+| 2 | 8 | 7.9 | 122.6 | 15.5× | 10.5 | 135.3 | 12.9× |
+| 4 | 64 | 6.1 | 722.0 | 117.5× | 6.9 | 762.4 | 111.2× |
+| 6 | 216 | 6.0 | 2 396.1 | 400.8× | 8.7 | 2 764.3 | 316.3× |
+| 8 | 512 | 6.2 | 5 611.1 | 898.1× | 8.6 | 6 143.6 | 715.2× |
+| 10 | 1 000 | 8.6 | 10 708.7 | **1 250.9×** | 7.0 | 12 645.2 | **1 806.2×** |
+
+ns/point, 50 000 points, `max_level = 3`, 0 disagreements on every row of both.
+The two minis are the same hardware and agree to within ~30% on every cell,
+which is the first independent reproduction of these absolute numbers rather
+than of their shape alone. Both show `owner_rank_at` **flat** (6–10 ns across a
+125× range in tree count) against a walk **linear** in it.
+
 **Re-confirmed on the branch tip after a second rebase.** `origin/main` moved
 from `80dbaaf` to **`3f42048`** mid-sitting (the `benchcompare.py` comparators
 landed), so the branch was rebased onto it and the whole gate set re-run — this
@@ -5909,6 +6060,44 @@ them. The scratch copy also needed `crates/field_core/DOWNSTREAM-x_edges.patch`
 applied — `origin/main`'s **own** documented migration for the `x_edges` field
 added in `1de1a47`; see the pre-existing red below.
 
+
+**Re-run on the `dbff790` base** (job **8383**, `FIELD_HEAD=db86a36`,
+`FIELD_BASE=dbff790`), same three results:
+
+| | |
+|---|---|
+| `cargo build --release --workspace --all-targets` | `EFVM_BUILD_EXIT=0` |
+| `cargo test --release --workspace` | `EFVM_TEST_EXIT=0` |
+| `validation/run.sh smoke` | `EFVM_SMOKE_EXIT=0`, `ALL VALIDATIONS PASSED (mode=smoke)` |
+
+and the same fitted orders, **0.889** and **2.064**, from the same per-level
+errors (`N=80 err=2.774181e-3`, `N=160 err=1.467073e-3` first-order;
+`N=80 err=2.122594e-4`, `N=160 err=4.820156e-5` MUSCL). `dev_field_efvm` at
+`da60f9e` still needs `crates/field_core/DOWNSTREAM-x_edges.patch` applied —
+that is `origin/main`'s own documented downstream migration, and it is *still*
+needed on `dbff790` because `dbff790` migrated the four sites inside `field`,
+not the eleven inside `dev_field_efvm`.
+
+> **How the GRASS copies are unified, corrected.** The earlier runs of this leg
+> described using a `[patch]` onto `~/projects/grass` (`a92f4f3`). On this base
+> that does **not** work, and the reason is worth recording rather than
+> re-describing: `field` pins GRASS at git `becbc61`, which is
+> **`grass_scheduler` 0.1.1**, while the local `~/projects/grass` checkout is
+> **0.1.0** — older than what `field` pins. With both in the graph the build
+> fails with `the trait bound MeshScheduleSet: ScheduleSet is not satisfied` ×15
+> and `expected trait grass_mpi::CommBackend, found trait CommBackend`
+> (measured: `EFVM_BUILD_EXIT=101`, jobs 8363 and 8372), because two distinct
+> `grass_scheduler` versions each define their own `ScheduleSet`. The fix is to
+> unify on the rev `field` itself pins rather than on the local checkout: the
+> scratch copy's five `grass_* = { path = "../grass/crates/..." }` deps are
+> repointed at `git = "https://github.com/SueHeir/grass.git", branch = "main"`,
+> the stale archived `Cargo.lock` is deleted so cargo re-resolves, and the graph
+> then holds exactly one GRASS. That is a property of this box's checkout
+> layout, not of `dev_field_efvm` or of this branch.
+
+`mac-run` ships the current git worktree and cannot ship an out-of-worktree
+scratch tree, so this leg stays x86_64 only on every base.
+
 ### Honest weaknesses
 
 - **The empty-rank step is not gated.** `p8est_comm_find_owner` can name a rank
@@ -5922,16 +6111,39 @@ added in `1de1a47`; see the pre-existing red below.
   20.9 ns/point between a 20 000- and a 50 000-point sample, which is the
   measurement noise on these absolute figures. The *shapes* (flat vs linear in
   the tree count) are reproduced on both architectures; the nanoseconds are not
-  comparable across them. `mac-run` also had to queue for ~15 minutes behind
-  other fleet agents (`mini-1 active=5/4`, `mini-2 active=4/4` for the first
-  three polls), so only mini-2 was reached — there is no second Mac arm.
-- **The `O(log P)` claim is bounded, not fitted.** The np = 1…16 ladder above
-  shows a 2.0× rise for a 16× rise in `P`, but np = 8 and np = 16 over-subscribe
+  comparable across them. **Partly addressed on the `dbff790` base**, where both
+  minis were reached and both produced the cost table: they agree to within
+  ~30% on every cell, which is the first independent reproduction of these
+  absolute numbers rather than of their shape alone. It is still two runs on
+  identical hardware, not a statistical sample, and the x86_64 numbers remain
+  one run per base on a box with variable fleet load — the same `T/ax = 10` row
+  has read 50.2, 21.4, 20.9 and 49.6 ns/point across four runs of identical
+  code. Treat any single absolute nanosecond figure here as ±2×; treat the
+  flat-vs-linear shape as the measured result.
+- **The absolute ns/point figures are not a controlled benchmark.** Every run
+  here shared its host with other fleet jobs, on both architectures, and none
+  was pinned, repeated or warm-up-controlled. Only the within-run comparison
+  (map query vs the partition walk it replaced, measured in the same process on
+  the same sample) is sound, which is why the before/after is reported that way
+  rather than as two builds.
+- **The `O(log P)` claim is bounded, not fitted.** The np = 1…16 ladders show a
+  2.0× rise (on `3f42048`) and a 1.05× rise (on `dbff790`) for a 16× rise in
+  `P`. That the two disagree by 2× is itself the point: neither is a fitted
+  logarithm. np = 8 and np = 16 over-subscribe
   elizabeth-hpc's 32 threads while other fleet jobs are running, and the
   partition walk's cost rises over the same ladder from contention alone. So the
   ladder rules out a blow-up in `P`; it does not measure the logarithm. What *is*
   cleanly measured is the `O(T)` → `O(1)` change in the **tree** count, which is
   the part the defect class was about.
+- **The gate under `mpirun` needs `--test-threads=1`, and that is a real
+  constraint rather than a formality.** These five tests build p4est forests
+  that call MPI collectives, and libtest's default thread-per-test makes that
+  concurrent MPI from several threads — which SEGV'd at np = 2 on this OpenMPI
+  build (job 8377). Serialized it passes 15/15. Anyone re-running this leg must
+  pass the flag; nothing in the repo enforces it, because `cargo test` itself
+  runs at np = 1 where the race does not fire. Making `brick_tree_map.rs` a
+  `harness = false` binary like `mpi_two_rank.rs`, so the constraint cannot be
+  forgotten, is a follow-up.
 - **`mesh::locate_in` is still a linear scan.** It is the crate's other
   per-point query (solution transfer across a regrid). It is rank-local, it
   infers no tree index, and it is not this defect — but it is the only query
@@ -5941,7 +6153,18 @@ added in `1de1a47`; see the pre-existing red below.
   builds only bricks, and `build_brick_tree_map` refuses anything whose tree
   count is not `Tx*Ty*Tz`.
 
-### A pre-existing red on `origin/main`, measured and not fixed here
+### A pre-existing red on the earlier bases — fixed upstream, no longer red
+
+> **Read this section as history.** It records a red that was real on the two
+> earlier bases (`80dbaaf`, `3f42048`) and is **gone on the base this branch now
+> sits on** (`dbff790`), where `cargo build --release --workspace --all-targets`,
+> `cargo test --release --workspace` and `cargo test --release -p field_core` all
+> exit **0** (job 8360, recorded above). `dbff790` migrated all four struct
+> literals. It is kept because the measurements below are what this branch's
+> earlier gate records were compared against, and because the one consequence
+> that *survives* is the `dev_field_efvm` leg: `crates/field_core/DOWNSTREAM-x_edges.patch`
+> is still needed for the downstream scratch copy, since `dbff790` migrated the
+> four sites inside `field` and not the eleven inside `dev_field_efvm`.
 
 `cargo build --release --workspace --all-targets` and
 `cargo test --release --workspace` are **red on `origin/main` itself** (80dbaaf),
@@ -5972,8 +6195,9 @@ introduced. (The full `gates` run was still executing the long
 emitted, so the complete gate tally for this branch is **not** recorded here.
 `tools/registry.py check` did complete, exit 0.)
 
-It is out of this goal's scope and is carried as a follow-up rather than fixed
-here; what this branch can say is that every crate that compiles on
-`origin/main` still compiles and still passes with this change applied, on both
-architectures, and that `field_p4est`'s own suite goes from 5 libtest tests to
-10, all passing.
+On `dbff790` all four of those sites carry `x_edges`, so that `gates` FAIL is
+gone too and nothing in the quoted block above still reproduces. What this
+branch claims on its own base is the stronger statement the earlier bases could
+not support: **the whole workspace builds and the whole workspace's tests pass**
+with this change applied, on x86_64 and on both aarch64 minis, and
+`field_p4est`'s own suite goes from 5 libtest tests to 10, all passing.
