@@ -1,0 +1,40 @@
+# Per-example registry fragment -- see examples/bench_halo_partition/bench.toml
+# for what each field does and examples/ADDING-AN-EXAMPLE.md for the workflow.
+#
+# This example landed on 2026-12-05 without one, so `tools/registry.py check`
+# exited 1 on pristine `main` ("examples/bench_mesh_identities/bench.toml is
+# missing"), the bench had no row in the generated `examples/INDEX.md`, and its
+# `sweep.py` was not among the gates `tools/registry.py gates` discovers --
+# three separate workers tripped over the red gate and reported it. Nothing
+# about the example itself changes here: this file only declares what was
+# already true of it.
+
+[bench]
+name    = "bench_mesh_identities"
+summary = "Exact geometric-metric identities (closed-surface closure, divergence-theorem volume, stored area/centroid against the analytic box, normal antisymmetry within a rank and across the ghost layer and a 2:1 face, translation/dilation scaling) on FIELD's three mesh families (identities only; the order-of-accuracy ladder is bench_mesh_operators)."
+# Pure Rust: field_core + field_amr + grass_mpi, no p4est, so a bare
+# `cargo build` in a fresh clone includes it.
+default_member = true
+
+# The write-up already exists -- examples/VERIFICATION.md line 365 as of this
+# commit. This points at it rather than adding a second one; `registry.py
+# check` requires the heading line to match verbatim, so a rename of that
+# section can no longer leave a dead anchor in INDEX.md.
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Mesh metrics against closed form (`bench_mesh_identities`)"
+
+[gate]
+script = "sweep.py"
+# Six cases: one serial plus five `mpirun` arms (1, 2 and 4 ranks, the 4-rank
+# one at three process grids), after a release build. The run itself is ~1 s of
+# pure arithmetic; the budget is the build.
+timeout_minutes = 15
+needs_p4est = false
+
+# Same reason as bench_halo_partition and bench_periodic_halo: the ladder puts
+# 4 ranks on a CI runner with 4 cores and no spare one, and this makes OpenMPI
+# sched_yield instead of busy-polling while blocked. Scheduling only, never a
+# result.
+[gate.env]
+OMPI_MCA_mpi_yield_when_idle = "1"
