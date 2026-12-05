@@ -6812,6 +6812,37 @@ the same architecture-local effect already recorded for `bench_graded_x_axis`'s
 `digest_u`. The digest that would have indicted the substrate is the geometry
 one, and it agrees exactly.
 
+#### Test suites and lints
+
+Exit codes captured directly from each process (never through a pipe, which
+would report the pipe's status and has already produced one false green in this
+project):
+
+```
+cargo test --release --workspace        elizabeth-hpc, x86_64, with p4est
+                                        209 passed / 0 failed over 37 targets
+                                        FINAL_WS_TEST_EXIT=0
+cargo test --release                    mini-1, aarch64-apple-darwin (no p4est
+                                        on the Macs, so default members only)
+                                        201 passed / 0 failed over 31 targets
+                                        MAC_TEST_EXIT=0
+cargo clippy --release -p field_core -p field_amr -p field_p4est
+             -p field_transfer -p bench_geometry_revision
+             --all-targets -- -D warnings                   exit 0
+```
+
+22 of those tests are new: 16 in `field_core/tests/geometry_revision.rs`, 3 in
+`field_core/tests/geometry_cache_alloc.rs`, 3 in
+`field_p4est/tests/geometry_revision.rs`.
+
+**One honest red, pre-existing and not touched.**
+`cargo clippy --release --workspace --all-targets -- -D warnings` exits 101, on
+four lints that are all in `examples/bench_conduction_transient/`
+(`too_many_arguments`, `excessive_precision`, `manual_is_multiple_of`,
+`needless_range_loop`) and none in any file this change touches. It is red on
+the merge base for the same reason. This is recorded rather than quietly
+narrowed to the crates that pass.
+
 #### Every existing gate's numbers, side by side
 
 All 15 other example gates were re-run on this branch on `elizabeth-hpc`
@@ -6848,11 +6879,22 @@ at all, and the difference is in the last two or three decimal digits of
 already-converged quantities (its fitted order moves from
 `1.9998955440000528` to `1.9998955440001`). Because its committed artefact was
 produced on aarch64 and this run was on x86_64, the diff could be either the
-architecture or this change. It was therefore run a second time **in a checkout
-of the merge base `50f5497`, on the same x86_64 host, through the same
-script** — see the result line below. That is the only way to separate the two,
-and it is the reason this section can claim bitwise identity rather than
-"nothing looked wrong".
+architecture or this change — so it was run again in a checkout of the merge
+base `50f5497`, on the same x86_64 host, through the same script
+(`BASE_BUILD_EXIT=0`, `BASE_GHOST_EXIT=0`). The two regenerated artefacts were
+then compared with `cmp`:
+
+```
+cmp base/…/results/ghost_band_bc_order.json  head/…/results/ghost_band_bc_order.json   -> identical
+cmp base/…/plots/ghost_band_bc_order.svg     head/…/plots/ghost_band_bc_order.svg      -> identical
+```
+
+**Bit-identical between the merge base and this branch.** The merge base
+also produces *exactly the same set* of dirty paths against `main`'s committed
+copies as this branch does — the twelve `bench_amr_conservation` JSONs
+(host/arch/wall only) and these two files, and nothing else. So the residual
+diff is the architecture and not this change, and that is a measurement rather
+than an argument from "the diff only adds a struct field".
 
 `dev_field_efvm` builds and gates green against this branch: a checkout of its
 `origin/main` (`961035e`) with a `[patch]` redirecting
