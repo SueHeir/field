@@ -407,9 +407,13 @@ and `rsync --delete` over each other. That cost one ladder run on 2026-12-05 —
 the second job's sync deleted `plots/` underneath the first job's script.
 
 Every leg except `ref_boundary` is **bit-identical** between `out/` and
-`out_prefix/` (verified by hashing the JSON with `host` and `wall_seconds`
-removed), which is the cleanest possible statement that the fix touched only the
-configuration it was supposed to.
+`out_prefix/` — re-checked field by field, not by hash: 9 of the 12 cases have
+**0** differing numeric fields, and the 3 `ref_boundary` cases differ in 42-46.
+That is the cleanest possible statement that the fix touched only the
+configuration it was supposed to. It is also a second, independent confirmation
+of the cross-mini reproduction, because `out_prefix/` was written on **mini-1**
+and `out/` on **mini-2**: those 9 cases are bit-identical across the two
+machines as committed, with no extra run needed to check it.
 
 ### Reproducing `out_prefix/`
 

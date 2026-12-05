@@ -2331,5 +2331,49 @@ cargo test                                              EFVM_TEST_EXIT=0
 ```
 
 The two `cargo test` totals differ only by `field_p4est`'s 4 tests, which need a
-p4est install neither mini has. `bench_amr_conservation`'s ladder has run only
-on `aarch64`; it has never been run on x86-64.
+p4est install neither mini has.
+
+### Independently re-run, 2026-12-05, branch tip `2d34f37`
+
+Every claim above was re-measured from scratch rather than inherited, and the
+ladder was extended to a second architecture (which is why the "one
+architecture" weakness above is gone).
+
+```
+# elizabeth-hpc, local, at 2d34f37
+python3 tools/registry.py check                         exit 0  OK: 10 example directories,
+                                                                10 fragments, 9 gates, INDEX.md fresh
+                                                                (python 3.14.4, tomllib)
+python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED, 14/14, gating the
+                                                                committed out/; the committed
+                                                                plots/amr_conservation.svg regenerated
+                                                                byte-identically (git status clean)
+
+# mini-2 (Apple M6, Darwin 27.2.0 arm64, rustc 1.100.1), via mac-run
+cargo build --release -p bench_amr_conservation
+python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
+                                                                re-run from scratch, every drift,
+                                                                div_resid, wall-leak and alias figure
+                                                                equal to the committed out/ at every
+                                                                printed digit. 83 s wall (warm target).
+
+# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation
+cargo test --release --workspace        (job 7307)      TEST_WS_EXIT=0
+
+# elizabeth-hpc, build queue, job 7308: the x86-64 leg, 12 cases at -P 6
+cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
+<12 x bench_amr_conservation --leg .. --n ..>           LADDER_EXIT=0
+                                                                10 min 58 s wall; committed as out_x86/;
+                                                                bit-identical to out/ over all 924
+                                                                numeric fields of all 12 cases
+```
+
+The downstream `dev_field_efvm` check (`cargo build --all-targets`, `cargo test`,
+`./validation/run.sh smoke`, all exit 0) is the one item in this entry **not**
+re-run by the second pass: it was measured at `7f3b56c` (job 7247 above), and
+`7f3b56c..HEAD` touches only `examples/VERIFICATION.md`,
+`bench_amr_conservation/README.md`, `bench_amr_conservation/sweep.py` and
+`bench_amr_conservation/out_x86/` — no crate source, so no FIELD API or
+behaviour a consumer could see changed after it ran. `sweep.py`'s only change is
+the reported-never-gated cross-architecture comparison, verified locally by the
+`--no-run` run above.
