@@ -35,15 +35,28 @@ caught up to it.
 
 ## Result in one line
 
-The two structured families satisfy **every** identity to round-off (most of them
-to *exactly* zero), including bitwise-exact normal antisymmetry across the ghost
-layer on four ranks — with the one exception dated at the top of
-[Measured results](#measured-results), where `629ab09`'s change to `UniformMesh`'s
-ghost edges left *this bench's* analytic boxes behind and the stretched family's
-two 4-rank arms now fail. `field_amr`'s `ForestMesh` satisfies every **area** and
-**volume** identity exactly — the 2:1 sub-faces telescope perfectly — and **fails
-the two identities that read a face centroid**, by exactly the derived magnitude.
-That failure is recorded here and fixed elsewhere: this change is examples-only.
+All three families satisfy **every** identity to round-off (most of them to
+*exactly* zero) on every run that this bench's oracle still describes
+correctly — including bitwise-exact normal antisymmetry across the ghost layer
+on four ranks — and `for_each_face` emits every face exactly once on all three.
+
+That is a **change of result**. As first measured, `field_amr`'s `ForestMesh`
+satisfied every **area** and **volume** identity exactly — the 2:1 sub-faces
+telescope perfectly — but **failed the two identities that read a face
+centroid**, by exactly the derived magnitude, and emitted every same-level
+coarse face four times. Both defects are now fixed in
+`crates/field_amr/src/lib.rs`; see [The two defects this
+found](#the-two-defects-this-found) for the measurement, the algebra and the
+fix. The five rows that were pinned expected failures are now gated against the
+same plain bands as everything else, so the gate goes **red on a regression**
+rather than expecting the defect.
+
+Two of the eighteen runs are nevertheless **red**, for a reason that predates
+this change and is not the forest: `629ab09`'s change to `UniformMesh`'s ghost
+edges left *this bench's* analytic boxes behind, so the `stretched` family's two
+4-rank arms that split a graded axis fail. That is measured as pre-existing on
+`main` and derived in [The gate as a whole is RED, and not because of this
+change](#the-gate-as-a-whole-is-red-and-not-because-of-this-change).
 
 ## The five identities
 
@@ -134,7 +147,7 @@ Three constants, fixed before the first run, none of them fitted to output.
 |---|---|---|---|
 | **EXACT** | `0`, no slack | every count, and every residual that must vanish bit for bit | a count is an integer; a bitwise identity has no round-off |
 | **ROUNDOFF** | `1e-14` | residuals normalised by the quantity whose floating-point cancellation produces the identity | ≈ 45 ulp at f64. Each identity is O(10) operations on operands of like magnitude, so the bound is a small multiple of `eps`; 45 ulp leaves room for an ulp-level difference between two hosts, two architectures, or two MPI ranks, and for nothing larger |
-| **DEFECT** | `1e-9` | residuals normalised by the **cell** scale | a real metric defect is O(1) in cell units — the one this gate finds is `0.25`. `1e-9` is five orders of magnitude below any defect and three above the worst round-off ever measured here (`2.3e-14`) |
+| **DEFECT** | `1e-9` | residuals normalised by the **cell** scale | a real metric defect is O(1) in cell units — the one this gate found was `0.25`. `1e-9` is five orders of magnitude below any defect and three above the worst round-off ever measured here (`2.3e-14`) |
 
 ### Why two bands and not one
 
@@ -155,91 +168,66 @@ DEFECT. The same reasoning splits I2: `i2_cond` divides by `(1/3) Σ|x_f·A_f n�
 the sum of the term magnitudes the identity cancels, and is gated at ROUNDOFF;
 `i2_rel` divides by the cell volume and is gated at DEFECT.
 
-### Pinned expected failures
+### Pinned expected failures — now none
 
-Four rows are **pinned to a derived value**, not passed. Each asserts that a
-known substrate defect is *exactly* its predicted magnitude — so the gate goes
-red if the defect grows, **and** red if the defect is fixed, which is the signal
-to promote the row to a plain band. Pinning an exactly derived number is not
-widening a band: `1e-14` and `1e-9` are untouched, and no row was moved into a
-pin after seeing a number.
+Five rows were **pinned to a derived value** rather than passed, each asserting
+that a measured substrate defect was *exactly* its predicted magnitude — so the
+gate went red if the defect grew, **and** red if the defect was fixed, which was
+the signal to promote the row to a plain band. Pinning an exactly derived number
+is not widening a band: `1e-14` and `1e-9` were untouched, and no row was moved
+into a pin after seeing a number.
 
-| pinned row | derived value | derivation |
-|---|---|---|
-| `forest i2_rel` | `0.25` | a jump face's stored centroid sits `3h_f/4` from the fine leaf's centre along the normal instead of `h_f/2`, so that face contributes `h_f³/4` instead of `h_f³/6` — an **excess of `h_f³/12` per jump face**. A fine leaf with 3 jump faces recovers `V + 3·V/12 = 5V/4`, a relative error of exactly **1/4** (the sign is **high**, not low). Transverse offsets cancel exactly: `x_f·n̂` reads only the normal component, and `i1_closure = 0`, so the recovered volume is origin-independent |
-| `forest i3_cent_jump` | `0.25` | the stored centroid sits `(h_f/4, h_f/4, h_f/4)` from the true sub-face centroid, i.e. `√3·h_f/4`, against a cell diagonal of `√3·h_f`: exactly **1/4** |
-| `forest i3_cent_local` | `1/48` | the same deviation against the **domain** diagonal: `(√3·dc/8) / (√3·1.5)` = **1/48** |
-| `forest i4_bytedups` | `2217` | every record of one `(owner, other)` pair is byte-identical (the centroid is a function of the pair), so the count is 3 per same-level coarse interface. This mesh has 739: `1344` adjacent coarse pairs `− 588` ghost/ghost `− 17` touching a refined cell. `3 × 739 = ` **2217** |
+**All five have now been promoted**, because both defects were fixed in
+`crates/field_amr/src/lib.rs` (the face between two leaves is the shared side of
+the *finer* of them). The table is kept because it is the derivation a reader
+needs to check the regression gate, and because the magnitudes are what a
+regression would look like:
+
+| former pinned row | derived value | now gated at | derivation |
+|---|---|---|---|
+| `forest i2_rel` | `0.25` | DEFECT `1e-9` | a jump face's stored centroid sat `3h_f/4` from the fine leaf's centre along the normal instead of `h_f/2`, so that face contributed `h_f³/4` instead of `h_f³/6` — an **excess of `h_f³/12` per jump face**. A fine leaf with 3 jump faces recovered `V + 3·V/12 = 5V/4`, a relative error of exactly **1/4** (the sign was **high**, not low). Transverse offsets cancelled exactly: `x_f·n̂` reads only the normal component, and `i1_closure = 0`, so the recovered volume was origin-independent |
+| `forest i3_cent_jump` | `0.25` | DEFECT `1e-9` | the stored centroid sat `(h_f/4, h_f/4, h_f/4)` from the true sub-face centroid, i.e. `√3·h_f/4`, against a cell diagonal of `√3·h_f`: exactly **1/4** |
+| `forest i3_cent_local` | `1/48` | ROUNDOFF `1e-14` | the same deviation against the **domain** diagonal: `(√3·dc/8) / (√3·1.5)` = **1/48** |
+| `forest i4_bytedups` | `2217` | EXACT `0` | every record of one `(owner, other)` pair was byte-identical (the centroid was a function of the pair alone), so the count was 3 per same-level coarse interface. This mesh has 739: `1344` adjacent coarse pairs `− 588` ghost/ghost `− 17` touching a refined cell. `3 × 739 = ` **2217** |
+| `forest i2_cond` | *(not pinnable)* | ROUNDOFF `1e-14` | the same defect as `i2_rel` through the condition-aware normalisation. That divisor grows as the domain moves away from the origin, so the residual was origin-dependent (`1.1e-2` translated, `5.3e-2` at the origin) and only its *presence* could be gated |
+
+A regression to the old geometry is `0.25` against a `1e-9` band, `1/48` against
+a `1e-14` band, and `2217` against an exact zero — three independent red rows,
+plus three structural counts (`faces`, `faces_boundary`, `i4_pair_mult`) that the
+duplicate emission also moves. That is what "promote the row so the gate goes red
+on regression" bought.
 
 ## Measured results
 
-> **Superseded in part — 2026-12-05.** Everything below this note was measured
-> before [`629ab09`](../VERIFICATION.md) landed on `main`. Against `main` at
-> `d2dfa15` the `stretched` family's two **4-rank** arms now **FAIL**, because
-> this bench's analytic ghost boxes and `UniformMesh` no longer agree on what an
-> *in-domain* ghost's cell edges are. Nothing else moved; no band and no pinned
-> value is touched; the committed `results/*.json` and `plots/` here are still
-> the earlier passing run, left alone deliberately; and the substrate is not at
-> fault. Measured on `mini-2` (Apple M6, `aarch64-apple-darwin`, OpenMPI
-> 5.0.11) through `~/projects/fleet/bin/mac-run`, exit code read directly:
->
-> ```
-> python3 tools/registry.py gates --only bench_mesh_identities   ->  exit 1
->
->   stretched mpi-r4     (2,2,1)   i3_vol = 3.225000e-01   i3_cellcent = 7.942712e-03
->   stretched mpi-r4-122 (1,2,2)   i3_vol = 6.327160e-01   i3_cellcent = 1.251831e-02
->   20 violations: those two rows, each across all five variants
-> ```
->
-> Both magnitudes are **derived**, which is what identifies the cause. `629ab09`
-> made an in-domain ghost's edges a slice of the *global* edge array;
-> `StructuredSpec::boxes` still extrapolates the *rank-local* end spacing, so a
-> ghost `k` layers past a rank seam is given the seam cell's width instead of the
-> true one — wrong by exactly `r^k` on an axis graded at ratio `r`. At `ng = 2`
-> that is `1.15² − 1 = 0.3225` for the y-split, and `1.15²/0.9² − 1 = 0.632716`
-> for the corner ghost of the y-and-z split; the centroid figures follow from the
-> same two edge arrays. `mpi-r4-411` is clean because it pencils on **x**, the one
-> axis that stays uniform, and `mpi-r2` because `factor_decomposition` splits x
-> there too. See *Where this is weak*, item 1: the oracle is what has to catch up,
-> and that is a change to this bench's code.
+### Re-measured 2026-12-05, after the `field_amr` fix
 
-Run on **two hosts**: `mini-1` (Apple M6, `aarch64-apple-darwin`, OpenMPI
-5.0.11) through `~/projects/fleet/bin/mac-run`, and `elizabeth-hpc` (x86-64
-Linux, `build` queue). `cargo test --release` also passes on the Mac (64 tests,
-exit 0) against this branch. The whole sweep takes **1.19 s** on `mini-1` with a
-warm build cache — it is seconds-cheap by design, so it can never be the arm of
-a goal that runs out of wall clock. See [VERIFICATION.md](../VERIFICATION.md)
-for the exact commands and exit codes.
+Re-run on **mini-1** (Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11) through
+`~/projects/fleet/bin/mac-run`, from branch
+`auto/cfd-field-amr-face-geometry-defects`. `cargo test --release` (the
+default-member set) passes on the same host: **139 tests, exit 0**, which
+includes the three new `field_amr` tests the fix is locked down with. The whole
+sweep takes **21 s** on `mini-1` with a warm cache — it is seconds-cheap by
+design, so it can never be the arm of a goal that runs out of wall clock.
 
-**The two hosts agree to the last printed digit.** `plots/mesh_identities.svg`
-regenerates **byte-identically** on both (`sha256 dd0f0a5d…`), and the six
-committed `results/*.json` differ between the Mac run and the Linux run in
-**exactly one line each** — the `host` field. The committed artifacts are the
-`mini-1` run; elizabeth-hpc is the confirming second host. That is worth
-recording rather than assuming: FIELD's own guidance warns that f64 results can
-differ in the last bits between `aarch64-apple-darwin` and `x86_64-linux`, and
-these identities are immune because their arithmetic is a handful of
-exactly-representable products and one division, with no FMA-contractible
-reduction long enough to diverge.
-
-`sweep.py` gates **117 rows over 6 cases** and prints this table (numbers from
-`elizabeth-hpc`, x86-64; the per-case host is recorded in `results/*.json`):
+**The forest arm is now clean, and that is the result this bench was built to
+produce:**
 
 | family | runs | worst round-off residual (band `1e-14`) | worst cell-scale residual (band `1e-9`) | exact-zero counts |
 |---|---|---:|---:|---|
 | `uniform` | all 6 | `4.649e-15` | `4.750e-15` | all 0 |
-| `stretched` | all 6 | `8.565e-15` | `2.314e-14` | all 0 |
-| `forest` | serial | `1.139e-16` | `3.553e-15` | all 0 |
+| `stretched` | serial, `mpi-r1`, `mpi-r2`, `mpi-r4-411` | `8.565e-15` | `2.314e-14` | all 0 |
+| `forest` | serial | `1.348e-16` | `3.553e-15` | all 0 |
 
-| expected-failure row | gated as | measured |
-|---|---|---|
-| `forest i2_rel` | derived `2.500000e-01` | `2.500000e-01`, all 5 variants — **held** |
-| `forest i3_cent_jump` | derived `2.500000e-01` | `2.500000e-01`, all 80 jump sides — **held** |
-| `forest i3_cent_local` | derived `2.083333e-02` (= 1/48) | `2.083333e-02` — **held** |
-| `forest i4_bytedups` | derived `2217` | `2217` — **held** |
-| `forest i2_cond` | present, `>= 1e-6` (origin-dependent, so not pinned) | `1.100191e-02 .. 5.263158e-02` — **present** |
+| former pinned row | before the fix | after the fix | gated at |
+|---|---|---|---|
+| `forest i2_rel` | `2.500000e-01`, all 5 variants | `≤ 1.212806e-15` | DEFECT `1e-9` |
+| `forest i3_cent_jump` | `2.500000e-01`, all 80 jump sides | `≤ 7.889078e-16` | DEFECT `1e-9` |
+| `forest i3_cent_local` | `2.083333e-02` (= 1/48) | `≤ 1.348e-16` | ROUNDOFF `1e-14` |
+| `forest i4_bytedups` | `2217` | `0` | EXACT `0` |
+| `forest i2_cond` | `1.100191e-02 .. 5.263158e-02` | `≤ 1.347562e-16` | ROUNDOFF `1e-14` |
+| `forest faces` / `faces_boundary` / `i4_pair_mult` | `3060` / `864` / `4` | `843` / `216` / `1` | derived counts, exact |
 
-What the three family rows mean in detail:
+What the family rows mean in detail:
 
 - **`uniform`** — every identity satisfied; `i1_closure` is **exactly 0.0** at
   every variant, and so are `i2_cond`, `i2_rel`, `i3_vol`, `i3_area_*`,
@@ -250,12 +238,14 @@ What the three family rows mean in detail:
 - **`stretched`** — same, with the largest figures in the sweep: `i3_cent_flat`
   reaches `2.314e-14` in *cell* units on the translated case, where
   `|x|/h ≈ 41`, and `7.12e-16` in *domain* units on the same row. That pair is
-  the clearest illustration of why two normalisations are reported.
-- **`forest`** — every **area** and **volume** identity exactly 0:
-  `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`, `i3_cellcent`,
-  `i4cf_telescope` and `i4cf_antisym` are all `0.0`, and `i3_cent_flat` (the
-  non-jump sides) is `0.0` too. Only the two identities that read a **coarse/fine
-  face centroid** fail, and they fail by exactly their derived magnitude.
+  the clearest illustration of why two normalisations are reported. Two of its
+  six runs are **red for a reason that has nothing to do with this change** —
+  see the next section.
+- **`forest`** — now every identity to round-off, areas, volumes *and* sampling
+  points: `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`,
+  `i3_cellcent`, `i3_lattice`, `i4cf_telescope` and `i4cf_antisym` are still
+  exactly `0.0`, `i3_cent_flat` and `i3_cent_jump` are now both at round-off,
+  and `i4_bytedups` is `0`.
 
 **I4 across the ghost layer**, the part that needs more than one rank:
 `Σ_a (np[a]−1)·256` cross-rank faces — **256** at 2 ranks (`[2,1,1]`), **512** at
@@ -265,33 +255,53 @@ area bitwise equal. `g_not_two`, `g_same_rank`, `g_sign_bad`, `g_area_bad` and
 `g_nokey` are **0** at every grid, and `g_cent ≤ 4.75e-16` of the domain
 diagonal. The single-rank MPI control finds **0** cross-rank faces, as it must.
 
-**Structural counts**, all derived rather than measured and all matched exactly:
+### The gate as a whole is RED, and not because of this change
 
-| count | derived | measured |
-|---|---|---|
-| `uniform`/`stretched` face records | `3·Π n + Σ_a np[a]·Π n / n[a]` | 13056 serial, 13312 on `[2,1,1]`, 13568 on `[2,2,1]` and `[1,2,2]`, 13824 on `[4,1,1]` |
-| `uniform`/`stretched` records per cell pair | 1 (a structured grid never splits a face) | `i4_pair_mult = 1` |
-| `uniform`/`stretched` physical-boundary faces | `2·Σ_a Π n / n[a]` = 1536, independent of the process grid | 1536 |
-| `forest` face records | `4·739` coarse/coarse `+ 4·16` coarse/fine `+ 4·1` fine/fine across the patch `+ 12·3` sibling | 3060 |
-| `forest` coarse/fine interfaces | 6 around the isolated refined cell `+ 5 + 5` around the adjacent pair | `i4cf_jump_sides = 16`, `i4cf_jump_faces = 64`, 4 sub-faces each |
-| `forest` jump-adjacent `(cell, side)` pairs | 16 coarse sides `+ 64` fine sides | `i3_jump_sides = 80` |
+`sweep.py` exits **1** with **20 violations**, all of them `stretched`
+`i3_vol` / `i3_cellcent` on the two 4-rank grids that split a **stretched** axis
+(`mpi-r4` = `2,2,1`, `mpi-r4-122` = `1,2,2`). This is **pre-existing on `main`**
+and was measured as such rather than assumed: the identical sweep run from
+`bf2cc65` — plain `main`, none of this branch's changes — on the **same host**
+produces **the same 20 violations with the same magnitudes**, while the five
+forest pins still *held* there. So the before/after is unambiguous: this change
+moves the forest rows from "pinned defect" to "round-off" and moves nothing
+else.
 
-The plot (`plots/mesh_identities.svg`) carries the same information on a log
-axis, with the two bands drawn and the pinned forest defect in its own colour so
-the figure never implies the forest arm is clean. **The host is deliberately not
-in the figure**, so it regenerates byte-identically on every host; provenance
-lives in `results/*.json` and in VERIFICATION.md instead.
+**Root cause, diagnosed but deliberately not fixed here.** The residuals are
+exactly `1.15² − 1 = 0.3225` on a y-split and `1.15²/0.9² − 1 = 0.6327` when y
+and z are both split — i.e. a `ratio^ng` discrepancy on each split stretched
+axis, with `ng = 2`. That is the signature of comparing a *geometric* edge slice
+against a *linear* extrapolation over two cells. `src/main.rs`'s analytic
+ghost-box model builds the ghost band as `interior[0] − k·d_left`, which is
+**verbatim the rule `field_core` used before commit `629ab09`** ("make
+stretched-mesh ghost geometry partition-invariant"). That commit changed the
+substrate to slice every ghost edge out of the *global* array wherever the
+ghost has an owner — the right rule, and exactly the one this README's
+[Where this is weak](#where-this-is-weak) item 1 said the substrate *should*
+adopt. `629ab09` and this bench's green run were developed on branches that
+forked from each other, and they met for the first time in the merge `bf2cc65`
+with nobody re-running the sweep. **The substrate is right and the bench's
+"exact" model is stale.** The fix is in
+`examples/bench_mesh_identities/src/main.rs::StructuredSpec::boxes` — slice the
+ghost edges from `self.edges(d)` and extrapolate only the band outside the
+physical domain — and it is carried as a `FOLLOWUP` rather than folded in here,
+because it is a different defect with a different cause and `field_core`'s
+stretched-ghost geometry is being worked concurrently.
+
+The committed `results/*.json` and `plots/mesh_identities.svg` are this red run,
+not a doctored one. The plot's own footer says `GATE: FAILED`.
 
 ## The two defects this found
 
-Both are in `field_amr::ForestMesh` and both are **recorded, not patched**: this
-benchmark is examples-and-docs only, so a fix in `crates/field_amr/src/lib.rs` is
-out of scope by construction. A `FOLLOWUP` goal carries each one with the
-reproducer below.
+Both were in `field_amr::ForestMesh`, both were first measured here, and **both
+are now fixed** — see [The fix](#the-fix) below for the one statement they both
+follow from. The sections below are written in the past tense and kept in full:
+the algebra is what the regression gate is derived from, and the reproducers are
+what a reader checks it with.
 
-### 1. A coarse/fine face centroid is the midpoint of the two cell centres
+### 1. A coarse/fine face centroid was the midpoint of the two cell centres
 
-`ForestMesh::from_config` sets, for every face it emits:
+`ForestMesh::from_config` set, for every face it emitted:
 
 ```rust
 let centroid = [
@@ -300,9 +310,9 @@ let centroid = [
 ];
 ```
 
-For a **same-level** face that is the face centre, and the bench measures it as
+For a **same-level** face that is the face centre, and the bench measured it as
 exactly right (`i3_cent_flat = 0`, every variant). Across a **2:1** interface it
-is not. Take the coarse cell's lower corner as the origin and let `dc` be the
+was not. Take the coarse cell's lower corner as the origin and let `dc` be the
 coarse width. A fine leaf in the `(+,+,+)` octant has its centre at
 `0.75·dc` on each axis; the coarse neighbour across `+x` has its centre at
 `(1.5, 0.5, 0.5)·dc`. The midpoint is `(1.125, 0.625, 0.625)·dc`, while the true
@@ -312,12 +322,12 @@ the normal **and** `dc/8` on *both* transverse axes.
 Consequences, as measured:
 
 - **`i2_rel = 0.25` exactly**: a jump-adjacent fine cell's volume, recovered from
-  its own stored face metrics by the divergence theorem, is 25% **high**. Any
+  its own stored face metrics by the divergence theorem, was 25% **high**. Any
   discretisation that integrates a flux at the face centroid — a diffusive flux,
-  an FEM face integral, a second-order reconstruction — inherits that as an O(1)
+  an FEM face integral, a second-order reconstruction — inherited that as an O(1)
   error in every jump-adjacent cell.
 
-  The signed deviation `(1/3)∮x·n / V − 1` takes exactly **three** non-zero
+  The signed deviation `(1/3)∮x·n / V − 1` took exactly **three** non-zero
   values on this mesh, and all three follow from the one defect — `+k/12` for a
   fine leaf with `k` jump faces, `−m/24` for a coarse cell with `m` jump sides:
 
@@ -327,16 +337,16 @@ Consequences, as measured:
   | `+1/6` | 8 | fine leaves with 2 jump faces — the leaves of the adjacent pair whose third outward face is the fine/fine interface, which is sampled correctly |
   | `−1/24` | 16 | the coarse cell on the other side of each of the 16 coarse/fine interfaces |
 
-  `i2_rel` is a maximum of absolute values, so it reports `0.25`; the spectrum
-  above is what the sign-carrying probe measures. The `−1/24` row is the same
-  arithmetic from the coarse side: the four sub-face centroids all sit `dc/8`
-  *inside* the true face plane, so the coarse cell's jump side contributes
+  `i2_rel` is a maximum of absolute values, so it reported `0.25`; the spectrum
+  above is what the sign-carrying probe measured. The `−1/24` row is the same
+  arithmetic from the coarse side: the four sub-face centroids all sat `dc/8`
+  *inside* the true face plane, so the coarse cell's jump side contributed
   `dc³/8` instead of `dc³/6`.
 - **`i3_cent_jump = 0.25` exactly**, on all 80 jump-adjacent `(cell, side)`
   pairs, at every one of the five transform variants.
 - Nothing else: `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`,
-  `i3_cellcent`, `i4cf_telescope` and `i4cf_antisym` are all exactly 0 on the
-  same mesh. **The areas and volumes are right; only the sampling point is
+  `i3_cellcent`, `i4cf_telescope` and `i4cf_antisym` were all exactly 0 on the
+  same mesh. **The areas and volumes were right; only the sampling point was
   wrong.** That is the sharpest possible localisation of the defect, and it is
   why I2 is in this bench at all: no area-only identity can see it.
 
@@ -369,30 +379,53 @@ for c in 0..mesh.n_cells_total() {
 }
 ```
 
-The fix is local and does not change any area: the centroid of the face between
-`owner` and `other` is the owner's own side centre offset from the *finer* cell's
-centre by half that cell's width along the normal, with **no** transverse offset.
+That reproducer now passes. Before the fix it failed on all 8 fine leaves and
+all 6 coarse neighbours of the single-patch mesh; it is committed as
+`field_amr`'s `divergence_theorem_volume_from_stored_face_metrics`, run at three
+configurations including one with non-dyadic bounds.
 
-### 2. `for_each_face` emits a same-level coarse face four times
+### 2. `for_each_face` emitted a same-level coarse face four times
 
 `FvMesh::for_each_face` is documented to "visit every face exactly once".
 `ForestMesh` walks fine-slot interfaces, so a same-level coarse/coarse interface
-is emitted as its 4 fine sub-slots — and because the record's centroid and
-area-normal are both functions of the cell pair alone, those 4 records are
+was emitted as its 4 fine sub-slots — and because the record's centroid and
+area-normal were both functions of the cell pair alone, those 4 records were
 **byte-identical**. `i4_bytedups = 2217` (derived above).
 
-This breaks **no identity in this bench**: the four quarter-areas telescope to the
-coarse area exactly (`i3_area_local = 0`), and the ±convention keeps the pair
-antisymmetric (`i4_pair_antisym = 0`). It is still a real contract violation, and
-it matters for any face loop that is not a pure sum — a face count, a per-face
-limiter, a face-indexed array, an `O(n_faces)` cost model, or a scheme that
-writes rather than accumulates. It also makes the forest's face work 4× larger
-than it needs to be on every same-level interface.
+This broke **no identity in this bench**: the four quarter-areas telescope to the
+coarse area exactly (`i3_area_local = 0`), and the ±convention kept the pair
+antisymmetric (`i4_pair_antisym = 0`). It was still a real contract violation,
+and it mattered for any face loop that is not a pure sum — a face count, a
+per-face limiter, a face-indexed array, an `O(n_faces)` cost model, or a scheme
+that writes rather than accumulates (`dev_field_lbm`'s streaming is one). It also
+made the forest's face work 4× larger than it needed to be on every same-level
+interface.
+
+### The fix
+
+Both defects follow from the same missing statement, and one sentence fixes
+both:
+
+> The face between two leaves is the **shared side of the finer of them**.
+
+In `ForestMesh::from_config` that single statement decides all three of the
+things that were wrong:
+
+| it decides | consequence |
+|---|---|
+| **the centroid** | transverse axes: the finer leaf's centre, which *is* the centre of the face's own footprint. Normal axis: the plane where the two leaves meet, i.e. the finer leaf's own side. Defect 1 gone — and note the old midpoint is still right whenever the two leaves are the same size, which is exactly why `i3_cent_flat` was already 0 |
+| **the area** | the finer leaf's side area. Same-level interfaces now carry the **full** shared side rather than a quarter of it, 2:1 interfaces still carry one fine sub-face each |
+| **which slot pair emits it** | a 2:1 face is reached from exactly one slot pair, because a fine leaf occupies a single slot. A same-level face is reached from 2×2 slot pairs, because both leaves span two slots on each transverse axis — so only the lowest emits, and the other three are skipped. Defect 2 gone |
+
+No area and no volume moved: `4·(dc/2)²` and `dc²` are the same number bit for
+bit, because halving and quadrupling are exact in binary floating point, so
+`i3_area_local` and `i4cf_telescope` are still exactly `0` at every variant.
 
 Both defects were first found by the predecessor goal
 `cfd-field-mesh-metrics-retry` (branch `auto/cfd-field-mesh-metrics-retry`,
-commit `ba9b003`). This bench re-derives both from closed form rather than
-inheriting the finding, and adds the analytic magnitudes.
+commit `ba9b003`), then re-derived here from closed form rather than inherited,
+with the analytic magnitudes added. The fix landed on branch
+`auto/cfd-field-amr-face-geometry-defects`.
 
 ## The follow-on rung
 
@@ -414,10 +447,14 @@ and ran out of wall clock, losing both. Splitting them means the exact half can
 never be the thing that does not finish: this whole sweep runs in seconds and is
 deterministic.
 
-The ladder is also now **better posed** because of what is above: it is known
-from this bench that the p4est and `field_amr` coarse/fine *sampling point* is
-wrong, so an AMR arm that reads first order at a refinement jump has a geometric
-explanation already in hand rather than a confound.
+The ladder is also now **better posed** because of what is above. Until this
+change the `field_amr` coarse/fine *sampling point* was wrong, so an AMR arm that
+read first order at a refinement jump had a geometric explanation already in hand
+and could not be interpreted. That confound is now removed on `field_amr`, and an
+AMR arm that still reads first order at a jump is a statement about the
+*operator*. It is **not** removed on `field_p4est`, where the same defect was
+found by the predecessor goal and is not re-measured here (see [What this bench
+does not cover](#what-this-bench-does-not-cover)).
 
 Scope for that rung, as a proposed goal: `examples/bench_mesh_operators/`,
 MMS only, reusing `src/identities.rs`'s harvest and `CellBox` machinery, one
@@ -432,14 +469,20 @@ substrate level rather than inside `dev_field_efvm`:
 
 - **`dev_field_fem`** — its element Jacobians and face integrals read exactly
   these metrics. A finite-element face integral is evaluated *at the face
-  centroid*, so defect 1 above is an O(1) error in a `dev_field_fem` face term
-  on any AMR mesh, by the same arithmetic that makes `i2_rel = 0.25`. Its element
-  volumes are `cell_volume` and nothing else.
+  centroid*, so defect 1 below was an O(1) error in a `dev_field_fem` face term
+  on any AMR mesh, by the same arithmetic that made `i2_rel = 0.25`. Its element
+  volumes are `cell_volume` and nothing else. Defect 2 mattered to it twice
+  over: a face-indexed array of basis-function traces would have had four
+  aliasing entries per same-level interface.
 - **`dev_field_lbm`** — its streaming step relies on exactly the antisymmetry
   I4 gates: a population that leaves one cell across a face must arrive in the
   neighbour across the same face with the opposite sign, or mass is created at
   the interface. On a decomposed run that is the cross-rank antisymmetry the
-  4-rank arm measures bitwise.
+  4-rank arm measures bitwise. Streaming across a 2:1 interface also needs the
+  face *centroid* to interpolate the incoming population from, which is defect
+  1; and LBM streaming **writes** rather than accumulates, so defect 2 was not
+  merely wasted work for it — four writes of the same face would have been four
+  chances to overwrite.
 - `dev_field_efvm`'s inviscid and viscous fluxes, and any future
   conduction/material-response solver: a diffusive flux is a face integral, and
   one that does not close loses energy.
@@ -516,12 +559,23 @@ substrate level rather than inside `dev_field_efvm`:
 5. **Not an independent reference.** Everything here is FIELD against closed-form
    geometry. It is *verification*, never *validation*: no experiment and no other
    code is involved, which is why the entry lives in `VERIFICATION.md`.
-6. **The pins are a judgement call.** Pinning a defect at its derived magnitude
-   keeps the gate green while a known bug is present. The alternative — exiting
-   non-zero until the substrate is fixed — would make this sweep permanently red
-   in CI and train everyone to ignore it. The pins are tight (`1e-12` around an
-   analytically derived number) and the derivation is in the table above, so a
-   reader can check the arithmetic rather than trust the number.
+6. **The fix is gated by this bench and by `field_amr`'s own unit tests, and by
+   nothing else.** The three tests added alongside the fix
+   (`divergence_theorem_volume_from_stored_face_metrics`,
+   `face_centroid_is_the_face_centre_not_the_centre_midpoint`,
+   `every_face_is_emitted_exactly_once`) are the same identities as I2, I3 and
+   `i4_bytedups`, re-asserted inside the crate so a `cargo test -p field_amr`
+   catches a regression without the sweep. They are *not* an independent second
+   opinion — they read the same closed-form geometry. What no test here covers is
+   whether a **solver** built on the corrected metrics now converges at the
+   right order at a refinement jump; that is the follow-on rung, below, and the
+   reason this fix makes that rung better posed rather than redundant.
+7. **The pin machinery is now unexercised.** `PINS` is empty, so `check_pin` and
+   the "a pin that is never reached is a gate that silently stopped gating"
+   guard run against nothing. Both are kept deliberately — pinning a measured
+   substrate defect at its derived magnitude is part of this bench's method, and
+   the five entries it carried are documented above — but a reader should know
+   that path is no longer covered by a passing run.
 
 ## Running it
 

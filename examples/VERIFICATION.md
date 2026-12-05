@@ -174,6 +174,20 @@ python3 examples/bench_mesh_identities/sweep.py SWEEP_EXIT=0, ALL CHECKS PASSED,
 python3 examples/bench_mesh_identities/sweep.py RC=0,         ALL CHECKS PASSED         (elizabeth-hpc, build queue, x86_64)
 ```
 
+**Superseded 2026-12-05 by `auto/cfd-field-amr-face-geometry-defects`.** Those
+two `ALL CHECKS PASSED` lines were measured on a branch that forked before
+`field_core`'s `629ab09`; on today's `main` the same sweep exits **1**. The
+re-measurement, and the proof that the 20 new violations pre-date the
+`field_amr` fix, are in the gate entry below. The current numbers:
+
+```
+cargo test --release                  139 tests passed, exit 0          (mini-1, via mac-run, aarch64-apple-darwin)
+cargo test -p field_amr               9 tests passed, exit 0            (elizabeth-hpc, x86_64; 3 of them new)
+python3 .../sweep.py  @ this branch   RC=1, 20 violations, forest arm clean, 21 s   (mini-1, via mac-run, aarch64)
+python3 .../sweep.py  @ this branch   RC=1, 20 violations, forest arm clean         (elizabeth-hpc, build queue, x86_64)
+python3 .../sweep.py  @ bf2cc65 (main, unmodified)  RC=1, the SAME 20 violations, forest pins all held  (mini-1, via mac-run)
+```
+
 **Identical across architectures, to the last printed digit.** The committed
 `plots/mesh_identities.svg` regenerates **byte-identically** on both hosts
 (`sha256 dd0f0a5d…`), and the six committed `results/*.json` differ between the
@@ -519,46 +533,85 @@ domain-relative defect band silently narrows under refinement.
 | **I4 across the ghost layer**, multi-rank | **256** cross-rank faces at 2 ranks (`[2,1,1]`), **512** at `[2,2,1]` and at `[1,2,2]`, **768** at the `[4,1,1]` pencil — exactly `Σ_a (np[a]−1)·256`, the count the process grid predicts — each seen by exactly 2 ranks, with the signed normal an exact **bitwise** negation (`n_a + n_b == 0.0`, no tolerance) and the stored area bitwise equal. Centroids agree to **≤ 4.75e-16** of the domain diagonal (the two ranks reach the same plane by different index arithmetic, so bitwise equality is not required there). 0 unpaired, 0 same-rank, 0 sign mismatches, 0 area mismatches, at every grid. The single-rank MPI control finds **0** cross-rank faces | **PASS** |
 | face-record count under decomposition | derived as `3·Π n + Σ_a np[a]·Π n / n[a]` — 13056 serial, 13312 on `[2,1,1]`, 13568 on `[2,2,1]` and `[1,2,2]`, 13824 on `[4,1,1]` — matched exactly at every grid, so no subdomain-boundary face is dropped or emitted twice | **PASS** |
 | `forest` coarse/fine reflux enumeration | 64 jump faces in 16 coarse/fine sides, 4 sub-faces each; `for_each_coarse_fine_face` is the identical multiset (0 missing, 0 extra, 0 level errors) | **PASS** (*self-consistent*) |
-| **`forest` I2, divergence-theorem volume** | `i2_rel` = **0.250000000000** at every variant | **FAIL**, pinned |
-| **`forest` I3, coarse/fine face centroid** | `i3_cent_jump` = **0.250000000000** on all 80 jump-adjacent sides; `i3_cent_local` = **1/48** | **FAIL**, pinned |
-| **`forest` face enumeration contract** | `i4_bytedups` = **2217** byte-identical duplicate face records | **FAIL**, pinned |
+| **`forest` I2, divergence-theorem volume** | `i2_rel` was **0.250000000000** at every variant; **now `≤ 1.212806e-15`** | **PASS** (fixed 2026-12-05) |
+| **`forest` I3, coarse/fine face centroid** | `i3_cent_jump` was **0.250000000000** on all 80 jump-adjacent sides and `i3_cent_local` **1/48**; **now `≤ 7.889078e-16` and `≤ 1.348e-16`** | **PASS** (fixed 2026-12-05) |
+| **`forest` face enumeration contract** | `i4_bytedups` was **2217** byte-identical duplicate face records; **now 0**, with `i4_pair_mult` 4 → **1**, `faces` 3060 → **843**, `faces_boundary` 864 → **216** | **PASS** (fixed 2026-12-05) |
+| **`stretched` I3 under a split stretched axis** | `i3_vol` = **0.3225** (`mpi-r4` = `2,2,1`) and **0.6327** (`mpi-r4-122` = `1,2,2`); `i3_cellcent` = **7.94e-03** / **1.25e-02**. 20 violations, so `sweep.py` exits **1** | **FAIL**, pre-existing on `main`, diagnosed below |
 
-**The two defects, and why they are recorded rather than fixed.**
-`ForestMesh::from_config` sets every face centroid to the midpoint of the two
+**The two defects this bench found, and the fix (2026-12-05).**
+`ForestMesh::from_config` set every face centroid to the midpoint of the two
 cell *centres*. For a same-level face that is the face centre and the bench
-measures it as exactly right. Across a 2:1 interface it is off by `dc/8` along
-the normal **and** `dc/8` on both transverse axes, which makes a jump-adjacent
+measured it as exactly right. Across a 2:1 interface it was off by `dc/8` along
+the normal **and** `dc/8` on both transverse axes, which made a jump-adjacent
 fine cell's volume — recovered from its own stored metrics by the divergence
 theorem — exactly **25% high** (`+1/4`: each of the 3 jump faces of such a leaf
-contributes an excess of `h_f³/12`; signed, the mesh shows `+1/4`, `+1/6` and
-`−1/24`, and `i2_rel` reports the `0.25` maximum of absolute values).
-Separately, `for_each_face` is documented to "visit every face exactly once" but emits a same-level coarse interface as its
-four fine sub-slots, which are byte-identical because the record's centroid and
-area-normal are both functions of the cell pair alone; that count is exactly 3
-per same-level coarse interface and this mesh has 739 of them.
+contributes an excess of `h_f³/12`; signed, the mesh showed `+1/4`, `+1/6` and
+`−1/24`, and `i2_rel` reported the `0.25` maximum of absolute values).
+Separately, `for_each_face` is documented to "visit every face exactly once" but
+emitted a same-level coarse interface as its four fine sub-slots, which were
+byte-identical because the record's centroid and area-normal were both functions
+of the cell pair alone; that count was exactly 3 per same-level coarse interface
+and this mesh has 739 of them.
 
-Neither is patched here: `bench_mesh_identities` is an examples-and-docs change,
-so `crates/field_amr/src/lib.rs` is out of scope by construction. Each is carried
-as a `FOLLOWUP` goal with the minimal reproducer in
-[`bench_mesh_identities/README.md`](bench_mesh_identities/README.md#the-two-defects-this-found).
-Both were first found by the predecessor goal `cfd-field-mesh-metrics-retry`
-(branch `auto/cfd-field-mesh-metrics-retry`, commit `ba9b003`); this bench
-re-derives them from closed form and adds the analytic magnitudes.
+Both were fixed on branch `auto/cfd-field-amr-face-geometry-defects`, and both
+follow from one statement the builder was missing: **the face between two leaves
+is the shared side of the finer of them.** That fixes the centroid (transverse
+axes = the finer leaf's centre, normal axis = the plane where they meet), the
+area (the finer leaf's side area, so a same-level interface carries the *full*
+shared side rather than a quarter of it), and the enumeration (a 2:1 face is
+reached from one slot pair because a fine leaf owns one slot; a same-level face
+is reached from four, so only the lowest emits). No area and no volume moved:
+`4·(dc/2)²` and `dc²` are the same f64, so `i3_area_local` and `i4cf_telescope`
+are still exactly 0. The five rows that were pinned expected failures are now
+gated against the same plain bands as everything else, so the gate goes **red on
+a regression**; their derived magnitudes are kept in the bench README because
+they are what a regression would look like.
 
-**Why the gate is green with three FAIL rows.** Each is pinned to an
-*analytically derived* number (0.25, 1/48, 2217 — derivations in the README),
-within `1e-11` relative, so the gate goes red if the defect grows **and** red if
-the defect is fixed, which is the signal to promote the row to a plain band. The
-`1e-14` and `1e-9` bands are untouched and no row was moved into a pin after
-seeing a number. The alternative — exiting non-zero until the substrate is
-fixed — would leave this sweep permanently red and train everyone to ignore it.
+`field_amr` carries three new `#[test]`s asserting the same identities inside the
+crate (`divergence_theorem_volume_from_stored_face_metrics`,
+`face_centroid_is_the_face_centre_not_the_centre_midpoint`,
+`every_face_is_emitted_exactly_once`), so `cargo test -p field_amr` catches a
+regression without the sweep. They are not an independent second opinion — they
+read the same closed-form geometry.
+
+Both defects were first found by the predecessor goal
+`cfd-field-mesh-metrics-retry` (branch `auto/cfd-field-mesh-metrics-retry`,
+commit `ba9b003`); this bench re-derived them from closed form and added the
+analytic magnitudes, and the fix is checked against those magnitudes.
+
+**The gate is RED, for a pre-existing reason that is not this fix.** `sweep.py`
+exits **1** with 20 violations, all `stretched` `i3_vol` / `i3_cellcent` on the
+two 4-rank grids that split a **stretched** axis. This was measured, not assumed,
+to pre-date the fix: the identical sweep run from `bf2cc65` — plain `main` — on
+the **same host** gives the same 20 violations with the same magnitudes, while
+the five forest pins still *held* there.
+
+The residuals are exactly `1.15² − 1 = 0.3225` on a y-split and
+`1.15²/0.9² − 1 = 0.6327` on a y+z split: a `ratio^ng` discrepancy per split
+stretched axis with `ng = 2`, the signature of comparing a *geometric* edge slice
+against a *linear* extrapolation over two cells. `bench_mesh_identities`'
+analytic ghost-box model (`src/main.rs::StructuredSpec::boxes`) builds the ghost
+band as `interior[0] − k·d_left`, which is **verbatim the rule `field_core` used
+before commit `629ab09`** ("make stretched-mesh ghost geometry
+partition-invariant"). That commit changed the substrate to slice every ghost
+edge out of the *global* array wherever the ghost has an owner — the right rule,
+and the one this entry's own "where this is weak" bullet said the substrate
+*should* adopt. `629ab09` and this bench's green run were developed on branches
+that forked from each other and met for the first time in the merge `bf2cc65`,
+with nobody re-running the sweep. **The substrate is right; the bench's "exact"
+model is stale**, and the fix belongs in the bench, not in `field_core`. Carried
+as a `FOLLOWUP` rather than folded in, because it is a different defect with a
+different cause and `field_core`'s stretched-ghost geometry is being worked
+concurrently. The committed `results/*.json` and `plots/mesh_identities.svg` are
+that red run, undoctored; the plot footer says `GATE: FAILED`.
 
 **Second consumers.** The gated contract is not CFD-specific, which is why it is
 gated at the substrate level rather than inside `dev_field_efvm`.
 **`dev_field_fem`**'s element Jacobians read `cell_volume` and nothing else, and
-its face integrals are evaluated *at the face centroid* — so the defect above is
+its face integrals are evaluated *at the face centroid* — so the defect above was
 an O(1) error in a `dev_field_fem` face term on any AMR mesh, by the same
-arithmetic that gives `i2_rel = 0.25`. **`dev_field_lbm`**'s streaming step
+arithmetic that gave `i2_rel = 0.25`, and fixing it is what makes that term
+usable. **`dev_field_lbm`**'s streaming step
 relies on exactly the antisymmetry I4 gates: a population leaving one cell
 across a face must arrive in the neighbour across the same face with the
 opposite sign, or mass is created at the interface — and on a decomposed run
@@ -574,12 +627,15 @@ that is the cross-rank antisymmetry the 4-rank arm measures bitwise.
   deliberate follow-on rung, split off precisely so the exact half can never be
   the thing that runs out of wall clock. Two previous attempts at both together
   lost both.
-- ***Self-consistent*, ghost-band geometry.** Outside the domain there is no
-  independent truth, so the analytic ghost boxes restate `UniformMesh`'s
-  documented constant-width extrapolation. For ghost cells I3 therefore checks
-  mutual consistency with that rule, not that the rule is right — and it is not:
-  `bench_halo_partition` already records the resulting deviation as an open
-  defect. Interior cells carry no such caveat.
+- ***Self-consistent*, ghost-band geometry — and now stale.** Outside the domain
+  there is no independent truth, so the analytic ghost boxes restate
+  `UniformMesh`'s documented extrapolation rule. For ghost cells I3 therefore
+  checks mutual consistency with that rule, not that the rule is right. That is
+  exactly how this entry's 20 red rows arose: the substrate adopted the better
+  rule (slice the ghost edges from the global array, `629ab09`) and the bench's
+  restatement of the old one did not follow. A *self-consistent* check cannot
+  tell you which side moved — only a re-run against the commit that changed it
+  can, which is what was done above. Interior cells carry no such caveat.
 - ***Self-consistent*, the reflux cross-check.** `for_each_face`'s jump faces and
   `for_each_coarse_fine_face` are built in the same loop, so their agreement
   proves they are kept in sync, not that either is right. The analytic half
