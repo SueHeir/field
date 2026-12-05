@@ -391,8 +391,8 @@ def figure(recs, failed, summary):
     x0, y0, x1, y1 = panel_box(W, *P2)
     parts += panel(
         x0, y0, x1, y1,
-        f"2. Error grows with coarsening depth -- case {HEADLINE}, multilinear field "
-        f"(the unweighted mean only; weighted stays at round-off)",
+        f"2. Error vs coarsening depth -- case {HEADLINE}, multilinear field: the "
+        f"unweighted mean grows with the child-volume spread, the weighted one does not",
     )
     parts += decades(x0, y0, x1, y1)
     parts += band_line(x0, y0, x1, y1, ROUNDOFF, f"round-off band {ROUNDOFF:.0e}", BLUE)
@@ -432,7 +432,7 @@ def figure(recs, failed, summary):
             )
         for px, py in pts:
             parts.append(marker(px, py, color, shape))
-    parts.append(txt(x0, y1 + 44, "child-volume spread is max/min child volume in a coarse cell; it doubles every level a stretched axis is coarsened", size=9, color=MUTED))
+    parts.append(txt(x0, y1 + 44, "child-volume spread is max/min child volume within a coarse cell; coarsening a geometrically graded axis squares it, so the deepest transfer is the worst one", size=9, color=MUTED))
     parts += legend(x1 + 10, y0 + 110, [(lbl, c, s) for lbl, _, _, c, s in SERIES])
 
     # Panel 3: the independent reference.

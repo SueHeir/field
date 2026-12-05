@@ -50,6 +50,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_hierarchy_restrict"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+]
+
+[[package]]
 name = "bench_mesh_identities"
 version = "0.1.0"
 dependencies = [

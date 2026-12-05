@@ -3419,3 +3419,143 @@ file, and is not worked around in either repo.
 > `examples/ADDING-AN-EXAMPLE.md`: several agents land benchmarks the same day
 > and that table is the repo's biggest merge-conflict surface. This section is
 > self-contained.
+
+---
+
+### `MeshHierarchy` volume-weighted restriction on a stretched ladder (`bench_hierarchy_restrict`)
+
+**Added 2026-12-05.** **Tier:** exact identity (to round-off) for conservation,
+adjointness and `R(P x) = x`; **closed form** for the restricted field itself
+and for the mesh's cell integral. The closed-form part is what is new here — the
+two sections above gate the same operator against *itself and its partner*, and
+say so as their own stated weakness.
+
+#### Why another gate on an operator that is already fixed
+
+The volume weighting landed on 2026-12-05 (`629ab09`), and
+[the section above](#stretched-mesh-ghost-geometry-and-volume-weighted-restriction-added-2026-12-05)
+records the before/after. What did not exist was anything **outside `cargo test`**
+that would go red if the weighting were dropped again: `bench_halo_partition`
+carries one stretched-hierarchy row as a side check, and the unit tests stop at a
+three-level, y-only ladder. So this adds a benchmark whose whole subject is the
+transfer pair, on a case chosen to be harder than the unit tests':
+
+```
+base      32 x 32 x 8 interior cells, ng = 1, on [0,1.3] x [0,0.75] x [0,0.45]
+levels    4 — 32x32x8 -> 16x16x4 -> 8x8x2 -> 4x4x1 (a genuinely 2-D coarse limit)
+cases     uniform (control), y-ratio 1.06 / 1.12 / 1.30, and y 1.12 with z 1.20
+fields    one multilinear, one transcendental
+```
+
+Four levels rather than three, two stretched axes rather than one, and a ratio
+ladder so the defect reads as a trend instead of one number.
+
+#### The closed-form reference
+
+For a **multilinear** `f` (at most first degree in each coordinate) the exact
+cell average over an axis-aligned box is `f` at the box centroid, because the
+mean of a product of separable coordinates over a box is the product of the
+coordinate means. `UniformMesh::cell_centroid` is the exact edge midpoint and
+`coarsen_config` decimates the fine edge array, so two statements are exact in
+real arithmetic and gateable at round-off:
+
+- **pointwise**: restricting the exact *fine* cell averages must reproduce the
+  exact *coarse* cell averages, `(R f̄)_C = f(centroid of C)`, read off the
+  coarse mesh's own geometry. Strictly stronger than the aggregate conservation
+  identity: it cannot be satisfied by an operator that merely redistributes
+  error inside a coarse cell.
+- **geometry only**: every level's `Σ_c v_c f̄_c` must equal
+  `V_Ω · f(centroid of Ω) = 9.358366113281249e-01`, which pins the edge arrays
+  and their decimation independently of any transfer.
+
+The unweighted mean fails the pointwise check on a stretched ladder, which the
+benchmark asserts, so the check cannot quietly become vacuous.
+
+#### Pass bands — fixed in `sweep.py` before the first run
+
+| band | value | why |
+|---|---|---|
+| `ROUNDOFF` | `1e-13` | largest sum is 8192 cells; `sqrt(N)·eps ≈ 2e-14`, so this is ~450 eps — loose enough to absorb a summation-order / FMA difference between x86_64 and aarch64, nine orders below the defect it separates from |
+| `DEFECT` | `1e-5` | floor the **unweighted** operator must *exceed* on every stretched rung, so a green run cannot mean "this mesh cannot tell the two rules apart" |
+| `SPREAD` | `1.05` | floor on the worst max/min child-volume ratio per stretched rung; exactly `1.0` required on the uniform rung |
+
+#### Result — PASS, all nine gates
+
+`Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`), release, 2026-12-05. Worst
+over the three transfers and both fields, relative:
+
+| case | spread (L0/L1/L2) | cell integral: unweighted → **weighted** | adjointness: unweighted → **weighted** | vs closed form: unweighted → **weighted** |
+|---|---|---|---|---|
+| `uniform` | 1.000 / 1.000 / 1.000 | 1.068e-15 → **1.424e-15** | 1.068e-15 → **8.546e-16** | 4.123e-16 → **4.611e-16** |
+| `y1.06` | 1.060 / 1.124 / 1.262 | 2.354e-03 → **4.810e-15** | 2.867e-03 → **4.603e-16** | 5.157e-03 → **3.424e-16** |
+| `y1.12` | 1.120 / 1.254 / 1.574 | 6.561e-03 → **8.016e-16** | 7.306e-03 → **4.803e-15** | 1.403e-02 → **3.130e-16** |
+| `y1.30` | 1.300 / 1.690 / 2.856 | 2.851e-02 → **3.084e-15** | 2.575e-02 → **5.816e-15** | 4.479e-02 → **3.601e-16** |
+| `yz1.12` | 1.344 / 1.806 / 3.263 | 4.261e-02 → **3.407e-15** | 4.432e-02 → **1.470e-15** | 4.544e-02 → **4.294e-16** |
+
+The headline four-level two-axis case per transfer (multilinear field) — the
+defect grows with the accumulated child-volume spread while the weighted
+operator does not move:
+
+| transfer | spread | cell integral | adjointness | vs closed form |
+|---|---|---|---|---|
+| L0 → L1 | 1.344x | 3.253e-03 → **1.780e-15** | 3.272e-03 → **1.470e-15** | 4.061e-03 → **3.216e-16** |
+| L1 → L2 | 1.806x | 1.246e-02 → **8.304e-16** | 1.259e-02 → **4.527e-16** | 1.455e-02 → **2.698e-16** |
+| L2 → L3 | 3.263x | 4.261e-02 → **1.186e-16** | 4.432e-02 → **1.825e-16** | 4.544e-02 → **4.294e-16** |
+
+Supporting gates: mesh-geometry closed form worst `2.610e-15` over all 20 levels;
+`R(P x) = x` worst `4.005e-16`; uniform control (the **unweighted** operator on
+the unstretched mesh) worst `1.068e-15`, i.e. volume weighting moved nothing that
+was already right; `g_defect` smallest `2.733e-05`; `g_unequal` smallest stretched
+spread `1.060x` with uniform `|spread - 1| = 0` exactly.
+
+Also added to `field_core`'s own tests:
+`hierarchy::tests::a_four_level_ladder_stretched_on_two_axes_matches_the_closed_form`,
+the same ladder and the same closed-form check, so `cargo test` alone reproduces
+it; it asserts both that the weighted operator is within `1e-13` and that the
+unweighted one is off by more than `1e-5`.
+
+**Verified by running it**, exit codes captured directly (no pipe), all on
+`Elizabeths-Mac-Mini-2` via `mac-run`:
+
+| command | exit |
+|---|---|
+| `cargo build --release` | `0` |
+| `cargo test --release` (field's own suite, 9 hierarchy tests among them) | `0` |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | `0`, `ALL CHECKS PASSED` |
+
+Every printed number was identical between `aarch64-apple-darwin` (release, Mac
+mini) and `x86_64-unknown-linux-gnu` (debug, elizabeth-hpc) at the seven
+significant figures emitted — worth stating because the bands were sized to
+absorb a cross-architecture difference that did not appear.
+
+#### Where this is weak
+
+- **No V-cycle.** This gates the *precondition* for a conservative multigrid
+  cycle, not the cycle. Nothing in FIELD drives `MeshHierarchy` from a solver
+  yet, so there is still no convergence-rate claim anywhere for it — the same
+  gap the section above names, and still the largest one.
+- **Single rank.** `MeshHierarchy` coarsens each rank's *local* interior by
+  design, so there is no cross-rank agglomeration to test and this benchmark
+  launches no MPI. If cross-rank coarsening is ever added, none of these gates
+  covers it.
+- **x is never stretched.** `UniformMeshConfig` has no `x_edges`, so the
+  unequal-child condition only ever arises on y and z; a bug confined to the x
+  index arithmetic in `restrict` would be invisible here.
+- **Geometric stretching only.** A tanh or wall-function edge distribution is
+  untested, though nothing in the operator can see the difference.
+- **`P` is injection.** The adjointness statement is about piecewise-constant
+  prolongation; a future linear `P` would need a matching `R` and would
+  (correctly) turn `g_adj` red until updated.
+- **`DEFECT = 1e-5` has only 2.7x headroom** — the weakest rung (`y1.06`, L0)
+  measures `2.733e-05`. Lowering the stretching ratios in `CASES` would erode
+  the one gate that proves the benchmark discriminates at all.
+
+#### One pre-existing red gate this branch does not fix
+
+`python3 tools/registry.py check` is red on `origin/main` independently of this
+work: `examples/bench_mesh_identities/` has no `bench.toml` fragment, which the
+check now requires of every example directory (`git cat-file -e
+origin/main:examples/bench_mesh_identities/bench.toml` → does not exist). That
+directory belongs to a concurrent goal, so this branch leaves it alone and adds
+only its own fragment; with `bench_mesh_identities` excluded the check reports no
+other problem on this branch. Filed as a follow-up.

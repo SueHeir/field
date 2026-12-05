@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="980" viewBox="0 0 1100 980">
+<rect width="1100" height="980" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">FIELD MeshHierarchy restriction: conservation, adjointness, analytic exactness</text>
+<text x="1076" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">four-level stretched ladder 32x32x8 -&gt; 4x4x1 on [1.3, 0.75, 0.45]; volume-weighted vs the unweighted mean it replaced; band &lt; 1e-13</text>
+<text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">1. Worst over all three transfers and both fields, per stretching case</text>
+<rect x="60" y="110" width="790" height="220" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="310.6" x2="850" y2="310.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="314.5882352941176" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-16</text>
+<line x1="60" y1="284.7" x2="850" y2="284.7" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="288.70588235294116" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-14</text>
+<line x1="60" y1="258.8" x2="850" y2="258.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="262.8235294117647" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-12</text>
+<line x1="60" y1="232.9" x2="850" y2="232.9" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="236.94117647058823" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-10</text>
+<line x1="60" y1="207.1" x2="850" y2="207.1" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="211.05882352941177" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-8</text>
+<line x1="60" y1="181.2" x2="850" y2="181.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="185.17647058823528" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="60" y1="155.3" x2="850" y2="155.3" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="159.29411764705884" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="129.4" x2="850" y2="129.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="133.41176470588235" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="271.8" x2="850" y2="271.8" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="858" y="275.7647058823529" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="start" font-weight="normal">round-off band 1e-13</text>
+<line x1="60" y1="168.2" x2="850" y2="168.2" stroke="#dc2626" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="858" y="172.23529411764704" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#dc2626" text-anchor="start" font-weight="normal">defect floor 1e-05</text>
+<text x="191.66666666666666" y="346" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">uniform</text>
+<circle cx="178.2" cy="297.3" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="183.2" y="293.3" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<circle cx="196.2" cy="295.7" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<rect x="201.2" y="294.5" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="323.3333333333333" y="346" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">y1.06</text>
+<circle cx="309.8" cy="137.5" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="314.8" y="132.4" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<circle cx="327.8" cy="288.8" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<rect x="332.8" y="298.0" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="455.0" y="346" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">y1.12</text>
+<circle cx="441.5" cy="131.8" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="446.5" y="127.2" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<circle cx="459.5" cy="298.9" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<rect x="464.5" y="284.8" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="586.6666666666666" y="346" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">y1.30</text>
+<circle cx="573.2" cy="123.5" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="578.2" y="120.1" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<circle cx="591.2" cy="291.3" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<rect x="596.2" y="283.8" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="718.3333333333333" y="346" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">yz1.12</text>
+<circle cx="704.8" cy="121.3" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="709.8" y="117.0" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<circle cx="722.8" cy="290.8" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<rect x="727.8" y="291.5" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="60" y="364" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">stretching case (geometric common ratio on y, and on z for yz1.12)</text>
+<circle cx="866.0" cy="216.0" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<text x="878" y="220" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">unweighted, cell integral</text>
+<rect x="862.0" y="230.0" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<text x="878" y="238" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">unweighted, adjointness</text>
+<circle cx="866.0" cy="252.0" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<text x="878" y="256" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">weighted, cell integral</text>
+<rect x="862.0" y="266.0" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="878" y="274" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">weighted, adjointness</text>
+<text x="24" y="396" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">2. Error grows with coarsening depth -- case yz1.12, multilinear field (the unweighted mean only; weighted stays at round-off)</text>
+<rect x="60" y="410" width="790" height="220" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="610.6" x2="850" y2="610.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="614.5882352941177" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-16</text>
+<line x1="60" y1="584.7" x2="850" y2="584.7" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="588.7058823529412" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-14</text>
+<line x1="60" y1="558.8" x2="850" y2="558.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="562.8235294117646" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-12</text>
+<line x1="60" y1="532.9" x2="850" y2="532.9" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="536.9411764705883" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-10</text>
+<line x1="60" y1="507.1" x2="850" y2="507.1" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="511.05882352941177" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-8</text>
+<line x1="60" y1="481.2" x2="850" y2="481.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="485.17647058823525" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="60" y1="455.3" x2="850" y2="455.3" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="459.29411764705884" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="429.4" x2="850" y2="429.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="433.4117647058823" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="571.8" x2="850" y2="571.8" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="858" y="575.7647058823529" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="start" font-weight="normal">round-off band 1e-13</text>
+<text x="257.5" y="646" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">L0-&gt;L1</text>
+<text x="257.5" y="660" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">spread 1.34x</text>
+<text x="455.0" y="646" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">L1-&gt;L2</text>
+<text x="455.0" y="660" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">spread 1.81x</text>
+<text x="652.5" y="646" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">L2-&gt;L3</text>
+<text x="652.5" y="660" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">spread 3.26x</text>
+<polyline points="257.5,435.7 455.0,428.2 652.5,421.3" fill="none" stroke="#dc2626" stroke-width="1.8"/>
+<circle cx="257.5" cy="435.7" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<circle cx="455.0" cy="428.2" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<circle cx="652.5" cy="421.3" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<polyline points="257.5,435.7 455.0,428.1 652.5,421.0" fill="none" stroke="#d97706" stroke-width="1.8"/>
+<rect x="253.5" y="431.7" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<rect x="451.0" y="424.1" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<rect x="648.5" y="417.0" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<polyline points="257.5,594.4 455.0,598.7 652.5,609.6" fill="none" stroke="#2563eb" stroke-width="1.8"/>
+<circle cx="257.5" cy="594.4" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<circle cx="455.0" cy="598.7" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<circle cx="652.5" cy="609.6" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<polyline points="257.5,595.5 455.0,602.1 652.5,607.2" fill="none" stroke="#16a34a" stroke-width="1.8"/>
+<rect x="253.5" y="591.5" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<rect x="451.0" y="598.1" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<rect x="648.5" y="603.2" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="60" y="674" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">child-volume spread is max/min child volume in a coarse cell; it doubles every level a stretched axis is coarsened</text>
+<circle cx="866.0" cy="516.0" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<text x="878" y="520" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">unweighted, cell integral</text>
+<rect x="862.0" y="530.0" width="8" height="8" fill="#d97706" fill-opacity="0.85"/>
+<text x="878" y="538" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">unweighted, adjointness</text>
+<circle cx="866.0" cy="552.0" r="4.5" fill="#2563eb" fill-opacity="0.85"/>
+<text x="878" y="556" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">weighted, cell integral</text>
+<rect x="862.0" y="566.0" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="878" y="574" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">weighted, adjointness</text>
+<text x="24" y="696" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">3. Independent reference: restricted field vs the closed-form coarse cell average of a multilinear f</text>
+<rect x="60" y="710" width="790" height="190" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="883.2" x2="850" y2="883.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="887.2352941176471" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-16</text>
+<line x1="60" y1="860.9" x2="850" y2="860.9" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="864.8823529411765" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-14</text>
+<line x1="60" y1="838.5" x2="850" y2="838.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="842.5294117647059" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-12</text>
+<line x1="60" y1="816.2" x2="850" y2="816.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="820.1764705882352" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-10</text>
+<line x1="60" y1="793.8" x2="850" y2="793.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="797.8235294117648" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-8</text>
+<line x1="60" y1="771.5" x2="850" y2="771.5" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="775.4705882352941" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="60" y1="749.1" x2="850" y2="749.1" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="753.1176470588235" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="60" y1="726.8" x2="850" y2="726.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="52" y="730.7647058823529" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="849.7" x2="850" y2="849.7" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="858" y="853.7058823529412" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#2563eb" text-anchor="start" font-weight="normal">round-off band 1e-13</text>
+<text x="191.66666666666666" y="916" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">uniform</text>
+<circle cx="186.2" cy="876.4" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="193.2" y="871.8" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="323.3333333333333" y="916" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">y1.06</text>
+<circle cx="317.8" cy="730.0" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="324.8" y="873.3" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="455.0" y="916" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">y1.12</text>
+<circle cx="449.5" cy="725.1" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="456.5" y="873.7" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="586.6666666666666" y="916" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">y1.30</text>
+<circle cx="581.2" cy="719.5" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="588.2" y="873.0" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="718.3333333333333" y="916" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">yz1.12</text>
+<circle cx="712.8" cy="719.4" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<rect x="719.8" y="872.2" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="60" y="932" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">max over coarse cells of |(R f)_C - f(centroid of C)| / max|f|; exact in real arithmetic because f is multilinear</text>
+<circle cx="866.0" cy="796.0" r="4.5" fill="#dc2626" fill-opacity="0.85"/>
+<text x="878" y="800" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">unweighted mean</text>
+<rect x="862.0" y="810.0" width="8" height="8" fill="#16a34a" fill-opacity="0.85"/>
+<text x="878" y="818" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">volume-weighted (field_core)</text>
+<text x="24" y="970" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">weighted: cell integral &lt;= 4.81e-15, adjointness &lt;= 5.82e-15, closed form &lt;= 4.61e-16, R(Px)=x &lt;= 4.01e-16, geometry &lt;= 2.61e-15; unweighted on stretched rungs &gt;= 2.73e-05; uniform control &lt;= 1.07e-15; smallest child-volume spread 1.060x</text>
+</svg>
