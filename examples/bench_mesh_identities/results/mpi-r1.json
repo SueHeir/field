@@ -1,6 +1,7 @@
 {
  "case": "mpi-r1",
  "decomp": null,
+ "host": "Elizabeths-Mac-Mini/aarch64",
  "mode": "mpi",
  "ranks": 1,
  "rows": [

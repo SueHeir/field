@@ -196,7 +196,14 @@ def expected_structure(family, d):
         # Physical-boundary faces are a property of the domain, not of the
         # process grid: the six global faces, and nothing a decomposition adds.
         boundary = 2 * sum(cells // n[a] for a in range(3))
-        return {"cells_owned": cells, "faces": faces, "faces_boundary": boundary}
+        return {
+            "cells_owned": cells,
+            "faces": faces,
+            "faces_boundary": boundary,
+            # One face record per cell pair: a structured grid must never split
+            # a face into sub-faces, and this is the figure that says so.
+            "i4_pair_mult": 1,
+        }
     if family == "forest":
         # 739 same-level coarse interfaces x 4 records, 16 coarse/fine
         # interfaces x 4, one fine/fine interface between the two adjacent
@@ -211,6 +218,9 @@ def expected_structure(family, d):
             "i4cf_jump_sides": 16,
             "i4cf_reflux_faces": 64,
             "i4cf_subfaces_modal": 4,
+            # Every same-level coarse interface is emitted as its 4 fine
+            # sub-slots, so the forest's per-pair multiplicity is 4, not 1.
+            "i4_pair_mult": 4,
         }
     return {}
 

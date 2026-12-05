@@ -65,6 +65,36 @@ byte-identically on the three hosts it was checked on (`sha256 6752a720…`); al
 unchanged from the previous revision, which is the expected result since `ng`
 changes how much halo moves, not the stencil.
 
+**Added 2026-12-05 (`bench_mesh_identities`).** The mesh-metric identity entry
+below was measured from branch `auto/cfd-field-metric-identities-only`. The
+sweep is seconds-cheap and fully deterministic, which is deliberate: it is the
+exact half of the mesh-verification problem, split off from the operator
+convergence ladder so that it can never be the thing that runs out of wall
+clock.
+
+```
+cargo clippy -p bench_mesh_identities --all-targets -- -D warnings   ->  exit 0       (elizabeth-hpc)
+cargo test --release                            CARGO_TEST_EXIT=0, 64 tests passed   (mini-1, via mac-run, aarch64-apple-darwin)
+python3 examples/bench_mesh_identities/sweep.py SWEEP_EXIT=0, ALL CHECKS PASSED, 1.19 s  (mini-1, via mac-run, aarch64, build cache warm)
+python3 examples/bench_mesh_identities/sweep.py RC=0,         ALL CHECKS PASSED         (elizabeth-hpc, build queue, x86_64)
+```
+
+**Identical across architectures, to the last printed digit.** The committed
+`plots/mesh_identities.svg` regenerates **byte-identically** on both hosts
+(`sha256 dd0f0a5d…`), and the six committed `results/*.json` differ between the
+Mac run and the Linux run in **exactly one line each** — the `host` field. Every
+residual agrees to all 12 printed digits on `aarch64-apple-darwin` and
+`x86_64-linux`, which is what one expects of identities whose arithmetic is a
+handful of exactly-representable products and one division, and is worth
+recording because FIELD's own guidance warns that f64 results can differ in the
+last bits between these two targets. The committed artifacts are the **mini-1**
+run; elizabeth-hpc is the confirming second host.
+
+`ALL CHECKS PASSED` is the sweep's own last line; the exit code is the shell's,
+captured without a pipe. `plots/mesh_identities.svg` carries no host label by
+design, so it regenerates byte-identically anywhere; `results/*.json` record the
+per-case host, so the committed evidence still says where each number came from.
+
 **Added 2026-12-05.** The `bench_halo_partition` entry below was measured
 separately, on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
 `aarch64-apple-darwin`, OpenMPI 5.0.11) via `~/projects/fleet/bin/mac-run`, from
@@ -135,6 +165,142 @@ exits non-zero. There is **no `validation/manifest.toml`** in this repo.
 ---
 
 ## Numerical verification
+
+### Mesh metrics against closed form (`bench_mesh_identities`)
+
+**Tier:** *exact identity* — FIELD's sharpest tier, and the one with no fitted
+quantity anywhere in it. Two parts are flagged ***self-consistent*** and are
+called out below.
+
+**What it gates.** Every finite-volume result on FIELD reads five numbers out of
+the mesh substrate and trusts them: a cell volume, a face area, a face normal, a
+face centroid, and the promise that the normal one cell sees across a face is
+the exact negation of what the cell across it sees. A wrong one of those is an
+**O(1), refinement-proof** error in every flux above it. Before this bench those
+numbers were gated by two `#[test]`s in `field_amr` on one hard-coded refinement
+pattern, and `field_core`'s `UniformMesh` geometry tests never looked at a face
+centroid at all.
+
+Five identities, each exact in closed form for any mesh of axis-aligned boxes:
+
+| id | identity |
+|---|---|
+| **I1** | `Σ_f ± A_f n̂_f = 0` over the closed surface of every owned cell |
+| **I2** | `V = (1/3) ∮ x·n dA`, from the **stored** face areas and face centroids |
+| **I3** | stored face area and face centroid equal the analytic values of the cell's box; so do `cell_volume`, `cell_centroid` and `StructuredMesh::spacing` |
+| **I4** | the normal the two cells sharing a face see is an exact negation — within a rank, **across the ghost layer** (cross-rank, bitwise), and across a **2:1 coarse/fine** face |
+| **I5** | every metric is invariant under uniform translation and scales as `λ¹` (centroids), `λ²` (areas), `λ³` (volumes) under uniform dilation |
+
+Three mesh families (a 16³ `UniformMesh`; the same grid geometrically stretched
+through `y_edges` at ratio 1.15 and `z_edges` at ratio 0.9 on a `1×2×3` box; a
+`field_amr::ForestMesh` with a 2:1 refined patch — two adjacent coarse cells plus
+one isolated one, so coarse/coarse, fine/fine and 2:1 coarse/fine interfaces all
+appear in one mesh), each at five variants of `x → s·x + t`. Six runs: serial,
+and MPI at 1, 2 and 4 ranks with the 4-rank arm at three process grids
+(`factor_decomposition`'s own choice, a forced `1,2,2`, and a forced `4,1,1`
+pencil).
+
+**The analytic truth does not come from the mesh.** Each cell's exact box is
+built from the mesh *specification* — domain bounds, cell counts, the stretch
+edge array, the refinement list — and never from `cell_volume`, `cell_centroid`
+or `spacing`. On the forest the match runs through a quarter-cell integer
+lattice, so the integer coordinate of a *reported* centroid fixes the whole
+analytic box and the residual from the integer is itself the centroid
+measurement.
+
+**Pass bands, pre-registered, none fitted:** `0` with no slack for every count
+and every bitwise identity; **`1e-14`** (≈45 ulp) for a residual normalised by
+the quantity whose floating-point cancellation produces the identity; **`1e-9`**
+for a residual normalised by the *cell* scale, where any real defect is O(1).
+The two normalisations are reported side by side on purpose: a cell-relative
+round-off band silently widens as the domain moves away from the origin, and a
+domain-relative defect band silently narrows under refinement.
+
+| gate | result | status |
+|---|---|---|
+| `uniform`, all 6 runs | worst round-off residual **4.65e-15**, worst cell-scale residual **4.75e-15**, every exact-zero count 0 | **PASS** |
+| `stretched`, all 6 runs | worst round-off residual **8.57e-15**, worst cell-scale residual **2.31e-14** (translated, `\|x\|/h ≈ 41`), every exact-zero count 0 | **PASS** |
+| `forest`, serial | every **area** and **volume** identity exactly 0 — `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`, `i3_cellcent`, `i3_lattice`, `i4cf_telescope`, `i4cf_antisym` — and `i3_cent_flat` (non-jump sides) exactly 0 | **PASS** |
+| **I4 across the ghost layer**, multi-rank | **256** cross-rank faces at 2 ranks (`[2,1,1]`), **512** at `[2,2,1]` and at `[1,2,2]`, **768** at the `[4,1,1]` pencil — exactly `Σ_a (np[a]−1)·256`, the count the process grid predicts — each seen by exactly 2 ranks, with the signed normal an exact **bitwise** negation (`n_a + n_b == 0.0`, no tolerance) and the stored area bitwise equal. Centroids agree to **≤ 4.75e-16** of the domain diagonal (the two ranks reach the same plane by different index arithmetic, so bitwise equality is not required there). 0 unpaired, 0 same-rank, 0 sign mismatches, 0 area mismatches, at every grid. The single-rank MPI control finds **0** cross-rank faces | **PASS** |
+| face-record count under decomposition | derived as `3·Π n + Σ_a np[a]·Π n / n[a]` — 13056 serial, 13312 on `[2,1,1]`, 13568 on `[2,2,1]` and `[1,2,2]`, 13824 on `[4,1,1]` — matched exactly at every grid, so no subdomain-boundary face is dropped or emitted twice | **PASS** |
+| `forest` coarse/fine reflux enumeration | 64 jump faces in 16 coarse/fine sides, 4 sub-faces each; `for_each_coarse_fine_face` is the identical multiset (0 missing, 0 extra, 0 level errors) | **PASS** (*self-consistent*) |
+| **`forest` I2, divergence-theorem volume** | `i2_rel` = **0.250000000000** at every variant | **FAIL**, pinned |
+| **`forest` I3, coarse/fine face centroid** | `i3_cent_jump` = **0.250000000000** on all 80 jump-adjacent sides; `i3_cent_local` = **1/48** | **FAIL**, pinned |
+| **`forest` face enumeration contract** | `i4_bytedups` = **2217** byte-identical duplicate face records | **FAIL**, pinned |
+
+**The two defects, and why they are recorded rather than fixed.**
+`ForestMesh::from_config` sets every face centroid to the midpoint of the two
+cell *centres*. For a same-level face that is the face centre and the bench
+measures it as exactly right. Across a 2:1 interface it is off by `dc/8` along
+the normal **and** `dc/8` on both transverse axes, which makes a jump-adjacent
+fine cell's volume — recovered from its own stored metrics by the divergence
+theorem — exactly **25% low**. Separately, `for_each_face` is documented to
+"visit every face exactly once" but emits a same-level coarse interface as its
+four fine sub-slots, which are byte-identical because the record's centroid and
+area-normal are both functions of the cell pair alone; that count is exactly 3
+per same-level coarse interface and this mesh has 739 of them.
+
+Neither is patched here: `bench_mesh_identities` is an examples-and-docs change,
+so `crates/field_amr/src/lib.rs` is out of scope by construction. Each is carried
+as a `FOLLOWUP` goal with the minimal reproducer in
+[`bench_mesh_identities/README.md`](bench_mesh_identities/README.md#the-two-defects-this-found).
+Both were first found by the predecessor goal `cfd-field-mesh-metrics-retry`
+(branch `auto/cfd-field-mesh-metrics-retry`, commit `ba9b003`); this bench
+re-derives them from closed form and adds the analytic magnitudes.
+
+**Why the gate is green with three FAIL rows.** Each is pinned to an
+*analytically derived* number (0.25, 1/48, 2217 — derivations in the README),
+within `1e-11` relative, so the gate goes red if the defect grows **and** red if
+the defect is fixed, which is the signal to promote the row to a plain band. The
+`1e-14` and `1e-9` bands are untouched and no row was moved into a pin after
+seeing a number. The alternative — exiting non-zero until the substrate is
+fixed — would leave this sweep permanently red and train everyone to ignore it.
+
+**Second consumers.** The gated contract is not CFD-specific, which is why it is
+gated at the substrate level rather than inside `dev_field_efvm`.
+**`dev_field_fem`**'s element Jacobians read `cell_volume` and nothing else, and
+its face integrals are evaluated *at the face centroid* — so the defect above is
+an O(1) error in a `dev_field_fem` face term on any AMR mesh, by the same
+arithmetic that gives `i2_rel = 0.25`. **`dev_field_lbm`**'s streaming step
+relies on exactly the antisymmetry I4 gates: a population leaving one cell
+across a face must arrive in the neighbour across the same face with the
+opposite sign, or mass is created at the interface — and on a decomposed run
+that is the cross-rank antisymmetry the 4-rank arm measures bitwise.
+
+**Where this is weak.**
+
+- **No order of accuracy.** These identities are necessary and **not
+  sufficient**: a mesh can get every area, volume and sampling point exactly
+  right and still be inconsistent at higher order, and nothing here would
+  notice. The **operator MMS** — a manufactured-solution convergence ladder for
+  the face divergence and the Laplacian on these same families — is the
+  deliberate follow-on rung, split off precisely so the exact half can never be
+  the thing that runs out of wall clock. Two previous attempts at both together
+  lost both.
+- ***Self-consistent*, ghost-band geometry.** Outside the domain there is no
+  independent truth, so the analytic ghost boxes restate `UniformMesh`'s
+  documented constant-width extrapolation. For ghost cells I3 therefore checks
+  mutual consistency with that rule, not that the rule is right — and it is not:
+  `bench_halo_partition` already records the resulting deviation as an open
+  defect. Interior cells carry no such caveat.
+- ***Self-consistent*, the reflux cross-check.** `for_each_face`'s jump faces and
+  `for_each_coarse_fine_face` are built in the same loop, so their agreement
+  proves they are kept in sync, not that either is right. The analytic half
+  (`i4cf_telescope`, against the exact box side area) carries the real content.
+- **I4's within-rank half is structural.** One record per face plus the
+  ±convention makes it an identity about bookkeeping. What is gated is everything
+  that would break it (`i4_reversed`, `i4_nonlocal_owners`, `i4_orientation`),
+  plus the genuinely independent cross-rank and analytic coarse/fine halves.
+- **No `field_p4est` arm.** p4est is a C dependency the Macs do not have, and
+  the Macs are this track's first-choice compute. The predecessor branch did run
+  the closed-cell and enumeration checks on a real p4est forest on
+  elizabeth-hpc and found the *same* coarse/fine centroid defect, so the finding
+  is not `field_amr`-specific — but this bench does not re-measure it.
+- **One resolution per family, two refinement levels, no dynamic regridding, and
+  no independent reference.** Exact identities make a resolution sweep
+  uninformative in principle, but a defect that only appears at `ng = 1` or on a
+  1-cell-thick rank is not covered here (`bench_halo_partition`'s rank ladder
+  covers the thin-rank direction). A 4:1 interface is untested anywhere in FIELD.
 
 ### Mesh-refinement convergence (`fem_poisson`)
 

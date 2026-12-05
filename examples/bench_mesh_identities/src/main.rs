@@ -316,6 +316,7 @@ impl ForestSpec {
     /// lattice or not in the analytic set, analytic boxes no cell claimed, cells
     /// whose `is_local_cell` disagrees with the analytic ghost status, and cells
     /// whose `cell_level` disagrees with the analytic level.
+    #[allow(clippy::needless_range_loop)]
     fn boxes(&self, mesh: &ForestMesh) -> (Vec<Option<CellBox>>, Report) {
         let dc = self.dc();
         let q = [dc[0] / 4.0, dc[1] / 4.0, dc[2] / 4.0];
@@ -597,7 +598,7 @@ fn reduce(comm: &dyn CommBackend, r: &Report) -> Report {
     let mut out = Report::new();
     for (k, v, red) in &r.rows {
         let g = match red {
-            Red::Max => -comm.all_reduce_min_f64(-v),
+            Red::Max | Red::MaxInt => -comm.all_reduce_min_f64(-v),
             Red::Sum => comm.all_reduce_sum_f64(*v),
         };
         out.rows.push((k.clone(), g, *red));
@@ -655,6 +656,7 @@ fn global_index_map(
 /// same plane by different index arithmetic (`x_c + dx/2` from the low side,
 /// `x_c - dx/2` from the high side), which is an ulp-level difference in the
 /// identity, not in the mesh.
+#[allow(clippy::needless_range_loop)] // explicit axis indexing reads clearest
 fn ghost_antisymmetry(
     comm: &dyn CommBackend,
     built: &Built,

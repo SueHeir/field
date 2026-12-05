@@ -27,6 +27,16 @@
 use field_core::{FvMesh, Vec3};
 use std::collections::HashMap;
 
+/// A face identified **byte-exactly**: the cell pair plus the raw bits of the
+/// two stored vectors. Bit equality is the right comparison for a duplicate —
+/// a true duplicate is produced by the identical arithmetic — and raw bits are
+/// hashable where `f64` is not.
+type ByteKey = (usize, usize, u64, u64, u64, u64, u64, u64);
+
+/// The two views of one unordered cell pair: what the lower-indexed cell sees
+/// summed over every record, and what the higher-indexed one sees.
+type PairViews = ([f64; 3], [f64; 3]);
+
 /// Dot product of two 3-vectors.
 #[inline]
 pub fn dot3(a: Vec3, b: Vec3) -> f64 {
@@ -62,10 +72,15 @@ pub fn rel(v: f64, d: f64) -> f64 {
 /// How a reported quantity combines across MPI ranks.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Red {
-    /// A residual: take the largest value any rank saw.
+    /// A residual: take the largest value any rank saw, print in exponent form.
     Max,
     /// A count: add the values every rank saw.
     Sum,
+    /// An integer that is already a maximum or a mode, not a tally: take the
+    /// largest value any rank saw, print as an integer. Reducing one of these
+    /// with `Sum` is how a per-rank bound silently turns into `ranks x bound` in
+    /// committed evidence.
+    MaxInt,
 }
 
 /// An ordered, printable bag of named scalars with a per-entry reduction rule.
@@ -95,6 +110,11 @@ impl Report {
         self.rows.push((key.to_string(), v as f64, Red::Sum));
     }
 
+    /// Record an integer bound or mode (reduced with `max` across ranks).
+    pub fn bound(&mut self, key: &str, v: usize) {
+        self.rows.push((key.to_string(), v as f64, Red::MaxInt));
+    }
+
     /// Append another report's rows.
     pub fn extend(&mut self, other: Report) {
         self.rows.extend(other.rows);
@@ -108,7 +128,7 @@ impl Report {
         s.push_str(tags);
         for (k, v, red) in &self.rows {
             match red {
-                Red::Sum => s.push_str(&format!(" {k}={v:.0}")),
+                Red::Sum | Red::MaxInt => s.push_str(&format!(" {k}={v:.0}")),
                 Red::Max => s.push_str(&format!(" {k}={v:.12e}")),
             }
         }
@@ -273,6 +293,10 @@ pub fn harvest(mesh: &dyn FvMesh) -> Vec<FaceRec> {
 /// - `i2_rel` divides by the cell volume. That is the figure a solver feels and
 ///   the one a real defect is O(1) in — it is gated against the *defect* band,
 ///   not the round-off band, for exactly the reason above.
+// Explicit `0..3` axis loops and `0..n_cells` index loops read as the geometry
+// they are, and several of them index two or three parallel arrays at once, which
+// `enumerate` cannot express without a zip chain that obscures the arithmetic.
+#[allow(clippy::needless_range_loop)]
 pub fn closure_and_volume(mesh: &dyn FvMesh, faces: &[FaceRec]) -> Report {
     let n = mesh.n_cells_total();
     let mut sum = vec![[0.0f64; 3]; n];
@@ -365,6 +389,7 @@ pub fn closure_and_volume(mesh: &dyn FvMesh, faces: &[FaceRec]) -> Report {
 /// `i3_cent_jump` are relative to the *cell* diagonal — the magnitude a flux
 /// actually feels — and are what the defect band is stated against. The same
 /// residual is reported both ways on purpose; see the band table in README.md.
+#[allow(clippy::needless_range_loop)]
 pub fn stored_vs_analytic(
     mesh: &dyn FvMesh,
     faces: &[FaceRec],
@@ -523,10 +548,9 @@ pub fn stored_vs_analytic(
 ///   pair. `1` for a mesh that emits one face per cell pair, `>1` for one that
 ///   splits faces into sub-faces.
 pub fn pair_orientation(mesh: &dyn FvMesh, faces: &[FaceRec]) -> Report {
-    let mut bytekey: HashMap<(usize, usize, u64, u64, u64, u64, u64, u64), usize> = HashMap::new();
+    let mut bytekey: HashMap<ByteKey, usize> = HashMap::new();
     let mut pair_mult: HashMap<(usize, usize), usize> = HashMap::new();
-    #[allow(clippy::type_complexity)]
-    let mut pair_sum: HashMap<(usize, usize), ([f64; 3], [f64; 3])> = HashMap::new();
+    let mut pair_sum: HashMap<(usize, usize), PairViews> = HashMap::new();
 
     let mut nonlocal_owners = 0usize;
     let mut boundary = 0usize;
@@ -605,7 +629,7 @@ pub fn pair_orientation(mesh: &dyn FvMesh, faces: &[FaceRec]) -> Report {
     r.count("i4_nonlocal_owners", nonlocal_owners);
     r.count("i4_orientation", orientation_bad);
     r.count("i4_bytedups", bytedups);
-    r.count("i4_pair_mult", mult);
+    r.bound("i4_pair_mult", mult);
     r
 }
 
@@ -634,8 +658,7 @@ pub fn coarse_fine(
     type Key = (usize, usize, bool);
     let mut groups: HashMap<Key, ([f64; 3], [f64; 3], usize)> = HashMap::new();
     let mut jump_faces = 0usize;
-    let mut from_faces: HashMap<(usize, usize, u64, u64, u64, u64, u64, u64), usize> =
-        HashMap::new();
+    let mut from_faces: HashMap<ByteKey, usize> = HashMap::new();
 
     for f in faces {
         if f.patch.is_some() || levels[f.owner] == levels[f.other] {
@@ -700,8 +723,7 @@ pub fn coarse_fine(
     }
 
     let mut reflux_level_bad = 0usize;
-    let mut from_reflux: HashMap<(usize, usize, u64, u64, u64, u64, u64, u64), usize> =
-        HashMap::new();
+    let mut from_reflux: HashMap<ByteKey, usize> = HashMap::new();
     for &(coarse, fine, an, ct) in reflux {
         if levels[coarse] >= levels[fine] {
             reflux_level_bad += 1;
@@ -744,7 +766,7 @@ pub fn coarse_fine(
     let mut r = Report::new();
     r.count("i4cf_jump_faces", jump_faces);
     r.count("i4cf_jump_sides", groups.len());
-    r.count("i4cf_subfaces_modal", modal);
+    r.bound("i4cf_subfaces_modal", modal);
     r.count("i4cf_antisym", antisym_bad);
     r.max("i4cf_telescope", telescope.max);
     r.count("i4cf_reflux_faces", reflux.len());

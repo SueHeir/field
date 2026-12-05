@@ -167,14 +167,84 @@ pin after seeing a number.
 
 ## Measured results
 
-Run on **three hosts**: `mini-1` and `mini-2` (Apple M6, `aarch64-apple-darwin`,
-OpenMPI 5.0.11) through `~/projects/fleet/bin/mac-run`, and `elizabeth-hpc`
-(x86-64 Linux, `build` queue). See [VERIFICATION.md](../VERIFICATION.md) for the
-exact commands and exit codes.
+Run on **two hosts**: `mini-1` (Apple M6, `aarch64-apple-darwin`, OpenMPI
+5.0.11) through `~/projects/fleet/bin/mac-run`, and `elizabeth-hpc` (x86-64
+Linux, `build` queue). `cargo test --release` also passes on the Mac (64 tests,
+exit 0) against this branch. The whole sweep takes **1.19 s** on `mini-1` with a
+warm build cache — it is seconds-cheap by design, so it can never be the arm of
+a goal that runs out of wall clock. See [VERIFICATION.md](../VERIFICATION.md)
+for the exact commands and exit codes.
 
-<!-- RESULTS:BEGIN -->
-(filled in by the run; see VERIFICATION.md)
-<!-- RESULTS:END -->
+**The two hosts agree to the last printed digit.** `plots/mesh_identities.svg`
+regenerates **byte-identically** on both (`sha256 dd0f0a5d…`), and the six
+committed `results/*.json` differ between the Mac run and the Linux run in
+**exactly one line each** — the `host` field. The committed artifacts are the
+`mini-1` run; elizabeth-hpc is the confirming second host. That is worth
+recording rather than assuming: FIELD's own guidance warns that f64 results can
+differ in the last bits between `aarch64-apple-darwin` and `x86_64-linux`, and
+these identities are immune because their arithmetic is a handful of
+exactly-representable products and one division, with no FMA-contractible
+reduction long enough to diverge.
+
+`sweep.py` gates **117 rows over 6 cases** and prints this table (numbers from
+`elizabeth-hpc`, x86-64; the per-case host is recorded in `results/*.json`):
+
+| family | runs | worst round-off residual (band `1e-14`) | worst cell-scale residual (band `1e-9`) | exact-zero counts |
+|---|---|---:|---:|---|
+| `uniform` | all 6 | `4.649e-15` | `4.750e-15` | all 0 |
+| `stretched` | all 6 | `8.565e-15` | `2.314e-14` | all 0 |
+| `forest` | serial | `1.139e-16` | `3.553e-15` | all 0 |
+
+| expected-failure row | gated as | measured |
+|---|---|---|
+| `forest i2_rel` | derived `2.500000e-01` | `2.500000e-01`, all 5 variants — **held** |
+| `forest i3_cent_jump` | derived `2.500000e-01` | `2.500000e-01`, all 80 jump sides — **held** |
+| `forest i3_cent_local` | derived `2.083333e-02` (= 1/48) | `2.083333e-02` — **held** |
+| `forest i4_bytedups` | derived `2217` | `2217` — **held** |
+| `forest i2_cond` | present, `>= 1e-6` (origin-dependent, so not pinned) | `1.100191e-02 .. 5.263158e-02` — **present** |
+
+What the three family rows mean in detail:
+
+- **`uniform`** — every identity satisfied; `i1_closure` is **exactly 0.0** at
+  every variant, and so are `i2_cond`, `i2_rel`, `i3_vol`, `i3_area_*`,
+  `i3_cent_*`, `i3_spacing` and every `i5_*` row at `base`, `dilate2` and
+  `shrink`, the three variants whose arithmetic is exactly representable. The
+  `translate` and `dilate1p3` variants sit at a few `1e-15`, which is the
+  round-off the band exists for.
+- **`stretched`** — same, with the largest figures in the sweep: `i3_cent_flat`
+  reaches `2.314e-14` in *cell* units on the translated case, where
+  `|x|/h ≈ 41`, and `7.12e-16` in *domain* units on the same row. That pair is
+  the clearest illustration of why two normalisations are reported.
+- **`forest`** — every **area** and **volume** identity exactly 0:
+  `i1_closure`, `i3_area_local`, `i3_area_ghost`, `i3_vol`, `i3_cellcent`,
+  `i4cf_telescope` and `i4cf_antisym` are all `0.0`, and `i3_cent_flat` (the
+  non-jump sides) is `0.0` too. Only the two identities that read a **coarse/fine
+  face centroid** fail, and they fail by exactly their derived magnitude.
+
+**I4 across the ghost layer**, the part that needs more than one rank:
+`Σ_a (np[a]−1)·256` cross-rank faces — **256** at 2 ranks (`[2,1,1]`), **512** at
+`[2,2,1]` and `[1,2,2]`, **768** at the `[4,1,1]` pencil — each seen by exactly
+two ranks, with the signed normal an exact **bitwise** negation and the stored
+area bitwise equal. `g_not_two`, `g_same_rank`, `g_sign_bad`, `g_area_bad` and
+`g_nokey` are **0** at every grid, and `g_cent ≤ 4.75e-16` of the domain
+diagonal. The single-rank MPI control finds **0** cross-rank faces, as it must.
+
+**Structural counts**, all derived rather than measured and all matched exactly:
+
+| count | derived | measured |
+|---|---|---|
+| `uniform`/`stretched` face records | `3·Π n + Σ_a np[a]·Π n / n[a]` | 13056 serial, 13312 on `[2,1,1]`, 13568 on `[2,2,1]` and `[1,2,2]`, 13824 on `[4,1,1]` |
+| `uniform`/`stretched` records per cell pair | 1 (a structured grid never splits a face) | `i4_pair_mult = 1` |
+| `uniform`/`stretched` physical-boundary faces | `2·Σ_a Π n / n[a]` = 1536, independent of the process grid | 1536 |
+| `forest` face records | `4·739` coarse/coarse `+ 4·16` coarse/fine `+ 4·1` fine/fine across the patch `+ 12·3` sibling | 3060 |
+| `forest` coarse/fine interfaces | 6 around the isolated refined cell `+ 5 + 5` around the adjacent pair | `i4cf_jump_sides = 16`, `i4cf_jump_faces = 64`, 4 sub-faces each |
+| `forest` jump-adjacent `(cell, side)` pairs | 16 coarse sides `+ 64` fine sides | `i3_jump_sides = 80` |
+
+The plot (`plots/mesh_identities.svg`) carries the same information on a log
+axis, with the two bands drawn and the pinned forest defect in its own colour so
+the figure never implies the forest arm is clean. **The host is deliberately not
+in the figure**, so it regenerates byte-identically on every host; provenance
+lives in `results/*.json` and in VERIFICATION.md instead.
 
 ## The two defects this found
 
