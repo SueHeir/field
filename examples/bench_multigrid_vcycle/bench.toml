@@ -3,7 +3,7 @@
 
 [bench]
 name    = "bench_multigrid_vcycle"
-summary = "Observed convergence factor of a geometric-multigrid V-cycle driven on FIELD's MeshHierarchy, with examples/matrixfree_laplacian's finite-volume Laplacian as the operator, gated against Briggs/Henson/McCormick A Multigrid Tutorial 2nd ed. Table 4.2 (p. 67) on two mesh ladders, three level counts and two smoothing schedules; plus rank invariance of the cycle at 1, 2 and 4 ranks."
+summary = "Observed convergence factor of a geometric-multigrid V-cycle driven on FIELD's MeshHierarchy, with examples/matrixfree_laplacian's finite-volume Laplacian as the operator, gated against Briggs/Henson/McCormick A Multigrid Tutorial 2nd ed. Table 4.2 (p. 67) on two mesh ladders, three level counts, two smoothing schedules and both damped-Jacobi weights the text gives; plus rank invariance of the cycle at 1, 2 and 4 ranks."
 # Pure Rust: field_core + matrixfree_laplacian + grass_mpi, no p4est, so a bare
 # `cargo build` in a fresh clone includes it.
 default_member = true
