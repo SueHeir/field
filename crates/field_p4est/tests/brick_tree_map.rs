@@ -43,6 +43,12 @@ const YMAX: f64 = 1.6;
 const ZMIN: f64 = -0.2;
 const ZMAX: f64 = 0.4;
 const MIN_LEVEL: i32 = 1;
+/// The axis of the exact cell face documented as a half-ulp tie between the two
+/// containment bases on this brick: `x`, whose level-1 face in tree 0 sits at
+/// `-0.45 + 0.5*0.3`. Named so the one rank that can observe the tie can be
+/// identified, rather than every rank asserting a rank-local observation.
+const TIE_POINT_AXIS: usize = 0;
+
 const MAX_LEVEL: i32 = 3;
 
 fn layout() -> ForestLayout {
@@ -388,12 +394,38 @@ fn point_reduction_is_half_open_on_every_axis() {
 ///
 /// (2) is the invariant a coupling consumer depends on, and it is exactly what
 /// the float-vs-float arrangement could not promise.
+///
+/// # Under `mpirun`
+///
+/// (1) and (2) are checked on **every** rank: they are statements about the
+/// queries, and a rank that owns none of the probed cells satisfies them
+/// vacuously and correctly. The staleness guard "a tie still happens at all"
+/// cannot be, because a tie is only *observable* where both leaf searches
+/// return `Some`, i.e. on the rank that owns the leaf. It is therefore asserted
+/// by exactly one rank — the owner of the `TIE_POINT_AXIS` face documented below
+/// — which is rank 0 serially, where `cargo test` runs this. Measured on
+/// elizabeth-hpc at np = 1, 2, 4 and 8: before this guard was scoped, every
+/// rank *but* that one failed it while every invariant passed.
 #[test]
 fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
     let mut grid = refined_grid();
     let rank = grid.mpirank() as i32;
     let extent = grid.layout().tree_extent();
     let org = origin();
+
+    // The one probe below documented as a tie: the level-1 face of tree 0 on
+    // axis TIE_POINT_AXIS, at `org + 0.5*extent`, with the other two axes at
+    // the same 0.37 offset the loop uses. Only its owner can see the tie, so
+    // only its owner asserts that the tie is still real.
+    let mut tie_point = [
+        org[0] + 0.37 * extent[0],
+        org[1] + 0.37 * extent[1],
+        org[2] + 0.37 * extent[2],
+    ];
+    tie_point[TIE_POINT_AXIS] = org[TIE_POINT_AXIS] + 0.5 * extent[TIE_POINT_AXIS];
+    let tie_owner = grid
+        .owner_rank_at(tie_point)
+        .expect("the documented tie point is interior and must have an owner");
 
     let mut ties = 0usize;
     // Faces at every level this forest reaches, on every axis, inside tree 0.
@@ -453,9 +485,17 @@ fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
 
     // The tie is real on this brick; if it ever stops being real the comment
     // above is stale and should be rewritten rather than quietly kept.
-    assert!(
-        ties > 0,
-        "no exact-face tie occurred on a non-dyadic brick; the documented \
-         difference between the two containment bases no longer exists"
-    );
+    //
+    // Only the rank that owns the documented tie point can observe it — on
+    // every other rank both leaf searches answer `None` there and the loop
+    // above is vacuous. Asserting it everywhere would make a *correct*
+    // multi-rank run fail, which is what np = 2, 4 and 8 measured.
+    if tie_owner == rank {
+        assert!(
+            ties > 0,
+            "rank {rank} owns the documented tie point {tie_point:?} but saw no \
+             exact-face tie on a non-dyadic brick; the documented difference \
+             between the two containment bases no longer exists"
+        );
+    }
 }
