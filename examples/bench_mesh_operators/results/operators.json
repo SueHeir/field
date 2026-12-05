@@ -6,7 +6,6 @@
   "forest/12": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.001",
     "cells_owned": "2834",
     "cells_total": "3850",
     "faces": "24360",
@@ -297,7 +296,6 @@
   "forest/16": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.002",
     "cells_owned": "6763",
     "cells_total": "8499",
     "faces": "56796",
@@ -588,7 +586,6 @@
   "forest/24": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.006",
     "cells_owned": "22742",
     "cells_total": "26494",
     "faces": "188088",
@@ -879,7 +876,6 @@
   "forest/32": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.013",
     "cells_owned": "53775",
     "cells_total": "60311",
     "faces": "441516",
@@ -1170,7 +1166,6 @@
   "forest/40": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.027",
     "cells_owned": "105132",
     "cells_total": "115220",
     "faces": "857712",
@@ -1461,7 +1456,6 @@
   "forest/8": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.000",
     "cells_owned": "848",
     "cells_total": "1336",
     "faces": "7488",
@@ -1752,7 +1746,6 @@
   "graded/16": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.000",
     "cells_owned": "4096",
     "cells_total": "8000",
     "faces": "13056",
@@ -1855,7 +1848,6 @@
   "graded/24": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.001",
     "cells_owned": "13824",
     "cells_total": "21952",
     "faces": "43200",
@@ -1958,7 +1950,6 @@
   "graded/32": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.003",
     "cells_owned": "32768",
     "cells_total": "46656",
     "faces": "101376",
@@ -2061,7 +2052,6 @@
   "graded/48": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.015",
     "cells_owned": "110592",
     "cells_total": "140608",
     "faces": "338688",
@@ -2164,7 +2154,6 @@
   "graded/64": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.019",
     "cells_owned": "262144",
     "cells_total": "314432",
     "faces": "798720",
@@ -2267,7 +2256,6 @@
   "graded/8": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.000",
     "cells_owned": "512",
     "cells_total": "1728",
     "faces": "1728",
@@ -2370,7 +2358,6 @@
   "uniform/16": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.000",
     "cells_owned": "4096",
     "cells_total": "8000",
     "faces": "13056",
@@ -2473,7 +2460,6 @@
   "uniform/24": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.001",
     "cells_owned": "13824",
     "cells_total": "21952",
     "faces": "43200",
@@ -2576,7 +2562,6 @@
   "uniform/32": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.003",
     "cells_owned": "32768",
     "cells_total": "46656",
     "faces": "101376",
@@ -2679,7 +2664,6 @@
   "uniform/48": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.010",
     "cells_owned": "110592",
     "cells_total": "140608",
     "faces": "338688",
@@ -2782,7 +2766,6 @@
   "uniform/64": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.017",
     "cells_owned": "262144",
     "cells_total": "314432",
     "faces": "798720",
@@ -2885,7 +2868,6 @@
   "uniform/8": {
    "host": "Elizabeths-Mac-Mini-2",
    "mesh": {
-    "build_secs": "0.000",
     "cells_owned": "512",
     "cells_total": "1728",
     "faces": "1728",

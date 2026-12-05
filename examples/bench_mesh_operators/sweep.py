@@ -628,9 +628,15 @@ def main() -> int:
             {"label": l, "order": o, "derived": d, "lo": lo_, "hi": hi_,
              "cause": c} for l, o, d, lo_, hi_, c in pins],
         "diagnostics": sorted(diag, key=lambda d: d["label"]),
+        # `build_secs` is dropped from the committed artefact on purpose: it is
+        # the only thing in this file that is not byte-reproducible, and a
+        # committed result whose diff is pure jitter cannot be reviewed. It is
+        # still on the binary's own `MESH` line and in the sweep transcript.
         "cases": {f"{f}/{n}": {"rc": rec["rc"],
                                "host": (rec["host"] or {}).get("host"),
-                               "mesh": rec["mesh"], "pre": rec["pre"],
+                               "mesh": {k: v for k, v in (rec["mesh"] or {}).items()
+                                        if k != "build_secs"} or None,
+                               "pre": rec["pre"],
                                "ops": {"/".join(k): v for k, v in rec["ops"].items()},
                                "withheld": rec["withheld"]}
                   for (f, n), rec in sorted(results.items())},
