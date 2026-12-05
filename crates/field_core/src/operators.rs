@@ -41,7 +41,7 @@
 //! - `examples/matrixfree_laplacian` and `examples/bench_conduction_transient`
 //!   each hand-roll a copy of [`two_point_laplacian`] today.
 //!
-//! # Order of accuracy, and the one place it is lost
+//! # Order of accuracy, and where it is lost
 //!
 //! Each operator's doc comment carries the stencil expansion that fixes its
 //! expected order, and `examples/bench_mesh_operators` measures that order by
