@@ -159,22 +159,71 @@ matplotlib, so it regenerates byte-identically) and `results/graded_x_axis.txt`
 
 ### Hosts
 
-Run twice, in full:
+Every number in this file was measured on `main` **80dbaaf** — the commit that
+carries `x_edges` — on 2026-12-05, on both architectures:
 
-- **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6, 12 cores,
-  `aarch64-apple-darwin`, OpenMPI 5.0.11) through
-  `~/projects/fleet/bin/mac-run` — exit 0, 6 s wall including the release
-  build. Raw output: `results/graded_x_axis-mini-2.txt`.
-- **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1) —
-  exit 0. Raw output: `results/graded_x_axis.txt`, and the committed
-  `plots/graded_x_axis.svg` is this run (it is the run `sweep.py` wrote last,
-  and the one `tools/registry.py gates` reproduces in CI).
+- **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1),
+  through the local build queue (`qsub -q build`) — **exit 0, CHECKS PASSED**,
+  7 s wall including the release build. Raw output:
+  `results/graded_x_axis.txt`. The committed `plots/graded_x_axis.svg` is this
+  run.
+- **the Macs**, through `~/projects/fleet/bin/mac-run` with `MAC_RUN_HOST`
+  recorded in the raw file's header — see the per-host files named below.
 
-See [Linux vs macOS](#linux-vs-macos) for exactly which numbers agreed — the
-answer is "all of them but one, and that one is the test field, not the mesh".
+`python3 tools/registry.py gates --only bench_graded_x_axis` — the exact
+command CI runs — is **PASS (exit 0)** on elizabeth-hpc, and `git status` came
+back **clean** immediately afterwards. That is the stronger claim: `sweep.py`
+rewrote both `results/graded_x_axis.txt` and `plots/graded_x_axis.svg` in place
+and reproduced them byte-for-byte, so the committed artefacts are exactly what
+this tree regenerates rather than a snapshot of some earlier tree.
 
 Nothing here is a timing, so the host matters only for floating-point
-reproducibility.
+reproducibility — but the host is recorded anyway, in every raw file's header,
+because the fleet rule is to record it for any number from a Mac.
+
+### The base is red, and it is not this branch
+
+`cargo build --release` and `cargo test --release -p field_core` both **fail on
+`origin/main` 80dbaaf itself**, before this branch touches anything. Four
+exhaustive `UniformMeshConfig` literals predate `x_edges` and were merged after
+it without a rebase, so they are missing the new field:
+
+| site | added by |
+|---|---|
+| `crates/field_core/src/hierarchy.rs:844` (test module) | `07561af` |
+| `crates/field_core/src/verify.rs:1117` (test module) | `07561af` |
+| `examples/bench_amr_conservation/main.rs:797` | `fdbfbe7` |
+| `examples/bench_ghost_band_bc_order/src/main.rs:174` | `b40f25e` |
+
+Each needs one line, `x_edges: None,`, and no case of theirs changes (they
+grade y and/or z, or nothing). `git diff origin/main -- crates/ examples/bench_amr_conservation examples/bench_ghost_band_bc_order`
+is **empty** for this branch, so none of it is this branch's doing, and this
+branch cannot fix it: the goal is examples-only and three of the four sites
+belong to `field_core` or to another agent's benchmark. It is a FOLLOWUP.
+
+What *is* green on that base, measured here:
+
+```text
+cargo build --release -p bench_graded_x_axis            -> exit 0
+cargo clippy --release -p bench_graded_x_axis --all-targets -- -D warnings
+                                                        -> exit 0
+cargo test --release -p field_transfer                  -> 21 passed, 0 failed
+cargo test --release -p field_core --test derive        ->  6 passed, 0 failed
+cargo test --release -p field_core --test periodic_halo_ladder
+                                                        ->  9 passed, 0 failed
+cargo test --release -p field_core --test solve_primitives
+                                                        ->  1 passed, 0 failed
+cargo test --release -p field_core            (lib tests) -> DOES NOT COMPILE,
+                                                             pre-existing, above
+python3 tools/registry.py gates --only bench_graded_x_axis -> PASS, exit 0
+```
+
+`dev_field_efvm` is **unaffected by construction**: it depends on
+`../field/crates/field_core` by path, and this branch's diff contains no
+`crates/` change at all (`git diff origin/main --stat -- crates/` is empty), so
+its view of FIELD is byte-identical to `main`'s. The downstream obligation the
+FIELD rule imposes belongs to the substrate PR that landed `x_edges`, and
+`crates/field_core/MIGRATING-x_edges.md` records it.
 
 ## Where this is weak
 
