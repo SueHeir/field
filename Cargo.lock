@@ -74,6 +74,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_multigrid_vcycle"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "grass_mpi",
+ "matrixfree_laplacian",
+]
+
+[[package]]
 name = "bench_periodic_halo"
 version = "0.1.0"
 dependencies = [
