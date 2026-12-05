@@ -224,7 +224,7 @@ def check(records):
 
 # ────────────────────────── the figure ──────────────────────────
 
-W, H = 980, 660
+W, H = 980, 680
 
 
 def figure(records, facts, failed):
@@ -237,7 +237,7 @@ def figure(records, facts, failed):
     names = [c for c in CASES if c in records]
 
     # ── panel 1: per-step cost, recompute vs cached, log bars ──
-    x0, y0, x1, y1 = 60, 70, W - 250, 300
+    x0, y0, x1, y1 = 60, 92, W - 250, 316
     parts += panel(x0, y0, x1, y1, "per-step cost of obtaining the sizes array (ns, log)")
     vals = []
     for n in names:
@@ -285,7 +285,7 @@ def figure(records, facts, failed):
         ly += 20
 
     # ── panel 2: the ratios, with the two bands drawn ──
-    x0b, y0b, x1b, y1b = 60, 350, W - 250, 560
+    x0b, y0b, x1b, y1b = 60, 372, W - 250, 580
     parts += panel(x0b, y0b, x1b, y1b, "cost ratio (cached/recompute) and the non-vacuity control")
     rlo, rhi = -3.5, 0.3
 
@@ -320,14 +320,14 @@ def figure(records, facts, failed):
 
     hosts = sorted({records[n]["host"]["host"] for n in names})
     arches = sorted({records[n]["host"]["arch"] for n in names})
-    parts += footer(
+    parts.append(footer(
         H,
         f"bitwise: all {3 * len(names)} CFL/rhs/sizes comparisons identical between modes. "
         f"worst cost ratio {facts['worst_cost']:.4f} ({facts['worst_cost_case']}); "
         f"least recompute/face {facts['least_vac']:.4f} ({facts['least_vac_case']}). "
         f"hosts: {', '.join(hosts)} ({', '.join(arches)}). Timings are not reproducible; "
         f"the digests are.",
-    )
+    ))
     write_svg(PLOT_PATH, parts)
 
 
