@@ -1262,6 +1262,12 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
+            // `x_edges` was added to `UniformMeshConfig` by the x-axis-grading
+            // change and these two `#[cfg(test)]` literals were not updated, so
+            // `cargo test -p field_core` has not compiled since. `None` is the
+            // behaviour these cases were written against (uniform x, graded y/z)
+            // and changes no value they assert.
+            x_edges: None,
             y_edges: None,
             z_edges: None,
         };
