@@ -373,8 +373,8 @@ byte-identically.
 `bench.toml` declares it as a gate, so `tools/registry.py gates` discovers it
 and CI runs it with no edit to the workflow. That has **not** yet been observed
 on a GitHub runner: the `noref` leg at n = 64 is 574,600 cells x 700 steps
-single-threaded (121 s on an M6), and `timeout_minutes = 30` is sized for a
-4-core runner by estimate, not by measurement.
+single-threaded (81 s on mini-2, 121 s on mini-1), and `timeout_minutes = 30`
+is sized for a 4-core runner by estimate, not by measurement.
 
 Do **not** run two `mac-run` jobs from the same worktree against the same Mac
 concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)
