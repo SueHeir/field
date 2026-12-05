@@ -25,6 +25,13 @@ stretch_ratio = 1.12
 # Before build_halo_plan refused, the bench skipped these rather than trigger the
 # silent mis-packing they cause.
 probe_overwide = true
+# And probe ng = (thinnest interior extent on a split axis) exactly: the widest
+# ghost band this decomposition can carry on every rank, one layer below the
+# refusal. The fixed ng_ladder above tops out at 3, while a 2-rank x split of
+# this grid can carry 13 - so without this the exactness gate's "widest stencil"
+# claim would rest on three layers whatever the decomposition allowed. At this
+# width the send block is the whole interior on the thinnest split axis.
+probe_widest = true
 
 [advect]
 # Deterministic sign-mixed linear advection: velocity has one negative component,

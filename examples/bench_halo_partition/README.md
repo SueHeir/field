@@ -17,10 +17,10 @@ five gates run over a rank ladder.
 **Two of the limitations it measured are now fixed in the substrate, and gated
 here.** The first revision of this bench recorded them:
 
-1. **18,048 diagonal ghosts, never written.** A `UniformMesh` halo plan
-   exchanged only the six axis-face slabs, so every edge and corner ghost that
-   had an owner elsewhere in the domain held stale data — with no error of any
-   kind. `field_core` now has an opt-in 26-neighbour plan
+1. **18,048 diagonal ghosts, never written** (50,488 on the present, deeper
+   ladder). A `UniformMesh` halo plan exchanged only the six axis-face slabs, so
+   every edge and corner ghost that had an owner elsewhere in the domain held
+   stale data — with no error of any kind. `field_core` now has an opt-in 26-neighbour plan
    (`HaloTopology::Full26`), and this bench runs the whole ladder at **both**
    topologies: faces exact either way, diagonals exact only on the
    corner-complete plan. The 27-point partition-invariance gate below is the
@@ -35,7 +35,10 @@ here.** The first revision of this bench recorded them:
    them and gates the refusal, plus a 492-combination refusal matrix.
 
 One measured limitation is still open and still only recorded: the ghost band's
-*geometry* is extrapolated rather than sliced from the global edge array.
+*geometry* is extrapolated rather than sliced from the global edge array. The
+widest-band rows added in the third revision push that deviation from `3.2e-02`
+to `1.6e-01` of a length unit on a stretched grid, because the extrapolation
+error accumulates per ghost layer — a sharper measurement of the same defect.
 
 ### What changed in `field_core`
 
@@ -113,11 +116,46 @@ live.
 | `8 x-pencil` | 8 | `8,1,1` | forced; thinnest rank owns exactly 3 cells, so `ng = 3` is the **widest** ghost band a `UniformMesh` plan can carry there |
 
 Each halo case runs at `ng ∈ {1, 2, 3}`, at **both** halo topologies
-(`face_only`, `full26`), with uniform and with stretched y edges — plus one
-deliberately over-wide `ng` per decomposition (`probe_overwide`, the thinnest
-interior extent on a split axis plus one), which the plan must refuse on exactly
-the ranks that cannot carry it. A case where `ng` exceeds some rank's extent is
-no longer skipped: the refusal *is* the gated result.
+(`face_only`, `full26`), with uniform and with stretched y edges — plus two
+`ng` values derived per decomposition from the communicator-wide thinnest
+interior extent on a split axis:
+
+- **`probe_widest`** — `ng = thinnest`, the **widest ghost band the plan can
+  carry on every rank**, one layer below the refusal. At that width the send
+  block is the rank's *entire* interior on that axis, so every index the packer
+  emits sits at the edge of the legal range in both directions. This matters
+  because the fixed ladder stops at 3 while a two-rank x split of this grid can
+  carry **13**: without this row the deepest packing the exactness gate ever
+  exercised would be three layers, whatever the decomposition allowed, and the
+  "widest stencil `halo.rs` supports" claim would rest on `8,1,1` alone.
+- **`probe_overwide`** — `ng = thinnest + 1`, which no rank can pack. The plan
+  must refuse it on exactly the ranks that cannot carry it. A case where `ng`
+  exceeds some rank's extent is no longer skipped: the refusal *is* the gated
+  result.
+
+The two probes bracket the limit from both sides, which is what makes the limit
+itself a measurement rather than a restatement of the code. Reduced over the
+communicator, not per rank: a per-rank ladder would put ranks into collectives
+their neighbours never enter.
+
+| ranks | process grid | widest legal `ng` | `ng` actually run |
+|---:|---|---:|---|
+| 1 | `1,1,1` | — (nothing split) | 1, 2, 3 |
+| 2 | `2,1,1` | **13** | 1, 2, 3, **13**, 14ʀ |
+| 3 | `3,1,1` | **8** | 1, 2, 3, **8**, 9ʀ |
+| 4 | `2,2,1` | **7** | 1, 2, 3, **7**, 8ʀ |
+| 6 | `3,2,1` | **7** | 1, 2, 3, **7**, 8ʀ |
+| 8 | `4,2,1` | **6** | 1, 2, 3, **6**, 7ʀ |
+| 4 | `1,4,1` | 3 | 1, 2, **3**, 4ʀ |
+| 4 | `1,1,4` | 2 | 1, **2**, 3ʀ |
+| 6 | `1,3,2` | **4** | 1, 2, 3, **4**, 5ʀ |
+| 8 | `2,2,2` | **4** | 1, 2, 3, **4**, 5ʀ |
+| 8 | `8,1,1` | 3 | 1, 2, **3**, 4ʀ |
+
+Bold is the widest-legal row; `ʀ` is a refusal row. Three decompositions
+(`1,4,1`, `1,1,4`, `8,1,1`) are thin enough that their widest legal band is
+already in the fixed ladder, so no extra row is added — the probe recognises
+that rather than duplicating it.
 
 ## Gate 1 — the GRASS plugin path (`parity`)
 
@@ -195,6 +233,13 @@ check is doing extra work here: with 26 links instead of 6, a plan whose blocks
 overlapped would double-count a reverse contribution, and the expectation is
 built by summing over the plan's own links, so an overlapping plan fails it.
 
+**Pass band on the widest legal band:** every multi-rank decomposition must have
+produced a row at `ng = thinnest split-axis extent`; that row must be
+**accepted** (the refusal rule and this probe must agree about where the limit
+is) and must meet its topology's exactness band above; and the probe must
+somewhere reach *deeper* than the fixed `ng_ladder` — if it never did, it would
+be adding no coverage and the sweep says so and fails.
+
 The sweep also fails if the ladder stops *probing* diagonals at either topology,
 or stops reaching a decomposition with corner neighbours — a vacuous gate is a
 failed gate.
@@ -225,6 +270,17 @@ leave some ranks in collectives that others never enter.
   index is a ghost and no `recv_cells` index is interior (gate 5).
 - Only `f64` and `[f64; 3]` columns are exchanged. `bool` and struct `Component`
   columns go through the same packing code, but are not exercised here.
+- The widest-band probe is bounded by the **thinnest** rank in the communicator,
+  because a wider band is exactly what the refusal rule rejects. So "the widest
+  band the plan supports" means the widest band it supports *for this
+  decomposition*; a band that would be legal on the fat ranks and illegal on the
+  thin ones is tested only as a refusal, never as an exchange. There is no
+  absolute maximum `ng` in `halo.rs` to probe — the limit is a per-rank extent,
+  which is why it is probed per decomposition.
+- Deep bands on this grid mean the ghost band reaches the *immediate* neighbour
+  and no further (`ng ≤ min extent` globally guarantees it). A halo plan that
+  needed to hop two ranks — which `UniformMesh` cannot express — is therefore
+  not a case this gate rules out.
 
 ## Gate 3 — partition invariance (`advect`), two stencils
 
@@ -408,34 +464,40 @@ that only ever refuses, or only ever accepts, is not testing the rule).
 ## Measured results
 
 **What was run, and where.** `python3 examples/bench_halo_partition/sweep.py`,
-on **2026-12-05**, on **two** hosts across **two** architectures:
+on **2026-12-05**, on **three** hosts across **two** architectures:
 
 | host | arch | MPI | result | upwind digest | box27 digest |
 |---|---|---|---|---|---|
-| elizabeth-hpc (`sim` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | exit `0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
-| mini-1 (Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | exit `0`, `ALL CHECKS PASSED`, 13 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
+| elizabeth-hpc (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 28 s wall (46 s when the example had to be recompiled) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
+| mini-1 (`Elizabeths-Mac-Mini`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.27 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
+| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.25 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
 
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
-label. **Every count below is identical on both hosts**, and
-`plots/halo_partition.svg` regenerates **byte-identically** on both
-(`sha256 a86a20a450659ebedfaf7443fc894b42983e480069dbbc3beadfe3fe93064fd3`) —
+label. (The `SWEEP_EXIT=0` above is a `rc=$?` the queue job echoed. The two Mac
+jobs ended on a non-zero code of their own, from a `git status` tacked onto the
+end of the remote command — `mac-run` does not upload `.git` — so what is
+claimed for them is the sweep's own `ALL CHECKS PASSED` plus the fact that the
+`&&` chain after it ran, which is only reachable on exit 0.)
+
+**Every count below is identical on all three hosts**, and
+`plots/halo_partition.svg` regenerates **byte-identically** on all three
+(`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`) —
 the figure deliberately draws no digest for that reason. The two *architectures*
 disagree on the digest values, which is the `sin`/`cos` and FMA difference the
-band is explicitly scoped to exclude; the x86-64 upwind digest
-(`cc45a2eebc24d3f4`) and the aarch64 one (`01fa499138cb92c0`) both match what the
-previous, face-only-only revision of this bench measured on the same hosts, so
-the 26-neighbour plan and the refusal changed nothing about the face-only
-trajectory. mini-2 had no free `mac-run` slot while the sweep was queued, so it
-did not run the sweep; it did run the unit tests (`cargo test --release -p
-field_core -p field_amr -p field_transfer -p field_derive`: exit 0, 64 passed,
-`field_core` 43/43).
+band is explicitly scoped to exclude; all four digests
+(`cc45a2eebc24d3f4` / `43036fef2c5774f6` on x86-64, `01fa499138cb92c0` /
+`0dadffa51ff61025` on aarch64) are **unchanged** from the previous revision of
+this bench on the same hosts, so adding the widest-band rows changed nothing
+about either trajectory — as it should not, since `ng` affects only how much
+halo is exchanged, not the stencil.
 
 | gate | tier | result | band | status |
 |---|---|---|---|---|
 | plugin parity | API contract | 4 rank counts (2, 3, 4, 8), `bad_ranks = 0` on all | exact equality of process grid, extent, dims, centroid, and every halo index list | **PASS** |
-| halo exactness, `face_only` | exact identity, bitwise | 84 (decomposition × `ng` × stretch) rows, 20 of them refusal rows; **138,384** face ghosts with an owner, all bitwise exact; `forward_max_err = 0.0`; `edge_filled = corner_filled = 0`; `outside_writes = 0`; `reverse_mismatch = 0` | exact `0.0`, not a tolerance | **PASS** |
-| halo exactness, `full26` | exact identity, bitwise | 84 rows, 20 of them refusal rows; the same 138,384 face ghosts **plus all 18,048 edge and corner ghosts**, every one filled and bitwise exact; `reverse_mismatch = 0` with 26 links | exact `0.0` | **PASS** |
+| halo exactness, `face_only` | exact identity, bitwise | 98 (decomposition × `ng` × stretch) rows, 20 of them refusal rows; **219,696** face ghosts with an owner, all bitwise exact; `forward_max_err = 0.0`; `edge_filled = corner_filled = 0`; `outside_writes = 0`; `reverse_mismatch = 0` | exact `0.0`, not a tolerance | **PASS** |
+| halo exactness, `full26` | exact identity, bitwise | 98 rows, 20 of them refusal rows; the same 219,696 face ghosts **plus all 50,488 edge and corner ghosts** (48,888 edge + 1,600 corner), every one filled and bitwise exact; `reverse_mismatch = 0` with 26 links | exact `0.0` | **PASS** |
+| widest legal ghost band | exact identity, bitwise | **40** rows at `ng =` the thinnest split-axis extent, reaching **`ng = 13`** against a fixed ladder that stops at 3; 220,872 face and 64,880 edge/corner ghosts exchanged at those widths, every one bitwise exact; every multi-rank decomposition probed, none refused | exact `0.0`; probe present on every multi-rank case and deeper than the fixed ladder somewhere | **PASS** |
 | over-wide ghost band (ladder) | API contract | 40 rows; every one refused by exactly the ranks whose interior is too thin, avoiding **22,908** ghost-as-interior sends | `refused == refusal_expected > 0`, `legacy_ghost_sends > 0` | **PASS** |
 | refusal matrix (`refuse`) | API contract, negative control | **492** (grid, rank, `ng`, topology) combinations: 212 refused, 280 accepted, **0** disagreements; the refused ones would have mis-packed **251,130** cells; no accepted plan sends a ghost or receives into an interior cell | 0 of 492 wrong, both outcomes present | **PASS** |
 | partition invariance, `upwind` | decomposition invariance, bitwise | 11 decompositions at 1/2/3/4/6/8 ranks, all digest `cc45a2eebc24d3f4`, 0 cells differ | identical bytes to the single-rank run | **PASS** |
@@ -445,29 +507,37 @@ field_core -p field_amr -p field_transfer -p field_derive`: exit 0, 64 passed,
 
 ### Diagonal ghosts: the defect, and the opt-in that fixes it
 
-Summed over the whole ladder (both stretch passes, `ng ∈ {1,2,3}`):
+Summed over the whole ladder (both stretch passes, every `ng` in the table
+above — the fixed `{1,2,3}` plus each decomposition's widest legal band):
 
 | | edge + corner ghosts with an owner | filled | bitwise exact |
 |---|---:|---:|---:|
-| `HaloTopology::FaceOnly` (default) | 18,048 | **0** | 0 |
-| `HaloTopology::Full26` (opt-in) | 18,048 | **18,048** | **18,048** |
+| `HaloTopology::FaceOnly` (default) | 50,488 | **0** | 0 |
+| `HaloTopology::Full26` (opt-in) | 50,488 | **50,488** | **50,488** |
 
 Per decomposition, at `ng = 1 / 2 / 3` (uniform pass; the stretched pass is
-identical in counts), with `full26`:
+identical in counts), with `full26`, and then at that decomposition's **widest
+legal** band:
 
-| ranks | process grid | edge ghosts filled | corner ghosts filled |
-|---:|---|---|---|
-| 1 | `1,1,1` | 0 / 0 / 0 (plan is `is_serial`) | 0 |
-| 2 | `2,1,1` | 0 (no diagonal neighbour exists) | 0 |
-| 3 | `3,1,1` | 0 | 0 |
-| 4 | `2,2,1` | 36 / 144 / 324 | 0 |
-| 6 | `3,2,1` | 72 / 288 / 648 | 0 |
-| 8 | `4,2,1` | 108 / 432 / 972 | 0 |
-| 4 | `1,4,1` | 0 | 0 |
-| 4 | `1,1,4` | 0 | 0 |
-| 6 | `1,3,2` | 208 / 832 / 1872 | 0 |
-| 8 | `2,2,2` | 200 / 800 / 1800 | **8 / 64 / 216** |
-| 8 | `8,1,1` | 0 | 0 |
+| ranks | process grid | edge ghosts filled, `ng = 1/2/3` | corner ghosts filled | widest `ng` | edge / corner there |
+|---:|---|---|---|---:|---|
+| 1 | `1,1,1` | 0 / 0 / 0 (plan is `is_serial`) | 0 | — | — |
+| 2 | `2,1,1` | 0 (no diagonal neighbour exists) | 0 | 13 | 0 / 0 |
+| 3 | `3,1,1` | 0 | 0 | 8 | 0 / 0 |
+| 4 | `2,2,1` | 36 / 144 / 324 | 0 | 7 | **1,764** / 0 |
+| 6 | `3,2,1` | 72 / 288 / 648 | 0 | 7 | **3,528** / 0 |
+| 8 | `4,2,1` | 108 / 432 / 972 | 0 | 6 | **3,888** / 0 |
+| 4 | `1,4,1` | 0 | 0 | 3 | 0 / 0 |
+| 4 | `1,1,4` | 0 | 0 | 2 | 0 / 0 |
+| 6 | `1,3,2` | 208 / 832 / 1872 | 0 | 4 | **3,328** / 0 |
+| 8 | `2,2,2` | 200 / 800 / 1800 | **8 / 64 / 216** | 4 | **3,200** / **512** |
+| 8 | `8,1,1` | 0 | 0 | 3 | 0 / 0 |
+
+The widest-band column is where most of the 50,488 diagonal ghosts live: a
+diagonal link carries `ng³` cells at a corner and `ng²·extent` along an edge, so
+going from three layers to seven multiplies the corner payload by an order of
+magnitude. A plan that got the diagonal *direction* right but mis-strided a deep
+diagonal block would pass at `ng = 1` and fail here.
 
 Only the forced `2,2,2` decomposition produces corner ghosts at all — the auto
 decomposition at 8 ranks is `4,2,1`, which has none, so an unforced ladder would
@@ -518,10 +588,15 @@ a reduction over the whole communicator.
 A ghost cell's own `FvMesh::cell_centroid` differs from what its owner computes
 for the same global cell by:
 
-| cell edges | max deviation | relative to a cell width |
-|---|---:|---|
-| uniform | `2.220e-16` | ~4e-15 cells (last bits) |
-| y stretched, ratio 1.12 | `4.037e-02` | **~0.8 of a nominal 0.05 cell** |
+| cell edges | max deviation, `ng ≤ 3` | max deviation over the whole ladder (`ng` to 13) | relative to a cell width |
+|---|---:|---:|---|
+| uniform | `2.220e-16` | `3.331e-16` | ~7e-15 cells (last bits) |
+| y stretched, ratio 1.12 | `3.218e-02` | **`1.643e-01`** | **~3.3 of a nominal 0.05 cell** |
+
+The widest-band rows make this limitation *worse*, as the mechanism predicts:
+the extrapolation error accumulates per ghost layer, so a 13-layer band is off
+by four times what a 3-layer band is. That is a sharper measurement of the same
+defect, not a new one.
 
 `UniformMesh::try_from_config_decomposed` builds the ghost band's cell edges by
 *extrapolating* the local spacing (`interior_edges[0] − k·d_left`) rather than by
@@ -561,11 +636,13 @@ stretched-grid geometric multigrid.
   one sweep. The halo, refusal and AMR gates are machine-independent, because an
   exact copy is an exact copy, a refusal is a decision about integers, and the
   AMR bands are relative.
-- **Two hosts, not three.** mini-2 was at 4/4 `mac-run` slots throughout the
-  session. Also, `cargo test --release --workspace` cannot run on either Mac at
-  all: `field_p4est`'s build script needs a p4est install that the Macs do not
-  have (`p4est headers not found`, `crates/field_p4est/build.rs:43`). The
-  workspace test suite is therefore a Linux measurement.
+- **The workspace test suite is a Linux measurement.** `cargo test --release
+  --workspace` cannot run on either Mac at all: `field_p4est`'s build script
+  needs a p4est install the Macs do not have (`p4est headers not found`,
+  `crates/field_p4est/build.rs:43`). Only this sweep and the non-p4est crates'
+  tests are reproduced there. Both Macs sat at 4/4 `mac-run` slots for ~25
+  minutes before a slot freed, so a reviewer re-running this should expect to
+  queue.
 - **Two gates share an oracle with the code under test.** The halo oracle
   reproduces `UniformMesh`'s own centre expression, and the AMR identities use
   FIELD's own volumes. The partition-invariance gates (both stencils) and the

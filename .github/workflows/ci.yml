@@ -110,9 +110,10 @@ jobs:
       # falls back to the OpenMPI 5.x `--map-by :OVERSUBSCRIBE` spelling when
       # the launcher reports "not enough slots". That matters here: the ladder
       # goes to 8 ranks and a GitHub runner has 4 cores. The whole script --
-      # release build, 37 mpirun invocations, plot regeneration -- took 22 s
-      # wall on elizabeth-hpc with a warm cargo target (2026-12-05), so the
-      # cost of the step here is dominated by the cold release build.
+      # release build, 71 mpirun invocations, plot regeneration -- took 28 s
+      # wall on elizabeth-hpc with nothing to rebuild, and 46 s when the example
+      # itself had to be recompiled (2026-12-05, x86_64 Linux, `build` queue),
+      # so the cost of the step here is dominated by the cold release build.
       #
       # `--allow-run-as-root` is deliberately not supplied: the `runner` user is
       # not root, and the equivalent env vars are set only for the p4est step
