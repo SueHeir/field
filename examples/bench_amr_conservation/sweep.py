@@ -20,6 +20,9 @@ localise a failure rather than merely detecting it:
   transfer    restrict_to_base conserves the cell integral and
               restrict(prolong(x)) == x: the transfer-operator check.
 
+`out_x86/` holds the same twelve cases run on x86-64 Linux and is reported --
+never gated -- as a cross-architecture reproduction of every numeric field.
+
 `out_prefix/` holds the same twelve cases measured against the pre-fix
 `field_amr` (commit recorded in README section 5). They are read and reported
 as the recorded "before", never gated, and the script says so if they are
@@ -40,6 +43,9 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 OUT_DIR = os.path.join(SCRIPT_DIR, "out")
 PREFIX_DIR = os.path.join(SCRIPT_DIR, "out_prefix")
+# A second architecture's copy of the same twelve cases, reported — never gated
+# — as a cross-architecture reproduction. See README section 4.
+ARCH_DIR = os.path.join(SCRIPT_DIR, "out_x86")
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "amr_conservation.svg")
 BIN = os.path.join(REPO_ROOT, "target", "release", "bench_amr_conservation")
@@ -344,6 +350,56 @@ def main():
             )
     else:
         print("\nno out_prefix/ present: the recorded pre-fix comparison is skipped")
+
+    # ─── cross-architecture reproduction (reported, never gated) ────────────
+    # `out_x86/` is the same twelve cases run on x86-64 Linux. Compared field by
+    # field against `out/` — every numeric key of every sample, not just the
+    # gate quantities — ignoring the three provenance keys that are *supposed*
+    # to differ. This is deliberately not a gate: a last-bit difference from FMA
+    # contraction or a different libm is a legitimate platform difference, not a
+    # regression, and hard-gating it would make a new host a red build. It is
+    # reported so that a change which *does* perturb it is visible.
+    if os.path.isdir(ARCH_DIR) and cases:
+        provenance = ("host", "arch", "wall_seconds")
+        worst_rel, worst_where, compared, missing = 0.0, "-", 0, []
+
+        def cmp_node(a, b, path):
+            nonlocal worst_rel, worst_where, compared
+            if isinstance(a, dict):
+                for k in a:
+                    if k not in provenance:
+                        cmp_node(a[k], b[k], f"{path}/{k}")
+            elif isinstance(a, list):
+                for x, y in zip(a, b):
+                    cmp_node(x, y, path)
+            elif isinstance(a, bool) or not isinstance(a, (int, float)):
+                compared += 1
+                if a != b:
+                    worst_rel, worst_where = float("inf"), f"{path} ({a!r} vs {b!r})"
+            else:
+                compared += 1
+                den = max(abs(a), abs(b))
+                rel = abs(a - b) / den if den > 0.0 else 0.0
+                if rel > worst_rel:
+                    worst_rel, worst_where = rel, path
+
+        for k in sorted(cases):
+            p = os.path.join(ARCH_DIR, k + ".json")
+            if not os.path.exists(p):
+                missing.append(k)
+                continue
+            with open(p) as fh:
+                cmp_node(cases[k], json.load(fh), k)
+        arch = {json.load(open(os.path.join(ARCH_DIR, k + ".json")))["arch"]
+                for k in sorted(cases) if k not in missing}
+        print(f"\ncross-architecture reproduction (out_x86/, NOT gated): "
+              f"{len(cases) - len(missing)}/{len(cases)} cases, {compared} numeric fields, "
+              f"arch {'/'.join(sorted(arch))} vs {cases[sorted(cases)[0]]['arch']}")
+        print(f"  worst relative difference {worst_rel:.3e}"
+              + (f" at {worst_where}" if worst_rel > 0.0 else " — bit-identical")
+              + (f"; {len(missing)} case(s) absent: {', '.join(missing)}" if missing else ""))
+    elif not os.path.isdir(ARCH_DIR):
+        print("\nno out_x86/ present: the cross-architecture comparison is skipped")
 
     # ─── gates ──────────────────────────────────────────────────────────────
     verdicts = []

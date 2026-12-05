@@ -2199,7 +2199,7 @@ Neumaier-compensated.
 | **evidence tier** | **Exact identity** — a closed box conserves mass and energy to round-off in any conservative discretisation; no external reference, no convergence argument. Plus an **unrefined-forest control** and an independent `UniformMesh` control at the same finest h. Partly *self-consistent*: `audit_telescope` and `audit_restrict_*` walk the same `for_each_face` / `restrict_to_base` they check. |
 | **bands** | `energy_drift`, `mom_resid`, `div_resid` ≤ **1e-11**; `mass_drift`, `wall_mass_leak`, `wall_energy_leak`, `audit_area_closure`, `audit_telescope` ≤ **1e-12**; `audit_restrict_integral_rel`, `audit_rpx_max_abs` ≤ **1e-13**; `audit_aliased_ghosts` == **0** (integer); `min_rho > 0`, `min_p > 0`; refined-leg `energy_drift` / `noref` control at the same h ≤ **10×** |
 | **result** | **PASS**, all 14 gates, all 12 cases. Worst `energy_drift` **1.687e-16**, worst `mass_drift` **2.570e-16**, worst `div_resid` **2.569e-16**, worst `wall_energy_leak` **6.846e-18**, `audit_restrict_integral_rel` **0.0 exactly** on all 8 forest cases, `audit_rpx_max_abs` ≤ **4.441e-16**, aliased ghosts **0** everywhere. Refined-vs-control ratio **1.10×** (was **8.2e+13×**). |
-| **hosts** | Both Mac minis — Apple M6, 12 cores, `aarch64-apple-darwin`, via `mac-run`. The committed `out/` is mini-2's run; mini-1 ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed, so every gate quantity is reproduced on two machines. `out_prefix/` is mini-1's. Finest rung: 574,600 cells, 700 steps, 81 s (mini-2) / 121 s (mini-1). |
+| **hosts** | **Three machines, two architectures, two toolchains.** Both Mac minis (Apple M6, 12 cores, `aarch64-apple-darwin`, Darwin 27.2.0, `rustc 1.100.1`, via `mac-run`): the committed `out/` is mini-2's run, mini-1 ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed. elizabeth-hpc (AMD Ryzen 9 9955HX, `x86_64-unknown-linux-gnu`, `rustc 1.96.1`, queue job 7308): the committed `out_x86/`, **bit-identical to `out/` over all 924 numeric fields** of all 12 cases, comparing every numeric key of every sample and ignoring only `host`, `arch` and `wall_seconds`. `sweep.py` prints that comparison every run and never gates it. `out_prefix/` is mini-1's. Finest rung: 574,600 cells, 700 steps — 81 s (mini-2), 121 s (mini-1), 645 s (elizabeth-hpc under fleet load, six cases concurrent). |
 
 ### The defect, localised by measurement
 
@@ -2267,14 +2267,24 @@ that leaks enthalpy is this defect with a different conserved variable).
 - **`Face::centroid` is fixed but ungated for physical consequences.** Nothing
   in this benchmark reads it; a position-dependent BC, a cut-cell query or a
   distance-weighted reconstruction would.
-- **One architecture.** Byte-identical on both minis, but both are Apple M6 /
-  `aarch64`; no x86-64 run of this ladder exists.
+- **Two architectures, one compiler family.** The ladder is **bit-identical**
+  across `aarch64-apple-darwin` (both minis, `rustc 1.100.1`) and
+  `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`) — two different
+  rustc releases (2026-06-26 and 2026-11-25) over all **924
+  numeric fields** of all 12 cases — `out_x86/` is committed and `sweep.py`
+  reports the comparison on every run. Still uncovered: no other codegen
+  backend, no `target-cpu=native` build, no non-x86/non-ARM hardware. The
+  comparison is reported and **not** gated on purpose: a last-bit FMA or libm
+  difference is a platform fact, not a regression, and the bands have five
+  orders of magnitude of headroom, so it could not flip a gate anyway.
 - **In CI, but never yet observed there.** `bench.toml` declares the gate, so
   `tools/registry.py gates` discovers it and the workflow runs it — but no
   GitHub-runner execution of this ladder exists yet. The `noref` leg at n = 64
-  is 574,600 cells x 700 steps single-threaded (121 s on an M6); on a 4-core
-  runner running four cases at a time that is the long pole, and the fragment's
-  `timeout_minutes = 30` is an estimate, not a measurement.
+  is 574,600 cells x 700 steps single-threaded (121 s on an M6; **645 s on a
+  loaded elizabeth-hpc with six cases at once**, the full ladder 11 min there).
+  On a 4-core runner that leg is the long pole, and the fragment's
+  `timeout_minutes = 30` now has ~3x headroom over the one loaded-x86
+  measurement — still an estimate for the runner, not a measurement on it.
 
 ### What was run, with exit codes captured directly (no pipes)
 

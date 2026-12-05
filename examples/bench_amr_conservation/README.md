@@ -155,12 +155,25 @@ sharpened (see section 6 and the commit named above), not the bands.
 
 ## 4. Measured results
 
-Hosts: both Mac minis — **Apple M6, 12 cores, `aarch64-apple-darwin`**, via
-`mac-run`. The committed `out/` is the **mini-2** run; **mini-1** ran the same
-ladder and every one of the twelve case JSONs is **byte-identical** with `host`
-and `wall_seconds` removed, so every gate quantity below is reproduced on two
-machines. `out_prefix/` is from mini-1. Wall times are from the host that wrote
-the JSON and are not comparable to elizabeth-hpc timings.
+Hosts: **three machines, two architectures, two toolchains.**
+
+| committed as | host | arch / target | toolchain | what it is |
+|---|---|---|---|---|
+| `out/` | mini-2, Apple M6, 12 cores | `aarch64-apple-darwin` | `rustc 1.100.1` | the gated run; the plot is generated from it |
+| — | mini-1, Apple M6, 12 cores | `aarch64-apple-darwin` | `rustc 1.100.1` | the same ladder, all twelve JSONs **byte-identical** to `out/` with `host` and `wall_seconds` removed |
+| `out_x86/` | elizabeth-hpc, AMD Ryzen 9 9955HX, 32 threads | `x86_64-unknown-linux-gnu` | `rustc 1.96.1` | the same ladder on the **other architecture** |
+| `out_prefix/` | mini-1 | `aarch64-apple-darwin` | `rustc 1.100.1` | the pre-fix evidence (the "Before the fix" subsection below) |
+
+`out_x86/` versus `out/`, compared field by field over **every numeric key of
+every sample** — not just the gate quantities — ignoring only `host`, `arch` and
+`wall_seconds`: **924 numeric fields, worst relative difference 0.0,
+bit-identical.** `sweep.py` prints that comparison on every run and does **not**
+gate it (see section 6 for why). So every number in this section is reproduced
+on three machines, and across both a different CPU architecture and a different
+rustc, bitwise.
+
+Wall times are from the host that wrote the JSON. Mac and elizabeth-hpc timings
+are not comparable with each other.
 
 ![AMR conservation ladder](plots/amr_conservation.svg)
 
@@ -344,11 +357,19 @@ honesty:
   refined block is ~20% of the cells. A mesh that is mostly fine, or a
   refinement pattern with many isolated single-cell patches, exercises more
   distinct face topologies than this does.
-- **One architecture.** Reproduced byte-for-byte on both Mac minis, but both
-  are Apple M6 / `aarch64`. No x86-64 run of this ladder exists, so a
-  platform-dependent round-off difference would not show up — and the bands have
-  five orders of magnitude of headroom, so it probably would not matter if it
-  did.
+- **Three hosts, but still only two architectures and one compiler.** The
+  ladder is bit-identical on `aarch64-apple-darwin` (both minis, `rustc 1.100.1`,
+  Darwin 27.2.0) and `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`),
+  over all 924
+  numeric fields — so the result is not an artefact of one machine, one
+  architecture or one rustc. What is *not* covered: no other compiler backend
+  (no `cranelift`, no `-C target-cpu=native` build, no 32-bit target), no
+  non-x86/non-ARM hardware, and no build with fast-math-like flags. The
+  cross-architecture comparison is **reported, not gated**, deliberately: a
+  last-bit difference from FMA contraction or a different libm is a legitimate
+  platform difference, and hard-gating bitwise equality would turn a new host
+  into a red build. The bands themselves have five orders of magnitude of
+  headroom, so a last-bit platform difference could not flip a gate anyway.
 
 ## 7. Running it
 
@@ -373,8 +394,12 @@ byte-identically.
 `bench.toml` declares it as a gate, so `tools/registry.py gates` discovers it
 and CI runs it with no edit to the workflow. That has **not** yet been observed
 on a GitHub runner: the `noref` leg at n = 64 is 574,600 cells x 700 steps
-single-threaded (81 s on mini-2, 121 s on mini-1), and `timeout_minutes = 30`
-is sized for a 4-core runner by estimate, not by measurement.
+single-threaded (81 s on mini-2, 121 s on mini-1, **645 s on a loaded
+elizabeth-hpc with six cases running at once**). The whole ladder took 11 min
+there under that load, which is the only x86-64 wall-clock datum there is; a
+4-core GitHub runner is a different machine again, so `timeout_minutes = 30`
+remains an estimate with roughly 3x headroom over the one loaded-x86
+measurement, not a measurement on the runner itself.
 
 Do **not** run two `mac-run` jobs from the same worktree against the same Mac
 concurrently: they share one remote directory (`~/compute/work/<repo>-<worktree>`)
@@ -403,3 +428,31 @@ git checkout crates/field_amr/src/lib.rs
 
 `out_prefix/` is read and reported by `sweep.py` as the recorded "before", and is
 **never gated** — a pre-fix tree is expected to fail.
+
+### Reproducing `out_x86/`
+
+The x86-64 leg is the one thing that must *not* go to a Mac. On elizabeth-hpc,
+through the build queue (never in the foreground — a release build in the
+foreground starves the box):
+
+```bash
+qsub -N amr-x86-ladder -q build -d "$PWD" -- bash -lc '
+  source ~/projects/.build-env
+  export TMPDIR=$HOME/scratch/amr-x86        # /tmp is tmpfs on elizabeth-hpc
+  cargo build --release -p bench_amr_conservation
+  mkdir -p examples/bench_amr_conservation/out_x86
+  for n in 16 32 64; do for leg in ref_interior ref_boundary noref uniform; do
+    echo "$leg $n"; done; done | xargs -P 6 -n 2 bash -c \
+    "target/release/bench_amr_conservation --leg \$1 --n \$2 --t-end 0.8 \
+       --cfl 0.4 --max-secs 1500 \
+       --out examples/bench_amr_conservation/out_x86/\${1}_n\${2}.json" _'
+python3 examples/bench_amr_conservation/sweep.py --no-run   # prints the comparison
+```
+
+`sweep.py` then reports `out_x86/` against `out/` over every numeric field and
+says `bit-identical` or names the worst-differing field and its relative
+difference. It never gates it. 12 cases at `-P 6` took **10 min 58 s** wall on
+elizabeth-hpc (queue job 7308, 2026-12-05, build included); the `noref_n64` long
+pole reported **645.3 s** there against **80.7 s** on mini-2. Do not read that
+8× as a hardware comparison: elizabeth-hpc was carrying ~20 other fleet agents
+at the time, and six of these cases ran concurrently on it.
