@@ -2798,6 +2798,9 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0, y_lo, 0.0],
             bounds_hi: [1.0, y_hi, 1.0],
+            // This is the y wrap; x stays uniform, which is also the axis the
+            // "nothing non-graded moved" claim rests on.
+            x_edges: None,
             y_edges: Some(edges.clone()),
             z_edges: None,
         };
@@ -2976,6 +2979,7 @@ mod tests {
             ng: 3,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
+            x_edges: None,
             y_edges: Some(edges.clone()),
             z_edges: None,
         };
