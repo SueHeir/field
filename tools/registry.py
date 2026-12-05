@@ -27,6 +27,23 @@ the `Cargo.toml` globs depend on has been broken.
 
 Stdlib only, on purpose: the CI job installs no python packages, exactly like
 the `sweep.py` gates it runs.
+
+Python 3.9 and up
+-----------------
+This ran on nothing but a 3.11+ interpreter until 2026-12-05, because it read
+its fragments with `tomllib`. The fleet's two Mac minis -- where the gates are
+supposed to run -- have exactly one interpreter, Apple's `/usr/bin/python3`
+3.9.6, with no Homebrew python, so `mac-run -- python3 tools/registry.py
+check` died with `ModuleNotFoundError: No module named 'tomllib'` before doing
+any work, and the registry gate had never once been runnable on a Mac.
+
+`tomllib` is still used wherever it exists. Where it does not, `tools/
+minitoml.py` reads the fragments instead; it covers the fragment grammar and
+refuses the rest of TOML rather than guess. `tools/test_minitoml.py` parses
+every committed fragment with both readers and asserts they agree, which is
+what keeps the two from drifting. Set `FIELD_TOML_BACKEND=fallback` to force
+the fallback on an interpreter that has `tomllib` -- CI does, so that the path
+the Macs take is exercised on every run.
 """
 
 from __future__ import annotations
@@ -37,9 +54,9 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(TOOLS)
 EXAMPLES = os.path.join(REPO, "examples")
 INDEX = os.path.join(EXAMPLES, "INDEX.md")
 
@@ -47,6 +64,50 @@ GENERATED_BY = "tools/registry.py index"
 
 # Documents a fragment may point an entry at.
 INDEX_DOCS = ("VALIDATION.md", "VERIFICATION.md")
+
+
+# --------------------------------------------------------------------------
+# TOML backend
+# --------------------------------------------------------------------------
+
+BACKEND_ENV = "FIELD_TOML_BACKEND"
+BACKENDS = ("auto", "tomllib", "fallback")
+
+
+def toml_backend():
+    """Return `(name, module)` for reading fragments: `tomllib` or the 3.9 fallback.
+
+    `auto` (the default) prefers `tomllib` and falls back silently, which is
+    what makes the same command work on elizabeth-hpc (3.14) and on the Macs
+    (Apple's 3.9.6, no `tomllib`). The two explicit settings exist so a test
+    or a CI step can pin one: `fallback` on a 3.11+ interpreter is how the
+    path the Macs take gets exercised where `tomllib` is also available.
+    """
+    want = os.environ.get(BACKEND_ENV, "auto").strip().lower() or "auto"
+    if want not in BACKENDS:
+        raise SystemExit(
+            f"{BACKEND_ENV}={want!r} is not one of {', '.join(BACKENDS)}"
+        )
+    std = None
+    if want in ("auto", "tomllib"):
+        try:
+            import tomllib as std
+        except ImportError:
+            if want == "tomllib":
+                raise SystemExit(
+                    f"{BACKEND_ENV}=tomllib, but this interpreter "
+                    f"({sys.version.split()[0]}) has no tomllib -- it arrived in "
+                    f"3.11. Unset {BACKEND_ENV} to use tools/minitoml.py instead."
+                )
+    if std is not None:
+        return "tomllib", std
+    if TOOLS not in sys.path:
+        sys.path.insert(0, TOOLS)
+    import minitoml
+    return "minitoml", minitoml
+
+
+TOML_NAME, TOML = toml_backend()
 
 
 # --------------------------------------------------------------------------
@@ -72,7 +133,7 @@ def load_fragments() -> list[dict]:
         if not os.path.exists(path):
             continue
         with open(path, "rb") as fh:
-            frag = tomllib.load(fh)
+            frag = TOML.load(fh)
         frag["_dir"] = name
         frag["_path"] = path
         out.append(frag)
@@ -159,6 +220,14 @@ def render_index(frags: list[dict]) -> str:
 
 def cmd_index(args) -> int:
     text = render_index(load_fragments())
+    # `--stdout` renders without touching the tree. It exists so that
+    # `tools/test_minitoml.py` can assert this file comes out byte-identical
+    # under `tomllib` and under the 3.9 fallback -- the artefact CI
+    # freshness-checks is the thing that actually has to match, and a test
+    # that proved it by overwriting the committed file would be useless.
+    if getattr(args, "stdout", False):
+        sys.stdout.write(text)
+        return 0
     with open(INDEX, "w") as fh:
         fh.write(text)
     print(f"wrote {os.path.relpath(INDEX, REPO)}")
@@ -333,6 +402,9 @@ def cmd_check(args) -> int:
         f"registry check OK: {len(dirs)} example directories, {len(frags)} fragments, "
         f"{gated} gates, INDEX.md fresh"
     )
+    # Which reader parsed the fragments is part of the result, not trivia: the
+    # whole point of the fallback is that this line can say `minitoml` on a Mac.
+    print(f"  (python {sys.version.split()[0]}, toml reader: {TOML_NAME})")
     return 0
 
 
@@ -417,7 +489,10 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("index", help="regenerate examples/INDEX.md").set_defaults(fn=cmd_index)
+    i = sub.add_parser("index", help="regenerate examples/INDEX.md")
+    i.add_argument("--stdout", action="store_true",
+                   help="write the rendered index to stdout instead of the file")
+    i.set_defaults(fn=cmd_index)
     sub.add_parser("check", help="assert registry invariants and INDEX.md freshness").set_defaults(fn=cmd_check)
 
     g = sub.add_parser("gates", help="run every declared example gate")
