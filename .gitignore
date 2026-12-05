@@ -11,3 +11,7 @@ graphify-out/
 # Local-dev [patch] override pointing GRASS at a sibling checkout. Deliberately
 # untracked: see the comment above [workspace.dependencies] in Cargo.toml.
 /.cargo/config.toml
+
+# Sweep scratch output (gathered-field dumps); the committed artefacts are
+# plots/ and the numbers recorded in the README.
+examples/*/out/
