@@ -1,0 +1,4 @@
+# This example's own scratch output.
+out/
+sweep/
+__pycache__/
