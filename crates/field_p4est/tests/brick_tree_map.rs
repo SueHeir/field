@@ -121,9 +121,11 @@ fn map_agrees_with_p4est_vertex_query_for_every_tree() {
     assert_eq!(map.n_trees(), n, "a 3x5x2 brick has 30 root trees");
     assert_eq!(grid.n_trees() as usize, n);
 
-    // The whole reason this test uses 3x5x2: on a power-of-two brick the
-    // bit-interleaved numbering coincides with the lexicographic one, and the
-    // defect this map replaced would pass.
+    // The whole reason this test uses 3x5x2 rather than something small: on a
+    // 2x2x2 brick the bit-interleaved numbering coincides with the
+    // lexicographic one (one bit per axis, nothing to shuffle), so the defect
+    // this map replaced would pass there.
+    // `map_agrees_with_p4est_on_every_padding_shape` measures which shapes do.
     assert!(
         !map.is_lexicographic(),
         "3x5x2 must expose p4est's non-lexicographic brick numbering; if this \
