@@ -140,6 +140,41 @@ does not touch. The lint is new in clippy 1.100, which is what the Macs run; the
 Carried as a FOLLOWUP rather than fixed here, so that this branch's diff stays
 the promotion and nothing else.
 
+### Re-verified at the branch tip, on the other Mac
+
+The block above was measured before the last two commits on this branch, both of
+which are comment- and doc-only (`344c202`, `62b1044`). Re-run at the tip, on
+`mini-1` rather than `mini-2`, so the gates are confirmed on a second host as
+well as at a later commit:
+
+```
+cargo test --release --workspace   (mini-1, aarch64-apple-darwin, via mac-run)
+  -> exit 0; 28 suites, 170 passed, 0 failed, 10 ignored
+cargo test --workspace             (mini-1, aarch64-apple-darwin, via mac-run)
+  -> exit 0; 28 suites, 170 passed, 0 failed, 10 ignored
+     tests/operators_closed_form.rs: 19 tests, all passed, in both
+python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64)
+  -> exit 0; CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered
+     bands met), and `git status --porcelain` empty afterwards
+```
+
+Both exit codes were read directly from `mac-run` (`rc=$?`, no pipe). The sweep
+again overwrote `results/operators.json` and `plots/mesh_operators.svg` in place
+and git saw no change; both files still hash to
+`f9ad5612…9ba66` and `bbf9456c…08d5`, the committed values recorded above. **No
+digit moved at the tip either**, so the side-by-side old-against-new comparison
+in the previous section stands as written at the commit that is actually being
+reviewed.
+
+One honest note on how that number was obtained. The first attempt at the
+non-release `--workspace` run was launched detached, lost its slot wait, and
+then revived and wrote into the *same* log file as its tracked replacement; the
+interleaved log parsed as `38 suites, 200 passed`. That figure is an artefact of
+two writers in one file and is **not** a real test count — it is recorded here
+only so that nobody reconciling logs later mistakes it for a second result. The
+re-run to a fresh log, quoted above, is the one to believe: it agrees exactly
+with the `release --workspace` run and with the `mini-2` record.
+
 `python3 tools/registry.py check` still reports exactly one problem and it is the
 same pre-existing one recorded above (`examples/bench_mesh_identities/bench.toml`
 is missing); this branch adds no example and touches no registry file.
