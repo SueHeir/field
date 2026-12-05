@@ -6,9 +6,13 @@
 # OpenMPI      mpirun (Open MPI) 5.0.11
 # python       3.9.6
 # run          2026-12-05, via ~/projects/fleet/bin/mac-run --host mini-2,
-#              from branch auto/cfd-field-graded-x-axis-ladder-bench on main 80dbaaf.
-# verdict      CHECKS PASSED, sweep.py exit 0, mac-run exit 0, wall 6 s cold
-#              (0 s on the warm re-run that produced this file).
+#              from branch auto/cfd-field-graded-x-axis-ladder-bench on main 3f42048
+#              (re-measured on that base; an earlier run on 80dbaaf, the commit
+#              that landed x_edges, produced this file byte for byte).
+# verdict      CHECKS PASSED, sweep.py exit 0, mac-run exit 0, wall 2 s.
+#
+# BYTE-IDENTICAL to results/graded_x_axis-mini-1.txt -- all 32 lines, digest_u
+# included -- so the two Macs reproduce each other exactly.
 #
 # This is the file sweep.py wrote on the Mac, verbatim. Compared line by line
 # against graded_x_axis.txt (the elizabeth-hpc / x86_64-unknown-linux-gnu run):

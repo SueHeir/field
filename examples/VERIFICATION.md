@@ -5621,7 +5621,8 @@ pass any check by coincidence.
 | | adjointness under the volume-weighted inner product | `≤ 1e-13` rel | **5.955e-16** |
 | | coarse x cell width vs its two fine children's sum | **bitwise** | **0.0**, 3/3 levels |
 
-**Result: PASS, 19/19 gates, plus both falsifications**, on both architectures.
+**Result: PASS, 19/19 gates, plus both falsifications**, on all three hosts
+and both architectures.
 
 **Two bands are not bitwise, and the reason is stated rather than absorbed.** A
 graded axis builds its edges by cumulative addition and the mesh differences
@@ -5738,37 +5739,75 @@ example directories, so it neither caused nor can fix this — the goal is
 examples-only and three of the four sites are somebody else's file. Carried as a
 FOLLOWUP, recorded here rather than left for a reviewer to trip over.
 
-**How it was obtained.** 2026-12-05, both arms PASS. `main` moved under this
-branch, from **80dbaaf** (which landed `x_edges`) to **3f42048**; the branch is
-rebased onto 3f42048 and the Linux arm re-run there, with byte-identical output.
-Nothing this bench depends on moved between the two bases —
+**How it was obtained.** 2026-12-05, **three hosts across two architectures,
+all three PASS, all three on the same base**: `main` at **3f42048**. `main`
+moved under this branch, from **80dbaaf** (which landed `x_edges`) to
+**3f42048**; the branch is rebased onto 3f42048 and every arm was re-measured
+there, so no arm is carried over on the older base. That the rebase could not
+have moved a number is independently checkable —
 `git diff --stat 80dbaaf 3f42048 -- crates/ tools/sweeplib.py tools/registry.py`
 is empty; the difference is other benchmarks' records plus the new
-`tools/benchcompare.py` — so the macOS arm, measured on 80dbaaf, stands as
-measured and is not re-run.
+`tools/benchcompare.py` — and it was also measured: the mini-2 run on 80dbaaf
+and the mini-2 run on 3f42048 produced the same raw file byte for byte.
 
-- **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1),
+- **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, python 3.14.4),
   through the local build queue. `python3 tools/registry.py gates --only
-  bench_graded_x_axis` — the exact command CI runs — **PASS, exit 0** on both
-  bases, 7 s wall including the release build, and `git status` **clean**
-  immediately
-  afterwards: `sweep.py` rewrote `results/graded_x_axis.txt` and
+  bench_graded_x_axis` — the exact command CI runs — **PASS, exit 0**, 14 s wall
+  including the release build, and `git status --porcelain` **empty**
+  immediately afterwards: `sweep.py` rewrote `results/graded_x_axis.txt` and
   `plots/graded_x_axis.svg` in place and reproduced both byte-for-byte, so the
   committed artefacts are exactly what this tree regenerates.
-- **mini-2**, `MAC_RUN_HOST=Elizabeths-Mac-Mini-2` (Apple M6, 12 cores,
+- **mini-1**, `MAC_RUN_HOST=Elizabeths-Mac-Mini` (Apple M6, 12 cores,
   `aarch64-apple-darwin`, Darwin 27.2.0 arm64, rustc 1.100.1, OpenMPI 5.0.11,
-  python 3.9.6), through `~/projects/fleet/bin/mac-run --host mini-2` —
-  **CHECKS PASSED**, `sweep.py` exit 0, `mac-run` exit 0, 6 s wall cold
-  including the release build. The host, arch and toolchain are in the raw
-  file's header, per the fleet rule.
-- **mini-1: withheld, nothing measured, nothing claimed.** Three
-  `mac-run --host mini-1` attempts over ~50 minutes never got a slot —
-  `mac-run --status` reported mini-1 at `active=5/4`/`6/4` for the whole
-  sitting (other fleet agents holding every slot) and each attempt was killed
-  by an external `SIGTERM`, `exit=143`, while still printing
-  `all slots busy on mini-1; waiting...`. A third arm is a FOLLOWUP; it would
-  be a pure repeat, since the sweep is six seconds of arithmetic and contains
-  no timing.
+  python 3.9.6), through `~/projects/fleet/bin/mac-run --host mini-1` —
+  **CHECKS PASSED**, `sweep.py` exit 0, `mac-run` exit 0. Host, arch and
+  toolchain are in the raw file's header, per the fleet rule.
+- **mini-2**, `MAC_RUN_HOST=Elizabeths-Mac-Mini-2` (same hardware and
+  toolchain), through `mac-run --host mini-2` — **CHECKS PASSED**, `sweep.py`
+  exit 0, `mac-run` exit 0.
+
+**The two Macs reproduce each other exactly**: the mini-1 and mini-2 raw files
+are byte-identical in all 32 lines, `digest_u` included. That is stronger than
+"both passed" — it makes the ladder's gathered-field digests a property of the
+architecture and toolchain rather than of one machine, so a future single-host
+disagreement is a real signal. (An earlier attempt at this benchmark recorded
+mini-1 as WITHHELD because every slot was held by other fleet agents; that is
+now measured, and the withholding is retracted.)
+
+**The artefact-reproduction check is architecture-local, and this is stated
+rather than absorbed.** Only CI's architecture regenerates the committed files
+byte-for-byte. Re-running the same gate on either Mac leaves a *dirty* tree:
+the record differs on 7 of 32 lines and the SVG on 10 of 166. Both deltas were
+measured and both causes identified, and neither touches a gated number — no
+gate compares against a committed artefact, and `sweep.py` exits 0 on all three
+hosts:
+
+- **Record, 7 lines:** `digest_u` only — the digest of the gathered *analytic
+  scalar*. `verify::analytic_scalar` has `x*x*x` and `x*y` terms, which aarch64
+  contracts into FMAs and x86_64 (without `+fma`) does not. Masking `digest_u`
+  makes the files byte-identical, **including `digest_v`**, the digest of the
+  gathered *cell-volume* field: `de9f8f8395aeeb23` on all three hosts and all
+  seven ladder rows. The geometry digest is the one that would have indicted the
+  substrate, and it agrees exactly across both architectures.
+- **SVG, 10 lines:** 7 are the `digest_u` text the figure prints; the other 3
+  are `<polyline>` elements in which 5 of 144 coordinate pairs differ in the
+  last digit of `y`. That second cause is **not** FMA and not Rust — it is
+  `math.log10` in `sweep.py`'s axis mapping. Probed directly, the 48 geometric
+  widths are 48-of-48 bit-identical in Python on both hosts while
+  `math.log10(w_i)` differs by 1 ulp at 2 of them (`i = 14`, `i = 28`): glibc
+  `-3.8933723834235288` against macOS `-3.893372383423529`. C does not require
+  a correctly rounded `log10`, and the divergence enters strictly downstream of
+  every gate — `log10` is used only to place points on a log axis, and no band
+  reads it.
+
+The consequence, recorded as weakness 10 in the README: the plot is a
+*rendering of* the evidence rather than evidence, the record file is the artefact
+to diff, and a "committed plot regenerates byte-identically" check cannot become
+a cross-host CI gate as written without dropping the digest from the figure or
+quantising the coordinates. `git status` cannot be used on a `mac-run` host to
+test any of this — `mac-run` does not ship `.git` — so the Mac deltas were
+obtained by capturing the regenerated bytes inside the same remote invocation
+and diffing locally.
 
 Also green on that base, all on elizabeth-hpc:
 `cargo build --release -p bench_graded_x_axis` exit 0;
@@ -5790,8 +5829,9 @@ obligation belongs to the substrate PR and is written up in
 `crates/field_core/MIGRATING-x_edges.md`.
 
 Raw output: `examples/bench_graded_x_axis/results/graded_x_axis.txt` (Linux,
-and the run the committed plot is from) and
-`results/graded_x_axis-mini-2.txt` (macOS, header naming `MAC_RUN_HOST`);
+and the run the committed plot is from), `results/graded_x_axis-mini-1.txt` and
+`results/graded_x_axis-mini-2.txt` (both macOS, each header naming its
+`MAC_RUN_HOST`, and byte-identical to each other);
 figure: `plots/graded_x_axis.svg`; full write-up, bands and weaknesses:
 [`bench_graded_x_axis/README.md`](bench_graded_x_axis/README.md).
 

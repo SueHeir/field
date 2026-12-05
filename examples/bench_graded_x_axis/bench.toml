@@ -13,8 +13,10 @@ heading = "### x-axis mesh grading: closure, grading law, ghost exactness, grade
 [gate]
 script = "sweep.py"
 # Four serial modes plus a seven-row rank ladder at 1/2/4 ranks. The whole sweep
-# is pure arithmetic on a 48x12x8 grid: 7 s wall on elizabeth-hpc and 6 s on
-# mini-2 (MAC_RUN_HOST=Elizabeths-Mac-Mini-2), both including the release build.
+# is pure arithmetic on a 48x12x8 grid. Measured 2026-12-05 on main 3f42048,
+# each including the release build: 14 s on elizabeth-hpc, 2 s on mini-2
+# (MAC_RUN_HOST=Elizabeths-Mac-Mini-2) and 0 s on mini-1
+# (MAC_RUN_HOST=Elizabeths-Mac-Mini) off a warm sccache. No gate reads a time.
 timeout_minutes = 15
 needs_p4est = false
 
