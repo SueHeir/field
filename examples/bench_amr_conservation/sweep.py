@@ -372,19 +372,42 @@ def main():
         provenance = ("host", "arch", "wall_seconds")
         worst_rel, worst_where, compared, missing = 0.0, "-", 0, []
 
+        absent = object()  # a key present in out/ and missing from out_x86/
+
+        def flag(path, why):
+            nonlocal worst_rel, worst_where
+            worst_rel, worst_where = float("inf"), f"{path} ({why})"
+
         def cmp_node(a, b, path):
-            nonlocal worst_rel, worst_where, compared
+            # Any structural mismatch is reported as an infinite difference
+            # rather than raised: a stale `out_x86/` written by an older binary
+            # must not crash the gate run, it must show up as a difference.
+            nonlocal compared, worst_rel, worst_where
             if isinstance(a, dict):
+                if not isinstance(b, dict):
+                    return flag(path, f"object vs {type(b).__name__}")
                 for k in a:
-                    if k not in provenance:
-                        cmp_node(a[k], b[k], f"{path}/{k}")
+                    if k in provenance:
+                        continue
+                    v = b.get(k, absent)
+                    if v is absent:
+                        flag(f"{path}/{k}", "absent in out_x86/")
+                    else:
+                        cmp_node(a[k], v, f"{path}/{k}")
             elif isinstance(a, list):
+                if not isinstance(b, list):
+                    return flag(path, f"array vs {type(b).__name__}")
+                if len(a) != len(b):
+                    flag(path, f"{len(a)} vs {len(b)} elements")
                 for x, y in zip(a, b):
                     cmp_node(x, y, path)
             elif isinstance(a, bool) or not isinstance(a, (int, float)):
                 compared += 1
                 if a != b:
-                    worst_rel, worst_where = float("inf"), f"{path} ({a!r} vs {b!r})"
+                    flag(path, f"{a!r} vs {b!r}")
+            elif isinstance(b, bool) or not isinstance(b, (int, float)):
+                compared += 1
+                flag(path, f"number vs {b!r}")
             else:
                 compared += 1
                 den = max(abs(a), abs(b))
@@ -393,19 +416,25 @@ def main():
                     worst_rel, worst_where = rel, path
 
         for k in sorted(cases):
-            p = os.path.join(ARCH_DIR, k + ".json")
-            if not os.path.exists(p):
+            path = os.path.join(ARCH_DIR, k + ".json")
+            if not os.path.exists(path):
                 missing.append(k)
                 continue
-            with open(p) as fh:
+            with open(path) as fh:
                 cmp_node(cases[k], json.load(fh), k)
-        arch = {json.load(open(os.path.join(ARCH_DIR, k + ".json")))["arch"]
-                for k in sorted(cases) if k not in missing}
+        arch = set()
+        for k in sorted(cases):
+            if k not in missing:
+                with open(os.path.join(ARCH_DIR, k + ".json")) as fh:
+                    arch.add(json.load(fh).get("arch", "?"))
         print(f"\ncross-architecture reproduction (out_x86/, NOT gated): "
               f"{len(cases) - len(missing)}/{len(cases)} cases, {compared} numeric fields, "
               f"arch {'/'.join(sorted(arch))} vs {cases[sorted(cases)[0]]['arch']}")
+        # "bit-identical" is only claimed over the cases actually compared, so a
+        # half-populated out_x86/ cannot read as a clean reproduction.
+        scope = "" if not missing else f" over the {len(cases) - len(missing)} present"
         print(f"  worst relative difference {worst_rel:.3e}"
-              + (f" at {worst_where}" if worst_rel > 0.0 else " — bit-identical")
+              + (f" at {worst_where}" if worst_rel > 0.0 else f" — bit-identical{scope}")
               + (f"; {len(missing)} case(s) absent: {', '.join(missing)}" if missing else ""))
     elif not os.path.isdir(ARCH_DIR):
         print("\nno out_x86/ present: the cross-architecture comparison is skipped")
