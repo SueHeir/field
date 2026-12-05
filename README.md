@@ -104,9 +104,22 @@ usable prefix on that box is a source build at `$HOME/.local/p4est-validation`:
 P4EST_PREFIX=$HOME/.local/p4est-validation cargo test --workspace
 ```
 
-Neither Mac mini has p4est at all yet, so `field_p4est` cannot be built there
-regardless of `P4EST_PREFIX`; its MPI discovery does succeed there, from
-`mpicc --showme:*` under `~/compute/opt/openmpi-5.0.11`.
+Both Mac minis now carry a source-built p4est 2.8.7 under
+`~/compute/opt/p4est-2.8.7` (installed 2026-12-04), so `field_p4est` does build
+and test there:
+
+```sh
+P4EST_PREFIX=~/compute/opt/p4est-2.8.7 cargo test -p field_p4est
+```
+
+4 tests pass on each mini, measured 2026-12-05 via `mac-run`. The prefix has to
+be named on those hosts: neither has a `pkg-config` binary and `~/compute/opt`
+is not one of the standard prefixes, so an unset `P4EST_PREFIX` fails there with
+the full list of locations tried. MPI, by contrast, needs nothing set —
+`~/compute/env.sh` exports `MPI_HOME=~/compute/opt/openmpi`, whose wrapper
+reports `~/compute/opt/openmpi-5.0.11/include`, and with `MPI_HOME` and `MPICC`
+both unset the `mpicc`-on-`PATH` probe reports the same two directories. That is
+exactly the case the old `pkg-config`-then-Cellar order got wrong.
 
 ### Developing against a local GRASS checkout
 
