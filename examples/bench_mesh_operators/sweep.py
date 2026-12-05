@@ -153,17 +153,25 @@ def prebuild(local: bool) -> None:
     if local:
         sweeplib.build_release(PKG)
         return
-    for host in ("mini-1", "mini-2"):
-        print(f"+ prebuild on {host}", flush=True)
+
+    def one(host):
         p = subprocess.run(
             [MAC_RUN, "--host", host, "--wait", str(SLOT_WAIT_SECS),
              "--", "cargo", "build", "--release", "-q", "-p", PKG],
             cwd=REPO_ROOT, capture_output=True, text=True,
         )
-        print(f"  prebuild {host} rc={p.returncode}", flush=True)
-        if p.returncode != 0:
-            sys.stdout.write(p.stdout[-2000:])
-            sys.stderr.write(p.stderr[-2000:])
+        return host, p.returncode, p.stdout, p.stderr
+
+    # Both hosts at once. Serially, each prebuild would sit in the slot queue
+    # behind whatever else the fleet is running, and two slot waits before the
+    # first case starts is wall clock spent on nothing.
+    print("+ prebuild on mini-1 and mini-2 (concurrently)", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        for host, rc, out, err in ex.map(one, ("mini-1", "mini-2")):
+            print(f"  prebuild {host} rc={rc}", flush=True)
+            if rc != 0:
+                sys.stdout.write(out[-1500:])
+                sys.stderr.write(err[-1500:])
 
 
 def run_case(family: str, n: int, local: bool) -> tuple[int, str, str]:
@@ -457,12 +465,7 @@ def main() -> int:
         print(f"  {'grade_dq slope':16s} {gslope:+.3f} band {GRADE_SLOPE_BAND}  "
               f"{'OK' if ok else 'FAIL'}   graded ladder is a smooth map refined")
 
-    # ── orders ──────────────────────────────────────────────────────
-    print(f"\n--- observed order, least squares over the finest {FIT_RUNGS} rungs ---")
-    rows = []
-    for fam, op, var, cset, norm, pred, lo, hi in BANDS:
-        if fam not in families:
-            continue
+    def ladder(fam, op, var, cset, norm):
         hs, es = [], []
         for n in LADDERS[fam]:
             rec = results.get((fam, n))
@@ -474,8 +477,15 @@ def main() -> int:
             hs.append(float(rec["mesh"]["h_nom"]))
             es.append(float(d[norm]))
         pairs = sorted(zip(hs, es), reverse=True)
-        hs = [p[0] for p in pairs]
-        es = [p[1] for p in pairs]
+        return [p[0] for p in pairs], [p[1] for p in pairs]
+
+    # ── orders ──────────────────────────────────────────────────────
+    print(f"\n--- observed order, least squares over the finest {FIT_RUNGS} rungs ---")
+    rows = []
+    for fam, op, var, cset, norm, pred, lo, hi in BANDS:
+        if fam not in families:
+            continue
+        hs, es = ladder(fam, op, var, cset, norm)
         fine_h, fine_e = hs[-FIT_RUNGS:], es[-FIT_RUNGS:]
         order = fit_slope(fine_h, fine_e)
         full = fit_slope(hs, es)
@@ -497,6 +507,34 @@ def main() -> int:
               + f"  band [{lo:+.2f},{hi:+.2f}]  pred {pred:+g}  "
               + ("OK" if ok else "FAIL"))
 
+    # ── post-hoc diagnostics: measured, reported, deliberately not gated ──
+    #
+    # Every (op, variant, cell set, norm) the binary reports that is NOT in the
+    # pre-registered band table. These exist to localise an arm that missed its
+    # band; they add no gate and they move none. Keeping them in a separate
+    # section, printed after the gate verdict, is the point: a reader can see at
+    # a glance which numbers were predicted in advance and which were measured
+    # afterwards to explain a failure.
+    gated = {(f, o, v, c, nm) for f, o, v, c, nm, *_ in BANDS}
+    diag = []
+    for (f, n), rec in sorted(results.items()):
+        for (op, var, cset) in rec["ops"]:
+            for nm in ("linf", "l2", "l1"):
+                key = (f, op, var, cset, nm)
+                if key in gated or key in {d["key"] for d in diag}:
+                    continue
+                hs, es = ladder(f, op, var, cset, nm)
+                diag.append({"key": key,
+                             "label": f"{f}/{op}/{var}/{cset}/{nm}",
+                             "order": fit_slope(hs[-FIT_RUNGS:], es[-FIT_RUNGS:]),
+                             "pairwise": pairwise(hs, es),
+                             "h": hs, "err": es})
+    print("\n--- post-hoc diagnostics (measured after the first run; NOT gated, "
+          "no band moved) ---")
+    for d in sorted(diag, key=lambda d: d["label"]):
+        print(f"  {d['label']:42s} "
+              + ("   n/a" if d["order"] is None else f"{d['order']:+6.3f}"))
+
     # ── artefacts ───────────────────────────────────────────────────
     hosts = sorted({(r["host"] or {}).get("host", "?") for r in results.values()})
     arch = sorted({(r["host"] or {}).get("arch", "?") for r in results.values()})
@@ -505,6 +543,7 @@ def main() -> int:
         "hosts": hosts, "arch": arch, "fit_rungs": FIT_RUNGS,
         "ladders": LADDERS, "max_secs": MAX_SECS,
         "withheld": withheld, "failures": failures, "orders": rows,
+        "diagnostics": sorted(diag, key=lambda d: d["label"]),
         "cases": {f"{f}/{n}": {"rc": rec["rc"],
                                "host": (rec["host"] or {}).get("host"),
                                "mesh": rec["mesh"], "pre": rec["pre"],
@@ -534,7 +573,7 @@ def figure(rows, results, failed, hosts, arch, withheld):
     """Four panels: the two structured ladders, the forest divergence pair, the
     forest Laplacian, and the order-vs-band summary."""
     W = 1180
-    H = 420 + 300 * 2 + 40 * len(rows) + 120
+    H = 420 + 310 * 3 + 40 * len(rows) + 120
     parts = sweeplib.document(
         W, H,
         "FIELD mesh operators — observed order of accuracy by MMS",
@@ -583,6 +622,16 @@ def figure(rows, results, failed, hosts, arch, withheld):
             ("stored, flat cells", BLUE, curve("forest", "lap", "stored", "flat", "linf"))],
            [(-1.0, "slope -1", MUTED), (2.0, "slope 2", MUTED)],
            "nominal h = 1/nc", "max |error|")
+
+    y += 310
+    loglog(parts, x0, y, x1, y + 240,
+           "4. Post-hoc localisation (not gated): where the three missed bands live",
+           [("graded lap, interior", GREEN, curve("graded", "lap", "stored", "interior", "linf")),
+            ("graded lap, boundary layer", RED, curve("graded", "lap", "stored", "bdry", "linf")),
+            ("forest div corrected, fine side", BLUE, curve("forest", "div", "corrected", "jumpfine", "linf")),
+            ("forest div corrected, coarse side", AMBER, curve("forest", "div", "corrected", "jumpcoarse", "linf"))],
+           [(1.0, "slope 1", MUTED), (2.0, "slope 2", MUTED)],
+           "nominal h", "max |error|")
 
     y += 330
     bandpanel(parts, 260, y, W - 150, y + 36 * len(rows), rows)

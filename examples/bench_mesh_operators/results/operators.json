@@ -1,0 +1,2684 @@
+{
+ "arch": [
+  "aarch64"
+ ],
+ "cases": {
+  "forest/12": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.002",
+    "cells_owned": "2834",
+    "cells_total": "3850",
+    "faces": "24360",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "7.066429839980e-2",
+    "h_max": "8.333333333333e-2",
+    "h_min": "4.166666666667e-2",
+    "h_nom": "8.333333333333e-2",
+    "n": "12",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "2834",
+     "family": "forest",
+     "l1": "1.490225387031e-3",
+     "l2": "2.416987310337e-3",
+     "linf": "1.469196589418e-2",
+     "n": "12",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/flat": {
+     "cells": "2126",
+     "family": "forest",
+     "l1": "1.098298071896e-3",
+     "l2": "1.294744704921e-3",
+     "linf": "3.072543578438e-3",
+     "n": "12",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "8.778935185185e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "708",
+     "family": "forest",
+     "l1": "4.308015610063e-3",
+     "l2": "5.982452314519e-3",
+     "linf": "1.469196589418e-2",
+     "n": "12",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "1.221064814815e-1"
+    },
+    "div/stored/all": {
+     "cells": "2834",
+     "family": "forest",
+     "l1": "2.285946135256e-2",
+     "l2": "8.967232754597e-2",
+     "linf": "1.218970395855e0",
+     "n": "12",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/flat": {
+     "cells": "2126",
+     "family": "forest",
+     "l1": "1.098298071896e-3",
+     "l2": "1.294744704921e-3",
+     "linf": "3.072543578427e-3",
+     "n": "12",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.778935185185e-1"
+    },
+    "div/stored/jump": {
+     "cells": "708",
+     "family": "forest",
+     "l1": "1.793129433278e-1",
+     "l2": "2.565956788743e-1",
+     "linf": "1.218970395855e0",
+     "n": "12",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.221064814815e-1"
+    },
+    "lap/stored/all": {
+     "cells": "2834",
+     "family": "forest",
+     "l1": "4.430980270353e-1",
+     "l2": "2.913124460807e0",
+     "linf": "5.621686285887e1",
+     "n": "12",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/flat": {
+     "cells": "2126",
+     "family": "forest",
+     "l1": "4.254987429815e-3",
+     "l2": "5.070398861396e-3",
+     "linf": "1.266149140486e-2",
+     "n": "12",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.778935185185e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "708",
+     "family": "forest",
+     "l1": "3.598192297564e0",
+     "l2": "8.336602682998e0",
+     "linf": "5.621686285887e1",
+     "n": "12",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.221064814815e-1"
+    }
+   },
+   "pre": {
+    "cellcent_rel": "2.220446049250e-16",
+    "cells_nofaces": "0",
+    "coarse_refined": "158",
+    "div_flat_delta": "2.420286193683e-14",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "708",
+    "jump_faces": "872",
+    "lattice_res": "7.105427357601e-15",
+    "level_bad": "0",
+    "n": "12",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/16": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.007",
+    "cells_owned": "6763",
+    "cells_total": "8499",
+    "faces": "56796",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "5.287944287232e-2",
+    "h_max": "6.250000000000e-2",
+    "h_min": "3.125000000000e-2",
+    "h_nom": "6.250000000000e-2",
+    "n": "16",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "6763",
+     "family": "forest",
+     "l1": "8.336204468752e-4",
+     "l2": "1.483245424252e-3",
+     "linf": "1.027848858332e-2",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/flat": {
+     "cells": "5481",
+     "family": "forest",
+     "l1": "6.088808913453e-4",
+     "l2": "7.212334053972e-4",
+     "linf": "1.754238223844e-3",
+     "n": "16",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.096069335938e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "1282",
+     "family": "forest",
+     "l1": "3.095128614371e-3",
+     "l2": "4.370800478477e-3",
+     "linf": "1.027848858332e-2",
+     "n": "16",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "9.039306640625e-2"
+    },
+    "div/stored/all": {
+     "cells": "6763",
+     "family": "forest",
+     "l1": "1.673732923920e-2",
+     "l2": "7.774570665664e-2",
+     "linf": "1.258235531624e0",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/flat": {
+     "cells": "5481",
+     "family": "forest",
+     "l1": "6.088808913453e-4",
+     "l2": "7.212334053972e-4",
+     "linf": "1.754238223844e-3",
+     "n": "16",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.096069335938e-1"
+    },
+    "div/stored/jump": {
+     "cells": "1282",
+     "family": "forest",
+     "l1": "1.790346052203e-1",
+     "l2": "2.585781695060e-1",
+     "linf": "1.258235531624e0",
+     "n": "16",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "9.039306640625e-2"
+    },
+    "lap/stored/all": {
+     "cells": "6763",
+     "family": "forest",
+     "l1": "4.331967089667e-1",
+     "l2": "3.242593418859e0",
+     "linf": "7.591638152110e1",
+     "n": "16",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/flat": {
+     "cells": "5481",
+     "family": "forest",
+     "l1": "2.376714664723e-3",
+     "l2": "2.833868191263e-3",
+     "linf": "7.199623735328e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.096069335938e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "1282",
+     "family": "forest",
+     "l1": "4.768450169522e0",
+     "l2": "1.078511515329e1",
+     "linf": "7.591638152110e1",
+     "n": "16",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "9.039306640625e-2"
+    }
+   },
+   "pre": {
+    "cellcent_rel": "0.000000000000e0",
+    "cells_nofaces": "0",
+    "coarse_refined": "381",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "1282",
+    "jump_faces": "1536",
+    "lattice_res": "0.000000000000e0",
+    "level_bad": "0",
+    "n": "16",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/24": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.035",
+    "cells_owned": "22742",
+    "cells_total": "26494",
+    "faces": "188088",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "3.529586109343e-2",
+    "h_max": "4.166666666667e-2",
+    "h_min": "2.083333333333e-2",
+    "h_nom": "4.166666666667e-2",
+    "n": "24",
+    "vol": "9.999999999995e-1"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "22742",
+     "family": "forest",
+     "l1": "3.716887448554e-4",
+     "l2": "7.791538217035e-4",
+     "linf": "7.467700904998e-3",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "9.999999999995e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "19834",
+     "family": "forest",
+     "l1": "2.670044018668e-4",
+     "l2": "3.175429470351e-4",
+     "linf": "7.905019321655e-4",
+     "n": "24",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.409179687495e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "2908",
+     "family": "forest",
+     "l1": "2.038851793936e-3",
+     "l2": "2.944381158316e-3",
+     "linf": "7.467700904998e-3",
+     "n": "24",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "5.908203125000e-2"
+    },
+    "div/stored/all": {
+     "cells": "22742",
+     "family": "forest",
+     "l1": "1.101029284314e-2",
+     "l2": "6.353035963422e-2",
+     "linf": "1.332165946529e0",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999995e-1"
+    },
+    "div/stored/flat": {
+     "cells": "19834",
+     "family": "forest",
+     "l1": "2.670044018667e-4",
+     "l2": "3.175429470350e-4",
+     "linf": "7.905019321655e-4",
+     "n": "24",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.409179687495e-1"
+    },
+    "div/stored/jump": {
+     "cells": "2908",
+     "family": "forest",
+     "l1": "1.821038203334e-1",
+     "l2": "2.613656442749e-1",
+     "linf": "1.332165946529e0",
+     "n": "24",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "5.908203125000e-2"
+    },
+    "lap/stored/all": {
+     "cells": "22742",
+     "family": "forest",
+     "l1": "4.184143176728e-1",
+     "l2": "3.823412023540e0",
+     "linf": "1.101186204332e2",
+     "n": "24",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999995e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "19834",
+     "family": "forest",
+     "l1": "1.050332758124e-3",
+     "l2": "1.252502023001e-3",
+     "linf": "3.229989649105e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.409179687495e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "2908",
+     "family": "forest",
+     "l1": "7.065194474119e0",
+     "l2": "1.572980615343e1",
+     "linf": "1.101186204332e2",
+     "n": "24",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "5.908203125000e-2"
+    }
+   },
+   "pre": {
+    "cellcent_rel": "1.110223024625e-16",
+    "cells_nofaces": "0",
+    "coarse_refined": "1274",
+    "div_flat_delta": "6.594724766273e-14",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "2908",
+    "jump_faces": "3400",
+    "lattice_res": "1.421085471520e-14",
+    "level_bad": "0",
+    "n": "24",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/32": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.097",
+    "cells_owned": "53775",
+    "cells_total": "60311",
+    "faces": "441516",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "2.649353199667e-2",
+    "h_max": "3.125000000000e-2",
+    "h_min": "1.562500000000e-2",
+    "h_nom": "3.125000000000e-2",
+    "n": "32",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "53775",
+     "family": "forest",
+     "l1": "2.090120731275e-4",
+     "l2": "4.918478666836e-4",
+     "linf": "5.675573660858e-3",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/flat": {
+     "cells": "48577",
+     "family": "forest",
+     "l1": "1.492229630170e-4",
+     "l2": "1.778136851073e-4",
+     "linf": "4.475590115218e-4",
+     "n": "32",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.561653137207e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "5198",
+     "family": "forest",
+     "l1": "1.513190979796e-3",
+     "l2": "2.197523854053e-3",
+     "linf": "5.675573660858e-3",
+     "n": "32",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "4.383468627930e-2"
+    },
+    "div/stored/all": {
+     "cells": "53775",
+     "family": "forest",
+     "l1": "8.174719939280e-3",
+     "l2": "5.496535058811e-2",
+     "linf": "1.271126184749e0",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/flat": {
+     "cells": "48577",
+     "family": "forest",
+     "l1": "1.492229630170e-4",
+     "l2": "1.778136851073e-4",
+     "linf": "4.475590115218e-4",
+     "n": "32",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.561653137207e-1"
+    },
+    "div/stored/jump": {
+     "cells": "5198",
+     "family": "forest",
+     "l1": "1.832347576724e-1",
+     "l2": "2.625293589766e-1",
+     "linf": "1.271126184749e0",
+     "n": "32",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "4.383468627930e-2"
+    },
+    "lap/stored/all": {
+     "cells": "53775",
+     "family": "forest",
+     "l1": "4.084801672946e-1",
+     "l2": "4.309275576227e0",
+     "linf": "1.442602401403e2",
+     "n": "32",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/flat": {
+     "cells": "48577",
+     "family": "forest",
+     "l1": "5.897971916408e-4",
+     "l2": "7.032139197109e-4",
+     "linf": "1.824797140866e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.561653137207e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "5198",
+     "family": "forest",
+     "l1": "9.305786314489e0",
+     "l2": "2.058236668174e1",
+     "linf": "1.442602401403e2",
+     "n": "32",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "4.383468627930e-2"
+    }
+   },
+   "pre": {
+    "cellcent_rel": "0.000000000000e0",
+    "cells_nofaces": "0",
+    "coarse_refined": "3001",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "5198",
+    "jump_faces": "6008",
+    "lattice_res": "0.000000000000e0",
+    "level_bad": "0",
+    "n": "32",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/40": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.460",
+    "cells_owned": "105132",
+    "cells_total": "115220",
+    "faces": "857712",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "2.118792162886e-2",
+    "h_max": "2.500000000000e-2",
+    "h_min": "1.250000000000e-2",
+    "h_nom": "2.500000000000e-2",
+    "n": "40",
+    "vol": "9.999999999981e-1"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "105132",
+     "family": "forest",
+     "l1": "1.336861118183e-4",
+     "l2": "3.463950039924e-4",
+     "linf": "4.576758154173e-3",
+     "n": "40",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "9.999999999981e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "96974",
+     "family": "forest",
+     "l1": "9.505327858477e-5",
+     "l2": "1.134343865187e-4",
+     "linf": "2.875214805469e-4",
+     "n": "40",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.651445312485e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "8158",
+     "family": "forest",
+     "l1": "1.203425497320e-3",
+     "l2": "1.756755838517e-3",
+     "linf": "4.576758154173e-3",
+     "n": "40",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "3.485546875000e-2"
+    },
+    "div/stored/all": {
+     "cells": "105132",
+     "family": "forest",
+     "l1": "6.485816691108e-3",
+     "l2": "4.917578257577e-2",
+     "linf": "1.289756095903e0",
+     "n": "40",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999981e-1"
+    },
+    "div/stored/flat": {
+     "cells": "96974",
+     "family": "forest",
+     "l1": "9.505327858473e-5",
+     "l2": "1.134343865187e-4",
+     "linf": "2.875214805531e-4",
+     "n": "40",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.651445312485e-1"
+    },
+    "div/stored/jump": {
+     "cells": "8158",
+     "family": "forest",
+     "l1": "1.834454324788e-1",
+     "l2": "2.633993512417e-1",
+     "linf": "1.289756095903e0",
+     "n": "40",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "3.485546875000e-2"
+    },
+    "lap/stored/all": {
+     "cells": "105132",
+     "family": "forest",
+     "l1": "4.063361547622e-1",
+     "l2": "4.775695392309e0",
+     "linf": "1.799781707359e2",
+     "n": "40",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999981e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "96974",
+     "family": "forest",
+     "l1": "3.767904349693e-4",
+     "l2": "4.493423557610e-4",
+     "linf": "1.171143965426e-3",
+     "n": "40",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.651445312485e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "8158",
+     "family": "forest",
+     "l1": "1.164731137158e1",
+     "l2": "2.558003608275e1",
+     "linf": "1.799781707359e2",
+     "n": "40",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "3.485546875000e-2"
+    }
+   },
+   "pre": {
+    "cellcent_rel": "1.110223024625e-16",
+    "cells_nofaces": "0",
+    "coarse_refined": "5876",
+    "div_flat_delta": "9.714451465470e-14",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "8158",
+    "jump_faces": "9392",
+    "lattice_res": "2.842170943040e-14",
+    "level_bad": "0",
+    "n": "40",
+    "nonorth_flat": "1.387778780781e-16",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/8": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "build_secs": "0.000",
+    "cells_owned": "848",
+    "cells_total": "1336",
+    "faces": "7488",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "1.056496467411e-1",
+    "h_max": "1.250000000000e-1",
+    "h_min": "6.250000000000e-2",
+    "h_nom": "1.250000000000e-1",
+    "n": "8",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "848",
+     "family": "forest",
+     "l1": "3.317559963809e-3",
+     "l2": "4.794123129707e-3",
+     "linf": "2.212747432424e-2",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/flat": {
+     "cells": "546",
+     "family": "forest",
+     "l1": "2.523278413361e-3",
+     "l2": "2.954665651235e-3",
+     "linf": "6.694018255764e-3",
+     "n": "8",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "8.117675781250e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "302",
+     "family": "forest",
+     "l1": "6.742963537401e-3",
+     "l2": "9.189846666375e-3",
+     "linf": "2.212747432424e-2",
+     "n": "8",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "1.882324218750e-1"
+    },
+    "div/stored/all": {
+     "cells": "848",
+     "family": "forest",
+     "l1": "3.533997550658e-2",
+     "l2": "1.100878835099e-1",
+     "linf": "1.145353444876e0",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/flat": {
+     "cells": "546",
+     "family": "forest",
+     "l1": "2.523278413361e-3",
+     "l2": "2.954665651235e-3",
+     "linf": "6.694018255764e-3",
+     "n": "8",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.117675781250e-1"
+    },
+    "div/stored/jump": {
+     "cells": "302",
+     "family": "forest",
+     "l1": "1.768646419592e-1",
+     "l2": "2.536677714567e-1",
+     "linf": "1.145353444876e0",
+     "n": "8",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.882324218750e-1"
+    },
+    "lap/stored/all": {
+     "cells": "848",
+     "family": "forest",
+     "l1": "4.542973607064e-1",
+     "l2": "2.512994923162e0",
+     "linf": "3.956589647286e1",
+     "n": "8",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/flat": {
+     "cells": "546",
+     "family": "forest",
+     "l1": "9.574214258603e-3",
+     "l2": "1.144190019015e-2",
+     "linf": "2.784925702612e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.117675781250e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "302",
+     "family": "forest",
+     "l1": "2.372201980601e0",
+     "l2": "5.792162557744e0",
+     "linf": "3.956589647286e1",
+     "n": "8",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.882324218750e-1"
+    }
+   },
+   "pre": {
+    "cellcent_rel": "0.000000000000e0",
+    "cells_nofaces": "0",
+    "coarse_refined": "48",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "302",
+    "jump_faces": "376",
+    "lattice_res": "0.000000000000e0",
+    "level_bad": "0",
+    "n": "8",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/16": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "build_secs": "0.000",
+    "cells_owned": "4096",
+    "cells_total": "8000",
+    "faces": "13056",
+    "family": "graded",
+    "grade_dq": "7.598962472535e-2",
+    "h_eff": "6.250000000000e-2",
+    "h_max": "8.681690432938e-2",
+    "h_min": "4.173721432149e-2",
+    "h_nom": "6.250000000000e-2",
+    "n": "16",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "4096",
+     "family": "graded",
+     "l1": "9.185464995276e-4",
+     "l2": "1.147817856159e-3",
+     "linf": "2.854470039544e-3",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "4096",
+     "family": "graded",
+     "l1": "6.013256166168e-3",
+     "l2": "1.108067365250e-2",
+     "linf": "7.628498266902e-2",
+     "n": "16",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "16",
+    "nonorth_flat": "1.821552949453e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/24": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.002",
+    "cells_owned": "13824",
+    "cells_total": "21952",
+    "faces": "43200",
+    "family": "graded",
+    "grade_dq": "4.892491764529e-2",
+    "h_eff": "4.166666666667e-2",
+    "h_max": "5.796593408917e-2",
+    "h_min": "2.786711451086e-2",
+    "h_nom": "4.166666666667e-2",
+    "n": "24",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "13824",
+     "family": "graded",
+     "l1": "4.033084242480e-4",
+     "l2": "5.032509595414e-4",
+     "linf": "1.288983539222e-3",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "13824",
+     "family": "graded",
+     "l1": "2.731106682564e-3",
+     "l2": "5.823656461355e-3",
+     "linf": "5.052628009075e-2",
+     "n": "24",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "24",
+    "nonorth_flat": "1.675397048580e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/32": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.004",
+    "cells_owned": "32768",
+    "cells_total": "46656",
+    "faces": "101376",
+    "family": "graded",
+    "grade_dq": "3.607455557229e-2",
+    "h_eff": "3.125000000000e-2",
+    "h_max": "4.350645662869e-2",
+    "h_min": "2.091572279277e-2",
+    "h_nom": "3.125000000000e-2",
+    "n": "32",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "32768",
+     "family": "graded",
+     "l1": "2.255085633274e-4",
+     "l2": "2.811181144834e-4",
+     "linf": "7.306683629651e-4",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "32768",
+     "family": "graded",
+     "l1": "1.552908088114e-3",
+     "l2": "3.710075244816e-3",
+     "linf": "3.768112124193e-2",
+     "n": "32",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "32",
+    "nonorth_flat": "1.922300404086e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/48": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.219",
+    "cells_owned": "110592",
+    "cells_total": "140608",
+    "faces": "338688",
+    "family": "graded",
+    "grade_dq": "2.365005960681e-2",
+    "h_eff": "2.083333333334e-2",
+    "h_max": "2.902521751598e-2",
+    "h_min": "1.395386916350e-2",
+    "h_nom": "2.083333333333e-2",
+    "n": "48",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "110592",
+     "family": "graded",
+     "l1": "9.963143627738e-5",
+     "l2": "1.240653053513e-4",
+     "linf": "3.270524710124e-4",
+     "n": "48",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "110592",
+     "family": "graded",
+     "l1": "6.977250811751e-4",
+     "l2": "1.978186946493e-3",
+     "linf": "2.493787793360e-2",
+     "n": "48",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "48",
+    "nonorth_flat": "2.097509891423e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/64": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.956",
+    "cells_owned": "262144",
+    "cells_total": "314432",
+    "faces": "798720",
+    "family": "graded",
+    "grade_dq": "1.759122496022e-2",
+    "h_eff": "1.562500000000e-2",
+    "h_max": "2.177663910202e-2",
+    "h_min": "1.046911612921e-2",
+    "h_nom": "1.562500000000e-2",
+    "n": "64",
+    "vol": "1.000000000001e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "262144",
+     "family": "graded",
+     "l1": "5.587503794077e-5",
+     "l2": "6.953956655666e-5",
+     "linf": "1.846150488269e-4",
+     "n": "64",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000001e0"
+    },
+    "lap/stored/all": {
+     "cells": "262144",
+     "family": "graded",
+     "l1": "3.946275117680e-4",
+     "l2": "1.270988367096e-3",
+     "linf": "1.862335840534e-2",
+     "n": "64",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000001e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "64",
+    "nonorth_flat": "2.024301714482e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/8": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "build_secs": "0.000",
+    "cells_owned": "512",
+    "cells_total": "1728",
+    "faces": "1728",
+    "family": "graded",
+    "grade_dq": "1.699308127587e-1",
+    "h_eff": "1.250000000000e-1",
+    "h_max": "1.727721454327e-1",
+    "h_min": "8.306018417049e-2",
+    "h_nom": "1.250000000000e-1",
+    "n": "8",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "512",
+     "family": "graded",
+     "l1": "3.817694216875e-3",
+     "l2": "4.766167881526e-3",
+     "linf": "1.078434243661e-2",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "512",
+     "family": "graded",
+     "l1": "2.251642118407e-2",
+     "l2": "3.396596117192e-2",
+     "linf": "1.500685111505e-1",
+     "n": "8",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "8",
+    "nonorth_flat": "1.614766921607e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/16": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.001",
+    "cells_owned": "4096",
+    "cells_total": "8000",
+    "faces": "13056",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "6.250000000000e-2",
+    "h_max": "6.250000000000e-2",
+    "h_min": "6.250000000000e-2",
+    "h_nom": "6.250000000000e-2",
+    "n": "16",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "4096",
+     "family": "uniform",
+     "l1": "6.039709383549e-4",
+     "l2": "7.077156023093e-4",
+     "linf": "1.754238223850e-3",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "4096",
+     "family": "uniform",
+     "l1": "2.521797895829e-3",
+     "l2": "2.903030903771e-3",
+     "linf": "7.199623735328e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "16",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/24": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.022",
+    "cells_owned": "13824",
+    "cells_total": "21952",
+    "faces": "43200",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "4.166666666666e-2",
+    "h_max": "4.166666666667e-2",
+    "h_min": "4.166666666667e-2",
+    "h_nom": "4.166666666667e-2",
+    "n": "24",
+    "vol": "9.999999999996e-1"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "13824",
+     "family": "uniform",
+     "l1": "2.686206702684e-4",
+     "l2": "3.147687518076e-4",
+     "linf": "7.905019321690e-4",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999996e-1"
+    },
+    "lap/stored/all": {
+     "cells": "13824",
+     "family": "uniform",
+     "l1": "1.121380543160e-3",
+     "l2": "1.290965331474e-3",
+     "linf": "3.229989649915e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999996e-1"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "24",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/32": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "build_secs": "0.003",
+    "cells_owned": "32768",
+    "cells_total": "46656",
+    "faces": "101376",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "3.125000000000e-2",
+    "h_max": "3.125000000000e-2",
+    "h_min": "3.125000000000e-2",
+    "h_nom": "3.125000000000e-2",
+    "n": "32",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "32768",
+     "family": "uniform",
+     "l1": "1.511349325319e-4",
+     "l2": "1.771023427156e-4",
+     "linf": "4.475590115236e-4",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "32768",
+     "family": "uniform",
+     "l1": "6.308864465871e-4",
+     "l2": "7.263116405785e-4",
+     "linf": "1.824797140866e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "32",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/48": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.064",
+    "cells_owned": "110592",
+    "cells_total": "140608",
+    "faces": "338688",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "2.083333333332e-2",
+    "h_max": "2.083333333333e-2",
+    "h_min": "2.083333333333e-2",
+    "h_nom": "2.083333333333e-2",
+    "n": "48",
+    "vol": "9.999999999983e-1"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "110592",
+     "family": "uniform",
+     "l1": "6.718230006804e-5",
+     "l2": "7.872640371052e-5",
+     "linf": "2.001611757088e-4",
+     "n": "48",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999983e-1"
+    },
+    "lap/stored/all": {
+     "cells": "110592",
+     "family": "uniform",
+     "l1": "2.804302600712e-4",
+     "l2": "3.228507805668e-4",
+     "linf": "8.148018689926e-4",
+     "n": "48",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999983e-1"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "48",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/64": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "build_secs": "0.018",
+    "cells_owned": "262144",
+    "cells_total": "314432",
+    "faces": "798720",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "1.562500000000e-2",
+    "h_max": "1.562500000000e-2",
+    "h_min": "1.562500000000e-2",
+    "h_nom": "1.562500000000e-2",
+    "n": "64",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "262144",
+     "family": "uniform",
+     "l1": "3.779221452196e-5",
+     "l2": "4.428640684862e-5",
+     "linf": "1.129416320556e-4",
+     "n": "64",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "262144",
+     "family": "uniform",
+     "l1": "1.577491410513e-4",
+     "l2": "1.816125436476e-4",
+     "linf": "4.592935195120e-4",
+     "n": "64",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "64",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/8": {
+   "host": "Elizabeths-Mac-Mini",
+   "mesh": {
+    "build_secs": "0.001",
+    "cells_owned": "512",
+    "cells_total": "1728",
+    "faces": "1728",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "1.250000000000e-1",
+    "h_max": "1.250000000000e-1",
+    "h_min": "1.250000000000e-1",
+    "h_nom": "1.250000000000e-1",
+    "n": "8",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "512",
+     "family": "uniform",
+     "l1": "2.406323872261e-3",
+     "l2": "2.819683742854e-3",
+     "linf": "6.694018255768e-3",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/all": {
+     "cells": "512",
+     "family": "uniform",
+     "l1": "1.005894066475e-2",
+     "l2": "1.157673091706e-2",
+     "linf": "2.784925702612e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    }
+   },
+   "pre": {
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "8",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  }
+ },
+ "failures": [
+  "precondition div_flat_delta = 9.714451e-14 (worst, forest n=40); required exact 0.0 +/- 0 -- the corrected variant changes nothing away from a jump",
+  "graded/lap/stored/all/linf: observed order +1.018, pre-registered band [+1.80, +2.20] (predicted +2)",
+  "graded/lap/stored/all/l2: observed order +1.552, pre-registered band [+1.80, +2.20] (predicted +2)",
+  "forest/div/corrected/all/linf: observed order +0.884, pre-registered band [+1.70, +2.30] (predicted +2)",
+  "forest/div/corrected/all/l2: observed order +1.589, pre-registered band [+1.70, +2.30] (predicted +2)",
+  "forest/div/corrected/jump/linf: observed order +0.884, pre-registered band [+1.70, +2.30] (predicted +2)"
+ ],
+ "fit_rungs": 4,
+ "hosts": [
+  "Elizabeths-Mac-Mini",
+  "Elizabeths-Mac-Mini-2"
+ ],
+ "ladders": {
+  "forest": [
+   8,
+   12,
+   16,
+   24,
+   32,
+   40
+  ],
+  "graded": [
+   8,
+   16,
+   24,
+   32,
+   48,
+   64
+  ],
+  "uniform": [
+   8,
+   16,
+   24,
+   32,
+   48,
+   64
+  ]
+ },
+ "max_secs": 240.0,
+ "orders": [
+  {
+   "err": [
+    0.006694018255768,
+    0.00175423822385,
+    0.000790501932169,
+    0.0004475590115236,
+    0.0002001611757088,
+    0.0001129416320556
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/div/stored/all/linf",
+   "lo": 1.85,
+   "norm": "linf",
+   "op": "div",
+   "order": 1.9839408236742473,
+   "order_full_ladder": 1.9644208468368218,
+   "pairwise": [
+    1.932027807839246,
+    1.9659444533227952,
+    1.9773901713353834,
+    1.9845985800241555,
+    1.9891811849325733
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002819683742854,
+    0.0007077156023093,
+    0.0003147687518076,
+    0.0001771023427156,
+    7.872640371052e-05,
+    4.428640684862e-05
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/div/stored/all/l2",
+   "lo": 1.85,
+   "norm": "l2",
+   "op": "div",
+   "order": 1.999501164154003,
+   "order_full_ladder": 1.9976853427447705,
+   "pairwise": [
+    1.9942917278575931,
+    1.998209111358471,
+    1.9991182285719624,
+    1.9995534987152979,
+    1.999779846073082
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002406323872261,
+    0.0006039709383549,
+    0.0002686206702684,
+    0.0001511349325319,
+    6.718230006804e-05,
+    3.779221452196e-05
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/div/stored/all/l1",
+   "lo": 1.85,
+   "norm": "l1",
+   "op": "div",
+   "order": 1.9995381365657385,
+   "order_full_ladder": 1.9977140055668827,
+   "pairwise": [
+    1.994279793705289,
+    1.998262806248755,
+    1.9991763862103693,
+    1.9995881113341132,
+    1.9998003341107249
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02784925702612,
+    0.007199623735328,
+    0.003229989649915,
+    0.001824797140866,
+    0.0008148018689926,
+    0.000459293519512
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/lap/stored/all/linf",
+   "lo": 1.85,
+   "norm": "linf",
+   "op": "lap",
+   "order": 1.9886485673415157,
+   "order_full_ladder": 1.975033499749912,
+   "pairwise": [
+    1.951645423346766,
+    1.9768651279158187,
+    1.9848651076370403,
+    1.9885290000778577,
+    1.9926702123849525
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01157673091706,
+    0.002903030903771,
+    0.001290965331474,
+    0.0007263116405785,
+    0.0003228507805668,
+    0.0001816125436476
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/lap/stored/all/l2",
+   "lo": 1.85,
+   "norm": "l2",
+   "op": "lap",
+   "order": 1.9996108586357113,
+   "order_full_ladder": 1.9982090997358943,
+   "pairwise": [
+    1.9955960817726899,
+    1.9986061852093846,
+    1.9993124766489196,
+    1.999651577149063,
+    1.9998281268411877
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01005894066475,
+    0.002521797895829,
+    0.00112138054316,
+    0.0006308864465871,
+    0.0002804302600712,
+    0.0001577491410513
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/lap/stored/all/l1",
+   "lo": 1.85,
+   "norm": "l1",
+   "op": "lap",
+   "order": 1.9996497699120572,
+   "order_full_ladder": 1.9983597638859596,
+   "pairwise": [
+    1.995953815220742,
+    1.9987207964184628,
+    1.9993944692647552,
+    1.9996808736804237,
+    1.999843109941001
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01078434243661,
+    0.002854470039544,
+    0.001288983539222,
+    0.0007306683629651,
+    0.0003270524710124,
+    0.0001846150488269
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/div/stored/all/linf",
+   "lo": 1.8,
+   "norm": "linf",
+   "op": "div",
+   "order": 1.9814936408228496,
+   "order_full_ladder": 1.9578072600072913,
+   "pairwise": [
+    1.917643387411446,
+    1.9607907830228697,
+    1.973183615001985,
+    1.9825110596752402,
+    1.9877769057502432
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.004766167881526,
+    0.001147817856159,
+    0.0005032509595414,
+    0.0002811181144834,
+    0.0001240653053513,
+    6.953956655666e-05
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/div/stored/all/l2",
+   "lo": 1.8,
+   "norm": "l2",
+   "op": "div",
+   "order": 2.017800981756986,
+   "order_full_ladder": 2.03229196294225,
+   "pairwise": [
+    2.0539360461747025,
+    2.0335385578523897,
+    2.024158297343224,
+    2.0173544353643043,
+    2.0123332140337697
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.003817694216875,
+    0.0009185464995276,
+    0.000403308424248,
+    0.0002255085633274,
+    9.963143627738e-05,
+    5.587503794077e-05
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/div/stored/all/l1",
+   "lo": 1.8,
+   "norm": "l1",
+   "op": "div",
+   "order": 2.015137950436076,
+   "order_full_ladder": 2.0305011993774986,
+   "pairwise": [
+    2.0552768910882864,
+    2.0299920325276224,
+    2.020784444202673,
+    2.014674941601982,
+    2.010413798727733
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.1500685111505,
+    0.07628498266902,
+    0.05052628009075,
+    0.03768112124193,
+    0.0249378779336,
+    0.01862335840534
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/lap/stored/all/linf",
+   "lo": 1.8,
+   "norm": "linf",
+   "op": "lap",
+   "order": 1.017648266982996,
+   "order_full_ladder": 1.005648784745108,
+   "pairwise": [
+    0.9761503046159614,
+    1.0160738677176322,
+    1.0196478009249983,
+    1.018019425580923,
+    1.0149093622992498
+   ],
+   "pass": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.03396596117192,
+    0.0110806736525,
+    0.005823656461355,
+    0.003710075244816,
+    0.001978186946493,
+    0.001270988367096
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/lap/stored/all/l2",
+   "lo": 1.8,
+   "norm": "l2",
+   "op": "lap",
+   "order": 1.5517534176822265,
+   "order_full_ladder": 1.5794725817071489,
+   "pairwise": [
+    1.616044087200182,
+    1.5865092781913663,
+    1.5672723731400318,
+    1.550987751687128,
+    1.537759715951302
+   ],
+   "pass": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02251642118407,
+    0.006013256166168,
+    0.002731106682564,
+    0.001552908088114,
+    0.0006977250811751,
+    0.000394627511768
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/lap/stored/all/l1",
+   "lo": 1.8,
+   "norm": "l1",
+   "op": "lap",
+   "order": 1.9724562325926889,
+   "order_full_ladder": 1.9463082014717492,
+   "pairwise": [
+    1.9047592159912712,
+    1.9465534077832174,
+    1.9625051415172428,
+    1.9731894638783494,
+    1.9809466818764025
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    1.145353444876,
+    1.218970395855,
+    1.258235531624,
+    1.332165946529,
+    1.271126184749,
+    1.289756095903
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.25,
+   "label": "forest/div/stored/all/linf",
+   "lo": -0.25,
+   "norm": "linf",
+   "op": "div",
+   "order": -0.013905618858782389,
+   "order_full_ladder": -0.07112522353445255,
+   "pairwise": [
+    -0.15363415619697224,
+    -0.11020430617723993,
+    -0.14081552246574314,
+    0.1630372072314278,
+    -0.06520403700492364
+   ],
+   "pass": true,
+   "predicted": 0.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.1100878835099,
+    0.08967232754597,
+    0.07774570665664,
+    0.06353035963422,
+    0.05496535058811,
+    0.04917578257577
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.75,
+   "label": "forest/div/stored/all/l2",
+   "lo": 0.25,
+   "norm": "l2",
+   "op": "div",
+   "order": 0.5001454119457049,
+   "order_full_ladder": 0.5002128535056086,
+   "pairwise": [
+    0.5058801911246128,
+    0.4960993590014339,
+    0.4980093959442066,
+    0.5033852039720783,
+    0.4987897633460875
+   ],
+   "pass": true,
+   "predicted": 0.5,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.03533997550658,
+    0.02285946135256,
+    0.0167373292392,
+    0.01101029284314,
+    0.00817471993928,
+    0.006485816691108
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 1.25,
+   "label": "forest/div/stored/all/l1",
+   "lo": 0.75,
+   "norm": "l1",
+   "op": "div",
+   "order": 1.0345529461417031,
+   "order_full_ladder": 1.0518457772238647,
+   "pairwise": [
+    1.074444310722058,
+    1.0835697333355225,
+    1.0329149216478442,
+    1.0351152150781393,
+    1.0371292891782615
+   ],
+   "pass": true,
+   "predicted": 1.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    1.145353444876,
+    1.218970395855,
+    1.258235531624,
+    1.332165946529,
+    1.271126184749,
+    1.289756095903
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.25,
+   "label": "forest/div/stored/jump/linf",
+   "lo": -0.25,
+   "norm": "linf",
+   "op": "div",
+   "order": -0.013905618858782389,
+   "order_full_ladder": -0.07112522353445255,
+   "pairwise": [
+    -0.15363415619697224,
+    -0.11020430617723993,
+    -0.14081552246574314,
+    0.1630372072314278,
+    -0.06520403700492364
+   ],
+   "pass": true,
+   "predicted": 0.0,
+   "set": "jump",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.006694018255764,
+    0.003072543578427,
+    0.001754238223844,
+    0.0007905019321655,
+    0.0004475590115218,
+    0.0002875214805531
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/stored/flat/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "div",
+   "order": 1.9735259775589922,
+   "order_full_ladder": 1.9575554318821136,
+   "pairwise": [
+    1.9205316774776726,
+    1.9482306935560345,
+    1.9659444533252792,
+    1.9773901713339732,
+    1.98307691763221
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002954665651235,
+    0.001294744704921,
+    0.0007212334053972,
+    0.000317542947035,
+    0.0001778136851073,
+    0.0001134343865187
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/stored/flat/l2",
+   "lo": 1.7,
+   "norm": "l2",
+   "op": "div",
+   "order": 2.018726393472972,
+   "order_full_ladder": 2.025338113668857,
+   "pairwise": [
+    2.0348778341395817,
+    2.033863289473388,
+    2.0232313893383846,
+    2.0156862096745183,
+    2.014450828457518
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002523278413361,
+    0.001098298071896,
+    0.0006088808913453,
+    0.0002670044018667,
+    0.000149222963017,
+    9.505327858473e-05
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/stored/flat/l1",
+   "lo": 1.7,
+   "norm": "l1",
+   "op": "div",
+   "order": 2.02683407001532,
+   "order_full_ladder": 2.0369690221380785,
+   "pairwise": [
+    2.0514644115724443,
+    2.0505079804341833,
+    2.033115813732285,
+    2.0224533150431303,
+    2.0211384971159636
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02212747432424,
+    0.01469196589418,
+    0.01027848858332,
+    0.007467700904998,
+    0.005675573660858,
+    0.004576758154173
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/all/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "div",
+   "order": 0.8837206989940785,
+   "order_full_ladder": 0.9701522894349399,
+   "pairwise": [
+    1.0099986503108536,
+    1.2418138512214336,
+    0.7879002242057976,
+    0.9538847118686702,
+    0.9643152208804688
+   ],
+   "pass": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    0.004794123129707,
+    0.002416987310337,
+    0.001483245424252,
+    0.0007791538217035,
+    0.0004918478666836,
+    0.0003463950039924
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/all/l2",
+   "lo": 1.7,
+   "norm": "l2",
+   "op": "div",
+   "order": 1.588690377144458,
+   "order_full_ladder": 1.6298650646419224,
+   "pairwise": [
+    1.6890947077260072,
+    1.6973226943572897,
+    1.5877551988283993,
+    1.599123046861184,
+    1.5711397377325724
+   ],
+   "pass": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    0.003317559963809,
+    0.001490225387031,
+    0.0008336204468752,
+    0.0003716887448554,
+    0.0002090120731275,
+    0.0001336861118183
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/all/l1",
+   "lo": 1.7,
+   "norm": "l1",
+   "op": "div",
+   "order": 1.9974789597339018,
+   "order_full_ladder": 1.9968831318946447,
+   "pairwise": [
+    1.9737880549384759,
+    2.0192584470541006,
+    1.992086091471845,
+    2.0010450261888524,
+    2.0027350591885953
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    0.02212747432424,
+    0.01469196589418,
+    0.01027848858332,
+    0.007467700904998,
+    0.005675573660858,
+    0.004576758154173
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/jump/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "div",
+   "order": 0.8837206989940785,
+   "order_full_ladder": 0.9701522894349399,
+   "pairwise": [
+    1.0099986503108536,
+    1.2418138512214336,
+    0.7879002242057976,
+    0.9538847118686702,
+    0.9643152208804688
+   ],
+   "pass": false,
+   "predicted": 2.0,
+   "set": "jump",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    39.56589647286,
+    56.21686285887,
+    75.9163815211,
+    110.1186204332,
+    144.2602401403,
+    179.9781707359
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": -0.75,
+   "label": "forest/lap/stored/all/linf",
+   "lo": -1.25,
+   "norm": "linf",
+   "op": "lap",
+   "order": -0.9397266388295104,
+   "order_full_ladder": -0.9443670946182048,
+   "pairwise": [
+    -0.8662871569087306,
+    -1.0442629466197677,
+    -0.9172815452620275,
+    -0.938747197771242,
+    -0.9913648717793299
+   ],
+   "pass": true,
+   "predicted": -1.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    2.512994923162,
+    2.913124460807,
+    3.242593418859,
+    3.82341202354,
+    4.309275576227,
+    4.775695392309
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": -0.25,
+   "label": "forest/lap/stored/all/l2",
+   "lo": -0.75,
+   "norm": "l2",
+   "op": "lap",
+   "order": -0.4204852522282446,
+   "order_full_ladder": -0.39822562419365726,
+   "pairwise": [
+    -0.3643987158694959,
+    -0.3724501967641492,
+    -0.406372269754982,
+    -0.4158291317042148,
+    -0.46055458199151383
+   ],
+   "pass": true,
+   "predicted": -0.5,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.4542973607064,
+    0.4430980270353,
+    0.4331967089667,
+    0.4184143176728,
+    0.4084801672946,
+    0.4063361547622
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.25,
+   "label": "forest/lap/stored/all/l1",
+   "lo": -0.25,
+   "norm": "l1",
+   "op": "lap",
+   "order": 0.07268685688134488,
+   "order_full_ladder": 0.07374940666998328,
+   "pairwise": [
+    0.06156124685087704,
+    0.07855584220080981,
+    0.0856295280393165,
+    0.08352543129523185,
+    0.023583825728593973
+   ],
+   "pass": true,
+   "predicted": 0.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    39.56589647286,
+    56.21686285887,
+    75.9163815211,
+    110.1186204332,
+    144.2602401403,
+    179.9781707359
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": -0.75,
+   "label": "forest/lap/stored/jump/linf",
+   "lo": -1.25,
+   "norm": "linf",
+   "op": "lap",
+   "order": -0.9397266388295104,
+   "order_full_ladder": -0.9443670946182048,
+   "pairwise": [
+    -0.8662871569087306,
+    -1.0442629466197677,
+    -0.9172815452620275,
+    -0.938747197771242,
+    -0.9913648717793299
+   ],
+   "pass": true,
+   "predicted": -1.0,
+   "set": "jump",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02784925702612,
+    0.01266149140486,
+    0.007199623735328,
+    0.003229989649105,
+    0.001824797140866,
+    0.001171143965426
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/lap/stored/flat/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "lap",
+   "order": 1.9818927091464293,
+   "order_full_ladder": 1.970242708257988,
+   "pairwise": [
+    1.9440416901186968,
+    1.9623622834175733,
+    1.9768651285343053,
+    1.984865106765332,
+    1.9874551749393852
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01144190019015,
+    0.005070398861396,
+    0.002833868191263,
+    0.001252502023001,
+    0.0007032139197109,
+    0.000449342355761
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/lap/stored/flat/l2",
+   "lo": 1.7,
+   "norm": "l2",
+   "op": "lap",
+   "order": 2.0097735535242323,
+   "order_full_ladder": 2.012266392879698,
+   "pairwise": [
+    2.0072321169578817,
+    2.022290961816643,
+    2.01373544831867,
+    2.0065112233887668,
+    2.0071207801375017
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.009574214258603,
+    0.004254987429815,
+    0.002376714664723,
+    0.001050332758124,
+    0.0005897971916408,
+    0.0003767904349693
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/lap/stored/flat/l1",
+   "lo": 1.7,
+   "norm": "l1",
+   "op": "lap",
+   "order": 2.0098849295441896,
+   "order_full_ladder": 2.0114262954573876,
+   "pairwise": [
+    2.0001268812319215,
+    2.0243620388053016,
+    2.01401328572467,
+    2.0059768260885087,
+    2.0080776464606593
+   ],
+   "pass": true,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  }
+ ],
+ "withheld": []
+}

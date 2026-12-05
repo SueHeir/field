@@ -402,28 +402,88 @@ fn build_forest(nc: usize) -> Built {
 /// is what turns "the AMR arm loses order" into "the AMR arm loses order
 /// *exactly at the interface and nowhere else*", which is a different and much
 /// stronger statement — and it is measured at every rung rather than argued.
-fn classify(b: &Built) -> (Vec<bool>, Vec<u32>, f64, f64, usize) {
+struct Classes {
+    /// Cell touches at least one refinement-jump face.
+    jump: Vec<bool>,
+    /// Cell touches at least one **physical-boundary** face. Where the ghost
+    /// geometry, rather than the interior stencil, sets the truncation error.
+    bdry: Vec<bool>,
+    /// Faces touching the cell.
+    nface: Vec<u32>,
+    /// Worst non-orthogonality on a same-level and on a jump face.
+    no_flat: f64,
+    /// See [`Classes::no_flat`].
+    no_jump: f64,
+    /// Jump faces in the whole mesh.
+    jump_faces: usize,
+}
+
+fn classify(b: &Built) -> Classes {
     let n = b.mesh.n_cells_total();
-    let mut jump = vec![false; n];
-    let mut nface = vec![0u32; n];
-    let mut no_flat = 0.0f64;
-    let mut no_jump = 0.0f64;
-    let mut jump_faces = 0usize;
+    let mut c = Classes {
+        jump: vec![false; n],
+        bdry: vec![false; n],
+        nface: vec![0u32; n],
+        no_flat: 0.0,
+        no_jump: 0.0,
+        jump_faces: 0,
+    };
     for f in &b.faces {
-        nface[f.owner] += 1;
-        nface[f.other] += 1;
+        c.nface[f.owner] += 1;
+        c.nface[f.other] += 1;
+        if f.patch.is_some() {
+            c.bdry[f.owner] = true;
+            c.bdry[f.other] = true;
+        }
         let isjump = b.levels[f.owner] != b.levels[f.other];
         let no = mms::non_orthogonality(b.mesh.as_ref(), f);
         if isjump {
-            jump_faces += 1;
-            jump[f.owner] = true;
-            jump[f.other] = true;
-            no_jump = no_jump.max(no);
+            c.jump_faces += 1;
+            c.jump[f.owner] = true;
+            c.jump[f.other] = true;
+            c.no_jump = c.no_jump.max(no);
         } else {
-            no_flat = no_flat.max(no);
+            c.no_flat = c.no_flat.max(no);
         }
     }
-    (jump, nface, no_flat, no_jump, jump_faces)
+    c
+}
+
+/// The cell sets each norm is reported over, besides `all`.
+///
+/// `all` is the only **pre-registered** set on the structured families and
+/// `all`/`flat`/`jump` the only pre-registered ones on the forest (README.md's
+/// band table). The rest are **post-hoc diagnostics**, added after the first
+/// production run to localise three arms that missed their band, and they are
+/// labelled as such wherever they are reported. They add no gate and they do
+/// not touch one: adding a *measurement* after seeing data is how a failure gets
+/// explained, and the thing that must not move — the band — did not.
+///
+/// - `bdry` / `interior` — owned cells that do and do not touch a
+///   physical-boundary face. `UniformMesh`'s ghost layer repeats the outermost
+///   interior cell's width outward, which on a *graded* mesh is not the
+///   stretching map's own continuation, so the boundary cell layer has a
+///   different stencil from the interior.
+/// - `jumpcoarse` / `jumpfine` — jump-adjacent cells at level 0 and level 1.
+///   The two sides of a 2:1 interface see different quadrature, so an arm that
+///   misses its band on `jump` is localised to one side or the other.
+fn cell_sets<'a>(
+    is_forest: bool,
+    jump: &'a [bool],
+    bdry: &'a [bool],
+    levels: &'a [u8],
+) -> Vec<(&'static str, Box<dyn Fn(usize) -> bool + 'a>)> {
+    let mut v: Vec<(&'static str, Box<dyn Fn(usize) -> bool + 'a>)> = vec![
+        ("bdry", Box::new(move |c: usize| bdry[c])),
+        ("interior", Box::new(move |c: usize| !bdry[c])),
+    ];
+    if is_forest {
+        v.push(("flat", Box::new(move |c: usize| !jump[c])));
+        v.push(("jump", Box::new(move |c: usize| jump[c])));
+        v.push(("jumpcoarse", Box::new(move |c: usize| jump[c] && levels[c] == 0)));
+        v.push(("jumpfine", Box::new(move |c: usize| jump[c] && levels[c] == 1)));
+    }
+    v
 }
 
 // ---------------------------------------------------------------------------
@@ -468,13 +528,19 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     b.h_max = hmax;
     b.h_min = hmin;
 
-    let (jump, nface, no_flat, no_jump, jump_faces) = classify(&b);
+    let cls = classify(&b);
+    let (jump, bdry) = (&cls.jump, &cls.bdry);
+    let (no_flat, no_jump, jump_faces) = (cls.no_flat, cls.no_jump, cls.jump_faces);
     let n_nofaces = (0..ntot)
-        .filter(|&c| mesh.is_local_cell(c) && nface[c] == 0)
+        .filter(|&c| mesh.is_local_cell(c) && cls.nface[c] == 0)
         .count();
     let n_jump_cells = (0..ntot)
         .filter(|&c| mesh.is_local_cell(c) && jump[c])
         .count();
+    let n_bdry_cells = (0..ntot)
+        .filter(|&c| mesh.is_local_cell(c) && bdry[c])
+        .count();
+    let levels = &b.levels;
 
     println!(
         "MESH family={family} n={n} cells_owned={owned} cells_total={ntot} faces={} \
@@ -494,6 +560,7 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     pre.count("cells_nofaces", n_nofaces);
     pre.count("jump_faces", jump_faces);
     pre.count("jump_cells", n_jump_cells);
+    pre.count("bdry_cells", n_bdry_cells);
     pre.max("nonorth_flat", no_flat);
     pre.max("nonorth_jump", no_jump);
 
@@ -516,23 +583,9 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
         let d = mms::face_divergence(mesh, &b.faces, *s, &b.boxes);
         let all = norms(mesh, &d, &mms::div_flux, &|_| true);
         print_op(family, n, "div", label, "all", all);
-        if is_forest {
-            print_op(
-                family,
-                n,
-                "div",
-                label,
-                "flat",
-                norms(mesh, &d, &mms::div_flux, &|c| !jump[c]),
-            );
-            print_op(
-                family,
-                n,
-                "div",
-                label,
-                "jump",
-                norms(mesh, &d, &mms::div_flux, &|c| jump[c]),
-            );
+        for (set, keep) in cell_sets(is_forest, jump, bdry, levels) {
+            print_op(family, n, "div", label, set,
+                     norms(mesh, &d, &mms::div_flux, keep.as_ref()));
         }
         if *s == Sample::Stored {
             div_stored = d;
@@ -548,12 +601,41 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     // and the controlled comparison would be worthless.
     if is_forest {
         let mut worst = 0.0f64;
+        let mut worst_c = usize::MAX;
         for c in 0..ntot {
             if mesh.is_local_cell(c) && !jump[c] {
-                worst = worst.max((div_stored[c] - div_corrected[c]).abs());
+                let d = (div_stored[c] - div_corrected[c]).abs();
+                if d > worst {
+                    worst = d;
+                    worst_c = c;
+                }
             }
         }
         pre.max("div_flat_delta", worst);
+        // Localise it rather than only reporting it: name the cell, its level,
+        // how many faces it has, and the level pair of each of them. A nonzero
+        // value here means a cell this bench calls "flat" is fed by a face the
+        // two variants sample differently, and the only readable evidence for
+        // *why* is the face list.
+        if worst > 0.0 && std::env::var("MESHOP_DEBUG_FLAT").is_ok() {
+            println!(
+                "DBGFLAT family={family} n={n} cell={worst_c} level={} nface={} \
+                 delta={worst:.6e} vol={:.6e}",
+                b.levels[worst_c],
+                cls.nface[worst_c],
+                mesh.cell_volume(worst_c)
+            );
+            for f in &b.faces {
+                if f.owner == worst_c || f.other == worst_c {
+                    println!(
+                        "DBGFACE owner={} other={} lo={} lt={} axis={} hi={} \
+                         area={:.6e} cx={:.17e} cy={:.17e} cz={:.17e}",
+                        f.owner, f.other, b.levels[f.owner], b.levels[f.other],
+                        f.axis, f.hi, f.area, f.centroid[0], f.centroid[1], f.centroid[2]
+                    );
+                }
+            }
+        }
     }
 
     if t0.elapsed().as_secs_f64() > max_secs {
@@ -566,23 +648,9 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     let uc: Vec<f64> = (0..ntot).map(|c| mms::u(mesh.cell_centroid(c))).collect();
     let l = mms::two_point_laplacian(mesh, &b.faces, &uc);
     print_op(family, n, "lap", "stored", "all", norms(mesh, &l, &mms::lap_u, &|_| true));
-    if is_forest {
-        print_op(
-            family,
-            n,
-            "lap",
-            "stored",
-            "flat",
-            norms(mesh, &l, &mms::lap_u, &|c| !jump[c]),
-        );
-        print_op(
-            family,
-            n,
-            "lap",
-            "stored",
-            "jump",
-            norms(mesh, &l, &mms::lap_u, &|c| jump[c]),
-        );
+    for (set, keep) in cell_sets(is_forest, jump, bdry, levels) {
+        print_op(family, n, "lap", "stored", set,
+                 norms(mesh, &l, &mms::lap_u, keep.as_ref()));
     }
 
     println!("{}", pre.line("PRE", &format!("family={family} n={n}")));

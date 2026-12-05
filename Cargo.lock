@@ -50,6 +50,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_mesh_identities"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+ "grass_mpi",
+]
+
+[[package]]
+name = "bench_mesh_operators"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+]
+
+[[package]]
 name = "bench_periodic_halo"
 version = "0.1.0"
 dependencies = [
@@ -58,15 +75,6 @@ dependencies = [
  "grass_io",
  "grass_mpi",
  "serde",
-]
-
-[[package]]
-name = "bench_mesh_identities"
-version = "0.1.0"
-dependencies = [
- "field_amr",
- "field_core",
- "grass_mpi",
 ]
 
 [[package]]
