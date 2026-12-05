@@ -1864,6 +1864,7 @@ anything outside this repo.
 | `python3 examples/bench_periodic_halo/sweep.py` (x86-64, elizabeth-hpc, job 6912) | `PERIODIC_SWEEP_EXIT=0`, `CHECKS PASSED: 288 halo rows bitwise exact, 39 relaxation runs partition-invariant, controls hold` |
 | the same sweep on **mini-1** (Apple M6, aarch64, via `mac-run`) | `exit=0`, same verdict: `288 halo rows bitwise exact, 39 relaxation runs partition-invariant` |
 | `python3 examples/bench_halo_partition/sweep.py` (x86-64, job 6918) | `HALO_PARTITION_SWEEP_EXIT=0`, `ALL CHECKS PASSED` — the non-periodic plan is unaffected by the change |
+| `cargo clippy --all-targets -- -D warnings` (job 6921) | `CLIPPY_EXIT=0`; the same job's `cargo test --release` → `TEST_EXIT=0` |
 | `dev_field_efvm` against this branch (x86-64, job 6911) | `BUILD_EXIT=0` (`--release --workspace --all-targets`), `TEST_EXIT=0` (`--release --workspace`), `VAL_EXIT=0` (`validation/run.sh smoke` → `ALL VALIDATIONS PASSED`) |
 
 Exit codes were captured directly from each process with no pipes. The two
@@ -1953,6 +1954,16 @@ cases, 50,488 diagonal ghosts bitwise exact on `full26` and 0 filled on
 refusal-matrix combinations). `plots/halo_partition.svg` changed in this commit
 only because the figure's footer no longer calls the stretched hierarchy row a
 recorded defect.
+
+**One pre-existing red gate this branch does not fix.**
+`python3 tools/registry.py check` fails on `origin/main` itself, and therefore
+here, because `examples/bench_conduction_transient/` landed without the
+`bench.toml` fragment every example is now required to declare. This branch adds
+its own fragment (`examples/bench_periodic_halo/bench.toml`) and regenerates
+`examples/INDEX.md`, so the remaining failure is exactly that one missing file
+and nothing to do with the periodic wrap. Verified by running the same check on
+a clean `git archive` of `origin/main`, which reports the identical single
+failure.
 
 **Weakness of these two gates.** Both references are FIELD's own construction
 (its global edge array, and prolongation as restriction's adjoint partner), so
