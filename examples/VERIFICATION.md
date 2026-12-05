@@ -187,11 +187,22 @@ run; elizabeth-hpc is the confirming second host.
 
 **Re-verified 2026-12-05, and one derivation corrected.** The gate was re-run
 independently against this branch: `cargo test --release` (the default-member
-set) gives **64 tests passed, exit 0** on **mini-2** via `mac-run`. Note that
-`cargo test --release --workspace` exits **101** on either Mac — `--workspace`
-pulls in `field_p4est`, whose build script panics where no p4est is installed,
-which is exactly why that crate is outside `default-members`. That is a property
-of the Macs, not a regression in this branch.
+set) gives **64 tests passed, exit 0** on **mini-2** via `mac-run`. At the time
+of that measurement `cargo test --release --workspace` exited **101** on either
+Mac, because `--workspace` pulls in `field_p4est`, whose build script panics
+where no p4est is installed — which is why that crate is outside
+`default-members`. That was a property of the Macs, not a regression in that
+branch.
+
+> **Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`).
+> That is **no longer true**: both minis have carried a source-built p4est 2.8.7
+> under `~/compute/opt/p4est-2.8.7` since 2026-12-04, and `~/compute/env.sh` now
+> exports `P4EST_PREFIX` for it, so `mac-run -- cargo test --release
+> --workspace` exits **0** on a mini with nothing set in the command. Measured
+> on **mini-2**: `MAC_WS_EXIT=0`, **134 passed, 0 failed**, 6 doctests passed
+> and 10 ignored. `field_p4est` stays outside `default-members` for the
+> unrelated reason that a bare `cargo build` in a fresh clone must work with no
+> p4est install at all.
 
 The re-verification also found the **sign of the `i2_rel` defect stated
 backwards** in this file, in the bench README and in `sweep.py`'s pin comment:
@@ -247,9 +258,21 @@ differ by architecture, as before. mini-2 had no free `mac-run` slot while the
 sweep was queued, so the sweep itself ran only on mini-1 and elizabeth-hpc.
 The unit tests were later also run on **mini-2** (`cargo test --release -p field_core
 -p field_amr -p field_transfer -p field_derive`, exit 0, **64 passed**, of which
-`field_core` 43/43) — `cargo test --workspace` **cannot run on a Mac at all**
-because `field_p4est`'s build script needs a p4est install the Macs do not have,
-so the 68-test workspace number below is from elizabeth-hpc.
+`field_core` 43/43) — `cargo test --workspace` could not run on a Mac **at the
+time of that measurement**, because `field_p4est`'s build script needs a p4est
+install the Macs then lacked, so the 68-test workspace number below is from
+elizabeth-hpc.
+
+> **Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`).
+> `cargo test --workspace` **does** run on a Mac now: p4est 2.8.7 has been
+> installed on both minis under `~/compute/opt/p4est-2.8.7` since 2026-12-04 and
+> `~/compute/env.sh` exports `P4EST_PREFIX` for it. Re-measured on **mini-2**
+> via `mac-run` with nothing set in the command: `cargo test --release
+> --workspace` → `MAC_WS_EXIT=0`, **134 passed, 0 failed** over 20 test
+> binaries, plus 6 doctests passed and 10 ignored. The elizabeth-hpc number is
+> still the Linux figure; it is a *different* number from the Mac one, not a
+> substitute for it, because the two hosts' default-member sets are the same but
+> their test counts have both moved since (68 → 76 → … → 134) as tests landed.
 
 **Extended 2026-12-05** (branch `auto/cfd-field-stretched-ghost-and-restriction-retry`).
 The two remaining defects `bench_halo_partition` had *recorded but not fixed* —
@@ -279,9 +302,12 @@ RUSTFLAGS=-D warnings cargo build -p field_core \
 
 `cargo test --release --workspace` sums to **76 passed, 0 failed** over 20 test
 targets, of which `field_core`'s lib is 51 (43 before this change plus the 8 new
-tests). The Macs cannot run `--workspace` at all (`field_p4est` needs a p4est
-install neither mini has), so the 76 is from elizabeth-hpc and the 51 is
-reproduced on all three hosts.
+tests). The Macs could not run `--workspace` at the time (`field_p4est` needed a
+p4est install neither mini then had), so the 76 is from elizabeth-hpc and the 51
+is reproduced on all three hosts. **Corrected 2026-12-05**: both minis have had
+p4est 2.8.7 since 2026-12-04 and `~/compute/env.sh` now names it, so
+`--workspace` runs on a Mac — `MAC_WS_EXIT=0`, 134 passed on mini-2. See the
+corrections above and the `field_p4est` multi-rank entry below.
 
 The `sweep.py` gates were **not** re-run for this change (see the honest read in
 the section below). Instead `bench_halo_partition`'s own binary — measurement
@@ -341,6 +367,7 @@ entry all **run**:
 | `field_p4est` lib | 1 | forest layout tree extent |
 | `field_p4est` `tests/forest_mesh.rs` | 2 | real p4est forest closure + conservation; single-rank ghost plumbing no-op |
 | `field_p4est` `tests/partition_directory.rs` | 1 | coupling ownership directory (valid serially and under `mpirun`) |
+| `field_p4est` `tests/mpi_two_rank.rs` | **0 counted, 1 target** (added 2026-12-05) | the multi-rank gate. `harness = false`, so `cargo test` runs it but libtest reports no count for it — see "The multi-rank p4est gate" at the end of this file |
 | `field_transfer` lib | 8 | CIC partition of unity, mass/count/density conservation, constant + linear gather exactness, scatter/gather adjointness, out-of-domain handling |
 | `field_derive` lib | 0 | proc-macro crate; covered indirectly via `tests/derive.rs` |
 | 6 example binaries | 0 | examples carry no `#[test]`; their gates are `assert!`/`sweep.py` exit codes |
@@ -489,8 +516,12 @@ that is the cross-rank antisymmetry the 4-rank arm measures bitwise.
   ±convention makes it an identity about bookkeeping. What is gated is everything
   that would break it (`i4_reversed`, `i4_nonlocal_owners`, `i4_orientation`),
   plus the genuinely independent cross-rank and analytic coarse/fine halves.
-- **No `field_p4est` arm.** p4est is a C dependency the Macs do not have, and
-  the Macs are this track's first-choice compute. The predecessor branch did run
+- **No `field_p4est` arm.** p4est was a C dependency the Macs did not have when
+  this bench was written, and the Macs are this track's first-choice compute.
+  (**Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`): both minis have
+  carried p4est 2.8.7 since 2026-12-04 and `~/compute/env.sh` names it, so the
+  reason this arm is missing is now only that nobody has added it — see the
+  `field_p4est` multi-rank entry.) The predecessor branch did run
   the closed-cell and enumeration checks on a real p4est forest on
   elizabeth-hpc and found the *same* coarse/fine centroid defect, so the finding
   is not `field_amr`-specific — but this bench does not re-measure it.
@@ -1047,9 +1078,13 @@ on `mini-1`, exit 0; restricting it to the four crates this bench touches —
 gives the same 108, including the `erfc`-vs-`mpmath` table and the doctests.
 
 `cargo test --release --workspace` additionally pulls in `field_p4est`, which
-does **not** build on either host here: the Macs have no `p4est` formula, and on
-`elizabeth-hpc` `P4EST_PREFIX` points at an unrelated worktree's incomplete
-install. That is a pre-existing environment condition and not a consequence of
+did **not** build on either host when this entry was measured: the Macs have no
+Homebrew `p4est` formula, and on `elizabeth-hpc` `P4EST_PREFIX` pointed at an
+unrelated worktree's incomplete install. (**Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`): the minis carry a *source-built*
+p4est 2.8.7 under `~/compute/opt/p4est-2.8.7` and `~/compute/env.sh` exports
+`P4EST_PREFIX` for it, so `--workspace` does build and test on a mini now —
+`MAC_WS_EXIT=0`, 134 passed on mini-2. The Homebrew formula is still absent;
+that was never the only way in.) That is a pre-existing environment condition and not a consequence of
 this entry — `field_p4est` and `examples/p4est_crossrank_halo` are held outside
 `default-members` for exactly this reason, and this bench adds no p4est
 dependency. This change touches **no** `crates/*/src/**` file at all (`git diff
@@ -1816,8 +1851,10 @@ archives in `/usr/lib/x86_64-linux-gnu`), while this machine uses a local prefix
 either without an environment variable — `pkg-config p4est` first, then the
 standard prefixes, with multiarch `lib/` subdirectories searched under each — so
 the p4est link path CI exercises is still not bit-for-bit the one measured in
-this document, and the Mac minis have no p4est install at all, which is why the
-p4est gates are Linux-only.
+this document. The Mac minis had no p4est install at all when that was written,
+which is why the p4est gates were Linux-only; **Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`): they
+have had a source-built p4est 2.8.7 since 2026-12-04, so the p4est gates are
+Linux-only now only because nobody has pointed them at a mini.
 
 ### p4est prefix discovery (`crates/field_p4est/build.rs`)
 
@@ -1892,8 +1929,16 @@ the build fails before the probe is ever reached.
   `p4est-2.3.6.pc` that `pkg-config p4est` does **not** match — so the hit lands
   on step 3, exactly as the log shows, not step 2), and case C, which stages
   that same directory shape locally and links against it.
-- Neither mini has p4est, so macOS discovery is proven only for *selection*
-  (case M4, placeholder files), not for a real compile and link. Case M4 also
+- Neither mini had p4est **when these cases were run**, so macOS discovery was
+  proven only for *selection* (case M4, placeholder files), not for a real
+  compile and link. **Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`): both
+  minis have carried a source-built p4est 2.8.7 under `~/compute/opt/p4est-2.8.7`
+  since 2026-12-04, the MPI half of the probe was fixed by
+  `cfd-field-p4est-mpi-include-discovery-retry`, and `field_p4est` now compiles,
+  links and passes its tests on a mini — so the two "cannot build on a Mac"
+  statements in the rest of this bullet are **superseded**. What is still true
+  of this *table* is that cases M1-M4 themselves were measured against
+  placeholder files. Case M4 also
   exposes a **separate, pre-existing defect** that this change does not fix:
   once p4est *is* found, the shim fails at `shim.c:7` on `mpi.h`, because
   `pkg-config` is absent on the minis (`pkg-config: NONE`) and the MPI half of
@@ -1941,7 +1986,7 @@ the build fails before the probe is ever reached.
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini, plus the `/usr` path on a CI runner | ran them all, exit codes captured directly, no pipes (queue jobs 6171, 6183 and 6342; `mac-run --host mini-1` / `--host mini-2`, `MAC SUMMARY ... M1=0 M2=0 M3=101 M4=101` on both, twice); the distro case read off GitHub run 47468923662, whose log says `p4est from standard prefix /usr` with no `P4EST_PREFIX` set | macOS discovery proven for *selection* only (neither mini has p4est, and the MPI half of the script then fails on `mpi.h` — a separate pre-existing defect); `brew --prefix` never met a reachable Homebrew |
+| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini, plus the `/usr` path on a CI runner | ran them all, exit codes captured directly, no pipes (queue jobs 6171, 6183 and 6342; `mac-run --host mini-1` / `--host mini-2`, `MAC SUMMARY ... M1=0 M2=0 M3=101 M4=101` on both, twice); the distro case read off GitHub run 47468923662, whose log says `p4est from standard prefix /usr` with no `P4EST_PREFIX` set | macOS discovery was proven for *selection* only when these cases ran (neither mini then had p4est, and the MPI half of the script failed on `mpi.h` — a separate defect, since fixed by `cfd-field-p4est-mpi-include-discovery-retry`); **corrected 2026-12-05**: both minis have carried a source-built p4est 2.8.7 since 2026-12-04 and `field_p4est` now compiles, links and passes on a mini, so the cases above remain placeholder-file measurements but their stated conclusion about macOS no longer stands; `brew --prefix` never met a reachable Homebrew |
 | CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on all 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch — CI run 47468923709 and `docs-coverage` run 47468923662, both green on commit c6f9b4a; **`docs-coverage` FAILS on `main`** (and failed on every branch from 2026-11-28) because it still ran on `ubuntu-latest` = ubuntu-26.04, where `mpi` 0.8.0 will not compile | ran both workflows, read the logs | both runners now pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break, and must be unpinned together; `mpi_backend` never built explicitly; `--lib` only, so example-binary docs are ungated |
 
 ## What is not verified
@@ -2314,3 +2359,165 @@ provenance:
 > are landing benchmarks the same day; `examples/ADDING-AN-EXAMPLE.md` says to
 > keep the edit to one's own appended block. This section is self-contained and
 > the generated [`INDEX.md`](INDEX.md) row points at it.
+---
+
+## The multi-rank p4est gate: `mpirun`'s exit code now means what it says
+
+Added **2026-12-05**, branch `auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`.
+Tier: **API contract + exact identity** (no numerics beyond exact geometric
+closure). Every exit code below was read directly from the process that produced
+it — `echo $?` on the line after the command, never through a pipe.
+
+### The defect, measured on both architectures
+
+A libtest binary from `field_p4est` under `mpirun -np 2` **passes on every rank
+and still makes `mpirun` exit 1**. `ForestGrid::new` → `amr_init` calls
+`MPI_Init` when nothing else has (`csrc/shim.c`), and `amr_finalize` owns the
+matching `MPI_Finalize` — but libtest owns `main`, runs the `#[test]` functions
+in an unspecified order and ends the process itself, so no `#[test]` function can
+be the last thing to run and nothing in a libtest binary from this crate ever
+reaches `field_p4est::finalize()`. OpenMPI's `prterun` turns that into a non-zero
+job exit:
+
+```
+$ mpirun -np 2 target/release/.../partition_directory-<hash>
+test directory_queries_current_adaptive_partition_without_communication ... ok
+test result: ok. 1 passed; 0 failed; ...          (rank 0)
+test directory_queries_current_adaptive_partition_without_communication ... ok
+test result: ok. 1 passed; 0 failed; ...          (rank 1)
+--------------------------------------------------------------------------
+prterun has exited due to process rank 0 ... exiting improperly. There are
+three reasons this could occur:
+ ...
+2. this process called "init", but exited without calling "finalize".
+By rule, all processes that call "init" MUST call "finalize" prior to
+exiting or it will be considered an "abnormal termination"
+ ...
+--------------------------------------------------------------------------
+LIBTEST_MPI_EXIT=1
+```
+
+Reproduced on **elizabeth-hpc** (x86_64, OpenMPI 4.1.6 wrappers, rustc 1.96.1,
+`build` queue job 7275) and on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
+`aarch64-apple-darwin`, Darwin 27.2.0, OpenMPI 5.0.11, rustc 1.100.1, via
+`mac-run`): `LIBTEST_MPI_EXIT=1` / `MAC_LIBTEST_MPI_EXIT=1`, with two green
+`test result: ok` blocks above it in both logs. **Any CI step or sweep that gates
+on `mpirun`'s exit code reads green tests as a failure.** Named second consumers:
+`dev_field_lbm` and `dev_field_fem` both need a multi-rank p4est test binary
+whose exit code means what it says.
+
+### The fix
+
+`crates/field_p4est/tests/mpi_two_rank.rs`, declared `harness = false` in the
+crate's `Cargo.toml`, owns its own `main`: it runs the checks, calls
+`field_p4est::finalize()` on **every** rank, and only then returns. The same
+binary is the single-rank arm under plain `cargo test`.
+
+On failure it exits **101 without finalising**, deliberately. `MPI_Finalize` is
+collective, and a rank that abandoned a check part-way may have skipped
+collectives its peers are still inside — finalising after a failure can deadlock
+rather than fail. Every check therefore runs to completion into a list of
+complaints, and a non-empty list prints `status=FAIL` and exits; `mpirun` then
+tears the job down promptly and the `prterun` message above becomes the *correct*
+signal instead of a false one.
+
+| | elizabeth-hpc (job 7275) | mini-2 (via `mac-run`) |
+|---|---|---|
+| `cargo test --release --workspace` | `WS_EXIT=0`, 134 passed, 0 failed, 6 doctests passed / 10 ignored | `MAC_WS_EXIT=0`, **134 passed, 0 failed**, 6 doctests passed / 10 ignored |
+| libtest binary under `mpirun -np 2` (the defect) | `LIBTEST_MPI_EXIT=1` | `MAC_LIBTEST_MPI_EXIT=1` |
+| `tests/mpi_two_rank` under `mpirun -np 2` (the fix) | `FIXED_MPI_EXIT=0` | `MAC_FIXED_MPI_EXIT=0` |
+| `tests/mpi_two_rank_gate.py` | `GATE_EXIT=0`, `ALL CHECKS PASSED` | `MAC_GATE_EXIT=0`, `ALL CHECKS PASSED` |
+| `cargo clippy --release -p field_p4est --all-targets -- -D warnings` | `CLIPPY_EXIT=0` | `MAC_CLIPPY_EXIT=101`, and **not on this change**: clippy 1.100.1 stops at `clippy::manual_slice_fill` in `crates/field_core/src/operator.rs:191` — the pre-existing lint recorded twice above — before it reaches any `field_p4est` target |
+
+**Which tree each number is from.** The elizabeth-hpc column is build-queue job
+**7309**, run on this change before it was rebased onto `ae5cec4`; job 7275 is
+the same five sections one revision earlier, before a clippy fix, and is the
+source of the `prterun` transcript above. The mini-2 column was re-run **after**
+the rebase and is unchanged: `MAC_WS_EXIT=0`, 134 libtest passed / 0 failed, 6
+doctests passed / 10 ignored, `MAC_GATE_EXIT=0`,
+`RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296
+checks_failed=0 status=PASS`. The rebase brought in another agent's
+`bench_mesh_operators`, which adds a 21st test binary and **no** libtest cases,
+which is why the total did not move. A third elizabeth-hpc run on the rebased
+tree was submitted as job **7343** and was still queued behind eight other
+builds when this entry was written; it is a confirmation, not the evidence.
+
+### What the two-rank run is gated on
+
+`tests/mpi_two_rank_gate.py` runs the same binary at `np = 1` and `np = 2` and
+gates three separate things, because "`mpirun` exited 0" on its own is exactly
+the signal this entry exists to distrust:
+
+| gated | band | np = 1 | np = 2 |
+|---|---|---|---|
+| `mpirun`'s own exit code | `== 0` | `MPIRUN_EXIT_np1=0` | `MPIRUN_EXIT_np2=0` |
+| one `P4EST_MPI` line per rank, each `status=PASS` | exactly `np` lines, ranks `0..np` | 1 line, PASS | 2 lines, PASS |
+| per-cell geometric closure, per rank (Σ area-normal = 0) | `< 1e-9` | `worst_closure=0.000e0` | `0.000e0` on both ranks |
+| Σ local leaf volume = domain volume | `< 1e-9` absolute | `0.25` | `0.125 + 0.125 = 0.25` |
+| Σ local leaves = p4est's own global leaf count | exact | `2256 = 2256` | `1128 + 1128 = 2256` |
+| global leaf count independent of rank count | exact | `2256` | `2256` |
+| Σ halo-plan recv = Σ p4est ghosts; Σ send = Σ mirrors | exact | `0 = 0` | `296 = 296` |
+| the cross-rank layer is a no-op at np = 1, and non-empty above it | exact / `> 0` | 0 ghosts, 0 mirrors | 148 ghosts + 148 mirrors **per rank** |
+| coarse/fine face total independent of rank count (only when no coarse/fine face straddles a seam) | exact | 704 | `352 + 352 = 704` |
+
+Checks inside the binary that do not reach the summary line: `ghost_proc_offsets`
+and the mirror offsets have length `size + 1`, start at 0, are non-decreasing and
+end at the ghost/mirror count; no rank ghosts or mirrors to **itself**; every
+mirror local index is `< n_local_leaves`; `halo_plan().is_serial()` iff
+`size == 1`; every halo link names a valid peer, exactly once, with
+`send_cells.len() == recv_cells.len()`, every `recv_cells` index a non-local cell
+and every `send_cells` index a local one; `n_local_cells() == n_local_leaves()`;
+the directory's `role_size()` equals `mpisize()`; whole-domain support overlaps
+every rank; five strictly-interior probe points agree between
+`owner_rank_at` and p4est's own rank-local `find_leaf_at`; three out-of-domain
+points return `None` on every rank.
+
+**Every per-rank number above is identical on x86_64-linux and
+aarch64-apple-darwin**, to the last printed digit (`local_volume =
+1.25000000000000000e-1`, `ghosts=148`, `mirrors=148`, `links=1`, `coarse=32`,
+`fine=1096`, `coarse_fine_faces=352`, `worst_closure=0.000e0`). That is expected
+of exactly-representable cell volumes on a power-of-two refined brick, and it is
+worth recording because the partition itself is p4est's choice, not this gate's.
+
+### Honest weaknesses
+
+- **Two rank counts, not a ladder.** `np = 1` and `np = 2` only. The halo
+  *values* are still gated at `np = 2` alone (`examples/p4est_crossrank_halo`);
+  `bench_halo_partition`'s 1/2/3/4/6/8 ladder has never run on a forest mesh.
+- **No value exchange here.** This gate checks the ghost/mirror *bookkeeping* and
+  the plan's shape, not that `halo_exchange_forward` moves the right numbers —
+  that is `p4est_crossrank_halo`'s job, and the reverse driver is gated on no
+  p4est mesh at all.
+- **`cross_rank_refinement_faces` is reported, not gated.** On this layout it
+  measures **0** at `np = 2`: whether p4est's Morton cut lands on a level change
+  is a property of the partition, not of the code under test. A gate on it would
+  pass or fail on how p4est chose to cut.
+- **One pre-existing defect found and deliberately not gated.**
+  `grid.owner_rank_at([1.0, 1.0, 0.25])` — a point on the **closed** upper
+  boundary — answers `Some(0)` on rank 0 and `Some(1)` on rank 1 under `mpirun
+  -np 2` (measured on mini-2, 2026-12-05), while `find_leaf_at` on the same point
+  answers `None` everywhere because leaves are half-open. So the global owner
+  directory is **not rank-consistent** on the closed upper faces of the domain.
+  `tests/partition_directory.rs` already avoids this by cross-checking only its
+  interior probes, and this gate does the same, with the reason written down at
+  the probe list. It is a `field_p4est` `src/` defect this goal does not own;
+  recorded as a follow-up.
+- **Only `np = 2` was run under a launcher that reports the failure.** The
+  deadlock-avoidance argument for "exit without finalising on failure" is
+  reasoned from `MPI_Finalize` being collective; it was not *provoked* by making
+  one rank fail asymmetrically on purpose.
+- **clippy on the Macs' newer toolchain is not a gate, and could not be.** The
+  `-D warnings` run above is elizabeth-hpc's clippy 1.96.0. On mini-2, clippy
+  1.100.1 exits 101 on `clippy::manual_slice_fill` in
+  `crates/field_core/src/operator.rs:191` — the pre-existing lint this document
+  already records twice — and `field_core` is a dependency, so the run never
+  reaches a `field_p4est` target at all. The new test target is therefore
+  **unlinted by 1.100.1**, not lint-clean under it.
+- **mini-1 was unreachable for the whole session.** `mac-run --status` reported
+  `mini-1 BAD cargo -V failed/hung: timeout` on every attempt over ~100 minutes,
+  including after its load average had fallen from 34 to 1.5; `ssh` answers and
+  `/usr/bin/true` runs, but `cargo -V` hangs past 150 s. That is the
+  wedged-launcher mode the `mac-fleet` skill documents (stuck
+  `amfid`/`syspolicyd`), which needs a local login or reboot and cannot be fixed
+  by an agent. The aarch64 half of this entry is therefore **mini-2 only**, not
+  both minis, and the goal's "verify on both minis" is only half met.
