@@ -9,8 +9,9 @@ tolerance. This says nothing about multigrid *convergence rate* — see
 **Result: PASS.** Over a four-level stretched ladder, the volume-weighted
 restriction holds both multigrid transfer identities and the closed-form cell
 average to `<= 5.82e-15` relative, everywhere; the unweighted mean it replaced
-is wrong by up to `4.43e-02` on the same mesh. Run on `Elizabeths-Mac-Mini-2`
-(`aarch64-apple-darwin`), 2026-12-05.
+is wrong by up to `4.54e-02` on the same mesh. Run on `Elizabeths-Mac-Mini-2`
+(`aarch64-apple-darwin`), 2026-12-05, against this branch's final base
+(`origin/main` `5c1dc20`) — every number below is from that tree.
 
 ---
 

@@ -3550,12 +3550,24 @@ absorb a cross-architecture difference that did not appear.
   measures `2.733e-05`. Lowering the stretching ratios in `CASES` would erode
   the one gate that proves the benchmark discriminates at all.
 
-#### One pre-existing red gate this branch does not fix
+#### The registry gate, and a stale claim of this entry's own corrected
 
-`python3 tools/registry.py check` is red on `origin/main` independently of this
-work: `examples/bench_mesh_identities/` has no `bench.toml` fragment, which the
-check now requires of every example directory (`git cat-file -e
-origin/main:examples/bench_mesh_identities/bench.toml` → does not exist). That
-directory belongs to a concurrent goal, so this branch leaves it alone and adds
-only its own fragment; with `bench_mesh_identities` excluded the check reports no
-other problem on this branch. Filed as a follow-up.
+An earlier revision of this entry recorded `python3 tools/registry.py check` as
+red on `origin/main`, because `examples/bench_mesh_identities/` had no
+`bench.toml` fragment. That is no longer true, and the correction is recorded
+rather than quietly dropped: the fragment landed on `main` in `352c5fa` while
+this branch was open, and on this branch's final base the check is green, with
+this benchmark's own fragment and `INDEX.md` row among the twelve it counts.
+
+```
+$ python3 tools/registry.py check
+registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh
+  (python 3.14.4, toml reader: tomllib)
+$ echo $?
+0
+```
+
+`INDEX.md` here is the generator's output (`python3 tools/registry.py index`),
+not a hand edit, so the row's wording comes from this benchmark's own
+`bench.toml`. Outside `examples/bench_hierarchy_restrict/` this branch touches
+only that regenerated row, this appended block, and `Cargo.lock`.
