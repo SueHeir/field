@@ -1,0 +1,36 @@
+[package]
+name = "bench_mesh_metrics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Geometric-metric identities and operator order-of-accuracy gates for FIELD's mesh substrate."
+publish = false
+
+[lib]
+name = "bench_mesh_metrics"
+path = "src/lib.rs"
+
+# Stage 1 identities + the uniform stage-2 ladder. Depends only on `field_core`
+# and `field_amr`, both pure Rust, so this binary builds in a bare clone with no
+# hand-provisioned C library and is a workspace default member.
+[[bin]]
+name = "mesh_metrics"
+path = "src/bin/mesh_metrics.rs"
+
+# The same identities and the AMR stage-2 ladder on a real p4est forest. Gated
+# behind the `p4est` feature because `field_p4est`'s build script needs an
+# existing p4est install located via `P4EST_PREFIX`; `required-features` keeps
+# `cargo build --all-targets` in a bare clone from trying to build it.
+[[bin]]
+name = "mesh_metrics_p4est"
+path = "src/bin/mesh_metrics_p4est.rs"
+required-features = ["p4est"]
+
+[features]
+p4est = ["field_p4est"]
+
+[dependencies]
+field_core = { path = "../../crates/field_core" }
+field_amr = { path = "../../crates/field_amr" }
+field_p4est = { path = "../../crates/field_p4est", optional = true }

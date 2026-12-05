@@ -865,3 +865,144 @@ path CI exercises is not bit-for-bit the one measured in this document.
 
 Candidate goals for closing these gaps are listed as `FOLLOWUP` lines at the end
 of [`VALIDATION.md`](VALIDATION.md#missing-validation).
+
+---
+
+## Mesh geometry and discrete operators (`bench_mesh_metrics`)
+
+> Appended 2026-12-05 by `cfd-field-mesh-metrics-retry`. This section is
+> self-contained — it carries its own evidence tiers, pass bands and summary
+> table — so it does not touch any entry above it. `bench_halo_partition` owns
+> the MPI entries; nothing here is multi-rank.
+
+Everything a `dev_field_efvm`, `dev_field_fem` or `dev_field_lbm` result rides
+on starts with two things FIELD hands out: the **geometry** (cell volumes, face
+areas, face normals, face centroids, and the promise that `for_each_face`
+enumerates every face once with a consistent orientation) and the **discrete
+operators** built directly on it. Before this entry, FIELD gated the first of
+those only through two in-crate unit tests on one hard-coded refinement pattern
+(`field_amr::faces_are_area_conservative_per_cell` and its `field_p4est`
+sibling) and gated the second not at all. A mis-signed normal or a misplaced
+face centroid produces an O(1), refinement-proof error in every flux above it,
+and presents as "the solver is a bit off", never as "the mesh is broken".
+
+**Second consumers, named** (FIELD's "useful for me and useful for someone
+else" rule): `dev_field_fem`'s element operators need the same cell volumes and
+the same `locate`/`idx_raw` contract, and a future conduction / material-
+response solver needs the geometric conservation law for exactly the reason a
+CFD flux does — a diffusive flux is a face integral, and a face integral that
+does not close loses energy. The checks are written against
+`field_core::FvMesh` alone (`examples/bench_mesh_metrics/src/lib.rs`), so one
+implementation runs on all four meshes below. No FIELD `src/` was changed.
+
+**Tier: Analytical.** Stage 1 compares against closed-form identities (zero,
+the analytic box volume and wetted area, `tr(B)`, an exact index round-trip);
+stage 2 against a closed-form manufactured solution and against orders of
+accuracy derived in closed form. Nothing here is self-convergence, and nothing
+here is validation: a geometrically perfect mesh still says nothing about
+whether a solver on it reproduces an experiment.
+
+### Stage 1 — exact geometric identities
+
+**What was run.** `python3 examples/bench_mesh_metrics/sweep.py --stage 1` on
+**elizabeth-hpc**, release build, `build` queue job `6364`, from branch
+`auto/cfd-field-mesh-metrics-retry`, with
+`P4EST_PREFIX=$HOME/.local/p4est-validation`. Exit code **0**, `ALL CHECKS
+PASSED`, both arms `STAGE1 status=PASS`; wall clock 0.0024 s (uniform +
+`field_amr` arm) and 0.135 s (p4est arm). Raw numbers:
+`examples/bench_mesh_metrics/results/stage1_*.json`.
+
+**Pass bands, set from the arithmetic before running** — each residual is a sum
+of order ten floating-point terms of like magnitude, so these are round-off
+bands, not fitted tolerances: `1e-13` on the dimensionless closed-cell metric
+residual, `1e-12` on volume completeness, wetted area, boundary closure,
+freestream and the GCL; **exact** (integer) on every enumeration and
+orientation count.
+
+Meshes: `UniformMesh` 8³ `ng = 2`; the same with **stretched** `y_edges` /
+`z_edges` (a cubic ease, ≈4:1 extreme spacing ratio — a path this document's
+"What is not verified" list calls implemented and unexercised);
+`field_amr`'s 4³ block forest with two coarse cells split 2×2×2 (26 of 78 cells
+adjacent to a refinement jump); and a `field_p4est` forest, base level 2, with a
+sphere of radius 0.25 about the domain centre refined one extra level (**80 of
+120 cells adjacent to a refinement jump**, 96 coarse/fine faces).
+
+| Check | `UniformMesh` 8³ | stretched y/z | `field_p4est` forest | `field_amr` forest |
+|---|---|---|---|---|
+| Closed-cell `\|Σ ± A n̂\| / Σ\|A n̂\|` | **0.0** | **0.0** | **0.0** | **0.0** |
+| … restricted to jump-adjacent cells | n/a | n/a | **0.0** | **0.0** |
+| `Σ V_c` vs analytic domain volume | **0.0** | **0.0** | **0.0** | **0.0** |
+| boundary wetted area vs analytic | **0.0** | **0.0** | **0.0** | **0.0** |
+| `Σ A n̂` over boundary faces (closed) | **0.0** | **0.0** | **0.0** | **0.0** |
+| total / boundary face count vs analytic | 1728 / 384 ✓ | 1728 / 384 ✓ | — | — |
+| identical face emitted twice | 0 | 0 | 0 | **684 (xfail)** |
+| max faces per `(owner, other)` pair | 1 | 1 | 1 | **4 (xfail)** |
+| face emitted in both orientations | 0 | 0 | 0 | 0 |
+| `area_normal` not `owner → other` | 0 | 0 | 0 | 0 |
+| face centroid off the owner's boundary | 0 | 0 | 0 | not applicable |
+| coarse/fine centroid, axial / transverse | n/a | n/a | **0.0 / 0.0** | **0.25 / 0.25 `h_fine` (xfail)** |
+| freestream `div(const) = 0` | 2.27e-17 | 5.89e-17 | 6.82e-17 | 2.27e-17 |
+| GCL `div(a + Bx)` vs `tr(B) = 14` | 1.52e-15 | 4.95e-15 | **7.61e-16** | **0.3036 (xfail)** |
+| … restricted to jump-adjacent cells | n/a | n/a | **7.61e-16** | **0.3036 (xfail)** |
+
+`locate` / `idx` / `idx_raw` round-trip, both uniform meshes: 1584 raw cells
+round-tripped **of which 1072 are ghost cells**, 0 round-trip failures, 0
+`idx`/`idx_raw` mismatches, 0 bracket cells outside storage, 0 fractions outside
+`[0,1]`, 1331 off-centre probes all returning `t = 0.25`, and all six
+outside-the-extent probes correctly rejected.
+
+#### Two `field_amr` defects this found, recorded not fixed
+
+`field_amr::ForestMesh` **fails** the face-enumeration and GCL checks. Both are
+*pinned*: the gate asserts the deviation is still exactly what was measured, so
+if the substrate is fixed the gate goes red and says to promote the check. This
+is not a widened band, and neither is fixed here — this change is
+`examples/`-only.
+
+1. **`for_each_face` does not visit every face exactly once.** Every same-level
+   coarse face is emitted as **four byte-identical `Face` records** (same
+   `owner`, `other`, `area_normal` *and* `centroid`), each carrying a quarter of
+   the area. Conservation survives — four quarters sum to the whole, which is
+   the documented intent — but `FvMesh::for_each_face`'s doc comment says "Visit
+   every face exactly once", and a consumer that counts faces, caches per-face
+   state, or accumulates a per-face diagnostic is wrong by 4×. Measured: 684
+   duplicate emissions out of 984 faces, multiplicity exactly 4.
+
+2. **A coarse/fine `Face::centroid` is in the wrong place.**
+   `crates/field_amr/src/lib.rs:206` sets it to the midpoint of the two *cell*
+   centres, not the face centroid. Measured directly from geometry, it is off by
+   `h_fine/4` along the face normal **and** `h_fine/4` transversely (both exact
+   rationals, reproduced to `1e-12`, on all 48 coarse/fine faces of the test
+   mesh). The consequence is measured, not inferred: the freestream control is
+   exact at `2.27e-17`, so the areas telescope, while the discrete divergence of
+   a merely **linear** field is wrong by **30.4 %** in every jump-adjacent cell.
+   Any face-centred evaluation on a `field_amr` coarse/fine face — a boundary
+   value, a source term, a flux of a non-constant field — is sampled at the
+   wrong point. `field_p4est` builds its coarse/fine sub-face from the *fine*
+   cell's own centre and size and probes exactly `0`.
+
+Note what the pre-existing `field_amr` unit test could not see: it sums signed
+face areas per cell, which both deviations leave intact.
+
+#### Where stage 1 is weak
+
+- **Serial only.** The closed-cell identity and the GCL as written are
+  rank-local; a cross-rank face is emitted by both ranks and nothing here checks
+  that the two sides agree. FIELD's only multi-rank gate is still
+  `p4est_crossrank_halo` at `np = 2`.
+- **One refinement pattern per AMR mesh**, one level deep. p4est's 2:1 balance
+  means a two-level jump never appears. Deeper nesting, moving refinement and
+  dynamic regrid are untouched.
+- **No refluxing.** `for_each_coarse_fine_face` is read for the level-jump mask
+  only; the reflux correction still has no gate anywhere in FIELD.
+- **The GCL is a linear-field test.** Sharp enough to catch the `field_amr`
+  centroid defect, but a mesh can place the face value correctly and still be
+  inconsistent at higher order — that is what stage 2 is for, and stage 2 covers
+  two operators only.
+- **`locate` is `UniformMesh`-only**, because it is a `StructuredMesh` method and
+  neither forest implements that trait. The forests have no point query at all.
+- **A `locate` axis asymmetry, recorded not fixed.** `locate` rejects any point
+  in the outermost `+x` raw cell (its x bracket needs `lo + 1` to exist) while in
+  `y` and `z` the equivalent point is accepted as the `t = 1` end of the last
+  bracket. 144 of the 1728 raw cells of the 8³/`ng = 2` mesh are rejected this
+  way. Interior sampling is unaffected, but the axes disagree.

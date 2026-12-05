@@ -39,6 +39,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_mesh_metrics"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+ "field_p4est",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.69.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="700" viewBox="0 0 1000 700">
+<rect width="1000" height="700" fill="#ffffff"/>
+<text x="36.0" y="34.0" font-size="21" font-family="Arial, sans-serif" text-anchor="start" font-weight="bold" fill="#1f2937">bench_mesh_metrics stage 2: observed order of accuracy</text>
+<text x="36.0" y="58.0" font-size="12" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#475569">Volume-weighted error vs mesh spacing against a manufactured trigonometric field. Grey guides are slopes 1, 1.5 and 2.</text>
+<rect x="100" y="80" width="570" height="500" fill="#f8fafc" stroke="#cbd5e1"/>
+<line x1="100.0" y1="80.0" x2="100.0" y2="580.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="100.0" y="602.0" font-size="11" font-family="Arial, sans-serif" text-anchor="middle" font-weight="normal" fill="#475569">0.01562</text>
+<line x1="290.0" y1="80.0" x2="290.0" y2="580.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="290.0" y="602.0" font-size="11" font-family="Arial, sans-serif" text-anchor="middle" font-weight="normal" fill="#475569">0.03125</text>
+<line x1="480.0" y1="80.0" x2="480.0" y2="580.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="480.0" y="602.0" font-size="11" font-family="Arial, sans-serif" text-anchor="middle" font-weight="normal" fill="#475569">0.0625</text>
+<line x1="670.0" y1="80.0" x2="670.0" y2="580.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="670.0" y="602.0" font-size="11" font-family="Arial, sans-serif" text-anchor="middle" font-weight="normal" fill="#475569">0.125</text>
+<line x1="100.0" y1="480.4" x2="670.0" y2="480.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="90.0" y="484.4" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#475569">1e-2</text>
+<line x1="100.0" y1="349.6" x2="670.0" y2="349.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="90.0" y="353.6" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#475569">1e-1</text>
+<line x1="100.0" y1="218.8" x2="670.0" y2="218.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="90.0" y="222.8" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#475569">1e0</text>
+<line x1="100.0" y1="88.1" x2="670.0" y2="88.1" stroke="#e2e8f0" stroke-width="1"/>
+<text x="90.0" y="92.1" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#475569">1e1</text>
+<polyline points="670.0,240.5 100.0,358.6" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<text x="94.0" y="352.6" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#64748b">O(h)</text>
+<polyline points="670.0,240.5 100.0,417.7" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<text x="94.0" y="411.7" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#64748b">O(h^1.5)</text>
+<polyline points="670.0,240.5 100.0,476.7" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-linejoin="round" stroke-dasharray="6 5"/>
+<text x="94.0" y="470.7" font-size="11" font-family="Arial, sans-serif" text-anchor="end" font-weight="normal" fill="#64748b">O(h^2)</text>
+<polyline points="670.0,240.5 480.0,318.2 290.0,395.7 100.0,471.9" fill="none" stroke="#b45309" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="670.0" cy="240.5" r="5" fill="#b45309" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="480.0" cy="318.2" r="5" fill="#b45309" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="290.0" cy="395.7" r="5" fill="#b45309" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="100.0" cy="471.9" r="5" fill="#b45309" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="688.0" y1="90.0" x2="720.0" y2="90.0" stroke="#b45309" stroke-width="3"/>
+<text x="728.0" y="94.0" font-size="12" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#1f2937">AMR: divergence L2 (all cells)</text>
+<text x="728.0" y="110.0" font-size="11" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#475569">p = 1.97, 1.97, 1.94</text>
+<polyline points="670.0,182.9 480.0,235.0 290.0,294.4 100.0,345.7" fill="none" stroke="#991b1b" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="670.0" cy="182.9" r="5" fill="#991b1b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="480.0" cy="235.0" r="5" fill="#991b1b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="290.0" cy="294.4" r="5" fill="#991b1b" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="100.0" cy="345.7" r="5" fill="#991b1b" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="688.0" y1="128.0" x2="720.0" y2="128.0" stroke="#991b1b" stroke-width="3"/>
+<text x="728.0" y="132.0" font-size="12" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#1f2937">AMR: divergence Linf (all cells)</text>
+<text x="728.0" y="148.0" font-size="11" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#475569">p = 1.32, 1.51, 1.30</text>
+<polyline points="670.0,241.2 480.0,319.7 290.0,398.3 100.0,477.1" fill="none" stroke="#7c3aed" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="670.0" cy="241.2" r="5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="480.0" cy="319.7" r="5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="290.0" cy="398.3" r="5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<circle cx="100.0" cy="477.1" r="5" fill="#7c3aed" stroke="#ffffff" stroke-width="1.5"/>
+<line x1="688.0" y1="166.0" x2="720.0" y2="166.0" stroke="#7c3aed" stroke-width="3"/>
+<text x="728.0" y="170.0" font-size="12" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#1f2937">AMR: divergence L2 off-jump</text>
+<text x="728.0" y="186.0" font-size="11" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#475569">p = 1.99, 2.00, 2.00</text>
+<line x1="100.0" y1="580.0" x2="670.0" y2="580.0" stroke="#334155" stroke-width="1.5"/>
+<line x1="100.0" y1="80.0" x2="100.0" y2="580.0" stroke="#334155" stroke-width="1.5"/>
+<text x="385.0" y="630.0" font-size="13" font-family="Arial, sans-serif" text-anchor="middle" font-weight="bold" fill="#1f2937">mesh spacing h (coarse-level spacing on the AMR arm)</text>
+<text x="26.0" y="330.0" font-size="13" font-family="Arial, sans-serif" text-anchor="middle" font-weight="bold" fill="#1f2937">volume-weighted error</text>
+<text x="36.0" y="678.0" font-size="15" font-family="Arial, sans-serif" text-anchor="start" font-weight="bold" fill="#991b1b">FAIL</text>
+<text x="110.0" y="678.0" font-size="12" font-family="Arial, sans-serif" text-anchor="start" font-weight="normal" fill="#475569">bands: uniform [1.8, 2.2]; AMR Linf [0.6, 1.5], L2 [1.15, 1.90], L1 [1.60, 2.30], off-jump L2 [1.70, 2.30]</text>
+</svg>
