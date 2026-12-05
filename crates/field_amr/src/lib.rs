@@ -26,7 +26,7 @@
 //! is **not**, on its own, enough for a conservative *simulation*, and this crate
 //! shipped a defect that proved it: the ghost band did not mirror refinement, so
 //! a refined coarse cell at a domain or rank boundary presented 4 fine sub-faces
-//! against a single coarse ghost cell. [`Face`](field_core::Face)'s contract
+//! against a single coarse ghost cell. [`field_core::Face`]'s contract
 //! gives each boundary face its own ghost to fill, so four owners writing one
 //! slot meant three of them read a neighbour state belonging to a different
 //! cell: a slip wall then passed a nonzero mass and energy flux and a closed box
