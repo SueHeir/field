@@ -262,17 +262,79 @@ REFUSED_BUT_VALID_TOML = [
 ]
 
 
+def same(a, b) -> bool:
+    """Structural equality, with `nan == nan`.
+
+    `float("nan") != float("nan")`, so a plain `assertEqual` would report a
+    spurious difference on `a = nan` -- which is valid TOML and which both
+    readers parse to a NaN. Everything else compares as usual.
+    """
+    if isinstance(a, float) and isinstance(b, float):
+        return a == b or (a != a and b != b)
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    return type(a) is type(b) and a == b
+
+
+# Edge cases where the *verdict* is what matters, not the value: each one must
+# either parse the same under both readers or be refused by both. Listing them
+# as sources with no expectation keeps the assertion honest -- several are
+# inputs where it is genuinely non-obvious which way TOML 1.0 goes, and the
+# point is that the two readers never disagree, not that either matches a guess
+# written here.
+#
+# The outcome that would be a bug is `minitoml` *accepting* something `tomllib`
+# rejects: the fragment would then read on a Mac and fail in CI, or worse,
+# read differently in each. That is what `test_verdicts_match` pins.
+EDGE_CASES = [
+    "a = 1#c\n",                      # comment with no space before it
+    "a=1\n",                          # no space around '='
+    "a = [1,2]#c\n",
+    "[a]#c\nb = 1\n",                 # comment on a table header
+    'a = "x"#c\n',
+    "a = 0.0\n", "a = -0.0\n", "a = 1e+3\n", "a = 1E3\n",
+    "a = 01\n",                       # leading zero
+    "a = 1__0\n",                     # doubled underscore
+    "a = +0\n", "a = 9223372036854775807\n",
+    "a = 1.\n", "a = .1\n",           # bare dot either side
+    "a = 0x_1\n", "a = 0xg\n",
+    "a = true1\n", "a = True\n", "a = nan\n",
+    "1 = 2\n",                        # all-digit bare key
+    '"" = 1\n', "'' = 1\n",           # empty quoted keys
+    'a."b c".d = 1\n',
+    "[ a . b ]\nx = 1\n",             # whitespace inside a header
+    "[[ a ]]\nx = 1\n[[a]]\nx = 2\n",
+    "a = [ ]\n", "a = [[]]\n", "a = [\n]\n", 'a = ["x", ]\n', "a = [,]\n",
+    "a = [1 2]\n",                    # missing comma
+    'a = "\\\\"\n', 'a = "\\u0000"\n',
+    'a = "a\tb"\n', "a = 'a\tb'\n",  # a literal tab is legal in a string
+    'a = "" # x\n',
+    "\ufeffa = 1\n",                  # byte-order mark
+    "[a]\n[a.b]\n[a]\n",             # re-opening a table
+    "[a.b]\n[a]\n",                  # super-table after a sub-table: legal
+    "[[a]]\n[a.b]\nx = 1\n[[a]]\n[a.b]\ny = 2\n",
+    "a = 1 \n",                       # trailing space
+    'a = "x" "y"\n',                  # two values
+]
+
+
 class Accepted(unittest.TestCase):
     def test_expected_values(self):
         for label, src, want in ACCEPTED:
             with self.subTest(case=label):
-                self.assertEqual(minitoml.loads(src), want)
+                self.assertTrue(
+                    same(minitoml.loads(src), want),
+                    f"{minitoml.loads(src)!r} != {want!r}",
+                )
 
     @unittest.skipUnless(HAVE_TOMLLIB, NO_TOMLLIB_REASON)
     def test_agrees_with_tomllib(self):
         for label, src, _want in ACCEPTED:
             with self.subTest(case=label):
-                self.assertEqual(minitoml.loads(src), tomllib.loads(src))
+                mine, theirs = minitoml.loads(src), tomllib.loads(src)
+                self.assertTrue(same(mine, theirs), f"{mine!r} != {theirs!r}")
 
 
 class Rejected(unittest.TestCase):
@@ -353,7 +415,7 @@ class CommittedFragments(unittest.TestCase):
                     mine = minitoml.load(fh)
                 with open(path, "rb") as fh:
                     theirs = tomllib.load(fh)
-                self.assertEqual(mine, theirs)
+                self.assertTrue(same(mine, theirs), f"{mine!r} != {theirs!r}")
 
     def test_load_wants_binary(self):
         with open(self.paths[0], "r", encoding="utf-8") as fh:
@@ -363,6 +425,43 @@ class CommittedFragments(unittest.TestCase):
     def test_loads_wants_text(self):
         with self.assertRaises(TypeError):
             minitoml.loads(b'a = 1\n')
+
+
+class EdgeCases(unittest.TestCase):
+    @unittest.skipUnless(HAVE_TOMLLIB, NO_TOMLLIB_REASON)
+    def test_verdicts_match(self):
+        for src in EDGE_CASES:
+            with self.subTest(src=src):
+                try:
+                    theirs = tomllib.loads(src)
+                    they_accept = True
+                except tomllib.TOMLDecodeError:
+                    theirs, they_accept = None, False
+                try:
+                    mine = minitoml.loads(src)
+                    i_accept = True
+                except minitoml.TOMLDecodeError:
+                    mine, i_accept = None, False
+                if they_accept and i_accept:
+                    self.assertTrue(same(mine, theirs), f"{mine!r} != {theirs!r}")
+                elif i_accept and not they_accept:
+                    self.fail(
+                        "minitoml accepted input that tomllib rejects, which "
+                        "is the one divergence that would be silent"
+                    )
+                # tomllib-accepts/minitoml-rejects is the documented
+                # asymmetry: out-of-grammar constructs refused on purpose.
+
+    def test_nothing_raises_an_unexpected_exception_type(self):
+        # A caller only catches TOMLDecodeError. An IndexError or a
+        # RecursionError escaping the reader would crash the gate instead of
+        # failing it, so every refusal must come through the one type.
+        for src in EDGE_CASES:
+            with self.subTest(src=src):
+                try:
+                    minitoml.loads(src)
+                except minitoml.TOMLDecodeError:
+                    pass
 
 
 class RepoWideDifferential(unittest.TestCase):
