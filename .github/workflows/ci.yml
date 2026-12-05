@@ -13,6 +13,10 @@ jobs:
   test:
     name: build + test + validation
     runs-on: ubuntu-latest
+    # A cold cache has to build the GRASS git dependencies plus four release
+    # binaries, so this is generous; the multi-rank step below has its own much
+    # tighter timeout so a wedged mpirun fails fast instead of burning the job.
+    timeout-minutes: 60
     steps:
       # No sibling checkout of SueHeir/grass: FIELD takes GRASS as a git
       # dependency (see Cargo.toml), so this job is also the regression gate
@@ -51,5 +55,56 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
-      - name: Run validation example
+      # All four committed `sweep.py` gates run here, each as its own step so a
+      # failure names the gate that broke. Every one of them rebuilds its
+      # example in release mode, re-runs it, re-parses its own RESULT/PROFILE
+      # lines, regenerates its committed plot and exits non-zero unless its
+      # stated pass band holds -- so these steps gate both the numbers and the
+      # plot-regeneration path.
+      #
+      # No `pip install` is needed and none is wanted: all four sweeps are
+      # stdlib-only (they emit SVG via `xml.sax.saxutils` and PNG via `struct`
+      # + `zlib` rather than importing matplotlib or numpy), so the runner's
+      # system python3 regenerates every committed plot as-is. Verified on
+      # 2026-12-05: running all four on linux/x86-64 left `git status` clean,
+      # i.e. the regenerated plots are byte-identical to the committed ones.
+      # If a future sweep does import matplotlib, add the install next to it.
+
+      - name: Validation gate - fem_poisson (FEM convergence order)
         run: python3 examples/fem_poisson/sweep.py
+
+      - name: Validation gate - lbm_poiseuille (D2Q9 analytic profile)
+        run: python3 examples/lbm_poiseuille/sweep.py
+
+      - name: Validation gate - mpm_elastic_bar (transfer conservation)
+        run: python3 examples/mpm_elastic_bar/sweep.py
+
+      # The repo's only multi-rank gate. It needs p4est (hence P4EST_PREFIX,
+      # same as the workspace build above) and it shells out to a hard-coded
+      # `mpirun -np 2`, so the mpirun flags a CI runner wants cannot be passed
+      # on the command line without editing the committed gate script. They are
+      # supplied as MCA/environment equivalents instead:
+      #
+      #   OMPI_MCA_rmaps_base_oversubscribe       = --oversubscribe on OpenMPI 4.x
+      #   PRTE_MCA_rmaps_default_mapping_policy   = --oversubscribe on OpenMPI 5.x
+      #   OMPI_ALLOW_RUN_AS_ROOT{,_CONFIRM}       = --allow-run-as-root
+      #
+      # Both oversubscribe spellings are set because the ubuntu-latest image
+      # ships OpenMPI 4.1 today and the knob was renamed in 5.x; each release
+      # ignores the other's variable (checked against OpenMPI 5.0.10: with only
+      # the 4.x name an over-subscribed mpirun still exits 1, with the PRTE name
+      # it exits 0, and setting both together produces no warning). -np 2 fits
+      # in the runner's core count, so oversubscription should not be needed --
+      # these are guards against a smaller or containerised runner, not a
+      # loosening of the gate. allow-run-as-root is likewise inert for the
+      # non-root `runner` user and only matters if this job ever moves into a
+      # root container.
+      - name: Validation gate - p4est_crossrank_halo (mpirun -np 2, cross-rank AMR halo)
+        timeout-minutes: 10
+        env:
+          P4EST_PREFIX: /usr
+          OMPI_MCA_rmaps_base_oversubscribe: "yes"
+          PRTE_MCA_rmaps_default_mapping_policy: ":oversubscribe"
+          OMPI_ALLOW_RUN_AS_ROOT: "1"
+          OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
+        run: python3 examples/p4est_crossrank_halo/sweep.py
