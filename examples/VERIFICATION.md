@@ -3138,3 +3138,32 @@ Three honest riders on that table:
   (the bench loops `is_local_cell`). The mirrored ghost leaves are ghosts, so
   they do not appear in it; the storage cost of the fix is real and is simply
   not what that column measures.
+
+### Final state of the branch, re-confirmed after every edit above
+
+The documentation edits of this pass landed after the test runs recorded
+earlier in it, so the whole set was run once more on the final tree (elizabeth-
+hpc, build queue, jobs 7536, 7546 and 7552, `P4EST_PREFIX` set):
+
+```
+cargo test --release --workspace        LAST_WS_EXIT=0   WS_PASSED=142 WS_FAILED=0
+                                                         field_p4est's tests/mpi_two_rank
+                                                         status=PASS, worst_closure=0.000e0
+cargo test --release  (default members) LAST_DM_EXIT=0   DM_PASSED=138 DM_FAILED=0
+cargo test --release -p field_amr       AMR2_EXIT=0      8 passed, 0 failed
+python3 tools/registry.py check         LAST_REG_EXIT=0
+python3 examples/.../sweep.py --no-run  LAST_GATE_EXIT=0 ALL GATES PASSED (14/14)
+git status --porcelain                  (empty)          the committed plot and the twelve
+                                                         case JSONs are unchanged by the run
+RUSTDOCFLAGS=-D warnings cargo doc -p field_amr          0 warnings
+```
+
+`cargo doc` under `RUSTDOCFLAGS=-D warnings` does still fail for **two other
+crates**, both pre-existing on `origin/main` and untouched by this branch:
+`field_transfer/src/lib.rs:24` and `:128` have the same redundant-explicit-link-
+target pattern, and `field_core/src/hierarchy.rs:49` has an unresolved
+`[`crate::field_amr`]` link (there is no such item in `field_core`; it is
+referring to a different crate). Nothing in CI runs rustdoc with `-D warnings`
+today — `docs-coverage.yml` denies **rustc** warnings via `RUSTFLAGS` — so this
+is not a red build, and it is reported here rather than fixed because it is
+outside this goal.
