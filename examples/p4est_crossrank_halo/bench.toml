@@ -1,0 +1,35 @@
+# Per-example registry fragment -- see examples/bench_halo_partition/bench.toml
+# for what each field does and examples/ADDING-AN-EXAMPLE.md for the workflow.
+
+[bench]
+name    = "p4est_crossrank_halo"
+summary = "Cross-rank forward ghost exchange on a `field_p4est` forest mesh across an AMR seam, at np = 2."
+# NOT a default member: it depends on `field_p4est`, which links the p4est C
+# library through a build script that cannot provision one. A bare
+# `cargo build` in a fresh clone must work with no p4est install at all, so
+# this example is excluded from `default-members` by name in the root
+# Cargo.toml -- the single case that still needs an edit to that file.
+# `tools/registry.py check` cross-checks this flag against `cargo metadata`.
+default_member = false
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Cross-rank p4est ghost exchange (`p4est_crossrank_halo`)"
+
+[gate]
+script = "sweep.py"
+timeout_minutes = 10
+needs_p4est = true
+
+# This gate shells out to a hard-coded `mpirun -np 2`, so the flags a CI runner
+# wants cannot be passed on its command line. They are supplied as MCA/env
+# equivalents instead. Both oversubscribe spellings are set because OpenMPI
+# renamed the knob in 5.x and each release ignores the other's variable.
+#   OMPI_MCA_rmaps_base_oversubscribe     = --oversubscribe on OpenMPI 4.x
+#   PRTE_MCA_rmaps_default_mapping_policy = --oversubscribe on OpenMPI 5.x
+#   OMPI_ALLOW_RUN_AS_ROOT{,_CONFIRM}     = --allow-run-as-root
+[gate.env]
+OMPI_MCA_rmaps_base_oversubscribe     = "yes"
+PRTE_MCA_rmaps_default_mapping_policy = ":oversubscribe"
+OMPI_ALLOW_RUN_AS_ROOT                = "1"
+OMPI_ALLOW_RUN_AS_ROOT_CONFIRM        = "1"

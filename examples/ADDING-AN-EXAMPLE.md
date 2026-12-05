@@ -1,0 +1,124 @@
+# Adding an example or benchmark to FIELD
+
+**The rule: a new benchmark touches only its own `examples/<name>/` directory.**
+
+That is a throughput rule, not a style rule. Several agents add benchmarks to
+this repo concurrently, and before this layout each new one had to edit four
+shared files — the root `Cargo.toml` twice (`members` and `default-members`),
+one hand-written gate step per sweep in `.github/workflows/ci.yml`, and a
+section plus a summary-table row in `examples/VALIDATION.md` or
+`examples/VERIFICATION.md`. Each of those is a merge conflict when two
+benchmarks land at once, and a conflict in a hand-written list has to be
+resolved by hand, by someone who has to understand both sides.
+
+## What to create
+
+```
+examples/bench_<name>/
+    Cargo.toml        # package named bench_<name>, [[bin]] path = "main.rs"
+    main.rs
+    config.toml       # if the binary is config-driven
+    bench.toml        # the registry fragment — see below
+    README.md         # the problem, the reference, the band, the weaknesses
+    sweep.py          # the gate: runs it, parses its own output, PASS/FAIL
+    plots/            # committed figures that sweep.py regenerates
+    .gitignore        # this example's own scratch output (sweep/, out/, __pycache__/)
+```
+
+Use the `bench_<name>` prefix. It is the DIRT layout, and it is also what the
+`examples/bench_*` glob in the root `Cargo.toml`'s `default-members` matches, so
+the prefix is what makes a new benchmark part of the default build with no edit
+to that file.
+
+## `bench.toml` — the registry fragment
+
+```toml
+[bench]
+name    = "bench_<name>"          # must equal the package name
+summary = "One line, for the generated index."
+default_member = true             # false only if it links a C library
+
+[[entry]]                         # zero or more; where its write-up lives
+doc     = "VERIFICATION.md"       # or "VALIDATION.md"
+heading = "### Exact heading line, copied verbatim"
+
+[gate]                            # omit entirely if there is no sweep.py
+script = "sweep.py"
+timeout_minutes = 15
+needs_p4est = false
+
+[gate.env]                        # environment this gate needs, if any
+OMPI_MCA_mpi_yield_when_idle = "1"
+```
+
+`examples/bench_halo_partition/bench.toml` is the worked example, with every
+field commented.
+
+## Then run the generator, and nothing else
+
+```sh
+python3 tools/registry.py index     # regenerates examples/INDEX.md
+python3 tools/registry.py check     # the same invariants CI checks
+python3 tools/registry.py gates --only bench_<name>
+```
+
+`examples/INDEX.md` is **generated**. Do not edit it by hand, and if you hit a
+merge conflict in it, do not resolve the conflict by hand either: take either
+side and re-run `tools/registry.py index`. Its rows are sorted by example name,
+so two agents adding unrelated benchmarks usually produce non-overlapping hunks
+that git merges without help.
+
+## What the shared files now derive instead of listing
+
+| Shared file | Before | Now |
+|---|---|---|
+| root `Cargo.toml` `members` | one line per example | `examples/*` glob — no edit |
+| root `Cargo.toml` `default-members` | one line per example | `examples/bench_*` glob — no edit |
+| `.github/workflows/ci.yml` | one step per `sweep.py` | one step: `tools/registry.py gates`, which discovers them |
+| root `.gitignore` | would collect every example's scratch dirs | each example ignores its own |
+| `examples/INDEX.md` | did not exist | generated from the fragments, freshness-checked in CI |
+
+## The three things that are still shared
+
+Be honest about these; they are the remaining conflict surface.
+
+1. **Your write-up.** `examples/VALIDATION.md` and `examples/VERIFICATION.md`
+   are still hand-written prose: the evidence tier, the independent reference,
+   the pass band, the measured result, and where the check is weak. That prose
+   is the product (see DIRT's `examples/VALIDATION.md` for the standard), and
+   generating it would mean generating scientific claims, so it stays written by
+   hand. Keep your edit to **your own entry**, append it at the end of its
+   section rather than reordering anything, and fetch and rebase on
+   `origin/main` immediately before pushing. Your `[[entry]]` heading then makes
+   `INDEX.md` link to it, and `tools/registry.py check` fails if the heading
+   stops matching — a renamed section can no longer leave a dead anchor.
+
+2. **A benchmark that links a hand-provisioned C library.** Today that means
+   p4est. `default-members` is exactly "everything that builds in a fresh clone
+   with no C library beyond OpenMPI", and a glob cannot express "all benchmarks
+   except this one", so such a benchmark must be removed from `default-members`
+   by name — the one case that still needs a root `Cargo.toml` edit. Set
+   `default_member = false` in your fragment to match.
+   `tools/registry.py check` fails with that instruction if a default member
+   depends on `field_p4est`, so the trap is loud instead of surfacing as a red
+   "bare clone" CI step whose cause is unobvious.
+
+3. **`Cargo.lock`.** Cargo owns it, and adding a package adds a block to it.
+   That block is mechanical, so a conflict there is resolved mechanically too:
+   take either side whole and let cargo re-add what is missing —
+
+   ```sh
+   git checkout --theirs Cargo.lock && cargo metadata --offline >/dev/null
+   ```
+
+   Never hand-edit the conflict markers in a lock file.
+
+## One constraint the globs impose
+
+Cargo's member globs skip plain files (so `examples/VALIDATION.md` is fine) but
+**error on a matched directory that has no `Cargo.toml`**. So every directory
+directly under `examples/` must be a cargo package. Shared helper code does not
+go in `examples/shared/`; it goes in a crate, or — if it is generic mesh
+machinery a second mesh tier would also use — gets promoted into `field` itself.
+`tools/registry.py check` asserts this with a readable message rather than
+leaving a bare cargo manifest error.

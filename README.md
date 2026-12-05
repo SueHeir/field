@@ -125,6 +125,23 @@ While the patch is active `cargo` drops the pinned GRASS entries from
 `Cargo.lock`. That edit must not be committed — it would unpin GRASS for
 everyone. `git checkout -- Cargo.lock` after removing the override.
 
+## Examples and benchmarks
+
+[`examples/INDEX.md`](examples/INDEX.md) is a generated index of every example
+directory: its gate, whether a bare `cargo build` includes it, and a link to its
+write-up in [`examples/VALIDATION.md`](examples/VALIDATION.md) or
+[`examples/VERIFICATION.md`](examples/VERIFICATION.md).
+
+Adding one touches only its own `examples/<name>/` directory — the workspace
+member lists are globs, CI discovers the gates, and the index is generated.
+[`examples/ADDING-AN-EXAMPLE.md`](examples/ADDING-AN-EXAMPLE.md) is the
+procedure; `tools/registry.py` is the tool:
+
+```sh
+python3 tools/registry.py gates    # run every committed gate, as CI does
+python3 tools/registry.py check    # registry invariants + index freshness
+```
+
 ## What a FIELD App looks like
 
 FIELD defines the mesh and field resource types; GRASS holds their instances in

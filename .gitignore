@@ -1,5 +1,10 @@
 /target
 
+# Repo-level ignores only. An example's scratch output (`sweep/`, `out/`,
+# `__pycache__/`, ...) is ignored by that example's own
+# `examples/<name>/.gitignore`, so adding a benchmark does not mean editing this
+# file either -- see examples/ADDING-AN-EXAMPLE.md.
+
 # local knowledge-graph tooling output
 graphify-out/
 

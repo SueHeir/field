@@ -79,80 +79,60 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
-      # All five committed `sweep.py` gates run here, each as its own step so a
-      # failure names the gate that broke. Every one of them rebuilds its
-      # example in release mode, re-runs it, re-parses its own RESULT/PROFILE
-      # lines, regenerates its committed plot and exits non-zero unless its
-      # stated pass band holds -- so these steps gate both the numbers and the
-      # plot-regeneration path.
+      # Registry invariants + generated-index freshness. Runs before the gates
+      # because a stale `examples/INDEX.md` or a benchmark that forgot its
+      # `bench.toml` is a one-second failure, not a ten-minute one. This is the
+      # freshness check that lets `examples/INDEX.md` be generated rather than
+      # hand-maintained; see tools/registry.py for why that matters.
       #
-      # No `pip install` is needed and none is wanted: all five sweeps are
-      # stdlib-only (they emit SVG via `xml.sax.saxutils` and PNG via `struct`
-      # + `zlib` rather than importing matplotlib or numpy), so the runner's
-      # system python3 regenerates every committed plot as-is. Verified on
-      # 2026-12-05: running all five on linux/x86-64 left `git status` clean,
-      # i.e. the regenerated plots are byte-identical to the committed ones.
-      # If a future sweep does import matplotlib, add the install next to it.
-
-      - name: Validation gate - fem_poisson (FEM convergence order)
-        run: python3 examples/fem_poisson/sweep.py
-
-      - name: Validation gate - lbm_poiseuille (D2Q9 analytic profile)
-        run: python3 examples/lbm_poiseuille/sweep.py
-
-      - name: Validation gate - mpm_elastic_bar (transfer conservation)
-        run: python3 examples/mpm_elastic_bar/sweep.py
-
-      # The `UniformMesh` MPI gate: halo exactness, partition invariance over a
-      # 1/2/3/4/6/8 rank ladder, and AMR transfer conservation. It needs no
-      # p4est (`UniformMesh` only), and unlike the p4est gate below it builds
-      # its own `mpirun` command line, so it passes `--oversubscribe` itself and
-      # falls back to the OpenMPI 5.x `--map-by :OVERSUBSCRIBE` spelling when
-      # the launcher reports "not enough slots". That matters here: the ladder
-      # goes to 8 ranks and a GitHub runner has 4 cores. The whole script --
-      # release build, 71 mpirun invocations, plot regeneration -- took 28 s
-      # wall on elizabeth-hpc with nothing to rebuild, and 46 s when the example
-      # itself had to be recompiled (2026-12-05, x86_64 Linux, `build` queue),
-      # so the cost of the step here is dominated by the cold release build.
-      #
-      # `--allow-run-as-root` is deliberately not supplied: the `runner` user is
-      # not root, and the equivalent env vars are set only for the p4est step
-      # below, which hard-codes its mpirun line and so cannot pass flags.
-      # `mpi_yield_when_idle` makes OpenMPI sched_yield instead of busy-polling
-      # while blocked, which is what you want with 8 ranks on 4 cores; it
-      # changes scheduling only, never a result.
-      - name: Validation gate - bench_halo_partition (rank ladder to 8, UniformMesh halo + partition invariance)
-        timeout-minutes: 15
-        env:
-          OMPI_MCA_mpi_yield_when_idle: "1"
-        run: python3 examples/bench_halo_partition/sweep.py
-
-      # The repo's only *p4est* multi-rank gate. It needs p4est (hence P4EST_PREFIX,
-      # same as the workspace build above) and it shells out to a hard-coded
-      # `mpirun -np 2`, so the mpirun flags a CI runner wants cannot be passed
-      # on the command line without editing the committed gate script. They are
-      # supplied as MCA/environment equivalents instead:
-      #
-      #   OMPI_MCA_rmaps_base_oversubscribe       = --oversubscribe on OpenMPI 4.x
-      #   PRTE_MCA_rmaps_default_mapping_policy   = --oversubscribe on OpenMPI 5.x
-      #   OMPI_ALLOW_RUN_AS_ROOT{,_CONFIRM}       = --allow-run-as-root
-      #
-      # Both oversubscribe spellings are set because the ubuntu-latest image
-      # ships OpenMPI 4.1 today and the knob was renamed in 5.x; each release
-      # ignores the other's variable (checked against OpenMPI 5.0.10: with only
-      # the 4.x name an over-subscribed mpirun still exits 1, with the PRTE name
-      # it exits 0, and setting both together produces no warning). -np 2 fits
-      # in the runner's core count, so oversubscription should not be needed --
-      # these are guards against a smaller or containerised runner, not a
-      # loosening of the gate. allow-run-as-root is likewise inert for the
-      # non-root `runner` user and only matters if this job ever moves into a
-      # root container.
-      - name: Validation gate - p4est_crossrank_halo (mpirun -np 2, cross-rank AMR halo)
-        timeout-minutes: 10
+      # It needs p4est only because it shells out to `cargo metadata`, which
+      # must resolve `field_p4est`; `--no-deps` metadata does not build it.
+      - name: Example registry check (fragments, globs, INDEX.md freshness)
         env:
           P4EST_PREFIX: /usr
-          OMPI_MCA_rmaps_base_oversubscribe: "yes"
-          PRTE_MCA_rmaps_default_mapping_policy: ":oversubscribe"
-          OMPI_ALLOW_RUN_AS_ROOT: "1"
-          OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
-        run: python3 examples/p4est_crossrank_halo/sweep.py
+        run: python3 tools/registry.py check
+
+      # Every committed `sweep.py` gate runs here, discovered from the
+      # `[gate]` block of each `examples/*/bench.toml` rather than listed in
+      # this file. That is deliberate: a hand-written step per gate meant every
+      # new benchmark had to edit this workflow, which is a merge conflict
+      # whenever two benchmarks land at once. The runner prints a `::group::`
+      # per gate, a `::error::` annotation naming any gate that fails, and a
+      # final PASS/FAIL summary, so a failure still names the gate that broke.
+      #
+      # Each gate rebuilds its example in release mode, re-runs it, re-parses
+      # its own RESULT/PROFILE lines, regenerates its committed plot and exits
+      # non-zero unless its stated pass band holds -- so this step gates both
+      # the numbers and the plot-regeneration path.
+      #
+      # No `pip install` is needed and none is wanted: every sweep is
+      # stdlib-only (SVG via `xml.sax.saxutils`, PNG via `struct` + `zlib`
+      # rather than matplotlib or numpy), and so is the runner itself. If a
+      # future sweep does import matplotlib, add the install next to it.
+      #
+      # Per-gate environment and timeouts come from each example's own
+      # `bench.toml`, not from here:
+      #
+      #   * `bench_halo_partition` declares `OMPI_MCA_mpi_yield_when_idle=1`
+      #     and a 15-minute timeout. Its ladder goes to 8 ranks on a 4-core
+      #     runner, and it builds its own `mpirun` line so it passes
+      #     `--oversubscribe` (and the OpenMPI 5.x `--map-by :OVERSUBSCRIBE`
+      #     spelling) itself. `mpi_yield_when_idle` makes OpenMPI sched_yield
+      #     instead of busy-polling while blocked, which is what you want with
+      #     8 ranks on 4 cores; it changes scheduling only, never a result.
+      #   * `p4est_crossrank_halo` declares `needs_p4est = true` plus the
+      #     oversubscribe/allow-run-as-root MCA variables, because it shells
+      #     out to a hard-coded `mpirun -np 2` whose flags cannot be passed on
+      #     the command line. Those are guards against a smaller or
+      #     containerised runner, not a loosening of the gate: -np 2 fits in
+      #     the runner's core count, and allow-run-as-root is inert for the
+      #     non-root `runner` user.
+      #
+      # `--allow-skip-p4est` is deliberately NOT passed: with the
+      # `P4EST_PREFIX` this step sets, a gate that cannot find p4est is a
+      # failure, not a silent skip.
+      - name: Validation gates (all examples/*/bench.toml gates)
+        timeout-minutes: 30
+        env:
+          P4EST_PREFIX: /usr
+        run: python3 tools/registry.py gates

@@ -1,0 +1,31 @@
+# Per-example registry fragment. Everything the repo-level machinery needs to
+# know about this example lives here, in this example's own directory, so that
+# adding or removing a benchmark is a change to one directory and never an edit
+# to a shared registry file. See `examples/ADDING-AN-EXAMPLE.md`.
+#
+# Consumed by `tools/registry.py`:
+#   index   -> regenerates `examples/INDEX.md`
+#   gates   -> runs `[gate]` for every example, in CI and locally
+#   check   -> asserts the invariants that let the Cargo.toml globs work
+
+[bench]
+name    = "bench_halo_partition"
+summary = "Multi-rank `UniformMesh` halo exactness, partition invariance (axis-only and 27-point stencils), halo-plan refusal, AMR transfer conservation."
+# `false` would mean "this example links a hand-provisioned C library, so it
+# must be removed from default-members by name in the root Cargo.toml".
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### `UniformMesh` halo exactness, partition invariance, halo-plan refusal, AMR transfer (`bench_halo_partition`)"
+
+[gate]
+script = "sweep.py"
+# The ladder goes to 8 ranks; 71 mpirun invocations plus a release build.
+timeout_minutes = 15
+needs_p4est = false
+
+# Makes OpenMPI sched_yield instead of busy-polling while blocked, which is what
+# you want with 8 ranks on a 4-core CI runner. Scheduling only, never a result.
+[gate.env]
+OMPI_MCA_mpi_yield_when_idle = "1"
