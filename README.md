@@ -61,7 +61,9 @@ set `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` for a source build in a private
 directory.
 
 They are still full workspace members sharing the one `Cargo.lock`, and CI
-builds and tests them this way.
+builds and tests them with `--workspace`. (`ci.yml` also sets an explicit
+`P4EST_PREFIX=/usr`, which exercises the override branch; the
+`docs-coverage.yml` job sets nothing and so gates the search itself.)
 
 ### Developing against a local GRASS checkout
 

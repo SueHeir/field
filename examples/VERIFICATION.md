@@ -503,7 +503,9 @@ Added 2026-12-05 with the build-script probe-order change. Tier: **API contract*
 (build plumbing, no numerics). Exit codes below were captured directly from each
 process, never through a pipe.
 
-**elizabeth-hpc** (Linux x86_64, rustc 1.96.1, `build` queue, jobs 6075/6077).
+**elizabeth-hpc** (Linux x86_64, rustc 1.96.1, `build` queue; cases A-L re-run
+end to end as job 6171 and case C2 as job 6183, both after the change was
+rebased on `main`).
 Real p4est install at `$HOME/.local/p4est-validation` (archives only, `p4est.pc`
 present):
 
@@ -512,6 +514,7 @@ present):
 | A | `P4EST_PREFIX=$HOME/.local/p4est-validation` | explicit prefix wins | rc 0, `p4est from P4EST_PREFIX=…`, `static=p4est, static=sc` |
 | B | `PKG_CONFIG_PATH` only, `P4EST_PREFIX` unset | pkg-config branch | rc 0, `p4est from pkg-config \`p4est\`` |
 | C | neither set; `HOME` pointed at a staged prefix with a Debian-shaped `lib/x86_64-linux-gnu/` | standard-prefix branch + multiarch lib dir | rc 0, `p4est from standard prefix …/.local` |
+| C2 | as C but with *empty placeholder* files and a plain `lib/` (`libp4est.a` + `libsc.so`) | selection must succeed, and the link spec must be per-library | rc 101 *after* selecting: `p4est from standard prefix …/.local (libs: static=p4est, sc)` — static for the archive, plain for the shared one — then the expected `fatal error: p8est_communication.h` from the empty header. Proves selection and `link_spec` independently of a real install |
 | D | neither set, nothing installed | panic naming every location tried, in order | rc 101, 9-line ordered list + three install recipes |
 | E | `P4EST_PREFIX` set to a directory with no p4est | hard failure, **no** fall-through | rc 101, names the missing header |
 | F | `cargo test -p field_p4est`, pkg-config discovery only | crate tests pass with no env var | rc 0, 4/4 test binaries ok |
@@ -549,9 +552,13 @@ unset and **no p4est installed at all**:
   `~/compute/opt/openmpi`. field_p4est therefore still cannot build on a Mac
   even once p4est is installed. Out of scope for this change; recorded here and
   filed as a follow-up.
-- `brew --prefix` was never exercised against a *present* Homebrew: the minis
-  have `/opt/homebrew/bin/brew` but an empty Cellar, so both forms returned "no
-  answer". That branch is argued, not measured.
+- `brew --prefix` was never exercised against a *reachable* Homebrew. On the
+  minis `/opt/homebrew/bin/brew` exists and is executable, but it is not on
+  `PATH` in the `mac-run` job environment, and the build script invokes plain
+  `brew` — so both forms returned "no answer (Homebrew absent, or the formula is
+  not installed)". The branch is therefore argued, not measured, and the panic
+  text it produces cannot distinguish "no Homebrew" from "Homebrew not on
+  PATH".
 - The GitHub Actions runs themselves are not observable from this machine; the
   docs gate was replicated locally instead (cases K and L).
 
@@ -574,7 +581,7 @@ unset and **no p4est installed at all**:
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 10 cases on elizabeth-hpc, 4 on each mini | ran them, exit codes captured directly (queue jobs 6075/6077; `mac-run` on mini-1 and mini-2) | the `/usr` distro layout is staged from the package's file list, not installed; macOS discovery proven for selection only (no p4est on the minis); `brew --prefix` never met a populated Homebrew |
+| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini | ran them, exit codes captured directly (queue jobs 6171 and 6183; `mac-run` on mini-1 and mini-2) | the `/usr` distro layout is staged from the package's file list, not installed; macOS discovery proven for selection only (no p4est on the minis); `brew --prefix` never met a populated Homebrew |
 | CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on all 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch (run 47457017284, 2m17s); **FAIL on `main`** since 2026-11-28 — `mpi` 0.8.0 will not compile on the ubuntu-26.04 image | ran the workflow, read the logs | runner pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break; `mpi_backend` never built explicitly |
 
 ## What is not verified

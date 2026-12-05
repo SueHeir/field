@@ -21,11 +21,12 @@
 //!    with `P4EST_PREFIX` or `PKG_CONFIG_PATH`.
 //! 4. **Homebrew**, via `brew --prefix p4est` then `brew --prefix` — covers a
 //!    Homebrew at a non-default prefix (Intel Macs, custom `HOMEBREW_PREFIX`).
-//! 5. **`../../toy-cfd/third_party/p4est-install`**, relative to the FIELD
-//!    checkout — the prebuilt install next to toy-cfd on the original
-//!    development box. Last, because it exists on exactly one machine; it used
-//!    to be the only fallback, which is why this crate could not be built
-//!    anywhere else without a hand-set environment variable.
+//! 5. **`../toy-cfd/third_party/p4est-install`**, relative to the FIELD
+//!    checkout (`../../../toy-cfd/...` from this crate's directory, which is
+//!    the path the old hard-coded fallback used) — the prebuilt install on
+//!    the original development box. Last, because it exists on exactly one
+//!    machine; it used to be the only fallback, which is why this crate could
+//!    not be built anywhere else without a hand-set environment variable.
 //!
 //! If every probe misses, the panic lists each location that was tried, in
 //! order, with what it would have taken to make it match. On success the chosen
@@ -134,7 +135,10 @@ fn discover_p4est() -> P4est {
     }
 
     // 2. pkg-config, which also picks up user installs via PKG_CONFIG_PATH.
-    match pkg_config::Config::new().cargo_metadata(false).probe("p4est") {
+    match pkg_config::Config::new()
+        .cargo_metadata(false)
+        .probe("p4est")
+    {
         Ok(lib) => return from_pkg_config(lib),
         Err(e) => {
             // pkg_config's own Display runs to a dozen lines (the full command
@@ -227,7 +231,10 @@ fn toy_cfd_prefix() -> PathBuf {
         .and_then(|p| p.parent())
         .map(Path::to_path_buf)
         .unwrap_or_else(|| manifest_dir.clone());
-    github.join("toy-cfd").join("third_party").join("p4est-install")
+    github
+        .join("toy-cfd")
+        .join("third_party")
+        .join("p4est-install")
 }
 
 /// Ask Homebrew for a prefix. Returns `None` when `brew` is missing or the
