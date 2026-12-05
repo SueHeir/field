@@ -42,6 +42,13 @@
 //! ratio on a trig field: enough to catch an operator that is consistent but
 //! first order, and deliberately not a substitute for the bench.
 
+// Explicit `0..3` axis loops and `0..n_cells` index loops read as the geometry
+// they are, and several of them index two or three parallel arrays at once,
+// which `enumerate` cannot express without a zip chain that obscures the
+// arithmetic. Same justification, and same allow, as
+// `examples/bench_mesh_identities/src/identities.rs`.
+#![allow(clippy::needless_range_loop)]
+
 use field_core::operators::{face_divergence, face_divergence_pair, two_point_laplacian};
 use field_core::verify::non_orthogonality;
 use field_core::{Face, FvMesh, HaloPlan, UniformMesh, UniformMeshConfig, Vec3};

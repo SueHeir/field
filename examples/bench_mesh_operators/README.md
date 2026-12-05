@@ -16,8 +16,20 @@ against a manufactured solution, on a refinement ladder:
 
 | operator | discrete form | who reads it |
 |---|---|---|
-| **face divergence** | `D_c = (1/V_c) Σ_f s_f ( F(x_f) · A_f n̂_f )` | `dev_field_efvm`'s flux loop; every conservation law on FIELD |
+| **face divergence** | `D_c = (1/V_c) Σ_f s_f q_f`, `q_f = F(x_f) · A_f n̂_f` | `dev_field_efvm`'s flux loop; every conservation law on FIELD |
 | **two-point Laplacian** | `L_c = (1/V_c) Σ_f s_f A_f (u_o − u_c) / (n̂_f·(x_o − x_c))` | `matrixfree_laplacian`, `bench_conduction_transient`, every conduction and viscous term |
+
+**Both operators now live in [`field_core::operators`]**, not in this directory.
+They were written here, measured here, and then promoted into the substrate
+because neither contains any physics — the flux arrives as a closure over
+`&Face`, so what is left is pure mesh contraction. The stencil analyses in
+[Where the bands come from](#where-the-bands-come-from) are also their doc
+comments. `src/mms.rs` keeps what *is* specific to this measurement: the
+manufactured fields, their closed-form derivatives, and the face sampling rule.
+See [What moved into the substrate](#what-moved-into-the-substrate) for the
+side-by-side re-run that proves the move changed no digit.
+
+[`field_core::operators`]: ../../crates/field_core/src/operators.rs
 
 > **MMS only. The identities are not repeated here.** Closed-cell closure, the
 > divergence-theorem volume, stored-versus-analytic metrics, pair antisymmetry
@@ -148,7 +160,9 @@ confound — see [Which explanation applies](#which-explanation-applies-where).
 
 Every band below was derived from the stencil before the first production run
 and **is not adjusted after seeing data**. The derivations live in doc comments
-on the two operators in `src/mms.rs`; the summary:
+on the two operators, which are now
+[`field_core::operators`](../../crates/field_core/src/operators.rs); the
+summary:
 
 ### Face divergence, box mesh, correct sampling point → order 2
 
@@ -738,13 +752,49 @@ and the commits the bands were pre-registered at.
     the sweep harness is shared — `tools/sweeplib.py` — rather than here, and is
     carried as a FOLLOWUP.
 
-## Who else reads these operators
+## What moved into the substrate
 
 FIELD's rule for anything that lands in `field` itself is "useful for me, and
-useful for someone else". This bench adds no `src/` — it is examples-and-docs
-only. The two defects it helped localise were fixed in `field_amr` by
+useful for someone else". The three operators and the non-orthogonality
+diagnostic meet it: they are generic mesh machinery, they contain no physics, and
+the second consumer is named (see "Who else reads these operators" below). They
+moved into `crates/field_core`:
+
+| was | is | why there |
+|---|---|---|
+| `mms::face_divergence` | `field_core::operators::face_divergence` | `(1/V_c) Σ_f s_f q_f` with `q_f` from a caller closure over `&Face` |
+| `mms::face_divergence_pair` | `field_core::operators::face_divergence_pair` | two variants from one face pass, so an A/B null test is bit-exact by construction |
+| `mms::two_point_laplacian` | `field_core::operators::two_point_laplacian` | reads only the two centroids and the area normal; the caller's ghost values *are* the boundary condition |
+| `mms::non_orthogonality` | `field_core::verify::non_orthogonality` | assembles nothing: a dimensionless mesh-quality number, beside the halo diagnostics |
+
+Still here, because none of it is generic: the manufactured fields `u`, `Δu`,
+`F`, `∇·F`, and `Sample` / `face_point` — the corrected-centroid sampling rule,
+which is a *diagnostic counterfactual* about one mesh's geometry and not
+something a solver would call. Since the centroid fix in `field_amr` it is also
+a **null** counterfactual: `stored` and `corrected` now read the same order
+(+0.884 against +0.884), which is the gate that would catch the defect's return.
+
+**No behaviour changed and no defect was patched here.** The arithmetic of all
+four functions moved verbatim, summation order included; the two `field_amr`
+defects this bench helped localise were fixed on `main` by
 `auto/cfd-field-amr-face-geometry-defects`, which is also what re-registered
-rows 5–8 here. The contract it gates has named consumers beyond CFD:
+rows 5–8, and this branch neither re-registers nor re-baselines anything.
+
+### Proof the move changed nothing
+
+The whole value of this directory is that its numbers are pre-registered and
+reproducible, so the promotion had to be shown to be arithmetic-neutral rather
+than asserted to be. Running `sweep.py --local` on `elizabeth-hpc`, the host the
+committed `results/operators.json` was recorded on, overwrites
+`results/operators.json` and `plots/mesh_operators.svg` and git sees no change:
+both **byte-identical**, same `22/30` with the same eight pins. The full evidence,
+including a before-against-after pair from a pristine checkout of the parent
+commit, is in [`RESULTS.md`](RESULTS.md#re-run-after-the-operators-moved-into-field_core).
+
+## Who else reads these operators
+
+The contract this bench gates has named consumers beyond CFD, and they are the
+reason the operators are in the substrate:
 
 - **`dev_field_efvm`** — the face divergence *is* its flux loop. Arm 5 says
   that on a `ForestMesh` with 2:1 refinement its conservation-law residual is
@@ -756,7 +806,17 @@ rows 5–8 here. The contract it gates has named consumers beyond CFD:
   which is why defect 1 was an `O(1)` error in an FEM face term on any AMR mesh
   by the same arithmetic, and why this arm is the gate that would catch its
   return.
-- **a conduction / material-response solver** — the two-point Laplacian is the
-  conduction operator. Arm 12 says an AMR conduction solve on `ForestMesh`
-  *diverges* at the interface without a flux correction, which is a
+- **a conduction / material-response solver** (`dev_field_mr`) — the named second
+  consumer, and the one that made this a promotion rather than a benchmark. The
+  two-point Laplacian *is* the conduction operator: `ρc ∂T/∂t = ∇·(κ∇T)` is
+  `two_point_laplacian` at constant `κ`, and `face_divergence` fed a two-point
+  Fourier flux when `κ` varies. Arm 12 says an AMR conduction solve on
+  `ForestMesh` *diverges* at the interface without a flux correction, which is a
   design constraint on any such solver and not a tuning parameter.
+- **any AMR solver deciding whether it needs a non-orthogonal correction** —
+  that decision is `max_f non_orthogonality(f) > tol`, evaluated once at mesh
+  build, and `field_core::verify::non_orthogonality` is now where it lives.
+  `dev_field_fem` wants the same ratio as an element-quality (skewness) measure,
+  and `dev_field_lbm`'s streaming step is only valid on an orthogonal stencil at
+  all, so a non-zero value there means a lattice link does not land on a
+  neighbour centre.
