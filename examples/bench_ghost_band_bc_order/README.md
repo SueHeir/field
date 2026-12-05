@@ -232,6 +232,21 @@ written benches; disagreement would be a defect in one of them.
 | `MESH grade_dq` slope vs `h`, family `map` | `[0.90, 1.10]` | the `map` ladder really is one smooth map refined |
 | `MESH spread`, family `map` | constant across rungs to `≤ 1e-9` relative | ditto |
 
+### Amendments made after the first production run
+
+Recorded here so the diff against the pre-registration commit is readable. **No
+order band in Gate A or Gate B was touched.** What changed is three
+*preconditions* whose pre-registration arithmetic was wrong, and the addition of
+a `KNOWN_MISSES` pin table for the sixteen gated rows that missed, exactly as
+`bench_mesh_operators` and `bench_mesh_identities` do. Both are set out in full
+in RESULTS.md.
+
+| registered as | actually | amended to |
+|---|---|---|
+| `dir_aware` ≡ `dir_alg` **bitwise** | the same *scheme*, but two different f64 expression trees, amplified by the elimination's conditioning; worst measured `1.42e-12` relative | `≤ 1e-10` relative |
+| `grade_dq` **exactly 0** at `ratio = 1.0` | `geometric_edges` is bitwise uniform at `q = 1`, but `grade_dq` is a ratio of differences of its edges and carries `O(n·eps)` | `≤ 1e-13` |
+| `max h / min h` **constant** across `map` rungs | wrong closed form: it is `q^(n−1) = R^((n−1)/n)`, approaching `R` from below | checked against that closed form to `≤ 1e-12` relative, which is stricter than constancy |
+
 ## How to run it
 
 ```sh
