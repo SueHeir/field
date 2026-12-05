@@ -1,7 +1,7 @@
 //! Mesh verification harness: the machinery that lets a mesh-substrate gate be
 //! **bitwise, or against a closed form**, rather than approximate.
 //!
-//! Two groups of things live here, which the module grew in that order:
+//! Three groups of things live here, which the module grew in that order:
 //!
 //! 1. the **halo** harness, which makes a ghost comparison exact (everything
 //!    from [`CellOracle`] to [`tally_ghosts`]);
@@ -11,7 +11,11 @@
 //!    [`analytic_multilinear`] + [`analytic_multilinear_box_integral`], the one
 //!    manufactured field whose exact cell average over an axis-aligned box is
 //!    its centroid value and which therefore gives a cell-centred tier a
-//!    *closed-form* reference instead of a self-consistent one.
+//!    *closed-form* reference instead of a self-consistent one;
+//! 3. the **mesh-quality** diagnostics, which say whether a stencil the tier
+//!    above is about to build is even admissible on the mesh it was handed:
+//!    [`ghost_centroid_deviation`], [`interior_spacing_deviation`] and
+//!    [`non_orthogonality`].
 //!
 //! # The trick the halo half packages
 //!
@@ -64,6 +68,21 @@
 //! on a cell-centred mesh the exact answer is available pointwise, at round-off,
 //! with no mesh refinement and no convergence slope to fit.
 //!
+//! # The question the mesh-quality half answers
+//!
+//! The other two halves ask whether a computed answer is right. This one asks
+//! something prior: whether the *stencil* a tier is about to build can be right
+//! on this mesh at all. [`non_orthogonality`] is the per-face fraction of the
+//! centroid-to-centroid vector that a **two-point** flux stencil ignores — `0`
+//! on any axis-aligned box mesh (bit-exactly when its face areas are dyadic, to
+//! round-off otherwise; see there), `√2/3` at a 2:1 refinement face, and the
+//! measured cause of [`crate::operators::two_point_laplacian`]'s loss of order
+//! on an adaptive mesh. What makes it the same *kind* of object as the two
+//! deviation reductions beside it is that all three are dimensionless or
+//! absolute numbers that do **not** shrink under refinement, so one band covers
+//! every resolution and the natural place to evaluate them is once, at mesh
+//! build, rather than per timestep.
+//!
 //! # Why the substrate, and who else needs it
 //!
 //! Nothing here knows any physics; the inputs are a mesh, a global index, a
@@ -104,7 +123,8 @@
 //! cannot see a `#[cfg(test)]` item, and the tiers above are exactly the
 //! consumers that need it from *their* tests.
 
-use crate::mesh::{FvMesh, StructuredMesh, Vec3};
+use crate::mesh::{Face, FvMesh, StructuredMesh, Vec3};
+use crate::operators::{dot3, norm3, sub3};
 use crate::uniform::UniformMeshConfig;
 
 /// Value written into every ghost cell before an exchange.
@@ -890,6 +910,127 @@ pub fn interior_spacing_deviation<M: StructuredMesh>(
         }
     }
     dev
+}
+
+// ───────────────────────── stencil non-orthogonality ─────────────────────────
+
+/// Per-face **non-orthogonality**: `|Δx − n̂(n̂·Δx)| / |n̂·Δx|`, where
+/// `Δx = x_other − x_owner` is the centroid-to-centroid vector.
+///
+/// This is the fraction of `Δx` that a **two-point** face stencil ignores. Every
+/// two-point flux — [`crate::operators::two_point_laplacian`], a two-point
+/// Fourier heat flux, a gradient reconstructed from one face difference —
+/// approximates `∂u/∂n` by `(u_o − u_c)/(n̂·Δx)`, which is only the normal
+/// derivative if `Δx` is parallel to `n̂`. When it is not,
+///
+/// ```text
+/// (u_o − u_c)/(n̂·Δx) = ∂_n u + (∇_t u · Δx_t)/(n̂·Δx) + O(h)
+/// ```
+///
+/// and the value returned here is exactly the `|Δx_t| / (n̂·Δx)` multiplying the
+/// transverse gradient. It is **dimensionless** and **`h`-independent**, so one
+/// band covers every resolution: a mesh family whose non-orthogonality does not
+/// shrink under refinement has an `h`-independent gradient error, and a two-point
+/// scheme on it is first order at best — or, after division by `V/A ~ h`,
+/// *divergent* in the Laplacian.
+///
+/// Known values:
+///
+/// | mesh | value |
+/// |---|---|
+/// | an axis-aligned box mesh whose face areas are powers of two | `0`, **bit-exactly** |
+/// | any other axis-aligned box mesh, uniform or stretched, interior or ghost face | `0` to round-off: `≤ 2.1e-16` measured, against a pre-registered band of `1e-15` |
+/// | a 2:1 refinement face on a Cartesian base grid | `√2/3 = 0.471404520791032` |
+///
+/// The round-off floor on the second row is **not** skewness and does not shrink
+/// under refinement, so do not read it as one. Its cause is the single
+/// floating-point step in the expression: `|A n̂| = sqrt(A·A)` is bit-exactly `A`
+/// only when `A` is a power of two, so otherwise the unit normal is off by an ulp
+/// and a relative-`O(ε)` sliver of the **normal** component leaks into the
+/// transverse residual. Gate this quantity against a small absolute band
+/// (`1e-15` is what `examples/bench_mesh_operators` pre-registered and
+/// `2.098e-16` is the worst it measured over eighteen cases), not against `== 0`,
+/// unless you know your areas are dyadic.
+///
+/// The `√2/3` is the fine leaf's centre being offset by `dc/4` transversely on
+/// **two** axes against a normal separation of `3dc/4`:
+/// `|(0, dc/4, dc/4)| / (3dc/4) = √2/3`. `examples/bench_mesh_operators` measures
+/// it at `0.4714045207910` on every rung of its AMR ladder and attributes that
+/// bench's `−0.94` Laplacian order to it — which is why this is a *measurement*
+/// in the substrate rather than an assertion in a bench.
+///
+/// # Why this is in `verify` and not in `operators`
+///
+/// It computes no physics and assembles no residual: it is a **mesh-quality
+/// diagnostic**, the same kind of thing as [`ghost_centroid_deviation`] and
+/// [`interior_spacing_deviation`] beside it, and belongs in a start-up check, a
+/// `#[test]`, or a per-rung report rather than in a timestep. Named consumers
+/// besides `examples/bench_mesh_operators`:
+///
+/// - **`dev_field_fem`** element quality: the same ratio on an element's faces is
+///   the skewness measure its conditioning degrades with, and it already reports
+///   mesh quality per element.
+/// - **`dev_field_lbm`**, whose streaming step is a two-point exchange along a
+///   lattice link and is only valid on an orthogonal stencil at all — a non-zero
+///   value here means a link does not land on a neighbour centre.
+/// - **any AMR solver deciding whether it needs a non-orthogonal correction.**
+///   That decision is `max_f non_orthogonality(f) > tol`, evaluated once at mesh
+///   build, and it is the number to report when the answer is "yes".
+/// - **`dev_field_mr`** conduction, which rides
+///   [`crate::operators::two_point_laplacian`] and therefore inherits exactly
+///   this error term.
+///
+/// # Panics / degenerate faces
+///
+/// Returns `f64::INFINITY` when `n̂·Δx` is zero — two centroids lying *in* the
+/// face plane, which is a degenerate or mis-ordered face rather than a quality
+/// issue, and loud is the right answer. `NaN` if the stored `area_normal` has zero
+/// length.
+///
+/// # Example
+///
+/// ```
+/// use field_core::verify::non_orthogonality;
+/// use field_core::{FvMesh, UniformMesh, UniformMeshConfig};
+///
+/// // Dyadic cell widths: the unit normal is bit-exact, so the answer is too.
+/// let dyadic = UniformMesh::from_config(&UniformMeshConfig {
+///     nx: 4, ny: 4, nz: 4, ng: 1,
+///     bounds_lo: [0.0; 3], bounds_hi: [1.0; 3],
+///     ..Default::default()
+/// });
+/// let mut worst = 0.0f64;
+/// dyadic.for_each_face(&mut |f| worst = worst.max(non_orthogonality(&dyadic, f)));
+/// assert_eq!(worst, 0.0, "an orthogonal dyadic mesh is exactly orthogonal");
+///
+/// // A stretched mesh is still orthogonal, but now only to round-off.
+/// let stretched = UniformMesh::from_config(&UniformMeshConfig {
+///     nx: 3, ny: 5, nz: 5, ng: 1,
+///     bounds_lo: [0.0; 3], bounds_hi: [1.0; 3],
+///     y_edges: Some(UniformMeshConfig::geometric_edges(5, 0.0, 1.0, 1.3)),
+///     ..Default::default()
+/// });
+/// let mut worst = 0.0f64;
+/// stretched.for_each_face(&mut |f| worst = worst.max(non_orthogonality(&stretched, f)));
+/// assert!(worst <= 1e-15, "{worst:e} is round-off, not skewness");
+/// ```
+// The explicit `0..3` axis loop reads as the geometry it is and indexes the
+// stored normal alongside the centroid difference; a zip chain would obscure the
+// arithmetic, and the arithmetic here is load-bearing (this expression is gated
+// bit-for-bit against a hand-computed `√2/3` in `examples/bench_mesh_operators`).
+#[allow(clippy::needless_range_loop)]
+#[must_use]
+pub fn non_orthogonality(mesh: &dyn FvMesh, f: &Face) -> f64 {
+    let dx = sub3(mesh.cell_centroid(f.other), mesh.cell_centroid(f.owner));
+    let a = norm3(f.area_normal);
+    let dn = dot3(f.area_normal, dx) / a;
+    let mut t = 0.0f64;
+    for d in 0..3 {
+        let nd = f.area_normal[d] / a;
+        let td = dx[d] - nd * dn;
+        t += td * td;
+    }
+    t.sqrt() / dn.abs()
 }
 
 #[cfg(test)]
