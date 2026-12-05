@@ -37,6 +37,7 @@
 //! `ForestMesh` would implement `FvMesh + AdaptiveMesh`; an unstructured mesh
 //! would implement `FvMesh` alone.
 
+use crate::geometry::GeometryRevision;
 use crate::halo::HaloPlan;
 
 /// A 3-component spatial vector (or point), in physical units.
@@ -156,6 +157,33 @@ pub trait FvMesh: Send + Sync + 'static {
     /// routines are themselves method-agnostic — only this accessor lives on the
     /// FV trait.)
     fn halo_plan(&self) -> &HaloPlan;
+
+    /// A monotonic token identifying this mesh's current *geometry generation*.
+    ///
+    /// It must change whenever anything a geometry-derived array could depend on
+    /// changes: cell edges, volumes, face areas, the face list, the ghost band,
+    /// the halo plan, or the refinement state. It must **not** change when only
+    /// field *values* change. Consumers key a cached derived array on it — see
+    /// [`crate::CachedGeometry`] — so a missed change is a silently wrong answer
+    /// and a spurious change costs only one recompute. Bump conservatively.
+    ///
+    /// Implement it by storing a [`crate::GeometryRevisionCounter`], returning
+    /// its `get()` here, and calling `bump()` from every geometry-mutating
+    /// method. Constructing the counter already takes a fresh process-unique
+    /// token, so a mesh that is immutable after construction needs no bump and
+    /// a *rebuilt* mesh still invalidates every cache.
+    ///
+    /// This method is **required**, with no default, on purpose: a default
+    /// returning a constant would make every new mesh silently cacheable and
+    /// wrong, and a default returning
+    /// [`GeometryRevision::UNTRACKED`](crate::GeometryRevision::UNTRACKED) would
+    /// make every new mesh silently uncacheable. Both hide the decision. A mesh
+    /// that genuinely cannot track generations should return `UNTRACKED`
+    /// explicitly and say why.
+    ///
+    /// The value is process-local and depends on construction order: never
+    /// serialise it, digest it, or compare it between ranks.
+    fn geometry_revision(&self) -> GeometryRevision;
 }
 
 /// Extension for meshes with structured `(i,j,k)` topology.
