@@ -10,6 +10,16 @@ import zlib
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
+
+# The build scaffolding is shared, not copied: see tools/sweeplib.py for why
+# (the hand-written copies of `sh()` and `build()` had begun to drift). The
+# `mpirun -np 2` in `run()` below is deliberately left as it is: sweeplib's
+# `mpirun()` adds an over-subscribe retry ladder, which is a behaviour change
+# rather than a move, and this gate's launcher flags come from its
+# `bench.toml` `[gate.env]` block instead.
+sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+from sweeplib import build_release  # noqa: E402  (after the sys.path fix-up)
+
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "crossrank_halo.png")
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
@@ -19,20 +29,6 @@ RESULT_RE = re.compile(
     r"changed_ghosts=(\d+) cross_rank_refinement_faces=(\d+) "
     r"max_abs_err=([-\d.eE+]+) tol=([-\d.eE+]+) status=(\w+)"
 )
-
-
-def sh(cmd, **kwargs):
-    print("+", " ".join(cmd))
-    return subprocess.run(cmd, cwd=REPO_ROOT, check=True, **kwargs)
-
-
-def build():
-    sh(["cargo", "build", "--release", "-q", "-p", "p4est_crossrank_halo"])
-    exe = os.path.join(REPO_ROOT, "target", "release", "p4est_crossrank_halo")
-    if not os.path.exists(exe):
-        print(f"CHECKS FAILED: binary not found at {exe}")
-        sys.exit(2)
-    return exe
 
 
 def run(exe):
@@ -224,7 +220,7 @@ def write_plot(result):
 
 
 def main():
-    exe = build()
+    exe = build_release("p4est_crossrank_halo")
     result = run(exe)
     write_plot(result)
     print(
