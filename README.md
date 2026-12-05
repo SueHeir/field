@@ -104,21 +104,48 @@ usable prefix on that box is a source build at `$HOME/.local/p4est-validation`:
 P4EST_PREFIX=$HOME/.local/p4est-validation cargo test --workspace
 ```
 
-Both Mac minis now carry a source-built p4est 2.8.7 under
-`~/compute/opt/p4est-2.8.7` (installed 2026-12-04), so `field_p4est` does build
-and test there:
+#### p4est on the Mac minis: `P4EST_PREFIX` comes from `~/compute/env.sh`
+
+Both Mac minis carry a source-built p4est 2.8.7 under `~/compute/opt/p4est-2.8.7`
+(installed 2026-12-04), reached through a `~/compute/opt/p4est` symlink. **Nothing
+has to be set in a `mac-run` command line**: the fleet's `~/compute/env.sh`,
+which `mac-run` sources before every job, now exports
 
 ```sh
-P4EST_PREFIX=~/compute/opt/p4est-2.8.7 cargo test -p field_p4est
+if [ -d "$HOME/compute/opt/p4est/include" ]; then
+  export P4EST_PREFIX="${P4EST_PREFIX:-$HOME/compute/opt/p4est}"
+fi
 ```
 
-4 tests pass on each mini, measured 2026-12-05 via `mac-run`. The prefix has to
-be named on those hosts: neither has a `pkg-config` binary and `~/compute/opt`
-is not one of the standard prefixes, so an unset `P4EST_PREFIX` fails there with
-the full list of locations tried. MPI, by contrast, needs nothing set —
-`~/compute/env.sh` exports `MPI_HOME=~/compute/opt/openmpi`, whose wrapper
-reports `~/compute/opt/openmpi-5.0.11/include`, and with `MPI_HOME` and `MPICC`
-both unset the `mpicc`-on-`PATH` probe reports the same two directories. That is
+so `mac-run -- cargo test --release --workspace` builds and tests `field_p4est`
+with no environment variable in the command. A job that exports its own
+`P4EST_PREFIX` still wins.
+
+**Why there, and not in the build script's prefix list.** Something has to name
+this install, because none of the build script's other probes can reach it:
+neither mini has a `pkg-config` binary at all, so `PKG_CONFIG_PATH` is inert
+there, and `~/compute/opt` is not one of the standard prefixes. The two places
+to put it were `~/compute/env.sh` (fleet-side, no code change) and
+`$HOME/compute/opt/*` added to `standard_prefixes()` in
+`crates/field_p4est/build.rs`. **`env.sh` was chosen**, for three reasons:
+
+1. `~/compute/opt` is a convention of *this fleet*, not a standard prefix. Every
+   other consumer of this crate — a laptop, a CI runner, a cluster — would pay
+   for the extra probe and could, on an unlucky machine, be captured by it.
+   `/usr/local`, `/usr`, `$HOME/.local`, `/opt/homebrew` and `/opt/local` are
+   conventions of the *platform*; this one is not.
+2. `env.sh` is already exactly where the fleet names its other hand-built
+   dependency: `MPI_HOME=$HOME/compute/opt/openmpi` is set there for the same
+   reason, by the same symlink idiom.
+3. `P4EST_PREFIX` is probe **1** and is **fatal** when it names an unusable
+   install, so a pinned fleet install can never be silently shadowed by a
+   different p4est; a seventh entry on the standard-prefix list would be a
+   silent fall-through instead.
+
+MPI needs nothing set either, for the same reason: `~/compute/env.sh` exports
+`MPI_HOME=~/compute/opt/openmpi`, whose wrapper reports
+`~/compute/opt/openmpi-5.0.11/include`, and with `MPI_HOME` and `MPICC` both
+unset the `mpicc`-on-`PATH` probe reports the same two directories. That is
 exactly the case the old `pkg-config`-then-Cellar order got wrong.
 
 ### Developing against a local GRASS checkout

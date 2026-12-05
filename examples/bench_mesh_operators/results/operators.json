@@ -1,0 +1,6593 @@
+{
+ "arch": [
+  "aarch64"
+ ],
+ "cases": {
+  "forest/12": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "2834",
+    "cells_total": "3850",
+    "faces": "24360",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "7.066429839980e-2",
+    "h_max": "8.333333333333e-2",
+    "h_min": "4.166666666667e-2",
+    "h_nom": "8.333333333333e-2",
+    "n": "12",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "2834",
+     "family": "forest",
+     "l1": "1.490225387031e-3",
+     "l2": "2.416987310337e-3",
+     "linf": "1.469196589418e-2",
+     "n": "12",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/bdry": {
+     "cells": "728",
+     "family": "forest",
+     "l1": "1.269707015911e-3",
+     "l2": "1.452750827350e-3",
+     "linf": "3.072543578427e-3",
+     "n": "12",
+     "op": "div",
+     "set": "bdry",
+     "variant": "corrected",
+     "volfrac": "4.212962962963e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "2126",
+     "family": "forest",
+     "l1": "1.098298071896e-3",
+     "l2": "1.294744704921e-3",
+     "linf": "3.072543578427e-3",
+     "n": "12",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "8.778935185185e-1"
+    },
+    "div/corrected/interior": {
+     "cells": "2106",
+     "family": "forest",
+     "l1": "1.650762761207e-3",
+     "l2": "2.925447852566e-3",
+     "linf": "1.469196589418e-2",
+     "n": "12",
+     "op": "div",
+     "set": "interior",
+     "variant": "corrected",
+     "volfrac": "5.787037037037e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "708",
+     "family": "forest",
+     "l1": "4.308015610063e-3",
+     "l2": "5.982452314519e-3",
+     "linf": "1.469196589418e-2",
+     "n": "12",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "1.221064814815e-1"
+    },
+    "div/corrected/jumpcoarse": {
+     "cells": "140",
+     "family": "forest",
+     "l1": "6.408139873476e-3",
+     "l2": "7.343083052710e-3",
+     "linf": "1.469196589418e-2",
+     "n": "12",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "corrected",
+     "volfrac": "8.101851851852e-2"
+    },
+    "div/corrected/jumpfine": {
+     "cells": "568",
+     "family": "forest",
+     "l1": "1.669255131920e-4",
+     "l2": "1.954630143798e-4",
+     "linf": "4.380930204171e-4",
+     "n": "12",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "corrected",
+     "volfrac": "4.108796296296e-2"
+    },
+    "div/stored/all": {
+     "cells": "2834",
+     "family": "forest",
+     "l1": "2.285946135256e-2",
+     "l2": "8.967232754597e-2",
+     "linf": "1.218970395855e0",
+     "n": "12",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "728",
+     "family": "forest",
+     "l1": "1.269707015911e-3",
+     "l2": "1.452750827350e-3",
+     "linf": "3.072543578427e-3",
+     "n": "12",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "4.212962962963e-1"
+    },
+    "div/stored/flat": {
+     "cells": "2126",
+     "family": "forest",
+     "l1": "1.098298071896e-3",
+     "l2": "1.294744704921e-3",
+     "linf": "3.072543578427e-3",
+     "n": "12",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.778935185185e-1"
+    },
+    "div/stored/interior": {
+     "cells": "2106",
+     "family": "forest",
+     "l1": "3.857680250964e-2",
+     "l2": "1.178708185298e-1",
+     "linf": "1.218970395855e0",
+     "n": "12",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "5.787037037037e-1"
+    },
+    "div/stored/jump": {
+     "cells": "708",
+     "family": "forest",
+     "l1": "1.793129433278e-1",
+     "l2": "2.565956788743e-1",
+     "linf": "1.218970395855e0",
+     "n": "12",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.221064814815e-1"
+    },
+    "div/stored/jumpcoarse": {
+     "cells": "140",
+     "family": "forest",
+     "l1": "1.182953690442e-1",
+     "l2": "1.392775717609e-1",
+     "linf": "2.797938465595e-1",
+     "n": "12",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "8.101851851852e-2"
+    },
+    "div/stored/jumpfine": {
+     "cells": "568",
+     "family": "forest",
+     "l1": "2.996292869855e-1",
+     "l2": "3.967609946930e-1",
+     "linf": "1.218970395855e0",
+     "n": "12",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "4.108796296296e-2"
+    },
+    "lap/stored/all": {
+     "cells": "2834",
+     "family": "forest",
+     "l1": "4.430980270353e-1",
+     "l2": "2.913124460807e0",
+     "linf": "5.621686285887e1",
+     "n": "12",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "728",
+     "family": "forest",
+     "l1": "4.544650700664e-3",
+     "l2": "5.413516779913e-3",
+     "linf": "1.266149140486e-2",
+     "n": "12",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "4.212962962963e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "2126",
+     "family": "forest",
+     "l1": "4.254987429815e-3",
+     "l2": "5.070398861396e-3",
+     "linf": "1.266149140486e-2",
+     "n": "12",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.778935185185e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "2106",
+     "family": "forest",
+     "l1": "7.623648850069e-1",
+     "l2": "3.829398766341e0",
+     "linf": "5.621686285887e1",
+     "n": "12",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "5.787037037037e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "708",
+     "family": "forest",
+     "l1": "3.598192297564e0",
+     "l2": "8.336602682998e0",
+     "linf": "5.621686285887e1",
+     "n": "12",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.221064814815e-1"
+    },
+    "lap/stored/jumpcoarse": {
+     "cells": "140",
+     "family": "forest",
+     "l1": "1.851582196996e-1",
+     "l2": "2.077008755201e-1",
+     "linf": "3.669821454054e-1",
+     "n": "12",
+     "op": "lap",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "8.101851851852e-2"
+    },
+    "lap/stored/jumpfine": {
+     "cells": "568",
+     "family": "forest",
+     "l1": "1.032811864828e1",
+     "l2": "1.436850904012e1",
+     "linf": "5.621686285887e1",
+     "n": "12",
+     "op": "lap",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "4.108796296296e-2"
+    }
+   },
+   "pre": {
+    "bdry_cells": "728",
+    "cellcent_rel": "2.220446049250e-16",
+    "cells_nofaces": "0",
+    "coarse_refined": "158",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "708",
+    "jump_faces": "872",
+    "lattice_res": "7.105427357601e-15",
+    "level_bad": "0",
+    "n": "12",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/16": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "6763",
+    "cells_total": "8499",
+    "faces": "56796",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "5.287944287232e-2",
+    "h_max": "6.250000000000e-2",
+    "h_min": "3.125000000000e-2",
+    "h_nom": "6.250000000000e-2",
+    "n": "16",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "6763",
+     "family": "forest",
+     "l1": "8.336204468752e-4",
+     "l2": "1.483245424252e-3",
+     "linf": "1.027848858332e-2",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/bdry": {
+     "cells": "1352",
+     "family": "forest",
+     "l1": "7.244863585044e-4",
+     "l2": "8.286165452075e-4",
+     "linf": "1.754238223844e-3",
+     "n": "16",
+     "op": "div",
+     "set": "bdry",
+     "variant": "corrected",
+     "volfrac": "3.300781250000e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "5481",
+     "family": "forest",
+     "l1": "6.088808913453e-4",
+     "l2": "7.212334053972e-4",
+     "linf": "1.754238223844e-3",
+     "n": "16",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.096069335938e-1"
+    },
+    "div/corrected/interior": {
+     "cells": "5411",
+     "family": "forest",
+     "l1": "8.873920530986e-4",
+     "l2": "1.716301866365e-3",
+     "linf": "1.027848858332e-2",
+     "n": "16",
+     "op": "div",
+     "set": "interior",
+     "variant": "corrected",
+     "volfrac": "6.699218750000e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "1282",
+     "family": "forest",
+     "l1": "3.095128614371e-3",
+     "l2": "4.370800478477e-3",
+     "linf": "1.027848858332e-2",
+     "n": "16",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "9.039306640625e-2"
+    },
+    "div/corrected/jumpcoarse": {
+     "cells": "240",
+     "family": "forest",
+     "l1": "4.723028618619e-3",
+     "l2": "5.428163470715e-3",
+     "linf": "1.027848858332e-2",
+     "n": "16",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "corrected",
+     "volfrac": "5.859375000000e-2"
+    },
+    "div/corrected/jumpfine": {
+     "cells": "1042",
+     "family": "forest",
+     "l1": "9.554319387558e-5",
+     "l2": "1.117894592063e-4",
+     "linf": "2.461992379694e-4",
+     "n": "16",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "corrected",
+     "volfrac": "3.179931640625e-2"
+    },
+    "div/stored/all": {
+     "cells": "6763",
+     "family": "forest",
+     "l1": "1.673732923920e-2",
+     "l2": "7.774570665664e-2",
+     "linf": "1.258235531624e0",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "1352",
+     "family": "forest",
+     "l1": "7.244863585044e-4",
+     "l2": "8.286165452075e-4",
+     "linf": "1.754238223844e-3",
+     "n": "16",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "3.300781250000e-1"
+    },
+    "div/stored/flat": {
+     "cells": "5481",
+     "family": "forest",
+     "l1": "6.088808913453e-4",
+     "l2": "7.212334053972e-4",
+     "linf": "1.754238223844e-3",
+     "n": "16",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.096069335938e-1"
+    },
+    "div/stored/interior": {
+     "cells": "5411",
+     "family": "forest",
+     "l1": "2.462703899674e-2",
+     "l2": "9.498525517465e-2",
+     "linf": "1.258235531624e0",
+     "n": "16",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "6.699218750000e-1"
+    },
+    "div/stored/jump": {
+     "cells": "1282",
+     "family": "forest",
+     "l1": "1.790346052203e-1",
+     "l2": "2.585781695060e-1",
+     "linf": "1.258235531624e0",
+     "n": "16",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "9.039306640625e-2"
+    },
+    "div/stored/jumpcoarse": {
+     "cells": "240",
+     "family": "forest",
+     "l1": "1.160884333134e-1",
+     "l2": "1.391687334233e-1",
+     "linf": "2.874153684151e-1",
+     "n": "16",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "5.859375000000e-2"
+    },
+    "div/stored/jumpfine": {
+     "cells": "1042",
+     "family": "forest",
+     "l1": "2.950198739930e-1",
+     "l2": "3.929083324943e-1",
+     "linf": "1.258235531624e0",
+     "n": "16",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "3.179931640625e-2"
+    },
+    "lap/stored/all": {
+     "cells": "6763",
+     "family": "forest",
+     "l1": "4.331967089667e-1",
+     "l2": "3.242593418859e0",
+     "linf": "7.591638152110e1",
+     "n": "16",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "1352",
+     "family": "forest",
+     "l1": "2.577951327774e-3",
+     "l2": "3.074295880644e-3",
+     "linf": "7.199623735328e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "3.300781250000e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "5481",
+     "family": "forest",
+     "l1": "2.376714664723e-3",
+     "l2": "2.833868191263e-3",
+     "linf": "7.199623735328e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.096069335938e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "5411",
+     "family": "forest",
+     "l1": "6.453674671036e-1",
+     "l2": "3.961688756921e0",
+     "linf": "7.591638152110e1",
+     "n": "16",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "6.699218750000e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "1282",
+     "family": "forest",
+     "l1": "4.768450169522e0",
+     "l2": "1.078511515329e1",
+     "linf": "7.591638152110e1",
+     "n": "16",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "9.039306640625e-2"
+    },
+    "lap/stored/jumpcoarse": {
+     "cells": "240",
+     "family": "forest",
+     "l1": "1.822775345602e-1",
+     "l2": "2.055462232957e-1",
+     "linf": "3.689944710441e-1",
+     "n": "16",
+     "op": "lap",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "5.859375000000e-2"
+    },
+    "lap/stored/jumpfine": {
+     "cells": "1042",
+     "family": "forest",
+     "l1": "1.321897940093e1",
+     "l2": "1.818160934939e1",
+     "linf": "7.591638152110e1",
+     "n": "16",
+     "op": "lap",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "3.179931640625e-2"
+    }
+   },
+   "pre": {
+    "bdry_cells": "1352",
+    "cellcent_rel": "0.000000000000e0",
+    "cells_nofaces": "0",
+    "coarse_refined": "381",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "1282",
+    "jump_faces": "1536",
+    "lattice_res": "0.000000000000e0",
+    "level_bad": "0",
+    "n": "16",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/24": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "22742",
+    "cells_total": "26494",
+    "faces": "188088",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "3.529586109343e-2",
+    "h_max": "4.166666666667e-2",
+    "h_min": "2.083333333333e-2",
+    "h_nom": "4.166666666667e-2",
+    "n": "24",
+    "vol": "9.999999999995e-1"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "22742",
+     "family": "forest",
+     "l1": "3.716887448553e-4",
+     "l2": "7.791538217034e-4",
+     "linf": "7.467700904986e-3",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "9.999999999995e-1"
+    },
+    "div/corrected/bdry": {
+     "cells": "3176",
+     "family": "forest",
+     "l1": "3.264794143206e-4",
+     "l2": "3.733232652393e-4",
+     "linf": "7.905019321655e-4",
+     "n": "24",
+     "op": "div",
+     "set": "bdry",
+     "variant": "corrected",
+     "volfrac": "2.297453703704e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "19834",
+     "family": "forest",
+     "l1": "2.670044018667e-4",
+     "l2": "3.175429470350e-4",
+     "linf": "7.905019321655e-4",
+     "n": "24",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.409179687495e-1"
+    },
+    "div/corrected/interior": {
+     "cells": "19566",
+     "family": "forest",
+     "l1": "3.851734212055e-4",
+     "l2": "8.640518435143e-4",
+     "linf": "7.467700904986e-3",
+     "n": "24",
+     "op": "div",
+     "set": "interior",
+     "variant": "corrected",
+     "volfrac": "7.702546296293e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "2908",
+     "family": "forest",
+     "l1": "2.038851793936e-3",
+     "l2": "2.944381158315e-3",
+     "linf": "7.467700904986e-3",
+     "n": "24",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "5.908203125000e-2"
+    },
+    "div/corrected/jumpcoarse": {
+     "cells": "518",
+     "family": "forest",
+     "l1": "3.189852720186e-3",
+     "l2": "3.697007865207e-3",
+     "linf": "7.467700904986e-3",
+     "n": "24",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "corrected",
+     "volfrac": "3.747106481481e-2"
+    },
+    "div/corrected/jumpfine": {
+     "cells": "2390",
+     "family": "forest",
+     "l1": "4.314140130842e-5",
+     "l2": "5.047919817530e-5",
+     "linf": "1.075821246181e-4",
+     "n": "24",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "corrected",
+     "volfrac": "2.161096643519e-2"
+    },
+    "div/stored/all": {
+     "cells": "22742",
+     "family": "forest",
+     "l1": "1.101029284314e-2",
+     "l2": "6.353035963422e-2",
+     "linf": "1.332165946529e0",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999995e-1"
+    },
+    "div/stored/bdry": {
+     "cells": "3176",
+     "family": "forest",
+     "l1": "3.264794143206e-4",
+     "l2": "3.733232652393e-4",
+     "linf": "7.905019321655e-4",
+     "n": "24",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "2.297453703704e-1"
+    },
+    "div/stored/flat": {
+     "cells": "19834",
+     "family": "forest",
+     "l1": "2.670044018667e-4",
+     "l2": "3.175429470350e-4",
+     "linf": "7.905019321655e-4",
+     "n": "24",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.409179687495e-1"
+    },
+    "div/stored/interior": {
+     "cells": "19566",
+     "family": "forest",
+     "l1": "1.419697498532e-2",
+     "l2": "7.238730906971e-2",
+     "linf": "1.332165946529e0",
+     "n": "24",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "7.702546296293e-1"
+    },
+    "div/stored/jump": {
+     "cells": "2908",
+     "family": "forest",
+     "l1": "1.821038203334e-1",
+     "l2": "2.613656442749e-1",
+     "linf": "1.332165946529e0",
+     "n": "24",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "5.908203125000e-2"
+    },
+    "div/stored/jumpcoarse": {
+     "cells": "518",
+     "family": "forest",
+     "l1": "1.181795830847e-1",
+     "l2": "1.409077942377e-1",
+     "linf": "2.974653900019e-1",
+     "n": "24",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "3.747106481481e-2"
+    },
+    "div/stored/jumpfine": {
+     "cells": "2390",
+     "family": "forest",
+     "l1": "2.929414936217e-1",
+     "l2": "3.902962404594e-1",
+     "linf": "1.332165946529e0",
+     "n": "24",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "2.161096643519e-2"
+    },
+    "lap/stored/all": {
+     "cells": "22742",
+     "family": "forest",
+     "l1": "4.184143176728e-1",
+     "l2": "3.823412023540e0",
+     "linf": "1.101186204332e2",
+     "n": "24",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999995e-1"
+    },
+    "lap/stored/bdry": {
+     "cells": "3176",
+     "family": "forest",
+     "l1": "1.156295366743e-3",
+     "l2": "1.380234851505e-3",
+     "linf": "3.229989649105e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "2.297453703704e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "19834",
+     "family": "forest",
+     "l1": "1.050332758124e-3",
+     "l2": "1.252502023001e-3",
+     "linf": "3.229989649105e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.409179687495e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "19566",
+     "family": "forest",
+     "l1": "5.428706924702e-1",
+     "l2": "4.356462062272e0",
+     "linf": "1.101186204332e2",
+     "n": "24",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "7.702546296293e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "2908",
+     "family": "forest",
+     "l1": "7.065194474119e0",
+     "l2": "1.572980615343e1",
+     "linf": "1.101186204332e2",
+     "n": "24",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "5.908203125000e-2"
+    },
+    "lap/stored/jumpcoarse": {
+     "cells": "518",
+     "family": "forest",
+     "l1": "1.797250349283e-1",
+     "l2": "2.025107587178e-1",
+     "linf": "3.660002414450e-1",
+     "n": "24",
+     "op": "lap",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "3.747106481481e-2"
+    },
+    "lap/stored/jumpfine": {
+     "cells": "2390",
+     "family": "forest",
+     "l1": "1.900384943479e1",
+     "l2": "2.600705386980e1",
+     "linf": "1.101186204332e2",
+     "n": "24",
+     "op": "lap",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "2.161096643519e-2"
+    }
+   },
+   "pre": {
+    "bdry_cells": "3176",
+    "cellcent_rel": "1.110223024625e-16",
+    "cells_nofaces": "0",
+    "coarse_refined": "1274",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "2908",
+    "jump_faces": "3400",
+    "lattice_res": "1.421085471520e-14",
+    "level_bad": "0",
+    "n": "24",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/32": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "53775",
+    "cells_total": "60311",
+    "faces": "441516",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "2.649353199667e-2",
+    "h_max": "3.125000000000e-2",
+    "h_min": "1.562500000000e-2",
+    "h_nom": "3.125000000000e-2",
+    "n": "32",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "53775",
+     "family": "forest",
+     "l1": "2.090120731275e-4",
+     "l2": "4.918478666836e-4",
+     "linf": "5.675573660858e-3",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/bdry": {
+     "cells": "5768",
+     "family": "forest",
+     "l1": "1.848875539795e-4",
+     "l2": "2.114026994569e-4",
+     "linf": "4.475590115218e-4",
+     "n": "32",
+     "op": "div",
+     "set": "bdry",
+     "variant": "corrected",
+     "volfrac": "1.760253906250e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "48577",
+     "family": "forest",
+     "l1": "1.492229630170e-4",
+     "l2": "1.778136851073e-4",
+     "linf": "4.475590115218e-4",
+     "n": "32",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.561653137207e-1"
+    },
+    "div/corrected/interior": {
+     "cells": "48007",
+     "family": "forest",
+     "l1": "2.141657852181e-4",
+     "l2": "5.329606439172e-4",
+     "linf": "5.675573660858e-3",
+     "n": "32",
+     "op": "div",
+     "set": "interior",
+     "variant": "corrected",
+     "volfrac": "8.239746093750e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "5198",
+     "family": "forest",
+     "l1": "1.513190979796e-3",
+     "l2": "2.197523854053e-3",
+     "linf": "5.675573660858e-3",
+     "n": "32",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "4.383468627930e-2"
+    },
+    "div/corrected/jumpcoarse": {
+     "cells": "899",
+     "family": "forest",
+     "l1": "2.403217392907e-3",
+     "l2": "2.777628624913e-3",
+     "linf": "5.675573660858e-3",
+     "n": "32",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "corrected",
+     "volfrac": "2.743530273438e-2"
+    },
+    "div/corrected/jumpfine": {
+     "cells": "4299",
+     "family": "forest",
+     "l1": "2.422378670543e-5",
+     "l2": "2.831916228503e-5",
+     "linf": "6.010174899362e-5",
+     "n": "32",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "corrected",
+     "volfrac": "1.639938354492e-2"
+    },
+    "div/stored/all": {
+     "cells": "53775",
+     "family": "forest",
+     "l1": "8.174719939280e-3",
+     "l2": "5.496535058811e-2",
+     "linf": "1.271126184749e0",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "5768",
+     "family": "forest",
+     "l1": "1.848875539795e-4",
+     "l2": "2.114026994569e-4",
+     "linf": "4.475590115218e-4",
+     "n": "32",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.760253906250e-1"
+    },
+    "div/stored/flat": {
+     "cells": "48577",
+     "family": "forest",
+     "l1": "1.492229630170e-4",
+     "l2": "1.778136851073e-4",
+     "linf": "4.475590115218e-4",
+     "n": "32",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.561653137207e-1"
+    },
+    "div/stored/interior": {
+     "cells": "48007",
+     "family": "forest",
+     "l1": "9.881584872554e-3",
+     "l2": "6.055242248273e-2",
+     "linf": "1.271126184749e0",
+     "n": "32",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.239746093750e-1"
+    },
+    "div/stored/jump": {
+     "cells": "5198",
+     "family": "forest",
+     "l1": "1.832347576724e-1",
+     "l2": "2.625293589766e-1",
+     "linf": "1.271126184749e0",
+     "n": "32",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "4.383468627930e-2"
+    },
+    "div/stored/jumpcoarse": {
+     "cells": "899",
+     "family": "forest",
+     "l1": "1.191551409990e-1",
+     "l2": "1.419335284343e-1",
+     "linf": "2.976461660088e-1",
+     "n": "32",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "2.743530273438e-2"
+    },
+    "div/stored/jumpfine": {
+     "cells": "4299",
+     "family": "forest",
+     "l1": "2.904365727724e-1",
+     "l2": "3.879719533282e-1",
+     "linf": "1.271126184749e0",
+     "n": "32",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "1.639938354492e-2"
+    },
+    "lap/stored/all": {
+     "cells": "53775",
+     "family": "forest",
+     "l1": "4.084801672946e-1",
+     "l2": "4.309275576227e0",
+     "linf": "1.442602401403e2",
+     "n": "32",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "5768",
+     "family": "forest",
+     "l1": "6.536185560383e-4",
+     "l2": "7.804754515664e-4",
+     "linf": "1.824797140866e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.760253906250e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "48577",
+     "family": "forest",
+     "l1": "5.897971916408e-4",
+     "l2": "7.032139197109e-4",
+     "linf": "1.824797140866e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.561653137207e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "48007",
+     "family": "forest",
+     "l1": "4.956040018547e-1",
+     "l2": "4.747307375719e0",
+     "linf": "1.442602401403e2",
+     "n": "32",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.239746093750e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "5198",
+     "family": "forest",
+     "l1": "9.305786314489e0",
+     "l2": "2.058236668174e1",
+     "linf": "1.442602401403e2",
+     "n": "32",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "4.383468627930e-2"
+    },
+    "lap/stored/jumpcoarse": {
+     "cells": "899",
+     "family": "forest",
+     "l1": "1.802931544055e-1",
+     "l2": "2.025729647502e-1",
+     "linf": "3.660451598510e-1",
+     "n": "32",
+     "op": "lap",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "2.743530273438e-2"
+    },
+    "lap/stored/jumpfine": {
+     "cells": "4299",
+     "family": "forest",
+     "l1": "2.457225451810e1",
+     "l2": "3.364940083036e1",
+     "linf": "1.442602401403e2",
+     "n": "32",
+     "op": "lap",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "1.639938354492e-2"
+    }
+   },
+   "pre": {
+    "bdry_cells": "5768",
+    "cellcent_rel": "0.000000000000e0",
+    "cells_nofaces": "0",
+    "coarse_refined": "3001",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "5198",
+    "jump_faces": "6008",
+    "lattice_res": "0.000000000000e0",
+    "level_bad": "0",
+    "n": "32",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/40": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "105132",
+    "cells_total": "115220",
+    "faces": "857712",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "2.118792162886e-2",
+    "h_max": "2.500000000000e-2",
+    "h_min": "1.250000000000e-2",
+    "h_nom": "2.500000000000e-2",
+    "n": "40",
+    "vol": "9.999999999981e-1"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "105132",
+     "family": "forest",
+     "l1": "1.336861118183e-4",
+     "l2": "3.463950039924e-4",
+     "linf": "4.576758154173e-3",
+     "n": "40",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "9.999999999981e-1"
+    },
+    "div/corrected/bdry": {
+     "cells": "9128",
+     "family": "forest",
+     "l1": "1.188018665845e-4",
+     "l2": "1.358355845881e-4",
+     "linf": "2.875214805531e-4",
+     "n": "40",
+     "op": "div",
+     "set": "bdry",
+     "variant": "corrected",
+     "volfrac": "1.426250000000e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "96974",
+     "family": "forest",
+     "l1": "9.505327858473e-5",
+     "l2": "1.134343865187e-4",
+     "linf": "2.875214805531e-4",
+     "n": "40",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "9.651445312485e-1"
+    },
+    "div/corrected/interior": {
+     "cells": "96004",
+     "family": "forest",
+     "l1": "1.361621176225e-4",
+     "l2": "3.699735887254e-4",
+     "linf": "4.576758154173e-3",
+     "n": "40",
+     "op": "div",
+     "set": "interior",
+     "variant": "corrected",
+     "volfrac": "8.573749999989e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "8158",
+     "family": "forest",
+     "l1": "1.203425497320e-3",
+     "l2": "1.756755838517e-3",
+     "linf": "4.576758154173e-3",
+     "n": "40",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "3.485546875000e-2"
+    },
+    "div/corrected/jumpcoarse": {
+     "cells": "1384",
+     "family": "forest",
+     "l1": "1.930123842074e-3",
+     "l2": "2.230282513329e-3",
+     "linf": "4.576758154173e-3",
+     "n": "40",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "corrected",
+     "volfrac": "2.162500000000e-2"
+    },
+    "div/corrected/jumpfine": {
+     "cells": "6774",
+     "family": "forest",
+     "l1": "1.564810240886e-5",
+     "l2": "1.828746009217e-5",
+     "linf": "3.858704687909e-5",
+     "n": "40",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "corrected",
+     "volfrac": "1.323046875000e-2"
+    },
+    "div/stored/all": {
+     "cells": "105132",
+     "family": "forest",
+     "l1": "6.485816691108e-3",
+     "l2": "4.917578257577e-2",
+     "linf": "1.289756095903e0",
+     "n": "40",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999981e-1"
+    },
+    "div/stored/bdry": {
+     "cells": "9128",
+     "family": "forest",
+     "l1": "1.188018665845e-4",
+     "l2": "1.358355845881e-4",
+     "linf": "2.875214805531e-4",
+     "n": "40",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.426250000000e-1"
+    },
+    "div/stored/flat": {
+     "cells": "96974",
+     "family": "forest",
+     "l1": "9.505327858473e-5",
+     "l2": "1.134343865187e-4",
+     "linf": "2.875214805531e-4",
+     "n": "40",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.651445312485e-1"
+    },
+    "div/stored/interior": {
+     "cells": "96004",
+     "family": "forest",
+     "l1": "7.544974573416e-3",
+     "l2": "5.310869570232e-2",
+     "linf": "1.289756095903e0",
+     "n": "40",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.573749999989e-1"
+    },
+    "div/stored/jump": {
+     "cells": "8158",
+     "family": "forest",
+     "l1": "1.834454324788e-1",
+     "l2": "2.633993512417e-1",
+     "linf": "1.289756095903e0",
+     "n": "40",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "3.485546875000e-2"
+    },
+    "div/stored/jumpcoarse": {
+     "cells": "1384",
+     "family": "forest",
+     "l1": "1.184406416060e-1",
+     "l2": "1.417479014224e-1",
+     "linf": "3.009611460589e-1",
+     "n": "40",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "2.162500000000e-2"
+    },
+    "div/stored/jumpfine": {
+     "cells": "6774",
+     "family": "forest",
+     "l1": "2.896947747497e-1",
+     "l2": "3.872178492802e-1",
+     "linf": "1.289756095903e0",
+     "n": "40",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "1.323046875000e-2"
+    },
+    "lap/stored/all": {
+     "cells": "105132",
+     "family": "forest",
+     "l1": "4.063361547622e-1",
+     "l2": "4.775695392309e0",
+     "linf": "1.799781707359e2",
+     "n": "40",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999981e-1"
+    },
+    "lap/stored/bdry": {
+     "cells": "9128",
+     "family": "forest",
+     "l1": "4.195883486739e-4",
+     "l2": "5.011143780518e-4",
+     "linf": "1.171143965426e-3",
+     "n": "40",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.426250000000e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "96974",
+     "family": "forest",
+     "l1": "3.767904349693e-4",
+     "l2": "4.493423557610e-4",
+     "linf": "1.171143965426e-3",
+     "n": "40",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "9.651445312485e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "96004",
+     "family": "forest",
+     "l1": "4.738606921985e-1",
+     "l2": "5.157642194540e0",
+     "linf": "1.799781707359e2",
+     "n": "40",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.573749999989e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "8158",
+     "family": "forest",
+     "l1": "1.164731137158e1",
+     "l2": "2.558003608275e1",
+     "linf": "1.799781707359e2",
+     "n": "40",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "3.485546875000e-2"
+    },
+    "lap/stored/jumpcoarse": {
+     "cells": "1384",
+     "family": "forest",
+     "l1": "1.787725276934e-1",
+     "l2": "2.012444849567e-1",
+     "linf": "3.651366492420e-1",
+     "n": "40",
+     "op": "lap",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "2.162500000000e-2"
+    },
+    "lap/stored/jumpfine": {
+     "cells": "6774",
+     "family": "forest",
+     "l1": "3.039246373053e1",
+     "l2": "4.151840512558e1",
+     "linf": "1.799781707359e2",
+     "n": "40",
+     "op": "lap",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "1.323046875000e-2"
+    }
+   },
+   "pre": {
+    "bdry_cells": "9128",
+    "cellcent_rel": "1.110223024625e-16",
+    "cells_nofaces": "0",
+    "coarse_refined": "5876",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "8158",
+    "jump_faces": "9392",
+    "lattice_res": "2.842170943040e-14",
+    "level_bad": "0",
+    "n": "40",
+    "nonorth_flat": "1.387778780781e-16",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "forest/8": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "848",
+    "cells_total": "1336",
+    "faces": "7488",
+    "family": "forest",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "1.056496467411e-1",
+    "h_max": "1.250000000000e-1",
+    "h_min": "6.250000000000e-2",
+    "h_nom": "1.250000000000e-1",
+    "n": "8",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/corrected/all": {
+     "cells": "848",
+     "family": "forest",
+     "l1": "3.317559963809e-3",
+     "l2": "4.794123129707e-3",
+     "linf": "2.212747432424e-2",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "corrected",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/corrected/bdry": {
+     "cells": "296",
+     "family": "forest",
+     "l1": "2.840763025813e-3",
+     "l2": "3.327409265327e-3",
+     "linf": "1.097952086014e-2",
+     "n": "8",
+     "op": "div",
+     "set": "bdry",
+     "variant": "corrected",
+     "volfrac": "5.781250000000e-1"
+    },
+    "div/corrected/flat": {
+     "cells": "546",
+     "family": "forest",
+     "l1": "2.523278413361e-3",
+     "l2": "2.954665651235e-3",
+     "linf": "6.694018255764e-3",
+     "n": "8",
+     "op": "div",
+     "set": "flat",
+     "variant": "corrected",
+     "volfrac": "8.117675781250e-1"
+    },
+    "div/corrected/interior": {
+     "cells": "552",
+     "family": "forest",
+     "l1": "3.970948360322e-3",
+     "l2": "6.269562929406e-3",
+     "linf": "2.212747432424e-2",
+     "n": "8",
+     "op": "div",
+     "set": "interior",
+     "variant": "corrected",
+     "volfrac": "4.218750000000e-1"
+    },
+    "div/corrected/jump": {
+     "cells": "302",
+     "family": "forest",
+     "l1": "6.742963537401e-3",
+     "l2": "9.189846666375e-3",
+     "linf": "2.212747432424e-2",
+     "n": "8",
+     "op": "div",
+     "set": "jump",
+     "variant": "corrected",
+     "volfrac": "1.882324218750e-1"
+    },
+    "div/corrected/jumpcoarse": {
+     "cells": "67",
+     "family": "forest",
+     "l1": "9.533742859007e-3",
+     "l2": "1.101784878502e-2",
+     "linf": "2.212747432424e-2",
+     "n": "8",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "corrected",
+     "volfrac": "1.308593750000e-1"
+    },
+    "div/corrected/jumpfine": {
+     "cells": "235",
+     "family": "forest",
+     "l1": "3.776115528015e-4",
+     "l2": "4.464355237005e-4",
+     "linf": "9.796697077218e-4",
+     "n": "8",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "corrected",
+     "volfrac": "5.737304687500e-2"
+    },
+    "div/stored/all": {
+     "cells": "848",
+     "family": "forest",
+     "l1": "3.533997550658e-2",
+     "l2": "1.100878835099e-1",
+     "linf": "1.145353444876e0",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "296",
+     "family": "forest",
+     "l1": "3.329768688254e-3",
+     "l2": "7.068156053291e-3",
+     "linf": "8.323890157456e-2",
+     "n": "8",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "5.781250000000e-1"
+    },
+    "div/stored/flat": {
+     "cells": "546",
+     "family": "forest",
+     "l1": "2.523278413361e-3",
+     "l2": "2.954665651235e-3",
+     "linf": "6.694018255764e-3",
+     "n": "8",
+     "op": "div",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.117675781250e-1"
+    },
+    "div/stored/interior": {
+     "cells": "552",
+     "family": "forest",
+     "l1": "7.920581447984e-2",
+     "l2": "1.692893006414e-1",
+     "linf": "1.145353444876e0",
+     "n": "8",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "4.218750000000e-1"
+    },
+    "div/stored/jump": {
+     "cells": "302",
+     "family": "forest",
+     "l1": "1.768646419592e-1",
+     "l2": "2.536677714567e-1",
+     "linf": "1.145353444876e0",
+     "n": "8",
+     "op": "div",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.882324218750e-1"
+    },
+    "div/stored/jumpcoarse": {
+     "cells": "67",
+     "family": "forest",
+     "l1": "1.164693861038e-1",
+     "l2": "1.382826888889e-1",
+     "linf": "2.705767905978e-1",
+     "n": "8",
+     "op": "div",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "1.308593750000e-1"
+    },
+    "div/stored/jumpfine": {
+     "cells": "235",
+     "family": "forest",
+     "l1": "3.146172255272e-1",
+     "l2": "4.092668645783e-1",
+     "linf": "1.145353444876e0",
+     "n": "8",
+     "op": "div",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "5.737304687500e-2"
+    },
+    "lap/stored/all": {
+     "cells": "848",
+     "family": "forest",
+     "l1": "4.542973607064e-1",
+     "l2": "2.512994923162e0",
+     "linf": "3.956589647286e1",
+     "n": "8",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "296",
+     "family": "forest",
+     "l1": "1.137610219630e-2",
+     "l2": "1.862680563878e-2",
+     "linf": "1.493521554598e-1",
+     "n": "8",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "5.781250000000e-1"
+    },
+    "lap/stored/flat": {
+     "cells": "546",
+     "family": "forest",
+     "l1": "9.574214258603e-3",
+     "l2": "1.144190019015e-2",
+     "linf": "2.784925702612e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "flat",
+     "variant": "stored",
+     "volfrac": "8.117675781250e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "552",
+     "family": "forest",
+     "l1": "1.061263529776e0",
+     "l2": "3.868947342354e0",
+     "linf": "3.956589647286e1",
+     "n": "8",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "4.218750000000e-1"
+    },
+    "lap/stored/jump": {
+     "cells": "302",
+     "family": "forest",
+     "l1": "2.372201980601e0",
+     "l2": "5.792162557744e0",
+     "linf": "3.956589647286e1",
+     "n": "8",
+     "op": "lap",
+     "set": "jump",
+     "variant": "stored",
+     "volfrac": "1.882324218750e-1"
+    },
+    "lap/stored/jumpcoarse": {
+     "cells": "67",
+     "family": "forest",
+     "l1": "1.924785546044e-1",
+     "l2": "2.204304006005e-1",
+     "linf": "3.752833194979e-1",
+     "n": "8",
+     "op": "lap",
+     "set": "jumpcoarse",
+     "variant": "stored",
+     "volfrac": "1.308593750000e-1"
+    },
+    "lap/stored/jumpfine": {
+     "cells": "235",
+     "family": "forest",
+     "l1": "7.343826475640e0",
+     "l2": "1.048613033417e1",
+     "linf": "3.956589647286e1",
+     "n": "8",
+     "op": "lap",
+     "set": "jumpfine",
+     "variant": "stored",
+     "volfrac": "5.737304687500e-2"
+    }
+   },
+   "pre": {
+    "bdry_cells": "296",
+    "cellcent_rel": "0.000000000000e0",
+    "cells_nofaces": "0",
+    "coarse_refined": "48",
+    "div_flat_delta": "0.000000000000e0",
+    "family": "forest",
+    "ghostflag_bad": "0",
+    "jump_cells": "302",
+    "jump_faces": "376",
+    "lattice_res": "0.000000000000e0",
+    "level_bad": "0",
+    "n": "8",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "4.714045207910e-1",
+    "parity_bad": "0",
+    "vol_rel": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/16": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "4096",
+    "cells_total": "8000",
+    "faces": "13056",
+    "family": "graded",
+    "grade_dq": "7.598962472535e-2",
+    "h_eff": "6.250000000000e-2",
+    "h_max": "8.681690432938e-2",
+    "h_min": "4.173721432149e-2",
+    "h_nom": "6.250000000000e-2",
+    "n": "16",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "4096",
+     "family": "graded",
+     "l1": "9.185464995276e-4",
+     "l2": "1.147817856159e-3",
+     "linf": "2.854470039544e-3",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "1352",
+     "family": "graded",
+     "l1": "1.203782084296e-3",
+     "l2": "1.476951853694e-3",
+     "linf": "2.854470039544e-3",
+     "n": "16",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "3.474637634578e-1"
+    },
+    "div/stored/interior": {
+     "cells": "2744",
+     "family": "graded",
+     "l1": "7.666637009860e-4",
+     "l2": "9.259990148643e-4",
+     "linf": "2.223153345556e-3",
+     "n": "16",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "6.525362365422e-1"
+    },
+    "lap/stored/all": {
+     "cells": "4096",
+     "family": "graded",
+     "l1": "6.013256166168e-3",
+     "l2": "1.108067365250e-2",
+     "linf": "7.628498266902e-2",
+     "n": "16",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "1352",
+     "family": "graded",
+     "l1": "1.249190276162e-2",
+     "l2": "1.833835705615e-2",
+     "linf": "7.628498266902e-2",
+     "n": "16",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "3.474637634578e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "2744",
+     "family": "graded",
+     "l1": "2.563493835580e-3",
+     "l2": "3.014792378362e-3",
+     "linf": "5.919136742707e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "6.525362365422e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "1352",
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "16",
+    "nonorth_flat": "1.821552949453e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/24": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "13824",
+    "cells_total": "21952",
+    "faces": "43200",
+    "family": "graded",
+    "grade_dq": "4.892491764529e-2",
+    "h_eff": "4.166666666667e-2",
+    "h_max": "5.796593408917e-2",
+    "h_min": "2.786711451086e-2",
+    "h_nom": "4.166666666667e-2",
+    "n": "24",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "13824",
+     "family": "graded",
+     "l1": "4.033084242480e-4",
+     "l2": "5.032509595414e-4",
+     "linf": "1.288983539222e-3",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "3176",
+     "family": "graded",
+     "l1": "5.415997017543e-4",
+     "l2": "6.651317721754e-4",
+     "linf": "1.288983539222e-3",
+     "n": "24",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "2.428421213521e-1"
+    },
+    "div/stored/interior": {
+     "cells": "10648",
+     "family": "graded",
+     "l1": "3.589544683015e-4",
+     "l2": "4.388614123986e-4",
+     "linf": "1.107172312193e-3",
+     "n": "24",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "7.571578786479e-1"
+    },
+    "lap/stored/all": {
+     "cells": "13824",
+     "family": "graded",
+     "l1": "2.731106682564e-3",
+     "l2": "5.823656461355e-3",
+     "linf": "5.052628009075e-2",
+     "n": "24",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "3176",
+     "family": "graded",
+     "l1": "7.744819305896e-3",
+     "l2": "1.158627115160e-2",
+     "linf": "5.052628009075e-2",
+     "n": "24",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "2.428421213521e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "10648",
+     "family": "graded",
+     "l1": "1.123066082797e-3",
+     "l2": "1.318081819850e-3",
+     "linf": "2.579399664815e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "7.571578786479e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "3176",
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "24",
+    "nonorth_flat": "1.675397048580e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/32": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "32768",
+    "cells_total": "46656",
+    "faces": "101376",
+    "family": "graded",
+    "grade_dq": "3.607455557229e-2",
+    "h_eff": "3.125000000000e-2",
+    "h_max": "4.350645662869e-2",
+    "h_min": "2.091572279277e-2",
+    "h_nom": "3.125000000000e-2",
+    "n": "32",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "32768",
+     "family": "graded",
+     "l1": "2.255085633274e-4",
+     "l2": "2.811181144834e-4",
+     "linf": "7.306683629651e-4",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "5768",
+     "family": "graded",
+     "l1": "3.064552293229e-4",
+     "l2": "3.765087239481e-4",
+     "linf": "7.306683629651e-4",
+     "n": "32",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.864431589114e-1"
+    },
+    "div/stored/interior": {
+     "cells": "27000",
+     "family": "graded",
+     "l1": "2.069579822871e-4",
+     "l2": "2.542660174062e-4",
+     "linf": "6.549735249666e-4",
+     "n": "32",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.135568410886e-1"
+    },
+    "lap/stored/all": {
+     "cells": "32768",
+     "family": "graded",
+     "l1": "1.552908088114e-3",
+     "l2": "3.710075244816e-3",
+     "linf": "3.768112124193e-2",
+     "n": "32",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "5768",
+     "family": "graded",
+     "l1": "5.594844820834e-3",
+     "l2": "8.454161057132e-3",
+     "linf": "3.768112124193e-2",
+     "n": "32",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.864431589114e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "27000",
+     "family": "graded",
+     "l1": "6.266157696082e-4",
+     "l2": "7.346091240976e-4",
+     "linf": "1.444434165207e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.135568410886e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "5768",
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "32",
+    "nonorth_flat": "1.922300404086e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/48": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "110592",
+    "cells_total": "140608",
+    "faces": "338688",
+    "family": "graded",
+    "grade_dq": "2.365005960681e-2",
+    "h_eff": "2.083333333334e-2",
+    "h_max": "2.902521751598e-2",
+    "h_min": "1.395386916350e-2",
+    "h_nom": "2.083333333333e-2",
+    "n": "48",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "110592",
+     "family": "graded",
+     "l1": "9.963143627738e-5",
+     "l2": "1.240653053513e-4",
+     "linf": "3.270524710124e-4",
+     "n": "48",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "13256",
+     "family": "graded",
+     "l1": "1.369963708106e-4",
+     "l2": "1.683631199031e-4",
+     "linf": "3.270524710124e-4",
+     "n": "48",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.272196055453e-1"
+    },
+    "div/stored/interior": {
+     "cells": "97336",
+     "family": "graded",
+     "l1": "9.418498919546e-5",
+     "l2": "1.162066570450e-4",
+     "linf": "3.050512246565e-4",
+     "n": "48",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.727803944549e-1"
+    },
+    "lap/stored/all": {
+     "cells": "110592",
+     "family": "graded",
+     "l1": "6.977250811751e-4",
+     "l2": "1.978186946493e-3",
+     "linf": "2.493787793360e-2",
+     "n": "48",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "13256",
+     "family": "graded",
+     "l1": "3.590076570052e-3",
+     "l2": "5.481090311834e-3",
+     "linf": "2.493787793360e-2",
+     "n": "48",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.272196055453e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "97336",
+     "family": "graded",
+     "l1": "2.761255380930e-4",
+     "l2": "3.233390191988e-4",
+     "linf": "6.460499473633e-4",
+     "n": "48",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.727803944549e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "13256",
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "48",
+    "nonorth_flat": "2.097509891423e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/64": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "262144",
+    "cells_total": "314432",
+    "faces": "798720",
+    "family": "graded",
+    "grade_dq": "1.759122496022e-2",
+    "h_eff": "1.562500000000e-2",
+    "h_max": "2.177663910202e-2",
+    "h_min": "1.046911612921e-2",
+    "h_nom": "1.562500000000e-2",
+    "n": "64",
+    "vol": "1.000000000001e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "262144",
+     "family": "graded",
+     "l1": "5.587503794077e-5",
+     "l2": "6.953956655666e-5",
+     "linf": "1.846150488269e-4",
+     "n": "64",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000001e0"
+    },
+    "div/stored/bdry": {
+     "cells": "23816",
+     "family": "graded",
+     "l1": "7.727929687926e-5",
+     "l2": "9.498614012660e-5",
+     "linf": "1.846150488269e-4",
+     "n": "64",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "9.652529243760e-2"
+    },
+    "div/stored/interior": {
+     "cells": "238328",
+     "family": "graded",
+     "l1": "5.358825300241e-5",
+     "l2": "6.624547027056e-5",
+     "linf": "1.754159940093e-4",
+     "n": "64",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "9.034747075632e-1"
+    },
+    "lap/stored/all": {
+     "cells": "262144",
+     "family": "graded",
+     "l1": "3.946275117680e-4",
+     "l2": "1.270988367096e-3",
+     "linf": "1.862335840534e-2",
+     "n": "64",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000001e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "23816",
+     "family": "graded",
+     "l1": "2.640897348634e-3",
+     "l2": "4.053279192494e-3",
+     "linf": "1.862335840534e-2",
+     "n": "64",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "9.652529243760e-2"
+    },
+    "lap/stored/interior": {
+     "cells": "238328",
+     "family": "graded",
+     "l1": "1.546408789579e-4",
+     "l2": "1.809746040264e-4",
+     "linf": "3.644177749251e-4",
+     "n": "64",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "9.034747075632e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "23816",
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "64",
+    "nonorth_flat": "2.024301714482e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "graded/8": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "512",
+    "cells_total": "1728",
+    "faces": "1728",
+    "family": "graded",
+    "grade_dq": "1.699308127587e-1",
+    "h_eff": "1.250000000000e-1",
+    "h_max": "1.727721454327e-1",
+    "h_min": "8.306018417049e-2",
+    "h_nom": "1.250000000000e-1",
+    "n": "8",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "512",
+     "family": "graded",
+     "l1": "3.817694216875e-3",
+     "l2": "4.766167881526e-3",
+     "linf": "1.078434243661e-2",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "296",
+     "family": "graded",
+     "l1": "4.645337007061e-3",
+     "l2": "5.664455580212e-3",
+     "linf": "1.078434243661e-2",
+     "n": "8",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "6.012316620392e-1"
+    },
+    "div/stored/interior": {
+     "cells": "216",
+     "family": "graded",
+     "l1": "2.569839252103e-3",
+     "l2": "2.930777281970e-3",
+     "linf": "5.557485070779e-3",
+     "n": "8",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "3.987683379608e-1"
+    },
+    "lap/stored/all": {
+     "cells": "512",
+     "family": "graded",
+     "l1": "2.251642118407e-2",
+     "l2": "3.396596117192e-2",
+     "linf": "1.500685111505e-1",
+     "n": "8",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "296",
+     "family": "graded",
+     "l1": "3.051961887082e-2",
+     "l2": "4.263514515939e-2",
+     "linf": "1.500685111505e-1",
+     "n": "8",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "6.012316620392e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "216",
+     "family": "graded",
+     "l1": "1.044982665091e-2",
+     "l2": "1.234727392507e-2",
+     "linf": "2.473883484105e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "3.987683379608e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "296",
+    "cells_nofaces": "0",
+    "family": "graded",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "8",
+    "nonorth_flat": "1.614766921607e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/16": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "4096",
+    "cells_total": "8000",
+    "faces": "13056",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "6.250000000000e-2",
+    "h_max": "6.250000000000e-2",
+    "h_min": "6.250000000000e-2",
+    "h_nom": "6.250000000000e-2",
+    "n": "16",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "4096",
+     "family": "uniform",
+     "l1": "6.039709383549e-4",
+     "l2": "7.077156023093e-4",
+     "linf": "1.754238223850e-3",
+     "n": "16",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "1352",
+     "family": "uniform",
+     "l1": "7.244863585044e-4",
+     "l2": "8.286165452074e-4",
+     "linf": "1.754238223850e-3",
+     "n": "16",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "3.300781250000e-1"
+    },
+    "div/stored/interior": {
+     "cells": "2744",
+     "family": "uniform",
+     "l1": "5.445916205553e-4",
+     "l2": "6.397993360519e-4",
+     "linf": "1.588850771653e-3",
+     "n": "16",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "6.699218750000e-1"
+    },
+    "lap/stored/all": {
+     "cells": "4096",
+     "family": "uniform",
+     "l1": "2.521797895829e-3",
+     "l2": "2.903030903771e-3",
+     "linf": "7.199623735328e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "1352",
+     "family": "uniform",
+     "l1": "2.577951327774e-3",
+     "l2": "3.074295880644e-3",
+     "linf": "7.199623735328e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "3.300781250000e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "2744",
+     "family": "uniform",
+     "l1": "2.494130461430e-3",
+     "l2": "2.814817308609e-3",
+     "linf": "6.754583025968e-3",
+     "n": "16",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "6.699218750000e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "1352",
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "16",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/24": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "13824",
+    "cells_total": "21952",
+    "faces": "43200",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "4.166666666666e-2",
+    "h_max": "4.166666666667e-2",
+    "h_min": "4.166666666667e-2",
+    "h_nom": "4.166666666667e-2",
+    "n": "24",
+    "vol": "9.999999999996e-1"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "13824",
+     "family": "uniform",
+     "l1": "2.686206702684e-4",
+     "l2": "3.147687518076e-4",
+     "linf": "7.905019321690e-4",
+     "n": "24",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999996e-1"
+    },
+    "div/stored/bdry": {
+     "cells": "3176",
+     "family": "uniform",
+     "l1": "3.264794143210e-4",
+     "l2": "3.733232652398e-4",
+     "linf": "7.905019321690e-4",
+     "n": "24",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "2.297453703704e-1"
+    },
+    "div/stored/interior": {
+     "cells": "10648",
+     "family": "uniform",
+     "l1": "2.513630283534e-4",
+     "l2": "2.950622354187e-4",
+     "linf": "7.450548380117e-4",
+     "n": "24",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "7.702546296294e-1"
+    },
+    "lap/stored/all": {
+     "cells": "13824",
+     "family": "uniform",
+     "l1": "1.121380543160e-3",
+     "l2": "1.290965331474e-3",
+     "linf": "3.229989649915e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999996e-1"
+    },
+    "lap/stored/bdry": {
+     "cells": "3176",
+     "family": "uniform",
+     "l1": "1.156295366729e-3",
+     "l2": "1.380234851490e-3",
+     "linf": "3.229989649915e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "2.297453703704e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "10648",
+     "family": "uniform",
+     "l1": "1.110966429744e-3",
+     "l2": "1.263117777018e-3",
+     "linf": "3.105989974967e-3",
+     "n": "24",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "7.702546296294e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "3176",
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "24",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/32": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "32768",
+    "cells_total": "46656",
+    "faces": "101376",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "3.125000000000e-2",
+    "h_max": "3.125000000000e-2",
+    "h_min": "3.125000000000e-2",
+    "h_nom": "3.125000000000e-2",
+    "n": "32",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "32768",
+     "family": "uniform",
+     "l1": "1.511349325319e-4",
+     "l2": "1.771023427156e-4",
+     "linf": "4.475590115236e-4",
+     "n": "32",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "5768",
+     "family": "uniform",
+     "l1": "1.848875539797e-4",
+     "l2": "2.114026994570e-4",
+     "linf": "4.475590115236e-4",
+     "n": "32",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.760253906250e-1"
+    },
+    "div/stored/interior": {
+     "cells": "27000",
+     "family": "uniform",
+     "l1": "1.439243725130e-4",
+     "l2": "1.688740386488e-4",
+     "linf": "4.291730152906e-4",
+     "n": "32",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.239746093750e-1"
+    },
+    "lap/stored/all": {
+     "cells": "32768",
+     "family": "uniform",
+     "l1": "6.308864465871e-4",
+     "l2": "7.263116405785e-4",
+     "linf": "1.824797140866e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "5768",
+     "family": "uniform",
+     "l1": "6.536185560383e-4",
+     "l2": "7.804754515664e-4",
+     "linf": "1.824797140866e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.760253906250e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "27000",
+     "family": "uniform",
+     "l1": "6.260301944644e-4",
+     "l2": "7.142083544110e-4",
+     "linf": "1.774260635168e-3",
+     "n": "32",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.239746093750e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "5768",
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "32",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/48": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "110592",
+    "cells_total": "140608",
+    "faces": "338688",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "2.083333333332e-2",
+    "h_max": "2.083333333333e-2",
+    "h_min": "2.083333333333e-2",
+    "h_nom": "2.083333333333e-2",
+    "n": "48",
+    "vol": "9.999999999983e-1"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "110592",
+     "family": "uniform",
+     "l1": "6.718230006804e-5",
+     "l2": "7.872640371052e-5",
+     "linf": "2.001611757088e-4",
+     "n": "48",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999983e-1"
+    },
+    "div/stored/bdry": {
+     "cells": "13256",
+     "family": "uniform",
+     "l1": "8.271897081315e-5",
+     "l2": "9.457833479670e-5",
+     "linf": "2.001611757088e-4",
+     "n": "48",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.198640046296e-1"
+    },
+    "div/stored/interior": {
+     "cells": "97336",
+     "family": "uniform",
+     "l1": "6.506639118130e-5",
+     "l2": "7.631322833873e-5",
+     "linf": "1.949800397383e-4",
+     "n": "48",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.801359953690e-1"
+    },
+    "lap/stored/all": {
+     "cells": "110592",
+     "family": "uniform",
+     "l1": "2.804302600712e-4",
+     "l2": "3.228507805668e-4",
+     "linf": "8.148018689926e-4",
+     "n": "48",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "9.999999999983e-1"
+    },
+    "lap/stored/bdry": {
+     "cells": "13256",
+     "family": "uniform",
+     "l1": "2.919829615767e-4",
+     "l2": "3.487524635633e-4",
+     "linf": "8.148018689926e-4",
+     "n": "48",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "1.198640046296e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "97336",
+     "family": "uniform",
+     "l1": "2.788569201850e-4",
+     "l2": "3.191606903697e-4",
+     "linf": "8.002343700682e-4",
+     "n": "48",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "8.801359953690e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "13256",
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "48",
+    "nonorth_flat": "1.665334536938e-16",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/64": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "262144",
+    "cells_total": "314432",
+    "faces": "798720",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "1.562500000000e-2",
+    "h_max": "1.562500000000e-2",
+    "h_min": "1.562500000000e-2",
+    "h_nom": "1.562500000000e-2",
+    "n": "64",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "262144",
+     "family": "uniform",
+     "l1": "3.779221452196e-5",
+     "l2": "4.428640684862e-5",
+     "linf": "1.129416320556e-4",
+     "n": "64",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "23816",
+     "family": "uniform",
+     "l1": "4.668145671090e-5",
+     "l2": "5.337410152427e-5",
+     "linf": "1.129416320556e-4",
+     "n": "64",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "9.085083007812e-2"
+    },
+    "div/stored/interior": {
+     "cells": "238328",
+     "family": "uniform",
+     "l1": "3.690391691542e-5",
+     "l2": "4.327351967233e-5",
+     "linf": "1.108028892460e-4",
+     "n": "64",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "9.091491699219e-1"
+    },
+    "lap/stored/all": {
+     "cells": "262144",
+     "family": "uniform",
+     "l1": "1.577491410513e-4",
+     "l2": "1.816125436476e-4",
+     "linf": "4.592935195120e-4",
+     "n": "64",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "23816",
+     "family": "uniform",
+     "l1": "1.646712706631e-4",
+     "l2": "1.967119552347e-4",
+     "linf": "4.592935195120e-4",
+     "n": "64",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "9.085083007812e-2"
+    },
+    "lap/stored/interior": {
+     "cells": "238328",
+     "family": "uniform",
+     "l1": "1.570574160386e-4",
+     "l2": "1.800340827640e-4",
+     "linf": "4.532792891716e-4",
+     "n": "64",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "9.091491699219e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "23816",
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "64",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  },
+  "uniform/8": {
+   "host": "Elizabeths-Mac-Mini-2",
+   "mesh": {
+    "cells_owned": "512",
+    "cells_total": "1728",
+    "faces": "1728",
+    "family": "uniform",
+    "grade_dq": "0.000000000000e0",
+    "h_eff": "1.250000000000e-1",
+    "h_max": "1.250000000000e-1",
+    "h_min": "1.250000000000e-1",
+    "h_nom": "1.250000000000e-1",
+    "n": "8",
+    "vol": "1.000000000000e0"
+   },
+   "ops": {
+    "div/stored/all": {
+     "cells": "512",
+     "family": "uniform",
+     "l1": "2.406323872261e-3",
+     "l2": "2.819683742854e-3",
+     "linf": "6.694018255768e-3",
+     "n": "8",
+     "op": "div",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "div/stored/bdry": {
+     "cells": "296",
+     "family": "uniform",
+     "l1": "2.775259809640e-3",
+     "l2": "3.176993315373e-3",
+     "linf": "6.694018255768e-3",
+     "n": "8",
+     "op": "div",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "5.781250000000e-1"
+    },
+    "div/stored/interior": {
+     "cells": "216",
+     "family": "uniform",
+     "l1": "1.900744995112e-3",
+     "l2": "2.239277733776e-3",
+     "linf": "5.109074235123e-3",
+     "n": "8",
+     "op": "div",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "4.218750000000e-1"
+    },
+    "lap/stored/all": {
+     "cells": "512",
+     "family": "uniform",
+     "l1": "1.005894066475e-2",
+     "l2": "1.157673091706e-2",
+     "linf": "2.784925702612e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "all",
+     "variant": "stored",
+     "volfrac": "1.000000000000e0"
+    },
+    "lap/stored/bdry": {
+     "cells": "296",
+     "family": "uniform",
+     "l1": "1.008772011792e-2",
+     "l2": "1.197121709484e-2",
+     "linf": "2.784925702612e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "bdry",
+     "variant": "stored",
+     "volfrac": "5.781250000000e-1"
+    },
+    "lap/stored/interior": {
+     "cells": "216",
+     "family": "uniform",
+     "l1": "1.001950215485e-2",
+     "l2": "1.101321308347e-2",
+     "linf": "2.378489758065e-2",
+     "n": "8",
+     "op": "lap",
+     "set": "interior",
+     "variant": "stored",
+     "volfrac": "4.218750000000e-1"
+    }
+   },
+   "pre": {
+    "bdry_cells": "296",
+    "cells_nofaces": "0",
+    "family": "uniform",
+    "jump_cells": "0",
+    "jump_faces": "0",
+    "n": "8",
+    "nonorth_flat": "0.000000000000e0",
+    "nonorth_jump": "0.000000000000e0"
+   },
+   "rc": 0,
+   "withheld": null
+  }
+ },
+ "diagnostics": [
+  {
+   "err": [
+    0.002840763025813,
+    0.001269707015911,
+    0.0007244863585044,
+    0.0003264794143206,
+    0.0001848875539795,
+    0.0001188018665845
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "bdry",
+    "l1"
+   ],
+   "label": "forest/div/corrected/bdry/l1",
+   "order": 1.972996273121963,
+   "pairwise": [
+    1.9860809064008003,
+    1.9503423316625939,
+    1.965880712366655,
+    1.976553729512641,
+    1.9820904639875687
+   ]
+  },
+  {
+   "err": [
+    0.003327409265327,
+    0.00145275082735,
+    0.0008286165452075,
+    0.0003733232652393,
+    0.0002114026994569,
+    0.0001358355845881
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "bdry",
+    "l2"
+   ],
+   "label": "forest/div/corrected/bdry/l2",
+   "order": 1.9733321977819005,
+   "pairwise": [
+    2.0439122990924554,
+    1.9516567666761986,
+    1.966415294478025,
+    1.9767650431598067,
+    1.9822200670667742
+   ]
+  },
+  {
+   "err": [
+    0.01097952086014,
+    0.003072543578427,
+    0.001754238223844,
+    0.0007905019321655,
+    0.0004475590115218,
+    0.0002875214805531
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "bdry",
+    "linf"
+   ],
+   "label": "forest/div/corrected/bdry/linf",
+   "order": 1.9735259775589922,
+   "pairwise": [
+    3.1409017111887065,
+    1.9482306935560345,
+    1.9659444533252792,
+    1.9773901713339732,
+    1.98307691763221
+   ]
+  },
+  {
+   "err": [
+    0.002523278413361,
+    0.001098298071896,
+    0.0006088808913453,
+    0.0002670044018667,
+    0.000149222963017,
+    9.505327858473e-05
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "flat",
+    "l1"
+   ],
+   "label": "forest/div/corrected/flat/l1",
+   "order": 2.02683407001532,
+   "pairwise": [
+    2.0514644115724443,
+    2.0505079804341833,
+    2.033115813732285,
+    2.0224533150431303,
+    2.0211384971159636
+   ]
+  },
+  {
+   "err": [
+    0.002954665651235,
+    0.001294744704921,
+    0.0007212334053972,
+    0.000317542947035,
+    0.0001778136851073,
+    0.0001134343865187
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "flat",
+    "l2"
+   ],
+   "label": "forest/div/corrected/flat/l2",
+   "order": 2.018726393472972,
+   "pairwise": [
+    2.0348778341395817,
+    2.033863289473388,
+    2.0232313893383846,
+    2.0156862096745183,
+    2.014450828457518
+   ]
+  },
+  {
+   "err": [
+    0.006694018255764,
+    0.003072543578427,
+    0.001754238223844,
+    0.0007905019321655,
+    0.0004475590115218,
+    0.0002875214805531
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "flat",
+    "linf"
+   ],
+   "label": "forest/div/corrected/flat/linf",
+   "order": 1.9735259775589922,
+   "pairwise": [
+    1.9205316774776726,
+    1.9482306935560345,
+    1.9659444533252792,
+    1.9773901713339732,
+    1.98307691763221
+   ]
+  },
+  {
+   "err": [
+    0.003970948360322,
+    0.001650762761207,
+    0.0008873920530986,
+    0.0003851734212055,
+    0.0002141657852181,
+    0.0001361621176225
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "interior",
+    "l1"
+   ],
+   "label": "forest/div/corrected/interior/l1",
+   "order": 2.046050683555247,
+   "pairwise": [
+    2.16484099296835,
+    2.15761048530168,
+    2.0583601138385785,
+    2.040249710993764,
+    2.0296539718555984
+   ]
+  },
+  {
+   "err": [
+    0.006269562929406,
+    0.002925447852566,
+    0.001716301866365,
+    0.0008640518435143,
+    0.0005329606439172,
+    0.0003699735887254
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "interior",
+    "l2"
+   ],
+   "label": "forest/div/corrected/interior/l2",
+   "order": 1.6766620209921668,
+   "pairwise": [
+    1.879962166389957,
+    1.853698000754512,
+    1.6926102704819594,
+    1.6795804629678157,
+    1.6357898725646736
+   ]
+  },
+  {
+   "err": [
+    0.02212747432424,
+    0.01469196589418,
+    0.01027848858332,
+    0.007467700904986,
+    0.005675573660858,
+    0.004576758154173
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "interior",
+    "linf"
+   ],
+   "label": "forest/div/corrected/interior/linf",
+   "order": 0.8837206989937152,
+   "pairwise": [
+    1.0099986503108536,
+    1.2418138512214336,
+    0.7879002242097608,
+    0.9538847118630838,
+    0.9643152208804688
+   ]
+  },
+  {
+   "err": [
+    0.006742963537401,
+    0.004308015610063,
+    0.003095128614371,
+    0.002038851793936,
+    0.001513190979796,
+    0.00120342549732
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jump",
+    "l1"
+   ],
+   "label": "forest/div/corrected/jump/l1",
+   "order": 1.031483172340904,
+   "pairwise": [
+    1.1049585537964788,
+    1.1493518493192492,
+    1.0295402715755069,
+    1.0364432792117615,
+    1.026462920766249
+   ]
+  },
+  {
+   "err": [
+    0.009189846666375,
+    0.005982452314519,
+    0.004370800478477,
+    0.002944381158315,
+    0.002197523854053,
+    0.001756755838517
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jump",
+    "l2"
+   ],
+   "label": "forest/div/corrected/jump/l2",
+   "order": 0.9957184589532302,
+   "pairwise": [
+    1.0587068353599958,
+    1.0910808556106721,
+    0.9743070322536511,
+    1.0169818853293542,
+    1.0032213331981685
+   ]
+  },
+  {
+   "err": [
+    0.009533742859007,
+    0.006408139873476,
+    0.004723028618619,
+    0.003189852720186,
+    0.002403217392907,
+    0.001930123842074
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jumpcoarse",
+    "l1"
+   ],
+   "label": "forest/div/corrected/jumpcoarse/l1",
+   "order": 0.9768286985782857,
+   "pairwise": [
+    0.9797843021649502,
+    1.0606110577629864,
+    0.9679636939220474,
+    0.9843029985867587,
+    0.982435974193191
+   ]
+  },
+  {
+   "err": [
+    0.01101784878502,
+    0.00734308305271,
+    0.005428163470715,
+    0.003697007865207,
+    0.002777628624913,
+    0.002230282513329
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jumpcoarse",
+    "l2"
+   ],
+   "label": "forest/div/corrected/jumpcoarse/l2",
+   "order": 0.9715719085087304,
+   "pairwise": [
+    1.0007218318374433,
+    1.0503189461025175,
+    0.947250558991407,
+    0.9938966787637837,
+    0.9835340735914145
+   ]
+  },
+  {
+   "err": [
+    0.02212747432424,
+    0.01469196589418,
+    0.01027848858332,
+    0.007467700904986,
+    0.005675573660858,
+    0.004576758154173
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jumpcoarse",
+    "linf"
+   ],
+   "label": "forest/div/corrected/jumpcoarse/linf",
+   "order": 0.8837206989937152,
+   "pairwise": [
+    1.0099986503108536,
+    1.2418138512214336,
+    0.7879002242097608,
+    0.9538847118630838,
+    0.9643152208804688
+   ]
+  },
+  {
+   "err": [
+    0.0003776115528015,
+    0.000166925513192,
+    9.554319387558e-05,
+    4.314140130842e-05,
+    2.422378670543e-05,
+    1.564810240886e-05
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jumpfine",
+    "l1"
+   ],
+   "label": "forest/div/corrected/jumpfine/l1",
+   "order": 1.9771236381273984,
+   "pairwise": [
+    2.0132887607249286,
+    1.9395342999521776,
+    1.960946325544501,
+    2.006200964144413,
+    1.958315226880724
+   ]
+  },
+  {
+   "err": [
+    0.0004464355237005,
+    0.0001954630143798,
+    0.0001117894592063,
+    5.04791981753e-05,
+    2.831916228503e-05,
+    1.828746009217e-05
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jumpfine",
+    "l2"
+   ],
+   "label": "forest/div/corrected/jumpfine/l2",
+   "order": 1.978499569514033,
+   "pairwise": [
+    2.036978750568517,
+    1.942261811182276,
+    1.960849216583309,
+    2.0092411081293564,
+    1.9598285560304411
+   ]
+  },
+  {
+   "err": [
+    0.0009796697077218,
+    0.0004380930204171,
+    0.0002461992379694,
+    0.0001075821246181,
+    6.010174899362e-05,
+    3.858704687909e-05
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "corrected",
+    "jumpfine",
+    "linf"
+   ],
+   "label": "forest/div/corrected/jumpfine/linf",
+   "order": 2.02419703010274,
+   "pairwise": [
+    1.9848421050697451,
+    2.00321883015346,
+    2.0418196194420584,
+    2.0238159380983505,
+    1.985817169379632
+   ]
+  },
+  {
+   "err": [
+    0.003329768688254,
+    0.001269707015911,
+    0.0007244863585044,
+    0.0003264794143206,
+    0.0001848875539795,
+    0.0001188018665845
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "bdry",
+    "l1"
+   ],
+   "label": "forest/div/stored/bdry/l1",
+   "order": 1.972996273121963,
+   "pairwise": [
+    2.3778042588380477,
+    1.9503423316625939,
+    1.965880712366655,
+    1.976553729512641,
+    1.9820904639875687
+   ]
+  },
+  {
+   "err": [
+    0.007068156053291,
+    0.00145275082735,
+    0.0008286165452075,
+    0.0003733232652393,
+    0.0002114026994569,
+    0.0001358355845881
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "bdry",
+    "l2"
+   ],
+   "label": "forest/div/stored/bdry/l2",
+   "order": 1.9733321977819005,
+   "pairwise": [
+    3.9020392135925306,
+    1.9516567666761986,
+    1.966415294478025,
+    1.9767650431598067,
+    1.9822200670667742
+   ]
+  },
+  {
+   "err": [
+    0.08323890157456,
+    0.003072543578427,
+    0.001754238223844,
+    0.0007905019321655,
+    0.0004475590115218,
+    0.0002875214805531
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "bdry",
+    "linf"
+   ],
+   "label": "forest/div/stored/bdry/linf",
+   "order": 1.9735259775589922,
+   "pairwise": [
+    8.136850727334112,
+    1.9482306935560345,
+    1.9659444533252792,
+    1.9773901713339732,
+    1.98307691763221
+   ]
+  },
+  {
+   "err": [
+    0.07920581447984,
+    0.03857680250964,
+    0.02462703899674,
+    0.01419697498532,
+    0.009881584872554,
+    0.007544974573416
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "interior",
+    "l1"
+   ],
+   "label": "forest/div/stored/interior/l1",
+   "order": 1.2926927560452688,
+   "pairwise": [
+    1.7742552252382806,
+    1.5600768418034856,
+    1.3584795875235973,
+    1.2595710206243467,
+    1.2090476614050158
+   ]
+  },
+  {
+   "err": [
+    0.1692893006414,
+    0.1178708185298,
+    0.09498525517465,
+    0.07238730906971,
+    0.06055242248273,
+    0.05310869570232
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "interior",
+    "l2"
+   ],
+   "label": "forest/div/stored/interior/l2",
+   "order": 0.6356767298328035,
+   "pairwise": [
+    0.8928507428023359,
+    0.7503686060514448,
+    0.6700716547470913,
+    0.6205514172002787,
+    0.5878225056733188
+   ]
+  },
+  {
+   "err": [
+    1.145353444876,
+    1.218970395855,
+    1.258235531624,
+    1.332165946529,
+    1.271126184749,
+    1.289756095903
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "interior",
+    "linf"
+   ],
+   "label": "forest/div/stored/interior/linf",
+   "order": -0.013905618858782389,
+   "pairwise": [
+    -0.15363415619697224,
+    -0.11020430617723993,
+    -0.14081552246574314,
+    0.1630372072314278,
+    -0.06520403700492364
+   ]
+  },
+  {
+   "err": [
+    0.1768646419592,
+    0.1793129433278,
+    0.1790346052203,
+    0.1821038203334,
+    0.1832347576724,
+    0.1834454324788
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jump",
+    "l1"
+   ],
+   "label": "forest/div/stored/jump/l1",
+   "order": -0.027185837782650945,
+   "pairwise": [
+    -0.03390639667291863,
+    0.005399897503871043,
+    -0.04192186474358708,
+    -0.021520957661572727,
+    -0.005149568724699375
+   ]
+  },
+  {
+   "err": [
+    0.2536677714567,
+    0.2565956788743,
+    0.258578169506,
+    0.2613656442749,
+    0.2625293589766,
+    0.2633993512417
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jump",
+    "l2"
+   ],
+   "label": "forest/div/stored/jump/l2",
+   "order": -0.020107983571705824,
+   "pairwise": [
+    -0.02830376132205003,
+    -0.026753257861356485,
+    -0.026444490178811855,
+    -0.015442591237916444,
+    -0.01482636075781691
+   ]
+  },
+  {
+   "err": [
+    0.1164693861038,
+    0.1182953690442,
+    0.1160884333134,
+    0.1181795830847,
+    0.119155140999,
+    0.118440641606
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jumpcoarse",
+    "l1"
+   ],
+   "label": "forest/div/stored/jumpcoarse/l1",
+   "order": -0.024411101748955107,
+   "pairwise": [
+    -0.038366226326755265,
+    0.06546243004422597,
+    -0.044031165554461835,
+    -0.02857665657305961,
+    0.02695318554019966
+   ]
+  },
+  {
+   "err": [
+    0.1382826888889,
+    0.1392775717609,
+    0.1391687334233,
+    0.1409077942377,
+    0.1419335284343,
+    0.1417479014224
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jumpcoarse",
+    "l2"
+   ],
+   "label": "forest/div/stored/jumpcoarse/l2",
+   "order": -0.021474436589678174,
+   "pairwise": [
+    -0.017680438650445576,
+    0.0027174255808202013,
+    -0.030628106295183203,
+    -0.025212219294064545,
+    0.005864837502198786
+   ]
+  },
+  {
+   "err": [
+    0.2705767905978,
+    0.2797938465595,
+    0.2874153684151,
+    0.2974653900019,
+    0.2976461660088,
+    0.3009611460589
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jumpcoarse",
+    "linf"
+   ],
+   "label": "forest/div/stored/jumpcoarse/linf",
+   "order": -0.04738801309511657,
+   "pairwise": [
+    -0.08261408226761993,
+    -0.09342040758795828,
+    -0.08476545880523195,
+    -0.002111833213643713,
+    -0.049635110875126856
+   ]
+  },
+  {
+   "err": [
+    0.3146172255272,
+    0.2996292869855,
+    0.295019873993,
+    0.2929414936217,
+    0.2904365727724,
+    0.2896947747497
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jumpfine",
+    "l1"
+   ],
+   "label": "forest/div/stored/jumpfine/l1",
+   "order": 0.020844099341723224,
+   "pairwise": [
+    0.12038210292921195,
+    0.0538903130741996,
+    0.017436309045505305,
+    0.029851336279704203,
+    0.011460543920506334
+   ]
+  },
+  {
+   "err": [
+    0.4092668645783,
+    0.396760994693,
+    0.3929083324943,
+    0.3902962404594,
+    0.3879719533282,
+    0.3872178492802
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jumpfine",
+    "l2"
+   ],
+   "label": "forest/div/stored/jumpfine/l2",
+   "order": 0.01652521524862441,
+   "pairwise": [
+    0.07653766592155477,
+    0.03391847402776961,
+    0.01645096501776141,
+    0.020762468363683142,
+    0.008719046886919048
+   ]
+  },
+  {
+   "err": [
+    1.145353444876,
+    1.218970395855,
+    1.258235531624,
+    1.332165946529,
+    1.271126184749,
+    1.289756095903
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "div",
+    "stored",
+    "jumpfine",
+    "linf"
+   ],
+   "label": "forest/div/stored/jumpfine/linf",
+   "order": -0.013905618858782389,
+   "pairwise": [
+    -0.15363415619697224,
+    -0.11020430617723993,
+    -0.14081552246574314,
+    0.1630372072314278,
+    -0.06520403700492364
+   ]
+  },
+  {
+   "err": [
+    0.0113761021963,
+    0.004544650700664,
+    0.002577951327774,
+    0.001156295366743,
+    0.0006536185560383,
+    0.0004195883486739
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "bdry",
+    "l1"
+   ],
+   "label": "forest/lap/stored/bdry/l1",
+   "order": 1.9812089972245694,
+   "pairwise": [
+    2.262991234104504,
+    1.9707722549604914,
+    1.9774174479861648,
+    1.982927144687351,
+    1.9863886838995206
+   ]
+  },
+  {
+   "err": [
+    0.01862680563878,
+    0.005413516779913,
+    0.003074295880644,
+    0.001380234851505,
+    0.0007804754515664,
+    0.0005011143780518
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "bdry",
+    "l2"
+   ],
+   "label": "forest/lap/stored/bdry/l2",
+   "order": 1.979584221093843,
+   "pairwise": [
+    3.0476180280330905,
+    1.9668345526375772,
+    1.9750706292105928,
+    1.9817211889195676,
+    1.985577939085362
+   ]
+  },
+  {
+   "err": [
+    0.1493521554598,
+    0.01266149140486,
+    0.007199623735328,
+    0.003229989649105,
+    0.001824797140866,
+    0.001171143965426
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "bdry",
+    "linf"
+   ],
+   "label": "forest/lap/stored/bdry/linf",
+   "order": 1.9818927091464293,
+   "pairwise": [
+    6.086200053254222,
+    1.9623622834175733,
+    1.9768651285343053,
+    1.984865106765332,
+    1.9874551749393852
+   ]
+  },
+  {
+   "err": [
+    1.061263529776,
+    0.7623648850069,
+    0.6453674671036,
+    0.5428706924702,
+    0.4956040018547,
+    0.4738606921985
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "interior",
+    "l1"
+   ],
+   "label": "forest/lap/stored/interior/l1",
+   "order": 0.3417899133060413,
+   "pairwise": [
+    0.8158289999461742,
+    0.5791303585944748,
+    0.42654401424194116,
+    0.31664792628571997,
+    0.20105373443422664
+   ]
+  },
+  {
+   "err": [
+    3.868947342354,
+    3.829398766341,
+    3.961688756921,
+    4.356462062272,
+    4.747307375719,
+    5.15764219454
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "interior",
+    "l2"
+   ],
+   "label": "forest/lap/stored/interior/l2",
+   "order": -0.28493415295078156,
+   "pairwise": [
+    0.02534041641146273,
+    -0.11805593945094152,
+    -0.23427388527063728,
+    -0.29865369769875394,
+    -0.37151845297711833
+   ]
+  },
+  {
+   "err": [
+    39.56589647286,
+    56.21686285887,
+    75.9163815211,
+    110.1186204332,
+    144.2602401403,
+    179.9781707359
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "interior",
+    "linf"
+   ],
+   "label": "forest/lap/stored/interior/linf",
+   "order": -0.9397266388295104,
+   "pairwise": [
+    -0.8662871569087306,
+    -1.0442629466197677,
+    -0.9172815452620275,
+    -0.938747197771242,
+    -0.9913648717793299
+   ]
+  },
+  {
+   "err": [
+    2.372201980601,
+    3.598192297564,
+    4.768450169522,
+    7.065194474119,
+    9.305786314489,
+    11.64731137158
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jump",
+    "l1"
+   ],
+   "label": "forest/lap/stored/jump/l1",
+   "order": -0.9722581752481911,
+   "pairwise": [
+    -1.027493961667243,
+    -0.9788227603929615,
+    -0.9696499014470626,
+    -0.9575009193883546,
+    -1.0058053547299661
+   ]
+  },
+  {
+   "err": [
+    5.792162557744,
+    8.336602682998,
+    10.78511515329,
+    15.72980615343,
+    20.58236668174,
+    25.58003608275
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jump",
+    "l2"
+   ],
+   "label": "forest/lap/stored/jump/l2",
+   "order": -0.9406988408831617,
+   "pairwise": [
+    -0.8981045553397404,
+    -0.8951241679360281,
+    -0.9307593406311346,
+    -0.9346335939127154,
+    -0.9741598291644501
+   ]
+  },
+  {
+   "err": [
+    0.1924785546044,
+    0.1851582196996,
+    0.1822775345602,
+    0.1797250349283,
+    0.1802931544055,
+    0.1787725276934
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jumpcoarse",
+    "l1"
+   ],
+   "label": "forest/lap/stored/jumpcoarse/l1",
+   "order": 0.018527135084570767,
+   "pairwise": [
+    0.09562855325151468,
+    0.054505518238169515,
+    0.034780653736407804,
+    -0.01097066093743736,
+    0.03795744466105349
+   ]
+  },
+  {
+   "err": [
+    0.2204304006005,
+    0.2077008755201,
+    0.2055462232957,
+    0.2025107587178,
+    0.2025729647502,
+    0.2012444849567
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jumpcoarse",
+    "l2"
+   ],
+   "label": "forest/lap/stored/jumpcoarse/l2",
+   "order": 0.02135111823271263,
+   "pairwise": [
+    0.146703265341801,
+    0.03624837158911407,
+    0.03669347773469533,
+    -0.0010675910131843606,
+    0.02948608364897494
+   ]
+  },
+  {
+   "err": [
+    0.3752833194979,
+    0.3669821454054,
+    0.3689944710441,
+    0.366000241445,
+    0.366045159851,
+    0.365136649242
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jumpcoarse",
+    "linf"
+   ],
+   "label": "forest/lap/stored/jumpcoarse/linf",
+   "order": 0.010768302354640012,
+   "pairwise": [
+    0.055166430289648065,
+    -0.019008704684839135,
+    0.020094619877460407,
+    -0.0004265829733406686,
+    0.01113654569888824
+   ]
+  },
+  {
+   "err": [
+    7.34382647564,
+    10.32811864828,
+    13.21897940093,
+    19.00384943479,
+    24.5722545181,
+    30.39246373053
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jumpfine",
+    "l1"
+   ],
+   "label": "forest/lap/stored/jumpfine/l1",
+   "order": -0.9057675014506116,
+   "pairwise": [
+    -0.8410344310413133,
+    -0.8578340899069026,
+    -0.8952383889868847,
+    -0.893265189016623,
+    -0.9526456468229387
+   ]
+  },
+  {
+   "err": [
+    10.48613033417,
+    14.36850904012,
+    18.18160934939,
+    26.0070538698,
+    33.64940083036,
+    41.51840512558
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jumpfine",
+    "l2"
+   ],
+   "label": "forest/lap/stored/jumpfine/l2",
+   "order": -0.8990647580092959,
+   "pairwise": [
+    -0.7768497706673358,
+    -0.8181659226211017,
+    -0.8828310719022583,
+    -0.8955283306098333,
+    -0.9417326859138293
+   ]
+  },
+  {
+   "err": [
+    39.56589647286,
+    56.21686285887,
+    75.9163815211,
+    110.1186204332,
+    144.2602401403,
+    179.9781707359
+   ],
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "key": [
+    "forest",
+    "lap",
+    "stored",
+    "jumpfine",
+    "linf"
+   ],
+   "label": "forest/lap/stored/jumpfine/linf",
+   "order": -0.9397266388295104,
+   "pairwise": [
+    -0.8662871569087306,
+    -1.0442629466197677,
+    -0.9172815452620275,
+    -0.938747197771242,
+    -0.9913648717793299
+   ]
+  },
+  {
+   "err": [
+    0.004645337007061,
+    0.001203782084296,
+    0.0005415997017543,
+    0.0003064552293229,
+    0.0001369963708106,
+    7.727929687926e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "div",
+    "stored",
+    "bdry",
+    "l1"
+   ],
+   "label": "graded/div/stored/bdry/l1",
+   "order": 1.9852318038422372,
+   "pairwise": [
+    1.9482090135571304,
+    1.9698278088143226,
+    1.979461188134049,
+    1.9856634340124273,
+    1.9901425857196586
+   ]
+  },
+  {
+   "err": [
+    0.005664455580212,
+    0.001476951853694,
+    0.0006651317721754,
+    0.0003765087239481,
+    0.0001683631199031,
+    9.49861401266e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "div",
+    "stored",
+    "bdry",
+    "l2"
+   ],
+   "label": "graded/div/stored/bdry/l2",
+   "order": 1.9843867168866112,
+   "pairwise": [
+    1.9393145057243686,
+    1.9674948448353606,
+    1.9780306491641353,
+    1.984925773343022,
+    1.989668951012829
+   ]
+  },
+  {
+   "err": [
+    0.01078434243661,
+    0.002854470039544,
+    0.001288983539222,
+    0.0007306683629651,
+    0.0003270524710124,
+    0.0001846150488269
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "div",
+    "stored",
+    "bdry",
+    "linf"
+   ],
+   "label": "graded/div/stored/bdry/linf",
+   "order": 1.9814936408228496,
+   "pairwise": [
+    1.917643387411446,
+    1.9607907830228697,
+    1.973183615001985,
+    1.9825110596752402,
+    1.9877769057502432
+   ]
+  },
+  {
+   "err": [
+    0.002569839252103,
+    0.000766663700986,
+    0.0003589544683015,
+    0.0002069579822871,
+    9.418498919546e-05,
+    5.358825300241e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "div",
+    "stored",
+    "interior",
+    "l1"
+   ],
+   "label": "graded/div/stored/interior/l1",
+   "order": 1.9394137461760115,
+   "pairwise": [
+    1.7450123394768684,
+    1.8715610260579933,
+    1.9141956186796127,
+    1.9416096583399698,
+    1.960257481661671
+   ]
+  },
+  {
+   "err": [
+    0.00293077728197,
+    0.0009259990148643,
+    0.0004388614123986,
+    0.0002542660174062,
+    0.000116206657045,
+    6.624547027056e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "div",
+    "stored",
+    "interior",
+    "l2"
+   ],
+   "label": "graded/div/stored/interior/l2",
+   "order": 1.9282651538576125,
+   "pairwise": [
+    1.6622007739589244,
+    1.8415628913927302,
+    1.8972424582938956,
+    1.931142491950796,
+    1.9535560150729308
+   ]
+  },
+  {
+   "err": [
+    0.005557485070779,
+    0.002223153345556,
+    0.001107172312193,
+    0.0006549735249666,
+    0.0003050512246565,
+    0.0001754159940093
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "div",
+    "stored",
+    "interior",
+    "linf"
+   ],
+   "label": "graded/div/stored/interior/linf",
+   "order": 1.879308845229177,
+   "pairwise": [
+    1.3218247037132986,
+    1.719302848758034,
+    1.8248261287377363,
+    1.8845397234945322,
+    1.9233713306800626
+   ]
+  },
+  {
+   "err": [
+    0.03051961887082,
+    0.01249190276162,
+    0.007744819305896,
+    0.005594844820834,
+    0.003590076570052,
+    0.002640897348634
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "lap",
+    "stored",
+    "bdry",
+    "l1"
+   ],
+   "label": "graded/lap/stored/bdry/l1",
+   "order": 1.0965397165078579,
+   "pairwise": [
+    1.2887437014868606,
+    1.1790324311565092,
+    1.1303399421273692,
+    1.0942299749098392,
+    1.0673406381288402
+   ]
+  },
+  {
+   "err": [
+    0.04263514515939,
+    0.01833835705615,
+    0.0115862711516,
+    0.008454161057132,
+    0.005481090311834,
+    0.004053279192494
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "lap",
+    "stored",
+    "bdry",
+    "l2"
+   ],
+   "label": "graded/lap/stored/bdry/l2",
+   "order": 1.0705255467687467,
+   "pairwise": [
+    1.2171787757036678,
+    1.1324624371021585,
+    1.0955222900661659,
+    1.068784221160755,
+    1.0489976311197626
+   ]
+  },
+  {
+   "err": [
+    0.1500685111505,
+    0.07628498266902,
+    0.05052628009075,
+    0.03768112124193,
+    0.0249378779336,
+    0.01862335840534
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "lap",
+    "stored",
+    "bdry",
+    "linf"
+   ],
+   "label": "graded/lap/stored/bdry/linf",
+   "order": 1.017648266982996,
+   "pairwise": [
+    0.9761503046159614,
+    1.0160738677176322,
+    1.0196478009249983,
+    1.018019425580923,
+    1.0149093622992498
+   ]
+  },
+  {
+   "err": [
+    0.01044982665091,
+    0.00256349383558,
+    0.001123066082797,
+    0.0006266157696082,
+    0.000276125538093,
+    0.0001546408789579
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "lap",
+    "stored",
+    "interior",
+    "l1"
+   ],
+   "label": "graded/lap/stored/interior/l1",
+   "order": 2.021409232188362,
+   "pairwise": [
+    2.0272956764515233,
+    2.035461429711221,
+    2.0282259779491643,
+    2.021081267639166,
+    2.0152458119692485
+   ]
+  },
+  {
+   "err": [
+    0.01234727392507,
+    0.003014792378362,
+    0.00131808181985,
+    0.0007346091240976,
+    0.0003233390191988,
+    0.0001809746040264
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "lap",
+    "stored",
+    "interior",
+    "l2"
+   ],
+   "label": "graded/lap/stored/interior/l2",
+   "order": 2.0243201465773724,
+   "pairwise": [
+    2.0340619979836725,
+    2.040504683185056,
+    2.032084353191575,
+    2.023940333137735,
+    2.0173125516817585
+   ]
+  },
+  {
+   "err": [
+    0.02473883484105,
+    0.005919136742707,
+    0.002579399664815,
+    0.001444434165207,
+    0.0006460499473633,
+    0.0003644177749251
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "graded",
+    "lap",
+    "stored",
+    "interior",
+    "linf"
+   ],
+   "label": "graded/lap/stored/interior/linf",
+   "order": 1.9936732362859046,
+   "pairwise": [
+    2.0633188621895613,
+    2.0485953473256973,
+    2.015554932410477,
+    1.9843782064188134,
+    1.99030781101158
+   ]
+  },
+  {
+   "err": [
+    0.00277525980964,
+    0.0007244863585044,
+    0.000326479414321,
+    0.0001848875539797,
+    8.271897081315e-05,
+    4.66814567109e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "div",
+    "stored",
+    "bdry",
+    "l1"
+   ],
+   "label": "uniform/div/stored/bdry/l1",
+   "order": 1.983125034871838,
+   "pairwise": [
+    1.9375924072380482,
+    1.965880712363633,
+    1.9765537295131397,
+    1.983645051089096,
+    1.9886604359611217
+   ]
+  },
+  {
+   "err": [
+    0.003176993315373,
+    0.0008286165452074,
+    0.0003733232652398,
+    0.000211402699457,
+    9.45783347967e-05,
+    5.337410152427e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "div",
+    "stored",
+    "bdry",
+    "l2"
+   ],
+   "label": "uniform/div/stored/bdry/l2",
+   "order": 1.9832249184490978,
+   "pairwise": [
+    1.9388855221246535,
+    1.9664152944744238,
+    1.9767650431628185,
+    1.9837376778688258,
+    1.9886633454527918
+   ]
+  },
+  {
+   "err": [
+    0.006694018255768,
+    0.00175423822385,
+    0.000790501932169,
+    0.0004475590115236,
+    0.0002001611757088,
+    0.0001129416320556
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "div",
+    "stored",
+    "bdry",
+    "linf"
+   ],
+   "label": "uniform/div/stored/bdry/linf",
+   "order": 1.9839408236742473,
+   "pairwise": [
+    1.932027807839246,
+    1.9659444533227952,
+    1.9773901713353834,
+    1.9845985800241555,
+    1.9891811849325733
+   ]
+  },
+  {
+   "err": [
+    0.001900744995112,
+    0.0005445916205553,
+    0.0002513630283534,
+    0.000143924372513,
+    6.50663911813e-05,
+    3.690391691542e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "div",
+    "stored",
+    "interior",
+    "l1"
+   ],
+   "label": "uniform/div/stored/interior/l1",
+   "order": 1.9563527508437903,
+   "pairwise": [
+    1.8033183028783526,
+    1.906792855740897,
+    1.9382864104894622,
+    1.9579485471113853,
+    1.9712401669413357
+   ]
+  },
+  {
+   "err": [
+    0.002239277733776,
+    0.0006397993360519,
+    0.0002950622354187,
+    0.0001688740386488,
+    7.631322833873e-05,
+    4.327351967233e-05
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "div",
+    "stored",
+    "interior",
+    "l2"
+   ],
+   "label": "uniform/div/stored/interior/l2",
+   "order": 1.9574336858592964,
+   "pairwise": [
+    1.807342073860532,
+    1.9088406688622976,
+    1.9397565975152582,
+    1.9590016297705972,
+    1.9719873335524811
+   ]
+  },
+  {
+   "err": [
+    0.005109074235123,
+    0.001588850771653,
+    0.0007450548380117,
+    0.0004291730152906,
+    0.0001949800397383,
+    0.000110802889246
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "div",
+    "stored",
+    "interior",
+    "linf"
+   ],
+   "label": "uniform/div/stored/interior/linf",
+   "order": 1.94337159118244,
+   "pairwise": [
+    1.6850782683574264,
+    1.867752390702352,
+    1.9173863785405405,
+    1.9458220396403672,
+    1.9644753598699132
+   ]
+  },
+  {
+   "err": [
+    0.01008772011792,
+    0.002577951327774,
+    0.001156295366729,
+    0.0006536185560383,
+    0.0002919829615767,
+    0.0001646712706631
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "lap",
+    "stored",
+    "bdry",
+    "l1"
+   ],
+   "label": "uniform/lap/stored/bdry/l1",
+   "order": 1.987163354465798,
+   "pairwise": [
+    1.9683032233009652,
+    1.9774174480160263,
+    1.9829271446452643,
+    1.9874175798078684,
+    1.990893131778093
+   ]
+  },
+  {
+   "err": [
+    0.01197121709484,
+    0.003074295880644,
+    0.00138023485149,
+    0.0007804754515664,
+    0.0003487524635633,
+    0.0001967119552347
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "lap",
+    "stored",
+    "bdry",
+    "l2"
+   ],
+   "label": "uniform/lap/stored/bdry/l2",
+   "order": 1.9864007738136114,
+   "pairwise": [
+    1.9612419095983966,
+    1.9750706292373958,
+    1.9817211888817914,
+    1.986708286536764,
+    1.9904677744985824
+   ]
+  },
+  {
+   "err": [
+    0.02784925702612,
+    0.007199623735328,
+    0.003229989649915,
+    0.001824797140866,
+    0.0008148018689926,
+    0.000459293519512
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "lap",
+    "stored",
+    "bdry",
+    "linf"
+   ],
+   "label": "uniform/lap/stored/bdry/linf",
+   "order": 1.9886485673415157,
+   "pairwise": [
+    1.951645423346766,
+    1.9768651279158187,
+    1.9848651076370403,
+    1.9885290000778577,
+    1.9926702123849525
+   ]
+  },
+  {
+   "err": [
+    0.01001950215485,
+    0.00249413046143,
+    0.001110966429744,
+    0.0006260301944644,
+    0.000278856920185,
+    0.0001570574160386
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "lap",
+    "stored",
+    "interior",
+    "l1"
+   ],
+   "label": "uniform/lap/stored/interior/l1",
+   "order": 1.9945958057632571,
+   "pairwise": [
+    2.006201990388679,
+    1.994523932849662,
+    1.9938224309111137,
+    1.9944990785471375,
+    1.9955618671758009
+   ]
+  },
+  {
+   "err": [
+    0.01101321308347,
+    0.002814817308609,
+    0.001263117777018,
+    0.000714208354411,
+    0.0003191606903697,
+    0.000180034082764
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "lap",
+    "stored",
+    "interior",
+    "l2"
+   ],
+   "label": "uniform/lap/stored/interior/l2",
+   "order": 1.986312466375384,
+   "pairwise": [
+    1.9681222392293163,
+    1.976284157118648,
+    1.9819227255563643,
+    1.9865581749014563,
+    1.9902127407071324
+   ]
+  },
+  {
+   "err": [
+    0.02378489758065,
+    0.006754583025968,
+    0.003105989974967,
+    0.001774260635168,
+    0.0008002343700682,
+    0.0004532792891716
+   ],
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "key": [
+    "uniform",
+    "lap",
+    "stored",
+    "interior",
+    "linf"
+   ],
+   "label": "uniform/lap/stored/interior/linf",
+   "order": 1.9624237024768107,
+   "pairwise": [
+    1.8161071960348958,
+    1.9160433997369413,
+    1.9464150120050399,
+    1.9637557173059652,
+    1.9757789375316197
+   ]
+  }
+ ],
+ "failures": [],
+ "fit_rungs": 4,
+ "hosts": [
+  "Elizabeths-Mac-Mini-2"
+ ],
+ "ladders": {
+  "forest": [
+   8,
+   12,
+   16,
+   24,
+   32,
+   40
+  ],
+  "graded": [
+   8,
+   16,
+   24,
+   32,
+   48,
+   64
+  ],
+  "uniform": [
+   8,
+   16,
+   24,
+   32,
+   48,
+   64
+  ]
+ },
+ "max_secs": 240.0,
+ "orders": [
+  {
+   "err": [
+    0.006694018255768,
+    0.00175423822385,
+    0.000790501932169,
+    0.0004475590115236,
+    0.0002001611757088,
+    0.0001129416320556
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/div/stored/all/linf",
+   "lo": 1.85,
+   "norm": "linf",
+   "op": "div",
+   "order": 1.9839408236742473,
+   "order_full_ladder": 1.9644208468368218,
+   "pairwise": [
+    1.932027807839246,
+    1.9659444533227952,
+    1.9773901713353834,
+    1.9845985800241555,
+    1.9891811849325733
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002819683742854,
+    0.0007077156023093,
+    0.0003147687518076,
+    0.0001771023427156,
+    7.872640371052e-05,
+    4.428640684862e-05
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/div/stored/all/l2",
+   "lo": 1.85,
+   "norm": "l2",
+   "op": "div",
+   "order": 1.999501164154003,
+   "order_full_ladder": 1.9976853427447705,
+   "pairwise": [
+    1.9942917278575931,
+    1.998209111358471,
+    1.9991182285719624,
+    1.9995534987152979,
+    1.999779846073082
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002406323872261,
+    0.0006039709383549,
+    0.0002686206702684,
+    0.0001511349325319,
+    6.718230006804e-05,
+    3.779221452196e-05
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/div/stored/all/l1",
+   "lo": 1.85,
+   "norm": "l1",
+   "op": "div",
+   "order": 1.9995381365657385,
+   "order_full_ladder": 1.9977140055668827,
+   "pairwise": [
+    1.994279793705289,
+    1.998262806248755,
+    1.9991763862103693,
+    1.9995881113341132,
+    1.9998003341107249
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02784925702612,
+    0.007199623735328,
+    0.003229989649915,
+    0.001824797140866,
+    0.0008148018689926,
+    0.000459293519512
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/lap/stored/all/linf",
+   "lo": 1.85,
+   "norm": "linf",
+   "op": "lap",
+   "order": 1.9886485673415157,
+   "order_full_ladder": 1.975033499749912,
+   "pairwise": [
+    1.951645423346766,
+    1.9768651279158187,
+    1.9848651076370403,
+    1.9885290000778577,
+    1.9926702123849525
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01157673091706,
+    0.002903030903771,
+    0.001290965331474,
+    0.0007263116405785,
+    0.0003228507805668,
+    0.0001816125436476
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/lap/stored/all/l2",
+   "lo": 1.85,
+   "norm": "l2",
+   "op": "lap",
+   "order": 1.9996108586357113,
+   "order_full_ladder": 1.9982090997358943,
+   "pairwise": [
+    1.9955960817726899,
+    1.9986061852093846,
+    1.9993124766489196,
+    1.999651577149063,
+    1.9998281268411877
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01005894066475,
+    0.002521797895829,
+    0.00112138054316,
+    0.0006308864465871,
+    0.0002804302600712,
+    0.0001577491410513
+   ],
+   "family": "uniform",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.15,
+   "label": "uniform/lap/stored/all/l1",
+   "lo": 1.85,
+   "norm": "l1",
+   "op": "lap",
+   "order": 1.9996497699120572,
+   "order_full_ladder": 1.9983597638859596,
+   "pairwise": [
+    1.995953815220742,
+    1.9987207964184628,
+    1.9993944692647552,
+    1.9996808736804237,
+    1.999843109941001
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01078434243661,
+    0.002854470039544,
+    0.001288983539222,
+    0.0007306683629651,
+    0.0003270524710124,
+    0.0001846150488269
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/div/stored/all/linf",
+   "lo": 1.8,
+   "norm": "linf",
+   "op": "div",
+   "order": 1.9814936408228496,
+   "order_full_ladder": 1.9578072600072913,
+   "pairwise": [
+    1.917643387411446,
+    1.9607907830228697,
+    1.973183615001985,
+    1.9825110596752402,
+    1.9877769057502432
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.004766167881526,
+    0.001147817856159,
+    0.0005032509595414,
+    0.0002811181144834,
+    0.0001240653053513,
+    6.953956655666e-05
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/div/stored/all/l2",
+   "lo": 1.8,
+   "norm": "l2",
+   "op": "div",
+   "order": 2.017800981756986,
+   "order_full_ladder": 2.03229196294225,
+   "pairwise": [
+    2.0539360461747025,
+    2.0335385578523897,
+    2.024158297343224,
+    2.0173544353643043,
+    2.0123332140337697
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.003817694216875,
+    0.0009185464995276,
+    0.000403308424248,
+    0.0002255085633274,
+    9.963143627738e-05,
+    5.587503794077e-05
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/div/stored/all/l1",
+   "lo": 1.8,
+   "norm": "l1",
+   "op": "div",
+   "order": 2.015137950436076,
+   "order_full_ladder": 2.0305011993774986,
+   "pairwise": [
+    2.0552768910882864,
+    2.0299920325276224,
+    2.020784444202673,
+    2.014674941601982,
+    2.010413798727733
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.1500685111505,
+    0.07628498266902,
+    0.05052628009075,
+    0.03768112124193,
+    0.0249378779336,
+    0.01862335840534
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/lap/stored/all/linf",
+   "lo": 1.8,
+   "norm": "linf",
+   "op": "lap",
+   "order": 1.017648266982996,
+   "order_full_ladder": 1.005648784745108,
+   "pairwise": [
+    0.9761503046159614,
+    1.0160738677176322,
+    1.0196478009249983,
+    1.018019425580923,
+    1.0149093622992498
+   ],
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25,
+    "UniformMesh's constant-width ghost does not continue the stretching map, so the boundary cell layer is first order; interior is 2"
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.03396596117192,
+    0.0110806736525,
+    0.005823656461355,
+    0.003710075244816,
+    0.001978186946493,
+    0.001270988367096
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/lap/stored/all/l2",
+   "lo": 1.8,
+   "norm": "l2",
+   "op": "lap",
+   "order": 1.5517534176822265,
+   "order_full_ladder": 1.5794725817071489,
+   "pairwise": [
+    1.616044087200182,
+    1.5865092781913663,
+    1.5672723731400318,
+    1.550987751687128,
+    1.537759715951302
+   ],
+   "pass": false,
+   "pin": [
+    1.5,
+    1.25,
+    1.75,
+    "the same first-order error, on a one-cell-deep layer of volume fraction O(h): L2 ~ h*sqrt(h)"
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02251642118407,
+    0.006013256166168,
+    0.002731106682564,
+    0.001552908088114,
+    0.0006977250811751,
+    0.000394627511768
+   ],
+   "family": "graded",
+   "h": [
+    0.125,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.02083333333333,
+    0.015625
+   ],
+   "hi": 2.2,
+   "label": "graded/lap/stored/all/l1",
+   "lo": 1.8,
+   "norm": "l1",
+   "op": "lap",
+   "order": 1.9724562325926889,
+   "order_full_ladder": 1.9463082014717492,
+   "pairwise": [
+    1.9047592159912712,
+    1.9465534077832174,
+    1.9625051415172428,
+    1.9731894638783494,
+    1.9809466818764025
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    1.145353444876,
+    1.218970395855,
+    1.258235531624,
+    1.332165946529,
+    1.271126184749,
+    1.289756095903
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.25,
+   "label": "forest/div/stored/all/linf",
+   "lo": -0.25,
+   "norm": "linf",
+   "op": "div",
+   "order": -0.013905618858782389,
+   "order_full_ladder": -0.07112522353445255,
+   "pairwise": [
+    -0.15363415619697224,
+    -0.11020430617723993,
+    -0.14081552246574314,
+    0.1630372072314278,
+    -0.06520403700492364
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 0.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.1100878835099,
+    0.08967232754597,
+    0.07774570665664,
+    0.06353035963422,
+    0.05496535058811,
+    0.04917578257577
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.75,
+   "label": "forest/div/stored/all/l2",
+   "lo": 0.25,
+   "norm": "l2",
+   "op": "div",
+   "order": 0.5001454119457049,
+   "order_full_ladder": 0.5002128535056086,
+   "pairwise": [
+    0.5058801911246128,
+    0.4960993590014339,
+    0.4980093959442066,
+    0.5033852039720783,
+    0.4987897633460875
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 0.5,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.03533997550658,
+    0.02285946135256,
+    0.0167373292392,
+    0.01101029284314,
+    0.00817471993928,
+    0.006485816691108
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 1.25,
+   "label": "forest/div/stored/all/l1",
+   "lo": 0.75,
+   "norm": "l1",
+   "op": "div",
+   "order": 1.0345529461417031,
+   "order_full_ladder": 1.0518457772238647,
+   "pairwise": [
+    1.074444310722058,
+    1.0835697333355225,
+    1.0329149216478442,
+    1.0351152150781393,
+    1.0371292891782615
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 1.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    1.145353444876,
+    1.218970395855,
+    1.258235531624,
+    1.332165946529,
+    1.271126184749,
+    1.289756095903
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.25,
+   "label": "forest/div/stored/jump/linf",
+   "lo": -0.25,
+   "norm": "linf",
+   "op": "div",
+   "order": -0.013905618858782389,
+   "order_full_ladder": -0.07112522353445255,
+   "pairwise": [
+    -0.15363415619697224,
+    -0.11020430617723993,
+    -0.14081552246574314,
+    0.1630372072314278,
+    -0.06520403700492364
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 0.0,
+   "set": "jump",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.006694018255764,
+    0.003072543578427,
+    0.001754238223844,
+    0.0007905019321655,
+    0.0004475590115218,
+    0.0002875214805531
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/stored/flat/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "div",
+   "order": 1.9735259775589922,
+   "order_full_ladder": 1.9575554318821136,
+   "pairwise": [
+    1.9205316774776726,
+    1.9482306935560345,
+    1.9659444533252792,
+    1.9773901713339732,
+    1.98307691763221
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002954665651235,
+    0.001294744704921,
+    0.0007212334053972,
+    0.000317542947035,
+    0.0001778136851073,
+    0.0001134343865187
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/stored/flat/l2",
+   "lo": 1.7,
+   "norm": "l2",
+   "op": "div",
+   "order": 2.018726393472972,
+   "order_full_ladder": 2.025338113668857,
+   "pairwise": [
+    2.0348778341395817,
+    2.033863289473388,
+    2.0232313893383846,
+    2.0156862096745183,
+    2.014450828457518
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.002523278413361,
+    0.001098298071896,
+    0.0006088808913453,
+    0.0002670044018667,
+    0.000149222963017,
+    9.505327858473e-05
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/stored/flat/l1",
+   "lo": 1.7,
+   "norm": "l1",
+   "op": "div",
+   "order": 2.02683407001532,
+   "order_full_ladder": 2.0369690221380785,
+   "pairwise": [
+    2.0514644115724443,
+    2.0505079804341833,
+    2.033115813732285,
+    2.0224533150431303,
+    2.0211384971159636
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02212747432424,
+    0.01469196589418,
+    0.01027848858332,
+    0.007467700904986,
+    0.005675573660858,
+    0.004576758154173
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/all/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "div",
+   "order": 0.8837206989937152,
+   "order_full_ladder": 0.9701522894351375,
+   "pairwise": [
+    1.0099986503108536,
+    1.2418138512214336,
+    0.7879002242097608,
+    0.9538847118630838,
+    0.9643152208804688
+   ],
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25,
+    "a 2x2 composite midpoint rule on the coarse cell's jump side against a single midpoint on its opposite side breaks the opposite-face error cancellation; coarse side is first order, fine side is 2"
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    0.004794123129707,
+    0.002416987310337,
+    0.001483245424252,
+    0.0007791538217034,
+    0.0004918478666836,
+    0.0003463950039924
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/all/l2",
+   "lo": 1.7,
+   "norm": "l2",
+   "op": "div",
+   "order": 1.5886903771444278,
+   "order_full_ladder": 1.6298650646419426,
+   "pairwise": [
+    1.6890947077260072,
+    1.6973226943572897,
+    1.5877551988287162,
+    1.5991230468607376,
+    1.5711397377325724
+   ],
+   "pass": false,
+   "pin": [
+    1.5,
+    1.25,
+    1.75,
+    "the same first-order error, on the O(h) interface layer"
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    0.003317559963809,
+    0.001490225387031,
+    0.0008336204468752,
+    0.0003716887448553,
+    0.0002090120731275,
+    0.0001336861118183
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/all/l1",
+   "lo": 1.7,
+   "norm": "l1",
+   "op": "div",
+   "order": 1.9974789597338412,
+   "order_full_ladder": 1.9968831318946954,
+   "pairwise": [
+    1.9737880549384759,
+    2.0192584470541006,
+    1.9920860914725087,
+    2.001045026187917,
+    2.0027350591885953
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "all",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    0.02212747432424,
+    0.01469196589418,
+    0.01027848858332,
+    0.007467700904986,
+    0.005675573660858,
+    0.004576758154173
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/div/corrected/jump/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "div",
+   "order": 0.8837206989937152,
+   "order_full_ladder": 0.9701522894351375,
+   "pairwise": [
+    1.0099986503108536,
+    1.2418138512214336,
+    0.7879002242097608,
+    0.9538847118630838,
+    0.9643152208804688
+   ],
+   "pass": false,
+   "pin": [
+    1.0,
+    0.75,
+    1.25,
+    "ditto, restricted to the jump cells it lives on"
+   ],
+   "pinned": true,
+   "predicted": 2.0,
+   "set": "jump",
+   "variant": "corrected"
+  },
+  {
+   "err": [
+    39.56589647286,
+    56.21686285887,
+    75.9163815211,
+    110.1186204332,
+    144.2602401403,
+    179.9781707359
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": -0.75,
+   "label": "forest/lap/stored/all/linf",
+   "lo": -1.25,
+   "norm": "linf",
+   "op": "lap",
+   "order": -0.9397266388295104,
+   "order_full_ladder": -0.9443670946182048,
+   "pairwise": [
+    -0.8662871569087306,
+    -1.0442629466197677,
+    -0.9172815452620275,
+    -0.938747197771242,
+    -0.9913648717793299
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": -1.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    2.512994923162,
+    2.913124460807,
+    3.242593418859,
+    3.82341202354,
+    4.309275576227,
+    4.775695392309
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": -0.25,
+   "label": "forest/lap/stored/all/l2",
+   "lo": -0.75,
+   "norm": "l2",
+   "op": "lap",
+   "order": -0.4204852522282446,
+   "order_full_ladder": -0.39822562419365726,
+   "pairwise": [
+    -0.3643987158694959,
+    -0.3724501967641492,
+    -0.406372269754982,
+    -0.4158291317042148,
+    -0.46055458199151383
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": -0.5,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.4542973607064,
+    0.4430980270353,
+    0.4331967089667,
+    0.4184143176728,
+    0.4084801672946,
+    0.4063361547622
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 0.25,
+   "label": "forest/lap/stored/all/l1",
+   "lo": -0.25,
+   "norm": "l1",
+   "op": "lap",
+   "order": 0.07268685688134488,
+   "order_full_ladder": 0.07374940666998328,
+   "pairwise": [
+    0.06156124685087704,
+    0.07855584220080981,
+    0.0856295280393165,
+    0.08352543129523185,
+    0.023583825728593973
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 0.0,
+   "set": "all",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    39.56589647286,
+    56.21686285887,
+    75.9163815211,
+    110.1186204332,
+    144.2602401403,
+    179.9781707359
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": -0.75,
+   "label": "forest/lap/stored/jump/linf",
+   "lo": -1.25,
+   "norm": "linf",
+   "op": "lap",
+   "order": -0.9397266388295104,
+   "order_full_ladder": -0.9443670946182048,
+   "pairwise": [
+    -0.8662871569087306,
+    -1.0442629466197677,
+    -0.9172815452620275,
+    -0.938747197771242,
+    -0.9913648717793299
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": -1.0,
+   "set": "jump",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.02784925702612,
+    0.01266149140486,
+    0.007199623735328,
+    0.003229989649105,
+    0.001824797140866,
+    0.001171143965426
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/lap/stored/flat/linf",
+   "lo": 1.7,
+   "norm": "linf",
+   "op": "lap",
+   "order": 1.9818927091464293,
+   "order_full_ladder": 1.970242708257988,
+   "pairwise": [
+    1.9440416901186968,
+    1.9623622834175733,
+    1.9768651285343053,
+    1.984865106765332,
+    1.9874551749393852
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.01144190019015,
+    0.005070398861396,
+    0.002833868191263,
+    0.001252502023001,
+    0.0007032139197109,
+    0.000449342355761
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/lap/stored/flat/l2",
+   "lo": 1.7,
+   "norm": "l2",
+   "op": "lap",
+   "order": 2.0097735535242323,
+   "order_full_ladder": 2.012266392879698,
+   "pairwise": [
+    2.0072321169578817,
+    2.022290961816643,
+    2.01373544831867,
+    2.0065112233887668,
+    2.0071207801375017
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  },
+  {
+   "err": [
+    0.009574214258603,
+    0.004254987429815,
+    0.002376714664723,
+    0.001050332758124,
+    0.0005897971916408,
+    0.0003767904349693
+   ],
+   "family": "forest",
+   "h": [
+    0.125,
+    0.08333333333333,
+    0.0625,
+    0.04166666666667,
+    0.03125,
+    0.025
+   ],
+   "hi": 2.3,
+   "label": "forest/lap/stored/flat/l1",
+   "lo": 1.7,
+   "norm": "l1",
+   "op": "lap",
+   "order": 2.0098849295441896,
+   "order_full_ladder": 2.0114262954573876,
+   "pairwise": [
+    2.0001268812319215,
+    2.0243620388053016,
+    2.01401328572467,
+    2.0059768260885087,
+    2.0080776464606593
+   ],
+   "pass": true,
+   "pin": null,
+   "pinned": false,
+   "predicted": 2.0,
+   "set": "flat",
+   "variant": "stored"
+  }
+ ],
+ "pinned_misses": [
+  {
+   "cause": "UniformMesh's constant-width ghost does not continue the stretching map, so the boundary cell layer is first order; interior is 2",
+   "derived": 1.0,
+   "hi": 1.25,
+   "label": "graded/lap/stored/all/linf",
+   "lo": 0.75,
+   "order": 1.017648266982996
+  },
+  {
+   "cause": "the same first-order error, on a one-cell-deep layer of volume fraction O(h): L2 ~ h*sqrt(h)",
+   "derived": 1.5,
+   "hi": 1.75,
+   "label": "graded/lap/stored/all/l2",
+   "lo": 1.25,
+   "order": 1.5517534176822265
+  },
+  {
+   "cause": "a 2x2 composite midpoint rule on the coarse cell's jump side against a single midpoint on its opposite side breaks the opposite-face error cancellation; coarse side is first order, fine side is 2",
+   "derived": 1.0,
+   "hi": 1.25,
+   "label": "forest/div/corrected/all/linf",
+   "lo": 0.75,
+   "order": 0.8837206989937152
+  },
+  {
+   "cause": "the same first-order error, on the O(h) interface layer",
+   "derived": 1.5,
+   "hi": 1.75,
+   "label": "forest/div/corrected/all/l2",
+   "lo": 1.25,
+   "order": 1.5886903771444278
+  },
+  {
+   "cause": "ditto, restricted to the jump cells it lives on",
+   "derived": 1.0,
+   "hi": 1.25,
+   "label": "forest/div/corrected/jump/linf",
+   "lo": 0.75,
+   "order": 0.8837206989937152
+  }
+ ],
+ "pre_registered_bands": 30,
+ "pre_registered_met": 25,
+ "withheld": []
+}

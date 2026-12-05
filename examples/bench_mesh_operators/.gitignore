@@ -1,0 +1,5 @@
+# This example's own scratch output. `results/` and `plots/` are committed.
+sweep/
+out/
+__pycache__/
+*.pyc

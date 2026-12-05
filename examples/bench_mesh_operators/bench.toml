@@ -1,0 +1,18 @@
+[bench]
+name    = "bench_mesh_operators"
+summary = "Observed order of accuracy by MMS for the face divergence and the two-point Laplacian, on FIELD's three mesh families (MMS only; the exact metric identities are gated in bench_mesh_identities)."
+# Pure Rust (field_core + field_amr, no MPI, no p4est), so a bare
+# `cargo build` includes it and every case runs on the Macs.
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Operator order of accuracy by MMS on three mesh families (`bench_mesh_operators`)"
+
+[gate]
+script = "sweep.py"
+# 18 single-process cases. The gate defaults to `--local` when `mac-run` is not
+# on PATH (CI), where the whole ladder is a few minutes of pure arithmetic; the
+# per-case `--max-secs` cap keeps a pathological rung from eating the budget.
+timeout_minutes = 30
+needs_p4est = false

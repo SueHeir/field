@@ -67,6 +67,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_mesh_operators"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+]
+
+[[package]]
 name = "bench_periodic_halo"
 version = "0.1.0"
 dependencies = [
