@@ -66,12 +66,18 @@ Homebrew that is installed but not on `PATH` is common in non-login shells and
 used to be indistinguishable from no Homebrew at all.
 
 It also discovers MPI, which `csrc/shim.c` needs for `<mpi.h>`. In order:
-`mpicc --showme:incdirs` / `--showme:libdirs`, then `MPI_HOME` or `MPICC` read
-as a prefix, then `mpicc -show`, then `pkg-config ompi`, then
-`/opt/homebrew/Cellar/open-mpi/5.0.9`. A candidate is accepted only if `mpi.h`
-is really reachable through the include directories it reports. Nothing needs
-to be set when `mpicc` is on `PATH`; for an MPI in a private directory set
-`MPI_HOME=<prefix>` or `MPICC=<prefix>/bin/mpicc`.
+`$MPICC` then `$MPI_HOME` (each read as a wrapper to interrogate — `mpicc
+--showme:incdirs` / `--showme:libdirs`, then `mpicc -show` — and then as a bare
+`<prefix>/include` + `<prefix>/lib`), then `mpicc` on `PATH` the same two ways,
+then `pkg-config ompi`, then `/opt/homebrew/Cellar/open-mpi/5.0.9`. A candidate
+is accepted only if `mpi.h` is really reachable through the include directories
+it reports. Nothing needs to be set when `mpicc` is on `PATH`; for an MPI in a
+private directory set `MPI_HOME=<prefix>` or `MPICC=<prefix>/bin/mpicc`. Either
+variable set to something unusable is **fatal**, naming the variable, exactly as
+`P4EST_PREFIX` is — falling through would compile the shim against a different
+MPI than the one named, which surfaces as a corrupt run rather than a build
+error. See [`crates/field_p4est/README.md`](crates/field_p4est/README.md) for
+the full policy.
 
 They are still full workspace members sharing the one `Cargo.lock`, and CI
 builds and tests them with `--workspace`. (`ci.yml` also sets an explicit
