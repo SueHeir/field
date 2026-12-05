@@ -18,6 +18,16 @@ table in README.md, which was committed **before the first production run**.
 Widening one of them to make a run pass is the one thing that would make this
 directory worthless; the commit the bands were registered at is recorded in
 RESULTS.md and a reviewer can diff this file against it.
+
+**One exception, 2026-12-05.** Four `forest / div / stored` bands were
+pre-registered at order 0 / 1/2 / 1 / 0 *as the signature of a substrate
+defect* -- `ForestMesh` storing a coarse/fine face centroid at the midpoint of
+the two cell centres. That defect is now fixed, so those four bands described a
+mesh that no longer exists. They were re-registered at the `corrected` arm's
+band (order 2, `[1.70, 2.30]`), which is a **tightening** of all four: the arm
+they describe is now the same experiment as the `corrected` arm, and it misses
+that band in exactly the same three places, pinned the same way. See README.md,
+"What happened to the stored arm's bands".
 """
 
 from __future__ import annotations
@@ -84,10 +94,18 @@ BANDS = [
     ("graded", "lap", "stored", "all", "linf", 2.0, 1.80, 2.20),
     ("graded", "lap", "stored", "all", "l2", 2.0, 1.80, 2.20),
     ("graded", "lap", "stored", "all", "l1", 2.0, 1.80, 2.20),
-    ("forest", "div", "stored", "all", "linf", 0.0, -0.25, 0.25),
-    ("forest", "div", "stored", "all", "l2", 0.5, 0.25, 0.75),
-    ("forest", "div", "stored", "all", "l1", 1.0, 0.75, 1.25),
-    ("forest", "div", "stored", "jump", "linf", 0.0, -0.25, 0.25),
+    # Re-registered 2026-12-05, when the defect these four described was fixed.
+    # They were pre-registered at order 0 / 1/2 / 1 / 0 as *the signature of
+    # `bench_mesh_identities`' defect 1* -- `ForestMesh` storing a coarse/fine
+    # face centroid at the midpoint of the two cell centres. That defect is now
+    # fixed in `crates/field_amr/src/lib.rs`, so the `stored` sampling rule *is*
+    # the `corrected` one and these four rows are the same experiment as rows
+    # 10-11 below. They therefore carry rows 10-11's band, not a band of their
+    # own; see README.md, "What happened to the stored arm's bands".
+    ("forest", "div", "stored", "all", "linf", 2.0, 1.70, 2.30),
+    ("forest", "div", "stored", "all", "l2", 2.0, 1.70, 2.30),
+    ("forest", "div", "stored", "all", "l1", 2.0, 1.70, 2.30),
+    ("forest", "div", "stored", "jump", "linf", 2.0, 1.70, 2.30),
     ("forest", "div", "stored", "flat", "linf", 2.0, 1.70, 2.30),
     ("forest", "div", "stored", "flat", "l2", 2.0, 1.70, 2.30),
     ("forest", "div", "stored", "flat", "l1", 2.0, 1.70, 2.30),
@@ -104,7 +122,7 @@ BANDS = [
     ("forest", "lap", "stored", "flat", "l1", 2.0, 1.70, 2.30),
 ]
 
-# ───────────── the five arms that missed their pre-registered band ─────────────
+# ──────────── the arms that missed their pre-registered band ────────────
 #
 # Each of these **failed** its band in the table above, on the first production
 # run, and the band was not and will not be touched. What is recorded here is a
@@ -118,7 +136,7 @@ BANDS = [
 # regression and the *fix*. That is the same convention
 # `bench_mesh_identities` uses for the two `ForestMesh` defects it found, and
 # the same caveat applies — a band derived from the data that produced it is
-# weaker evidence than one registered in advance, and re-registering these five
+# weaker evidence than one registered in advance, and re-registering these
 # on an independent run is carried as a FOLLOWUP.
 #
 # (key) -> (derived order, lo, hi, cause)
@@ -140,6 +158,22 @@ KNOWN_MISSES = {
         1.5, 1.25, 1.75,
         "the same first-order error, on the O(h) interface layer"),
     ("forest", "div", "corrected", "jump", "linf"): (
+        1.0, 0.75, 1.25,
+        "ditto, restricted to the jump cells it lives on"),
+    # The `stored` arm inherits the same three post-hoc pins as `corrected`,
+    # for the same reason and with the same caveat: since the `field_amr` fix
+    # the two sampling rules are the same point, and this bench measures them
+    # as agreeing to every printed digit on all 17 forest `div` rows.
+    ("forest", "div", "stored", "all", "linf"): (
+        1.0, 0.75, 1.25,
+        "the corrected sampling point is now what the mesh stores, so this arm "
+        "is rows 10-11's experiment: a 2x2 composite midpoint rule on the "
+        "coarse cell's jump side against a single midpoint on its opposite "
+        "side breaks the opposite-face error cancellation"),
+    ("forest", "div", "stored", "all", "l2"): (
+        1.5, 1.25, 1.75,
+        "the same first-order error, on the O(h) interface layer"),
+    ("forest", "div", "stored", "jump", "linf"): (
         1.0, 0.75, 1.25,
         "ditto, restricted to the jump cells it lives on"),
 }
@@ -599,10 +633,12 @@ def main() -> int:
     n_met = sum(1 for r in rows if r["pass"])
     if pins:
         print(f"\n*** {len(pins)} of {n_gated} PRE-REGISTERED BANDS WERE MISSED. "
-              "The bands are unchanged. Each missed arm is pinned at a second, "
-              "post-hoc derived order (README.md); the pin is two-sided, so this "
-              "gate goes red if the number moves either way -- including if it "
-              "is fixed. ***")
+              "No band was widened to admit an observed number. Each missed arm "
+              "is pinned at a second, post-hoc derived order (README.md); the "
+              "pin is two-sided, so this gate goes red if the number moves "
+              "either way -- including if it is fixed. (Four forest/div/stored "
+              "bands were re-registered on 2026-12-05 when the substrate defect "
+              "they described was fixed; see the module docstring.) ***")
         for label, order, dpred, dlo, dhi, cause in pins:
             print(f"  MISSED {label}")
             print(f"         observed {order:+.3f}; derived post-hoc {dpred:+g}, "

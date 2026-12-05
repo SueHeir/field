@@ -2,8 +2,9 @@
 
 `bench_mesh_identities` established that FIELD's mesh substrate stores the right
 *numbers*: every cell volume, face area, face normal and face centroid matches
-closed form to round-off on all three mesh families, serially and under MPI, and
-the two places where it does not are localised to the digit. Those are **exact
+closed form to round-off on all three mesh families, serially and under MPI
+(the two places where it did not have since been fixed in `field_amr`, which is
+why rows 5–8 of the band table below carry a date). Those are **exact
 identities** — necessary, and not sufficient. A mesh can get every area, every
 volume and every sampling point exactly right and still carry a discrete
 operator that is *inconsistent*: that converges to the wrong thing, or does not
@@ -112,7 +113,7 @@ different:
 
 | variant | face quadrature point |
 |---|---|
-| `stored` | `Face::centroid`, exactly as `ForestMesh` stores it. **This is what every solver on FIELD reads today.** |
+| `stored` | `Face::centroid`, exactly as `ForestMesh` stores it. **This is what every solver on FIELD reads.** |
 | `corrected` | `Face::centroid` on a same-level face; at a 2:1 interface, the geometrically correct face centroid instead, rebuilt from the analytic `CellBox`es as the side centroid of whichever of the two cells is finer, because the finer cell's side is entirely contained in the coarser cell's side and *is* the face |
 
 The variants therefore differ **only at a 2:1 interface** — which is exactly
@@ -125,6 +126,17 @@ but recomputing it through the `CellBox` lattice would reach the same point by a
 different floating-point expression and differ in the last ulp. Passing it
 through is what makes `PRE … div_flat_delta` a **bit-exact** zero and the pair a
 controlled experiment on exactly one quantity.
+
+> **Superseded 2026-12-05 — the two variants are now the same rule.** Defect 1
+> is fixed: `ForestMesh` stores the shared side of the finer leaf, which is the
+> point `Sample::Corrected` rebuilds from the analytic `CellBox`es. The pair is
+> therefore no longer a controlled experiment on the defect; it is a
+> *cross-check* that the substrate's stored centroid agrees with this bench's
+> independent analytic construction, and it passes — the two arms agree on all
+> 17 forest `div` rows to every printed digit (`±0.001` in a fitted order), and
+> `div_flat_delta` is still bit-exactly 0. Keeping the experiment alive would
+> need a third, deliberately-wrong `Sample::LegacyMidpoint` variant; that is a
+> FOLLOWUP, not something this change adds.
 
 The Laplacian is **not** run in two variants, because it cannot be: the
 two-point flux never reads `Face::centroid` at all. It is therefore
@@ -149,7 +161,12 @@ centroid point value by `(1/24) Σ_d h_d² ∂_d²(∇·F) + O(h⁴)`. Both are
 to lose it is a face whose quadrature point is not the face's area-weighted
 centre.
 
-### Face divergence at a 2:1 interface, stored sampling point → order 0
+### Face divergence at a 2:1 interface, midpoint-of-centres sampling → order 0
+
+> **This is now a description of the *former* defect**, kept because it is the
+> derivation the regression gate is built on and the arithmetic that ties this
+> bench to `bench_mesh_identities`' `i2_rel = 0.25`. `ForestMesh` no longer
+> samples here; rows 5–8 were re-registered accordingly.
 
 On the **coarse** side the four stored sub-face centroids sit at transverse
 offsets `(±dc/8, ±dc/8)` — the right pattern, contracted by a half — so the
@@ -233,10 +250,10 @@ band is.
 | 2 | `uniform` | lap | stored | all | L∞, L2, L1 | 2 | `[1.85, 2.15]` |
 | 3 | `graded` | div | stored | all | L∞, L2, L1 | 2 | `[1.80, 2.20]` |
 | 4 | `graded` | lap | stored | all | L∞, L2, L1 | 2 | `[1.80, 2.20]` |
-| 5 | `forest` | div | stored | all | L∞ | 0 | `[−0.25, 0.25]` |
-| 6 | `forest` | div | stored | all | L2 | 1/2 | `[0.25, 0.75]` |
-| 7 | `forest` | div | stored | all | L1 | 1 | `[0.75, 1.25]` |
-| 8 | `forest` | div | stored | jump | L∞ | 0 | `[−0.25, 0.25]` |
+| 5 † | `forest` | div | stored | all | L∞ | 2 | `[1.70, 2.30]` |
+| 6 † | `forest` | div | stored | all | L2 | 2 | `[1.70, 2.30]` |
+| 7 † | `forest` | div | stored | all | L1 | 2 | `[1.70, 2.30]` |
+| 8 † | `forest` | div | stored | jump | L∞ | 2 | `[1.70, 2.30]` |
 | 9 | `forest` | div | stored | flat | L∞, L2, L1 | 2 | `[1.70, 2.30]` |
 | 10 | `forest` | div | corrected | all | L∞, L2, L1 | 2 | `[1.70, 2.30]` |
 | 11 | `forest` | div | corrected | jump | L∞ | 2 | `[1.70, 2.30]` |
@@ -245,6 +262,15 @@ band is.
 | 14 | `forest` | lap | stored | all | L1 | 0 | `[−0.25, 0.25]` |
 | 15 | `forest` | lap | stored | jump | L∞ | −1 | `[−1.25, −0.75]` |
 | 16 | `forest` | lap | stored | flat | L∞, L2, L1 | 2 | `[1.70, 2.30]` |
+
+† **Re-registered 2026-12-05**, and tightened. Rows 5–8 were originally
+registered at order `0` / `1/2` / `1` / `0` — *the signature of the substrate
+defect this bench was built to measure*, `ForestMesh` storing a coarse/fine
+face centroid at the midpoint of the two cell centres. That defect is now fixed
+in `crates/field_amr/src/lib.rs`, so the `stored` sampling rule **is** the
+`corrected` one and rows 5–8 are the same experiment as rows 10–11. They
+therefore carry rows 10–11's band. See [What happened to the stored arm's
+bands](#what-happened-to-the-stored-arms-bands).
 
 The bands widen from `±0.15` on the uniform family to `±0.20` graded and `±0.30`
 on the forest for a stated reason, not to make a pass easier: the uniform ladder
@@ -283,7 +309,7 @@ distinguished here by construction, not by argument:
 
 | arm | reads `Face::centroid`? | reads the centroid-to-centroid vector? | explanation | how it is isolated |
 |---|---|---|---|---|
-| div, `stored` | **yes** | no | **`bench_mesh_identities` defect 1** — the stored coarse/fine face centroid is the midpoint of the two cell centres | arm 10/11: re-sampling at the geometrically correct face centroid and changing **nothing else** restores order 2. `div_flat_delta = 0` proves nothing else changed |
+| div, `stored` | **yes** | no | **quadrature-order mismatch between the two sides of the coarse cell** — a 2×2 composite midpoint rule on its refined side against a single midpoint on its opposite side. (Until 2026-12-05 this arm was dominated by a second, larger cause: `bench_mesh_identities` defect 1, the stored coarse/fine centroid being the midpoint of the two cell *centres*. That is fixed; what is left is the mismatch) | arm 10/11, which samples at the analytically-rebuilt face centroid and changes **nothing else**, reports the same orders — so the sampling point is no longer the cause. `div_flat_delta = 0` proves nothing else changed |
 | lap | **no** | **yes** | **centroid non-collinearity**, inherent to cell-centred two-point flux across a 2:1 interface. Not defect 1 | the operator does not read the quantity defect 1 corrupts, so defect 1 cannot be the cause. `nonorth_jump = √2/3` measures the quantity that is the cause |
 | either, `flat` set | — | — | nothing: these are same-level stencils | arms 9 and 16, order 2 on the same meshes and the same run |
 
@@ -297,10 +323,13 @@ step). FIELD's `AdaptiveMesh::for_each_coarse_fine_face` exists for exactly that
 and this bench deliberately does **not** use it — the measurement here is of the
 *uncorrected* operator, which is what a solver that ignores refluxing gets.
 
-## What the three missed bands turned out to be
+## What the missed bands turned out to be
 
-Five of the 30 pre-registered order bands were missed, on three arms. **The
-bands are unchanged.** What follows is a *second*, post-hoc derivation of each —
+Eight of the 30 pre-registered order bands are missed, on four arms. **No band
+was widened to admit an observed number** (the four `forest / div / stored`
+rows re-registered on 2026-12-05 were *tightened*, from order 0–1 to order 2,
+because the defect they described was fixed — see [What happened to the stored
+arm's bands](#what-happened-to-the-stored-arms-bands)). What follows is a *second*, post-hoc derivation of each —
 written after the run, labelled as such, and confirmed by a cell-set split that
 was also added after the run (the `interior`/`bdry` and `jumpcoarse`/`jumpfine`
 sets in `src/main.rs`, reported in their own "post-hoc diagnostics" section of
@@ -310,7 +339,7 @@ way — including if it gets *fixed*, which is the signal that the pin exists to
 produce. That is the convention `bench_mesh_identities` uses for the two
 `ForestMesh` defects it found, and it carries the same caveat: a band derived
 from the data that produced it is weaker evidence than one registered in
-advance, and re-registering these five against an independent run is a
+advance, and re-registering them against an independent run is a
 FOLLOWUP, not a claim made here.
 
 ### A. The graded Laplacian is first order in the boundary cell layer only
@@ -373,6 +402,11 @@ it costs.
 | `jump` (pre-registered, band `[1.70, 2.30]`) | **+0.884** ✗ | +0.996 | +1.031 |
 | `all` (pre-registered, band `[1.70, 2.30]`) | **+0.884** ✗ | +1.589 ✗ | +1.997 ✓ |
 
+Since 2026-12-05 the `stored` arm reproduces every one of those numbers exactly,
+because the corrected sampling point is now what the mesh stores. The table
+above therefore describes **both** arms, and rows 5–8 miss and are pinned in
+exactly the same three places as rows 10–11.
+
 The band derivation above said "the midpoint rule errs by `(A/24)(h₁²∂₁² +
 h₂²∂₂²)(F·n)`, so the operator is `O(h²)`". That step skipped a cancellation it
 was silently relying on. Divided by `V`, a *single* face's midpoint error is
@@ -423,8 +457,10 @@ So, as a result about FIELD:
 
 That is a sharper statement than the pre-registered band would have produced if
 it had passed, and it is the kind of thing an MMS rung is for. It also means
-`bench_mesh_identities`' defect 1 is a real `O(1)` bug *and* fixing it alone will
-not give `dev_field_efvm` a second-order AMR flux divergence.
+`bench_mesh_identities`' defect 1 was a real `O(1)` bug *and* that fixing it
+alone would not give `dev_field_efvm` a second-order AMR flux divergence. Both
+halves are now measured rather than predicted: the fix landed on 2026-12-05 and
+this arm moved from `−0.014` to `+0.884`, not to `+2`.
 
 ### C. What the pre-registration got right about the AMR Laplacian
 
@@ -443,6 +479,73 @@ So the two sides of the interface behave differently in exactly the way the
 pre-registered derivation said, and the `all`-set orders (`−0.940`, `−0.420`,
 `+0.073` against derived `−1`, `−1/2`, `0`) follow from the `O(h)` volume
 fraction of the interface layer.
+
+## What happened to the stored arm's bands
+
+**Added 2026-12-05, by the change that fixed the defect** (branch
+`auto/cfd-field-amr-face-geometry-defects`).
+
+Rows 5–8 of the band table were the only rows in this directory that were
+pre-registered to a *defect* rather than to a scheme. They said: FIELD's face
+divergence at a 2:1 interface is order `0` in `L∞`, `1/2` in `L2`, `1` in `L1`,
+because `ForestMesh::from_config` stored a coarse/fine face centroid at the
+midpoint of the two cell *centres* — `dc/8` off the face plane along the normal
+and `dc/8` off centre on both transverse axes. Rows 10–11 measured the
+counterfactual: what the same operator would do at the geometrically correct
+sampling point.
+
+That defect is now fixed. The face between two leaves is the shared side of the
+finer of them, and its stored centroid is that side's centre — so the
+counterfactual is the scheme, and rows 5–8 describe a mesh that no longer
+exists. Three things follow, and all three are measured:
+
+| | before the fix | after the fix |
+|---|---:|---:|
+| `forest/div/stored/all/linf` | `−0.014` | **`+0.884`** |
+| `forest/div/stored/all/l2` | `+0.500` | **`+1.589`** |
+| `forest/div/stored/all/l1` | `+1.035` | **`+1.997`** |
+| `forest/div/stored/jump/linf` | `−0.014` | **`+0.884`** |
+| `forest/div/stored` vs `corrected`, all 17 rows | differ at the jump | **agree to every printed digit** |
+| `PRE … div_flat_delta` | `0`, bit-exact | `0`, bit-exact |
+
+Provenance of those two columns, because they are **not the same host**. The
+`before` column is the run committed on `main` (unchanged from `bd46a85`
+through `df4ab58`), measured on
+`Elizabeths-Mac-Mini-2` (Apple M6, `aarch64`) — it is the `orders` block of the
+`results/operators.json` that file replaced. The `after` column is the run
+`results/operators.json` now holds, measured on `elizabeth-hpc` (x86-64, both
+Macs were saturated by other jobs when this change was made). The cross-host
+step is not load-bearing: the `corrected` arm, which this fix does not touch,
+reads `+0.884` / `+1.589` / `+1.997` / `+0.884` on **both** hosts, to every
+printed digit, so the host contributes nothing at this precision and the
+`stored` column's movement is the fix.
+
+**What was done about it.** Rows 5–8 were re-registered at rows 10–11's band —
+order `2`, `[1.70, 2.30]` — and the three of them that miss it were pinned at
+the same post-hoc derived orders, with the same derivation, as rows 10–11. That
+is a **tightening** of all four bands, from `[−0.25, 0.25]` / `[0.25, 0.75]` /
+`[0.75, 1.25]` / `[−0.25, 0.25]` to `[1.70, 2.30]`, which is the only direction
+a band may ever move after a run: the old bands would now go red on a *fixed*
+mesh, which is precisely the signal they were designed to produce, and acting on
+it is what the pin convention asks for.
+
+**What was deliberately not done.** The `stored`/`corrected` pair is no longer a
+controlled experiment, because the two sampling rules are now the same point.
+The experiment could be kept alive by adding a third variant that reproduces the
+old midpoint-of-centres rule on purpose (`Sample::LegacyMidpoint`), which would
+turn "what did defect 1 cost?" into a permanent, re-runnable measurement instead
+of a number in a README. That is a change to this bench's binary and is carried
+as a FOLLOWUP rather than folded into a substrate fix.
+
+**What did not move.** Every `lap` row, on all three families: the two-point
+flux never reads `Face::centroid`, so it is structurally immune to defect 1 and
+measures the same orders to the digit before and after
+(`forest/lap/stored/all/linf = −0.940`, `jumpcoarse/linf = +0.011`,
+`jumpfine/linf = −0.940`). The `uniform` and `graded` families have no 2:1 face
+at all and are likewise unchanged. Defect 2 (a same-level coarse interface
+emitted as four byte-identical quarter-area records instead of one full-area
+record) changes a pure flux sum only in floating-point summation order, which is
+why `flat` and `bdry` orders are also unmoved.
 
 ## Running it
 
@@ -468,15 +571,27 @@ cargo run --release -p bench_mesh_operators -- forest 16
 
 ## Results
 
-**25 of 30 pre-registered order bands met; three arms missed and explained after
-the fact; nothing withheld.** Three headline numbers, all on
-`field_amr::ForestMesh` or a graded `UniformMesh`:
+**22 of 30 pre-registered order bands met; four arms missed and explained after
+the fact; nothing withheld.** `sweep.py` exits **0**
+(`CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`).
+Three headline numbers, all on `field_amr::ForestMesh` or a graded
+`UniformMesh`:
 
 | | measured |
 |---|---|
-| FIELD's face divergence at a 2:1 interface | order **−0.014** — an `O(1)` error, flat across a factor 5 in `h`. Away from the interface, **+1.974** |
+| FIELD's face divergence at a 2:1 interface | order **+0.884** — consistent but first order. Away from the interface, **+1.974** |
 | FIELD's two-point Laplacian at a 2:1 interface | order **−0.940** — the error *grows* from 39.6 to 180.0 as `h` shrinks 5× |
-| re-sampling at the correct coarse/fine face centroid | order **−0.014 → +0.884**: inconsistent to consistent, **not** to second order |
+| what the coarse/fine centroid defect cost, before it was fixed | order **−0.014 → +0.884**: inconsistent to consistent, **not** to second order |
+
+> **Changed 2026-12-05.** The first and third rows used to read `−0.014` as
+> FIELD's *current* behaviour, because `ForestMesh` sampled a coarse/fine face
+> at the midpoint of the two cell centres. That defect is fixed, so the first
+> row is now the corrected arm's number and the third is a historical
+> before/after. The run behind this section was re-recorded on `elizabeth-hpc`
+> at the same time; `RESULTS.md` still describes the original `mini-2` run and
+> the commits the bands were pre-registered at, which is what makes the
+> before/after checkable. See [What happened to the stored arm's
+> bands](#what-happened-to-the-stored-arms-bands).
 
 See [`RESULTS.md`](RESULTS.md) for the full table, the ladder as run, the host,
 and the commits the bands were pre-registered at.
@@ -501,10 +616,13 @@ and the commits the bands were pre-registered at.
    benchmark.
 4. **`field_p4est`'s forest is not covered.** p4est is a C library the Macs do
    not have and the Macs are this track's first-choice compute, so the AMR arm
-   runs on `field_amr::ForestMesh`. `bench_mesh_identities` found the *same*
-   coarse/fine centroid defect on a real p4est forest on `elizabeth-hpc`, so the
-   defect is not `field_amr`-specific — but the *order* measured here is, and
-   this bench does not claim otherwise.
+   runs on `field_amr::ForestMesh`. An earlier revision of this item said
+   `bench_mesh_identities` had found the *same* coarse/fine centroid defect on a
+   real p4est forest, so the defect was not `field_amr`-specific; that claim is
+   **unsupported** and is withdrawn in that bench's own write-up — by inspection
+   `field_p4est::mesh`'s `make_face` already uses the finer cell's side. Either
+   way the *order* measured here is `field_amr`'s, and this bench does not claim
+   otherwise.
 5. **Only one refinement pattern, and only two levels.** `ForestMesh` is
    two-level by construction. A three-level hierarchy, or a 4:1 jump, would be a
    different stencil and is not measured. The ball is one shape; a planar
@@ -526,21 +644,28 @@ and the commits the bands were pre-registered at.
    constant settling within six rungs. Six rungs over a factor 8 in `h` is
    enough for a clean `h²`; it is thinner evidence for the fractional orders in
    arms 6 and 13, where the volume-fraction constant settles more slowly.
-9. **Five of the 30 bands were missed, and their replacements are post-hoc.**
-   The pins in [What the three missed bands turned out to
-   be](#what-the-three-missed-bands-turned-out-to-be) are derived from a second
+9. **Eight of the 30 bands are missed, and their replacements are post-hoc.**
+   The pins in [What the missed bands turned out to
+   be](#what-the-missed-bands-turned-out-to-be) are derived from a second
    stencil expansion, but they were written *after* seeing the numbers they are
    pinned to, and the diagnostic cell sets that confirm them were added after
    too. That is strictly weaker evidence than the 25 bands that were registered
    in advance and met, and it is why the derived orders are carried as a
    FOLLOWUP to be re-registered against an independent run rather than
    presented as a prediction this bench verified. The honest reading of this
-   directory is: **25 of 30 pre-registered bands met; three arms explained after
-   the fact.**
-10. **`forest div corrected` is not a scheme anybody runs.** It is a *diagnostic
-    counterfactual*: FIELD does not sample at the corrected point, so arm 10/11
-    measures what would happen if `ForestMesh` were fixed, not what happens
-    today. Arm 5 is the number a solver on FIELD actually gets.
+   directory is: **22 of 30 pre-registered bands met; four arms explained after
+   the fact** — and of the eight misses, three are the same measurement as
+   another three, because the `stored` and `corrected` divergence arms became
+   the same experiment when `field_amr`'s coarse/fine centroid was fixed.
+10. **The `stored`/`corrected` pair no longer isolates anything** (since
+    2026-12-05). It was a controlled experiment while `ForestMesh` sampled at
+    the midpoint of the two cell centres: arm 10/11 was the counterfactual, arm
+    5–8 was what a solver actually got. The substrate now stores the corrected
+    point, so the two arms are the same rule measured twice and arms 5–8 and
+    10–11 report identical numbers. What survives is a *cross-check* — the
+    stored centroid agrees with this bench's independent analytic `CellBox`
+    construction — which is weaker than the experiment it replaced. Restoring
+    the experiment needs a deliberately-wrong third variant and is a FOLLOWUP.
 11. **The order fit is a least-squares slope, not a Richardson estimate with an
     error bar.** Six rungs, no uncertainty quantification, and the finest-four
     window was chosen in advance but is still a window. The successive-pair
@@ -551,16 +676,20 @@ and the commits the bands were pre-registered at.
 
 FIELD's rule for anything that lands in `field` itself is "useful for me, and
 useful for someone else". This bench adds no `src/` — it is examples-and-docs
-only, and both defects it touches are *recorded* in `bench_mesh_identities`
-rather than patched here. The contract it gates has named consumers beyond CFD:
+only. The two defects it helped localise were fixed in `field_amr` by
+`auto/cfd-field-amr-face-geometry-defects`, which is also what re-registered
+rows 5–8 here. The contract it gates has named consumers beyond CFD:
 
 - **`dev_field_efvm`** — the face divergence *is* its flux loop. Arm 5 says
-  that on a `ForestMesh` with 2:1 refinement its conservation-law residual
-  carries an `O(1)` error in every jump-adjacent cell that refinement never
-  removes.
+  that on a `ForestMesh` with 2:1 refinement its conservation-law residual is
+  **first** order in the jump-adjacent cells — consistent, but one order down
+  from the scheme — and that a flux correction, not a better sampling point, is
+  what closes the gap. Before the centroid fix the same arm read order 0: an
+  `O(1)` error refinement never removed.
 - **`dev_field_fem`** — its face integrals are evaluated at the face centroid,
-  so arm 5's cause (defect 1) is an `O(1)` error in an FEM face term on any AMR
-  mesh, by the same arithmetic.
+  which is why defect 1 was an `O(1)` error in an FEM face term on any AMR mesh
+  by the same arithmetic, and why this arm is the gate that would catch its
+  return.
 - **a conduction / material-response solver** — the two-point Laplacian is the
   conduction operator. Arm 12 says an AMR conduction solve on `ForestMesh`
   *diverges* at the interface without a flux correction, which is a

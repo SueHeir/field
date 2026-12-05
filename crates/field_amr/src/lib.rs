@@ -13,11 +13,18 @@
 //! abuts several smaller fine faces, and naive independent fluxes are
 //! non-conservative (the classic "refluxing" problem). `ForestMesh` sidesteps the
 //! separate reflux pass: [`for_each_face`](field_core::FvMesh::for_each_face)
-//! emits **one face per fine sub-interface** (at fine-face resolution) everywhere.
-//! The solver's two-sided scatter then sums the fine-face fluxes into the coarse
-//! owner automatically — conservative by construction. Same-level coarse faces
-//! are emitted as their (2 or 4) fine sub-faces too: redundant flux evaluations,
-//! but exactly conservative.
+//! emits **one face per fine sub-interface** across a 2:1 jump, so a coarse
+//! cell's refined side arrives as its four fine sub-faces. The solver's
+//! two-sided scatter then sums the fine-face fluxes into the coarse owner
+//! automatically — conservative by construction.
+//!
+//! Everywhere else — a same-level coarse/coarse or fine/fine interface — exactly
+//! **one** record is emitted, carrying the full shared side. That is the
+//! `FvMesh` contract ("visit every face exactly once") and it is what makes a
+//! face count, a per-face limiter, a face-indexed array or a write-rather-than-
+//! accumulate scheme correct on this mesh. In every case the emitted face is the
+//! *shared side of the finer of the two leaves*, and its stored `centroid` is
+//! that side's true geometric centre.
 //!
 //! This is a pure-Rust, single-rank demonstration of the AMR architecture (no
 //! p4est, no MPI, no dynamic regridding yet) — enough to prove the substrate
@@ -163,6 +170,12 @@ impl ForestMesh {
 
         // Build faces by walking fine-slot interfaces. Each axis: the +direction
         // face of slot s connects to slot s+ê; emit once when the leaves differ.
+        //
+        // The geometric face between two leaves is the *shared side of the finer
+        // one*: its footprint on each transverse axis is the finer leaf's extent,
+        // and it lies in the plane where the two leaves meet. That is the single
+        // statement both halves of this loop are derived from — the emitted
+        // area, the emitted centroid, and which slot pair gets to emit it.
         let mut faces = Vec::new();
         let mut coarse_fine = Vec::new();
         for fi in 0..nf[0] {
@@ -184,11 +197,32 @@ impl ForestMesh {
                         if ag && bg {
                             continue; // corner/edge ghost-ghost: irrelevant
                         }
-                        // Fine sub-face area = product of the half-spacings on the
-                        // two orthogonal axes.
                         let o1 = (axis + 1) % 3;
                         let o2 = (axis + 2) % 3;
-                        let area = (dc[o1] / 2.0) * (dc[o2] / 2.0);
+
+                        // `near` is the finer of the two leaves (either one when
+                        // they are at the same level): the face *is* its side.
+                        let near = if leaves[a].level >= leaves[b].level {
+                            a
+                        } else {
+                            b
+                        };
+
+                        // `for_each_face` must visit every face exactly once. A
+                        // 2:1 interface is genuinely four faces — one per fine
+                        // leaf — and each of those is reached from exactly one
+                        // slot pair, because a fine leaf occupies a single slot.
+                        // A *same-level* interface, however, is one face reached
+                        // from 2×2 slot pairs (both leaves span two slots on each
+                        // transverse axis). Emit it only from the lowest of those
+                        // slots; the other three would be byte-identical copies.
+                        if leaves[near].level == 0 && (here[o1] % 2 != 0 || here[o2] % 2 != 0) {
+                            continue;
+                        }
+
+                        // Face area = the finer leaf's side area. Same-level: the
+                        // full coarse (or full fine) side. 2:1: one fine sub-face.
+                        let area = leaves[near].size[o1] * leaves[near].size[o2];
 
                         // Orient so `owner` is the local (interior) leaf.
                         let (owner, other, sign, patch) = if !ag {
@@ -205,11 +239,20 @@ impl ForestMesh {
                         };
                         let mut area_normal = [0.0; 3];
                         area_normal[axis] = sign * area;
-                        let centroid = [
-                            0.5 * (leaves[owner].center[0] + leaves[other].center[0]),
-                            0.5 * (leaves[owner].center[1] + leaves[other].center[1]),
-                            0.5 * (leaves[owner].center[2] + leaves[other].center[2]),
-                        ];
+
+                        // Face centroid: on the transverse axes, the finer leaf's
+                        // centre (the centre of the face's own footprint); along
+                        // the normal, the plane where the leaves meet, which is
+                        // the finer leaf's own side. NOT the midpoint of the two
+                        // cell centres — that is only the face centre when the
+                        // two leaves are the same size, and across a 2:1 jump it
+                        // is off by dc/8 along the normal and dc/8 on both
+                        // transverse axes, which breaks `V = (1/3)∮x·n dA` by a
+                        // refinement-proof 25% in a jump-adjacent fine leaf.
+                        let mut centroid = leaves[near].center;
+                        centroid[axis] +=
+                            if near == a { 0.5 } else { -0.5 } * leaves[near].size[axis];
+
                         if leaves[owner].level != leaves[other].level {
                             coarse_fine.push(CoarseFineFace {
                                 coarse: if leaves[owner].level == 0 {
@@ -452,6 +495,152 @@ mod tests {
             "non-conservative face list: Σ Vc·rhs = {total}, −boundary = {}",
             -boundary
         );
+    }
+
+    /// `V = (1/3) ∮ x·n dA` recovered from the mesh's *own* stored face
+    /// centroids and area-normals, for every leaf, on a mesh with a single 2:1
+    /// patch. This is the identity that reads the face **centroid**, so it is
+    /// the one that separates "the areas telescope" from "the face is sampled in
+    /// the wrong place" — and it is the reproducer for the defect that placed a
+    /// coarse/fine centroid at the midpoint of the two cell *centres*, which
+    /// made every jump-adjacent fine leaf's recovered volume exactly 25% high.
+    #[test]
+    fn divergence_theorem_volume_from_stored_face_metrics() {
+        for cfg in [
+            cfg(),
+            ForestConfig {
+                ncx: 3,
+                ncy: 3,
+                ncz: 3,
+                bounds_lo: [0.0; 3],
+                bounds_hi: [3.0; 3],
+                refine: vec![[1, 1, 1]], // one isolated 2:1 patch, dc = 1.0
+            },
+            ForestConfig {
+                // Non-dyadic bounds, and two *adjacent* refined cells so the
+                // mesh also carries a fine/fine interface.
+                ncx: 5,
+                ncy: 4,
+                ncz: 4,
+                bounds_lo: [0.37, -1.25, 2.5],
+                bounds_hi: [1.87, 0.25, 4.0],
+                refine: vec![[1, 1, 1], [2, 1, 1]],
+            },
+        ] {
+            let m = ForestMesh::from_config(&cfg);
+            let n = m.n_cells_total();
+            let mut v = vec![0.0f64; n];
+            m.for_each_face(&mut |f| {
+                let xn: f64 = (0..3).map(|d| f.centroid[d] * f.area_normal[d]).sum();
+                v[f.owner] += xn / 3.0;
+                v[f.other] -= xn / 3.0;
+            });
+            for c in 0..n {
+                if !m.is_local_cell(c) {
+                    continue;
+                }
+                let exact = m.cell_volume(c);
+                let rel = (v[c] / exact - 1.0).abs();
+                assert!(
+                    rel < 1e-12,
+                    "cell {c} (level {}): divergence-theorem volume {} vs stored {exact}, \
+                     relative {rel:e}",
+                    m.cell_level(c),
+                    v[c],
+                );
+            }
+        }
+    }
+
+    /// Every stored face centroid is the true geometric centre of the face it
+    /// describes: on the transverse axes the centre of the finer leaf, and along
+    /// the normal the plane where the two leaves meet.
+    #[test]
+    fn face_centroid_is_the_face_centre_not_the_centre_midpoint() {
+        let m = ForestMesh::from_config(&cfg());
+        let mut n_jump = 0usize;
+        m.for_each_face(&mut |f| {
+            let axis = (0..3)
+                .max_by(|&i, &j| f.area_normal[i].abs().total_cmp(&f.area_normal[j].abs()))
+                .unwrap();
+            let (o, t) = (f.owner, f.other);
+            let fine = if m.cell_level(o) >= m.cell_level(t) {
+                o
+            } else {
+                t
+            };
+            if m.cell_level(o) != m.cell_level(t) {
+                n_jump += 1;
+            }
+            let c = m.cell_centroid(fine);
+            let s = m.leaves[fine].size;
+            // Plane: the finer leaf's side facing the other leaf.
+            let toward = (m.cell_centroid(if fine == o { t } else { o })[axis] - c[axis]).signum();
+            for d in 0..3 {
+                let want = if d == axis {
+                    c[d] + toward * 0.5 * s[d]
+                } else {
+                    c[d]
+                };
+                assert!(
+                    (f.centroid[d] - want).abs() < 1e-13,
+                    "face ({o},{t}) axis {axis} component {d}: stored {} want {want}",
+                    f.centroid[d],
+                );
+            }
+        });
+        assert!(n_jump > 0, "the test mesh carries no 2:1 interface");
+    }
+
+    /// `FvMesh::for_each_face` is documented to visit every face exactly once.
+    /// A 2:1 interface is four faces (one per fine leaf), so a `(owner, other)`
+    /// pair must still appear exactly once — the defect this pins emitted a
+    /// same-level coarse interface as its four byte-identical fine sub-slots.
+    #[test]
+    fn every_face_is_emitted_exactly_once() {
+        let m = ForestMesh::from_config(&cfg());
+        let mut seen: std::collections::HashMap<(usize, usize), usize> =
+            std::collections::HashMap::new();
+        m.for_each_face(&mut |f| {
+            *seen
+                .entry((f.owner.min(f.other), f.owner.max(f.other)))
+                .or_insert(0) += 1;
+        });
+        let worst = seen.iter().max_by_key(|&(_, &c)| c).unwrap();
+        assert_eq!(
+            *worst.1, 1,
+            "cell pair {:?} emitted {} times",
+            worst.0, worst.1
+        );
+        // ... and the full side area is recovered on every side of every owned
+        // leaf, so deduplicating did not lose any face area.
+        let n = m.n_cells_total();
+        let mut side = vec![0.0f64; 6 * n];
+        m.for_each_face(&mut |f| {
+            let axis = (0..3)
+                .max_by(|&i, &j| f.area_normal[i].abs().total_cmp(&f.area_normal[j].abs()))
+                .unwrap();
+            let a = f.area_normal[axis].abs();
+            let hi = f.area_normal[axis] > 0.0;
+            side[6 * f.owner + 2 * axis + usize::from(hi)] += a;
+            side[6 * f.other + 2 * axis + usize::from(!hi)] += a;
+        });
+        for c in 0..n {
+            if !m.is_local_cell(c) {
+                continue;
+            }
+            let s = m.leaves[c].size;
+            for axis in 0..3 {
+                let exact = s[(axis + 1) % 3] * s[(axis + 2) % 3];
+                for hi in [false, true] {
+                    let got = side[6 * c + 2 * axis + usize::from(hi)];
+                    assert!(
+                        (got / exact - 1.0).abs() < 1e-13,
+                        "cell {c} axis {axis} hi={hi}: side area {got} vs exact {exact}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

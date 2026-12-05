@@ -1,5 +1,26 @@
 # bench_mesh_operators — measured results
 
+> **Superseded in part — 2026-12-05 (later the same day), by
+> `auto/cfd-field-amr-face-geometry-defects`.** Everything below describes the
+> run made *before* `field_amr`'s coarse/fine face-centroid defect was fixed, and
+> it is kept unedited because it is the `before` half of that fix's before/after
+> and the record of what the bands were pre-registered against. What changed:
+> the four `forest / div / stored` bands were re-registered at the `corrected`
+> arm's band (a tightening, order 0–1 → order 2) because the `stored` sampling
+> rule is now the corrected one, and the ladder was re-run and re-recorded into
+> `results/operators.json` and `plots/mesh_operators.svg` on **`elizabeth-hpc`**
+> (x86-64 Linux; both Macs were saturated). The new headline is
+> `CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`,
+> exit **0**, nothing withheld. `forest/div/stored/all/linf` moved `−0.014 →
+> +0.884`, `all/l2` `+0.500 → +1.589`, `all/l1` `+1.035 → +1.997`,
+> `jump/linf` `−0.014 → +0.884`; every `lap` row and both structured families
+> are unchanged to the printed digit. The derivation and the full before/after
+> are in README.md, *What happened to the stored arm's bands*.
+>
+> This also answers the x86-64 caveat below: the `corrected` arm, untouched by
+> that fix, reads `+0.884` / `+1.589` / `+1.997` / `+0.884` on **both**
+> `aarch64-apple-darwin` and `x86_64-linux`, to every printed digit.
+
 **Run on 2026-12-05** on `Elizabeths-Mac-Mini-2` (Apple M6, `aarch64-apple-darwin`,
 macOS), through `~/projects/fleet/bin/mac-run --host auto`, five to six
 concurrent `mac-run` jobs, one process per `(family, resolution)` case, each

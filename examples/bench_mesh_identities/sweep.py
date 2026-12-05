@@ -18,14 +18,13 @@ Three bands, pre-registered (see README.md for the derivations):
             this gate finds is 0.25), so this band is five orders of magnitude
             from any defect and three above the worst round-off ever measured.
 
-Two rows are **pinned expected failures**, not passes. `field_amr`'s
-`ForestMesh` places a coarse/fine face centroid at the midpoint of the two cell
-*centres* instead of on the face, which breaks the divergence-theorem volume by
-exactly 1/4 in a jump-adjacent fine cell. The gate asserts that defect is
-*exactly* its derived magnitude: it goes red if the defect grows, and it also
-goes red if the defect is fixed, which is the signal to promote the row to a
-plain band. field `src/` is out of scope for this benchmark, so the defect is
-recorded here and fixed elsewhere.
+Every row is now gated against one of those three bands. Five of them were
+**pinned expected failures** until `field_amr`'s two face-geometry defects were
+fixed (a coarse/fine centroid placed at the midpoint of the two cell *centres*,
+and a same-level coarse interface emitted four times); the pin machinery below
+is kept, with an empty table, because pinning a measured substrate defect to its
+derived magnitude is part of this bench's method and the next one should not have
+to rebuild it. See README.md, "The two defects this found".
 
 No third-party Python (no numpy, no matplotlib): the plot is hand-built SVG so
 it regenerates byte-identically on every host.
@@ -118,41 +117,30 @@ EXACT_KEYS = [
 #                 magnitude is not a single derived number, so only its presence
 #                 is gated.
 #
-# Nothing here was moved into this table after seeing a number, and neither band
-# above was touched. The derivations are in README.md, "Pinned expected failures".
+# **Empty, deliberately.** This table carried five rows, all of them the two
+# `field_amr::ForestMesh` face-geometry defects this bench localised:
 #
-#   i2_rel        a jump face's stored centroid sits 3*h_f/4 from the fine
-#                 leaf's centre along the normal instead of h_f/2, so that face
-#                 contributes h_f**3/4 instead of h_f**3/6 -- an excess of
-#                 h_f**3/12 per jump face. A fine leaf with 3 jump faces
-#                 recovers 5V/4: a relative error of exactly 1/4, on the HIGH
-#                 side. (Signed, this mesh shows +k/12 for a fine leaf with k
-#                 jump faces and -m/24 for a coarse cell with m jump sides:
-#                 +1/4 on 16 cells, +1/6 on 8, -1/24 on 16. i2_rel is a max of
-#                 absolute values, so it reports 0.25.)
-#   i3_cent_jump  the stored centroid sits (h_f/4, h_f/4, h_f/4) from the true
-#                 sub-face centroid, i.e. sqrt(3)*h_f/4 against a cell diagonal
-#                 of sqrt(3)*h_f: exactly 1/4.
-#   i3_cent_local the same deviation against the *domain* diagonal:
-#                 (sqrt(3)*dc/8) / (sqrt(3)*1.5) = 1/48.
-#   i4_bytedups   every record of one (owner, other) pair is byte-identical, so
-#                 the count is 3 per same-level coarse interface; this mesh has
-#                 739 of them (1344 adjacent coarse pairs - 588 ghost/ghost - 17
-#                 touching a refined cell), giving exactly 3*739 = 2217.
-#   i2_cond       the same defect as i2_rel, seen through the condition-aware
-#                 normalisation. That divisor is the sum of the term magnitudes
-#                 the identity cancels, which *grows as the domain moves away
-#                 from the origin*, so this residual is origin-dependent (1.1e-2
-#                 translated, 5.3e-2 at the origin) and cannot be pinned to one
-#                 number. Only its presence is gated; i2_rel carries the exact,
-#                 origin-independent statement of the same defect.
-PINS = {
-    ("forest", "i2_rel"): ("pin", 0.25),
-    ("forest", "i3_cent_jump"): ("pin", 0.25),
-    ("forest", "i3_cent_local"): ("pin", 1.0 / 48.0),
-    ("forest", "i4_bytedups"): ("pin", 2217.0),
-    ("forest", "i2_cond"): ("floor", 1.0e-6),
-}
+#   i2_rel        0.25      a jump face's centroid sat 3*h_f/4 from the fine
+#                           leaf's centre along the normal instead of h_f/2, so
+#                           a fine leaf with 3 jump faces recovered 5V/4.
+#   i3_cent_jump  0.25      the same deviation against the cell diagonal.
+#   i3_cent_local 1/48      the same deviation against the domain diagonal.
+#   i4_bytedups   2217      every same-level coarse interface emitted as its 4
+#                           byte-identical fine sub-slots.
+#   i2_cond       >= 1e-6   i2_rel through the condition-aware normalisation,
+#                           which is origin-dependent and so could not be pinned
+#                           to one number -- only its presence was gated.
+#
+# All five were fixed in `crates/field_amr/src/lib.rs` (the face between two
+# leaves is the shared side of the *finer* of them), so all five are now gated
+# against the same plain bands as every other row: i2_rel and i3_cent_jump at
+# DEFECT, i2_cond and i3_cent_local at ROUNDOFF, i4_bytedups at exactly 0. A
+# regression to the old geometry is O(1) in those bands and 2217 in that count,
+# so the gate goes red on it rather than expecting it.
+#
+# The forest's *structural* counts moved with the fix and are re-derived in
+# `expected_structure` below; they are the other half of the regression gate.
+PINS = {}
 
 
 def check_pin(where, key, got, pin, failures):
@@ -211,22 +199,31 @@ def expected_structure(family, d):
             "i4_pair_mult": 1,
         }
     if family == "forest":
-        # 739 same-level coarse interfaces x 4 records, 16 coarse/fine
-        # interfaces x 4, one fine/fine interface between the two adjacent
-        # refined cells x 4, and 12 sibling interfaces inside each of the three
-        # refined cells: 2956 + 64 + 4 + 36 = 3060.
+        # One record per face. 739 same-level coarse interfaces (1344 adjacent
+        # coarse pairs in the 8**3 ghost-inclusive base grid - 588 ghost/ghost -
+        # 17 touching a refined cell), 16 coarse/fine interfaces x 4 fine
+        # sub-faces, one fine/fine interface between the two adjacent refined
+        # cells x 4, and 12 sibling interfaces inside each of the three refined
+        # cells: 739 + 64 + 4 + 36 = 843.
+        #
+        # Before the `for_each_face` fix every same-level coarse interface was
+        # emitted as its 4 fine sub-slots, which made these 2956 + 104 = 3060
+        # records and 4 x 216 = 864 boundary records. Gating the corrected counts
+        # is what makes the duplicate-emission regression visible as more than a
+        # `i4_bytedups` number.
         return {
             "cells_owned": 237,
-            "faces": 3060,
-            "faces_boundary": 864,
+            "faces": 843,
+            "faces_boundary": 216,
             "i3_jump_sides": 80,
             "i4cf_jump_faces": 64,
             "i4cf_jump_sides": 16,
             "i4cf_reflux_faces": 64,
             "i4cf_subfaces_modal": 4,
-            # Every same-level coarse interface is emitted as its 4 fine
-            # sub-slots, so the forest's per-pair multiplicity is 4, not 1.
-            "i4_pair_mult": 4,
+            # One record per cell pair, as on the structured families. A 2:1
+            # interface is four *distinct* faces, one per fine leaf, so even an
+            # AMR mesh that splits a coarse side has per-pair multiplicity 1.
+            "i4_pair_mult": 1,
         }
     return {}
 
@@ -349,8 +346,10 @@ def check_row(kind, family, variant, label, d, failures, pins_seen):
                 )
             elif key not in d:
                 failures.append(f"{where}: {key} missing from the row")
-        # The byte-duplicate count is a pinned contract violation on the forest
-        # and must be exactly 0 on the two structured families.
+        # `for_each_face` is documented to visit every face exactly once, so
+        # this must be exactly 0 on every family. It is left pin-aware so a
+        # future measured duplicate-emission defect can be recorded rather than
+        # silently widening the check.
         if "i4_bytedups" in d:
             pin = PINS.get((family, "i4_bytedups"))
             if pin is None:
@@ -447,11 +446,15 @@ def main():
             print("FAIL:", f)
         print(f"CHECKS FAILED: {len(failures)} gate violation(s)")
         sys.exit(1)
+    pin_note = (
+        f"{len(PINS)} pinned substrate defect rows held at their derived values"
+        if PINS
+        else "no pinned expected failures: every row is gated against a plain band"
+    )
     print(
         "ALL CHECKS PASSED: "
         f"{len(all_rows)} rows over {len(CASES)} cases; "
-        f"round-off band {ROUNDOFF:g}, defect band {DEFECT:g}, "
-        f"{len(PINS)} pinned substrate defect rows held at their derived values"
+        f"round-off band {ROUNDOFF:g}, defect band {DEFECT:g}; {pin_note}"
     )
     return 0
 
@@ -548,8 +551,9 @@ def txt(x, y, s, size=11, color=INK, anchor="start", weight="normal"):
 
 def write_plot(rows, failed):
     """One log-axis strip per (family, case): the worst round-off residual, the
-    worst cell-scale residual, and the two bands. A pinned substrate defect is
-    drawn in its own colour so the figure never implies the forest arm is clean.
+    worst cell-scale residual, and the two bands. A pinned substrate defect, if
+    `PINS` carries any, is drawn in its own colour so the figure never implies an
+    arm is clean when it is not.
     """
     lo, hi = 1e-18, 1e0
     W, H = 980, 70
@@ -635,11 +639,11 @@ def write_plot(rows, failed):
 
     y += 10
     out.append(txt(20, y, "square at the left edge = exactly 0", size=10, color=MUTED))
-    out.append(
-        txt(250, y,
-            "diamond = pinned ForestMesh coarse/fine centroid defect "
-            "(recorded, not fixed here)", size=10, color=PIN)
-    )
+    if any(e[4] > 0.0 for e in entries):
+        out.append(
+            txt(250, y, "diamond = pinned substrate defect (recorded, not fixed here)",
+                size=10, color=PIN)
+        )
     out.append(
         txt(20, y + 15,
             "GATE: " + ("FAILED" if failed else "PASSED"),
