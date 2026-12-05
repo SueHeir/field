@@ -311,15 +311,24 @@ fn cell_sums_are_bitwise_identical_at_1_2_4_and_8_ranks() {
                     .expect("the serial mesh must always build");
                 let want_field = gather(&cfg, [1, 1, 1], &serial);
                 let want = digest_f64(&want_field);
-                // Non-vacuity: the field has to actually carry the dynamic range
-                // the quantity was designed for, or "bitwise equal" is cheap.
-                let (lo, hi) = want_field.iter().fold((f64::MAX, 0.0f64), |(l, h), v| {
-                    (l.min(v.abs()), h.max(v.abs()))
-                });
+                // Non-vacuity, part one: the field is actually populated, and
+                // populated with distinct values, so "bitwise equal" is not a
+                // statement about a constant. Part two — that permuting a cell's
+                // six addends *moves* this digest, which is what makes bitwise
+                // agreement across partitions mean something — is
+                // `the_quantity_is_order_sensitive_at_all` below. (The dynamic
+                // range the probe needs is *within* a cell's six addends, not
+                // across cells: every cell's sum is dominated by its two x
+                // faces, so the gathered field is smooth even though each entry
+                // is a sum over 1e7 … 1e-7.)
+                let mut distinct: Vec<u64> = want_field.iter().map(|v| v.to_bits()).collect();
+                distinct.sort_unstable();
+                distinct.dedup();
                 assert!(
-                    hi / lo > 1.0e6,
-                    "the accumulated field spans only {:.3e}; reordering would be invisible",
-                    hi / lo
+                    distinct.len() * 2 > want_field.len(),
+                    "only {} distinct values in {} cells",
+                    distinct.len(),
+                    want_field.len()
                 );
 
                 let mut ran = 0usize;
