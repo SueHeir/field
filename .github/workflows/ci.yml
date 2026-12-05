@@ -12,7 +12,35 @@ env:
 jobs:
   test:
     name: build + test + validation
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest`. On 2026-11-28 `ubuntu-latest` became the
+    # ubuntu-26.04 image, and on it `mpi` 0.8.0 (rsmpi, pulled in by
+    # grass_mpi's default `mpi_backend` feature) does not compile: its
+    # bindgen-generated `ompi_status_public_t` comes out opaque, so rsmpi's
+    # `point_to_point.rs` fails with `no field MPI_SOURCE` / `no field
+    # MPI_TAG`. That broke FIELD's CI at the first build step for every run
+    # from 2026-11-28 onward -- before this change the single validation step
+    # never executed, and after it none of the four gates below would either.
+    # Evidence (2026-12-05): run 47456477911 red on ubuntu-26.04, run
+    # 47457017284 green on ubuntu-24.04 with the identical commit otherwise,
+    # and run 47457568062 red again on ubuntu-26.04 with `clang libclang-dev`
+    # installed, which rules out a stale-libclang explanation. It is not the
+    # OpenMPI version as such: elizabeth-hpc is also Ubuntu 26.04 with
+    # libopenmpi-dev 5.0.10-1 and rsmpi builds and runs there.
+    #
+    # ubuntu-24.04 has OpenMPI 4.1.6 and libp4est-dev 2.3.6-1build2, and all
+    # four gates below pass on it. Unpin once rsmpi builds on the 26.04 image;
+    # that fix belongs in GRASS's dependency pin, not here.
+    #
+    # Caution when testing that: `Swatinem/rust-cache` keys on `Linux-x64`
+    # and the rustc version, not on the image version, so a 26.04 job can
+    # restore a 24.04 `target/` and pass without ever recompiling `mpi` (run
+    # 47457396983 did exactly that in 47 s). Bust the cache with a `key:`
+    # input before believing a green 26.04 run.
+    runs-on: ubuntu-24.04
+    # A cold cache has to build the GRASS git dependencies plus four release
+    # binaries, so this is generous; the multi-rank step below has its own much
+    # tighter timeout so a wedged mpirun fails fast instead of burning the job.
+    timeout-minutes: 60
     steps:
       # No sibling checkout of SueHeir/grass: FIELD takes GRASS as a git
       # dependency (see Cargo.toml), so this job is also the regression gate
@@ -51,5 +79,56 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
-      - name: Run validation example
+      # All four committed `sweep.py` gates run here, each as its own step so a
+      # failure names the gate that broke. Every one of them rebuilds its
+      # example in release mode, re-runs it, re-parses its own RESULT/PROFILE
+      # lines, regenerates its committed plot and exits non-zero unless its
+      # stated pass band holds -- so these steps gate both the numbers and the
+      # plot-regeneration path.
+      #
+      # No `pip install` is needed and none is wanted: all four sweeps are
+      # stdlib-only (they emit SVG via `xml.sax.saxutils` and PNG via `struct`
+      # + `zlib` rather than importing matplotlib or numpy), so the runner's
+      # system python3 regenerates every committed plot as-is. Verified on
+      # 2026-12-05: running all four on linux/x86-64 left `git status` clean,
+      # i.e. the regenerated plots are byte-identical to the committed ones.
+      # If a future sweep does import matplotlib, add the install next to it.
+
+      - name: Validation gate - fem_poisson (FEM convergence order)
         run: python3 examples/fem_poisson/sweep.py
+
+      - name: Validation gate - lbm_poiseuille (D2Q9 analytic profile)
+        run: python3 examples/lbm_poiseuille/sweep.py
+
+      - name: Validation gate - mpm_elastic_bar (transfer conservation)
+        run: python3 examples/mpm_elastic_bar/sweep.py
+
+      # The repo's only multi-rank gate. It needs p4est (hence P4EST_PREFIX,
+      # same as the workspace build above) and it shells out to a hard-coded
+      # `mpirun -np 2`, so the mpirun flags a CI runner wants cannot be passed
+      # on the command line without editing the committed gate script. They are
+      # supplied as MCA/environment equivalents instead:
+      #
+      #   OMPI_MCA_rmaps_base_oversubscribe       = --oversubscribe on OpenMPI 4.x
+      #   PRTE_MCA_rmaps_default_mapping_policy   = --oversubscribe on OpenMPI 5.x
+      #   OMPI_ALLOW_RUN_AS_ROOT{,_CONFIRM}       = --allow-run-as-root
+      #
+      # Both oversubscribe spellings are set because the ubuntu-latest image
+      # ships OpenMPI 4.1 today and the knob was renamed in 5.x; each release
+      # ignores the other's variable (checked against OpenMPI 5.0.10: with only
+      # the 4.x name an over-subscribed mpirun still exits 1, with the PRTE name
+      # it exits 0, and setting both together produces no warning). -np 2 fits
+      # in the runner's core count, so oversubscription should not be needed --
+      # these are guards against a smaller or containerised runner, not a
+      # loosening of the gate. allow-run-as-root is likewise inert for the
+      # non-root `runner` user and only matters if this job ever moves into a
+      # root container.
+      - name: Validation gate - p4est_crossrank_halo (mpirun -np 2, cross-rank AMR halo)
+        timeout-minutes: 10
+        env:
+          P4EST_PREFIX: /usr
+          OMPI_MCA_rmaps_base_oversubscribe: "yes"
+          PRTE_MCA_rmaps_default_mapping_policy: ":oversubscribe"
+          OMPI_ALLOW_RUN_AS_ROOT: "1"
+          OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: "1"
+        run: python3 examples/p4est_crossrank_halo/sweep.py
