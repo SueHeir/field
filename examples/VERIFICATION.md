@@ -6914,7 +6914,15 @@ adds a struct field".
 `origin/main` (`961035e`) with a `[patch]` redirecting
 `https://github.com/SueHeir/field.git` at this worktree built
 `cargo build --workspace --all-targets` with **EFVM_BUILD_EXIT=0**, and
-`./validation/run.sh` (smoke) exited **EFVM_VALIDATION_EXIT=0**. This is not
+`./validation/run.sh` (smoke) exited **EFVM_VALIDATION_EXIT=0** — `ALL
+VALIDATIONS PASSED (mode=smoke)`, re-run after the rebase as
+**EFVM_BUILD2_EXIT=0 / EFVM_VALIDATION2_EXIT=0**. That set includes
+`cfl_consistency_dt_agreement`, the gate that measured the defect this change
+answers: `cfl_system` and `cfl_generic_system` still agree to a worst relative
+`dt` difference of `2.264e-16` against a `1.0e-13` band, with
+`directional_cell_sizes` still matching `StructuredMesh::spacing` to `2.051e-16`
+— i.e. the CFD tier's own semantics are untouched, which they must be, because
+this change deliberately does not switch that consumer over. This is not
 "unaffected by construction" — `crates/` *is* modified by this branch, so the
 build had to be done. It links because `FvMesh::geometry_revision` is a
 **defaulted** method: dev_field_efvm has three `FvMesh` implementations of its
