@@ -78,6 +78,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_stretched_ghost_geometry"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "grass_app",
+ "grass_io",
+ "grass_mpi",
+ "serde",
+]
+
+[[package]]
 name = "bindgen"
 version = "0.69.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"

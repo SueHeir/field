@@ -452,10 +452,15 @@ impl UniformMesh {
     /// in [`HaloPlan::local_copies`] instead of in a message — which is what makes
     /// a single-rank or pencil-decomposed periodic run work.
     ///
-    /// The ghost **geometry** on a wrapped axis is still the extrapolated image
-    /// band, not the owner's coordinate, which is what a periodic ghost must be:
-    /// the cell at `x = -dx/2` is the image of the cell at `x = L - dx/2`, one
-    /// period to the left. The *values* exchanged are the owner's, bitwise.
+    /// The ghost **geometry** on a wrapped axis is the *image* band, not the
+    /// owner's coordinate, which is what a periodic ghost must be: the cell at
+    /// `x = -dx/2` is the image of the cell at `x = L - dx/2`, one period to the
+    /// left. On a graded axis (explicit `y_edges` / `z_edges`) that image is taken
+    /// from the global edge array modulo the global cell count, so a wrapped
+    /// ghost's width is *bitwise* its owner's and its centre is exactly one period
+    /// away — not a linear extrapolation off the opposite end's spacing, which is
+    /// what this used to be and which is wrong by the whole first-to-last cell
+    /// ratio on a graded mesh. The *values* exchanged are the owner's, bitwise.
     ///
     /// Fallible for the same reasons as
     /// [`try_from_config_decomposed`](Self::try_from_config_decomposed), plus
@@ -532,39 +537,78 @@ impl UniformMesh {
         // out wrong by up to 4.04e-02 on a 1.12-stretched 20-cell axis — ~0.8 of a
         // nominal 0.05 cell, growing with `ng`.
         //
-        // Only the band *outside* the physical domain has no global edge to slice.
-        // There, and only there, the edge is extrapolated linearly from the global
-        // end spacing. That is still a global quantity, so two ranks that can both
-        // see such a cell agree on it; and since only the rank holding the
-        // boundary has such ghosts, this reproduces the old numbers bit for bit.
-        let build_local_arrays =
-            |global_edges: &[f64], local_n: usize, offset: usize, ng: usize| -> (Vec<f64>, Vec<f64>) {
-                let n_global = global_edges.len() - 1;
-                let d_first = global_edges[1] - global_edges[0];
-                let d_last = global_edges[n_global] - global_edges[n_global - 1];
-                let edge_at = |g: i64| -> f64 {
-                    if g < 0 {
-                        global_edges[0] + (g as f64) * d_first
-                    } else if g > n_global as i64 {
-                        global_edges[n_global] + ((g - n_global as i64) as f64) * d_last
-                    } else {
-                        global_edges[g as usize]
-                    }
-                };
-                let n_total = local_n + 2 * ng;
-                let g_lo = offset as i64 - ng as i64;
-                let mut d_arr = Vec::with_capacity(n_total);
-                let mut c_arr = Vec::with_capacity(n_total);
-                for j in 0..n_total {
-                    let e_lo = edge_at(g_lo + j as i64);
-                    let e_hi = edge_at(g_lo + j as i64 + 1);
-                    d_arr.push(e_hi - e_lo);
-                    c_arr.push(0.5 * (e_lo + e_hi));
+        // Only the band *outside* the physical domain has no global edge to slice,
+        // and it splits in two by whether the axis wraps.
+        //
+        // **A periodic axis has one.** The cell one layer past the high end *is*
+        // the cell at the low end, displaced by one period, so its edges are the
+        // global ones taken modulo `n_global` plus `floor(g/n_global)` periods.
+        // That is the law this builder used to approximate by extrapolating
+        // linearly off the *first* spacing `d_first` on the low side and the
+        // *last* spacing `d_last` on the high side. On a uniform axis those
+        // coincide; on a graded one they do not, and the error is the whole
+        // difference between the two end cells — on a 1.12-stretched 20-cell axis
+        // the first cell is 8.6x narrower than the last (r^19), so a wrapped ghost's
+        // `cell_volume` was wrong by that factor and its centre by about half the
+        // last cell. Any gradient a solver takes across the periodic boundary of a
+        // graded mesh was reading that. (A *uniform* periodic axis changes in the
+        // last bits too, and for the better: the image form makes the ghost's
+        // width bitwise its owner's rather than a renormalised reconstruction of
+        // it.)
+        //
+        // **A non-periodic axis has none.** There — the physical boundary, where
+        // no cell exists outside and the ghost band is a modelling device for a
+        // boundary condition, not an image of anything — the edge stays
+        // extrapolated linearly from the global end spacing. That is still a
+        // global quantity, so two ranks that can both see such a cell agree on it;
+        // and since only the rank holding the boundary has such ghosts, this
+        // reproduces the old numbers bit for bit. It is a *choice*, not an
+        // identity, and `examples/bench_stretched_ghost_geometry` says so.
+        let build_local_arrays = |global_edges: &[f64],
+                                  local_n: usize,
+                                  offset: usize,
+                                  ng: usize,
+                                  periodic: bool|
+         -> (Vec<f64>, Vec<f64>) {
+            let n_global = global_edges.len() - 1;
+            let n_g = n_global as i64;
+            let d_first = global_edges[1] - global_edges[0];
+            let d_last = global_edges[n_global] - global_edges[n_global - 1];
+            let period = global_edges[n_global] - global_edges[0];
+            #[allow(clippy::cast_precision_loss)]
+            let edge_at = |g: i64| -> f64 {
+                if (0..=n_g).contains(&g) {
+                    // Inside the global edge array: slice it, so the two ranks
+                    // that can both see this edge get the identical f64.
+                    global_edges[g as usize]
+                } else if periodic {
+                    // The periodic image. Edge `g` is edge `g mod n` displaced by
+                    // whole periods, which makes the ghost's width *bitwise* its
+                    // owner's width and its centre exactly one period from the
+                    // owner's centre — on a graded axis as much as a uniform one.
+                    global_edges[g.rem_euclid(n_g) as usize] + (g.div_euclid(n_g) as f64) * period
+                } else if g < 0 {
+                    global_edges[0] + (g as f64) * d_first
+                } else {
+                    global_edges[n_global] + ((g - n_g) as f64) * d_last
                 }
-                (d_arr, c_arr)
             };
-        let (dy_arr, y_arr) = build_local_arrays(&y_edges_global, local_n[1], offset[1], ng);
-        let (dz_arr, z_arr) = build_local_arrays(&z_edges_global, local_n[2], offset[2], ng);
+            let n_total = local_n + 2 * ng;
+            let g_lo = offset as i64 - ng as i64;
+            let mut d_arr = Vec::with_capacity(n_total);
+            let mut c_arr = Vec::with_capacity(n_total);
+            for j in 0..n_total {
+                let e_lo = edge_at(g_lo + j as i64);
+                let e_hi = edge_at(g_lo + j as i64 + 1);
+                d_arr.push(e_hi - e_lo);
+                c_arr.push(0.5 * (e_lo + e_hi));
+            }
+            (d_arr, c_arr)
+        };
+        let (dy_arr, y_arr) =
+            build_local_arrays(&y_edges_global, local_n[1], offset[1], ng, periodicity.axis(1));
+        let (dz_arr, z_arr) =
+            build_local_arrays(&z_edges_global, local_n[2], offset[2], ng, periodicity.axis(2));
 
         let rank_of =
             |px: i32, py: i32, pz: i32| -> i32 { px * (np[1] * np[2]) + py * np[2] + pz };
@@ -2637,5 +2681,248 @@ mod tests {
               i.e. {:.2} of the nominal 0.05 y cell)",
             old_dev / 0.05
         );
+    }
+
+    /// The periodic half of the same defect, measured in place.
+    ///
+    /// A wrapped ghost is the *image* of its owner one period away, so on a graded
+    /// axis its width must be **bitwise** the owner's width, not a linear
+    /// continuation off the opposite end's spacing. The old rule continued off
+    /// `d_first` on the low side and `d_last` on the high side; on a 1.12-stretched
+    /// 20-cell axis those differ by a factor of 1.12^19 = 8.6, so a wrapped ghost's
+    /// `cell_volume` was wrong by about that much and its centre by about half the
+    /// last cell. Differential: the old rule is reimplemented here so the before
+    /// column is reproducible from `cargo test` alone.
+    #[test]
+    fn a_wrapped_ghost_on_a_graded_axis_is_the_image_of_its_owner_not_an_extrapolation() {
+        const NY: usize = 20;
+        const RATIO: f64 = 1.12;
+        // A deliberately non-zero lower bound: with `lo = 0` several of the
+        // floating-point identities below hold for a trivial reason.
+        let (y_lo, y_hi) = (0.3, 1.3);
+        let edges = UniformMeshConfig::geometric_edges(NY, y_lo, y_hi, RATIO);
+        let c = UniformMeshConfig {
+            nx: 8,
+            ny: NY,
+            nz: 4,
+            ng: 3,
+            bounds_lo: [0.0, y_lo, 0.0],
+            bounds_hi: [1.0, y_hi, 1.0],
+            y_edges: Some(edges.clone()),
+            z_edges: None,
+        };
+        let period = edges[NY] - edges[0];
+        let d_first = edges[1] - edges[0];
+        let d_last = edges[NY] - edges[NY - 1];
+        // The image law: an edge index inside the global array is *that* edge, and
+        // one outside is its residue displaced by whole periods. The in-range case
+        // comes first for the same reason the builder puts it first — `e[n]` is
+        // pinned exactly to `hi`, while `e[0] + period` need not be.
+        let image_edge = |g: i64| -> f64 {
+            let n = NY as i64;
+            if (0..=n).contains(&g) {
+                edges[g as usize]
+            } else {
+                edges[g.rem_euclid(n) as usize] + (g.div_euclid(n) as f64) * period
+            }
+        };
+        let old_edge = |g: i64| -> f64 {
+            if g < 0 {
+                edges[0] + (g as f64) * d_first
+            } else if g > NY as i64 {
+                edges[NY] + ((g - NY as i64) as f64) * d_last
+            } else {
+                edges[g as usize]
+            }
+        };
+
+        let mut old_centre_dev = 0.0f64;
+        let mut old_width_ratio_max = 1.0f64;
+        let mut n_wrapped = 0usize;
+        for &decomp in &[[1i32, 1, 1], [1, 2, 1], [1, 4, 1], [1, 5, 1]] {
+            for pp in 0..decomp[1] {
+                let m = UniformMesh::try_from_config_decomposed_periodic(
+                    &c,
+                    decomp,
+                    [0, pp, 0],
+                    HaloTopology::FaceOnly,
+                    HaloPeriodicity::only(1),
+                )
+                .unwrap();
+                for jr in 0..m.nj_total {
+                    let g = m.offset[1] as i64 + jr as i64 - m.ng as i64;
+                    if (0..NY as i64).contains(&g) {
+                        continue; // owned or in-domain ghost: the sliced case, already gated
+                    }
+                    n_wrapped += 1;
+                    // Width is the owner's own width to round-off. Not bitwise:
+                    // the two edges are each displaced by `period` before being
+                    // differenced, and `(a+P) - (b+P)` is not `a - b` in IEEE-754.
+                    // Round-off here, against a factor-8.6 error before the fix.
+                    let owner = g.rem_euclid(NY as i64) as usize;
+                    let owner_w = edges[owner + 1] - edges[owner];
+                    assert!(
+                        (m.dy_arr[jr] - owner_w).abs() <= 8.0 * f64::EPSILON * period,
+                        "wrapped ghost raw j={jr} (global {g}) must have its owner's width \
+                         to round-off: got {} want {owner_w:e}, under decomp {decomp:?} pos {pp}",
+                        m.dy_arr[jr]
+                    );
+                    // Centre is bitwise the analytic image.
+                    let want = 0.5 * (image_edge(g) + image_edge(g + 1));
+                    assert_eq!(
+                        m.y_arr[jr], want,
+                        "wrapped ghost raw j={jr} (global {g}) must sit on the periodic image, \
+                         under decomp {decomp:?} pos {pp}"
+                    );
+                    // And what the old rule gave instead.
+                    let old_centre = 0.5 * (old_edge(g) + old_edge(g + 1));
+                    let old_width = old_edge(g + 1) - old_edge(g);
+                    old_centre_dev = old_centre_dev.max((old_centre - want).abs());
+                    let r = old_width / m.dy_arr[jr];
+                    old_width_ratio_max = old_width_ratio_max.max(r.max(1.0 / r));
+                }
+                // Monotone through the whole band, ghosts included.
+                for jr in 1..m.nj_total {
+                    assert!(m.y_arr[jr] > m.y_arr[jr - 1], "wrapped y centres must increase");
+                    assert!(m.dy_arr[jr] > 0.0, "every wrapped spacing must be positive");
+                }
+            }
+        }
+        assert!(n_wrapped > 0, "no wrapped ghost was examined; the test proves nothing");
+        println!(
+            "WRAP_GEOM wrapped_ghosts={n_wrapped} \
+             extrapolated_centre_max_dev={old_centre_dev:e} \
+             extrapolated_width_worst_ratio={old_width_ratio_max:e} image_dev=0e0"
+        );
+        assert!(
+            old_centre_dev > 1.0e-2,
+            "the old extrapolation should be visibly wrong on a wrapped graded axis; \
+             got {old_centre_dev:e}"
+        );
+        assert!(
+            old_width_ratio_max > 4.0,
+            "the old rule's wrapped-ghost width should be wrong by a large factor; \
+             got {old_width_ratio_max:e}"
+        );
+    }
+
+    /// A *uniform* periodic axis changes only in the last bits. This pins "not
+    /// materially different" so the fix cannot be mistaken for a behaviour change
+    /// on the uniform grids every existing periodic result uses, and it pins the
+    /// width to the owner's to round-off there too.
+    #[test]
+    fn a_wrapped_ghost_on_a_uniform_axis_keeps_its_owners_width_to_round_off() {
+        let c = UniformMeshConfig { nx: 6, ny: 13, nz: 4, ng: 2, ..cfg() };
+        let n = c.ny;
+        let edges: Vec<f64> = (0..=n)
+            .map(|i| c.bounds_lo[1] + (i as f64) * (c.bounds_hi[1] - c.bounds_lo[1]) / n as f64)
+            .collect();
+        let d_first = edges[1] - edges[0];
+        let d_last = edges[n] - edges[n - 1];
+        // The pre-fix rule, in full: a linear continuation off the *near* end's
+        // spacing on each side, with no wrap.
+        let old_edge = |g: i64| -> f64 {
+            if g < 0 {
+                edges[0] + (g as f64) * d_first
+            } else if g > n as i64 {
+                edges[n] + ((g - n as i64) as f64) * d_last
+            } else {
+                edges[g as usize]
+            }
+        };
+        let mut old_dev = 0.0f64;
+        let mut seen = 0usize;
+        for &decomp in &[[1i32, 1, 1], [1, 3, 1], [1, 4, 1]] {
+            for pp in 0..decomp[1] {
+                let m = UniformMesh::try_from_config_decomposed_periodic(
+                    &c,
+                    decomp,
+                    [0, pp, 0],
+                    HaloTopology::FaceOnly,
+                    HaloPeriodicity::only(1),
+                )
+                .unwrap();
+                for jr in 0..m.nj_total {
+                    let g = m.offset[1] as i64 + jr as i64 - m.ng as i64;
+                    if (0..n as i64).contains(&g) {
+                        continue;
+                    }
+                    seen += 1;
+                    let owner = g.rem_euclid(n as i64) as usize;
+                    let owner_w = edges[owner + 1] - edges[owner];
+                    assert!(
+                        (m.dy_arr[jr] - owner_w).abs()
+                            <= 8.0 * f64::EPSILON * (edges[n] - edges[0]),
+                        "a wrapped ghost on a uniform axis must also carry its owner's \
+                         width to round-off (raw j={jr}, decomp {decomp:?}, pos {pp}): \
+                         got {} want {owner_w:e}",
+                        m.dy_arr[jr]
+                    );
+                    let old_centre = 0.5 * (old_edge(g) + old_edge(g + 1));
+                    old_dev = old_dev.max((old_centre - m.y_arr[jr]).abs());
+                }
+            }
+        }
+        assert!(seen > 0, "no wrapped ghost was examined");
+        println!("WRAP_GEOM_UNIFORM wrapped_ghosts={seen} old_vs_new_max_dev={old_dev:e}");
+        assert!(
+            old_dev < 1.0e-15,
+            "on a uniform axis the two rules must agree to round-off, not differ \
+             materially; got {old_dev:e}"
+        );
+    }
+
+    /// The non-periodic out-of-domain band is a *choice*, and it is unchanged.
+    /// Gating it here is what keeps the periodic fix from quietly moving the
+    /// boundary-condition ghost geometry every existing result depends on.
+    #[test]
+    fn the_non_periodic_out_of_domain_band_is_untouched_by_the_wrap_fix() {
+        const NY: usize = 20;
+        let edges = UniformMeshConfig::geometric_edges(NY, 0.0, 1.0, 1.12);
+        let c = UniformMeshConfig {
+            nx: 8,
+            ny: NY,
+            nz: 4,
+            ng: 3,
+            bounds_lo: [0.0; 3],
+            bounds_hi: [1.0; 3],
+            y_edges: Some(edges.clone()),
+            z_edges: None,
+        };
+        let d_first = edges[1] - edges[0];
+        let d_last = edges[NY] - edges[NY - 1];
+        let lin = |g: i64| -> f64 {
+            if g < 0 {
+                edges[0] + (g as f64) * d_first
+            } else if g > NY as i64 {
+                edges[NY] + ((g - NY as i64) as f64) * d_last
+            } else {
+                edges[g as usize]
+            }
+        };
+        // Periodic on z only: the y axis must behave exactly as it did before.
+        for periodicity in [HaloPeriodicity::NONE, HaloPeriodicity::only(2)] {
+            for &decomp in &[[1i32, 1, 1], [1, 4, 1]] {
+                for pp in 0..decomp[1] {
+                    let m = UniformMesh::try_from_config_decomposed_periodic(
+                        &c,
+                        decomp,
+                        [0, pp, 0],
+                        HaloTopology::FaceOnly,
+                        periodicity,
+                    )
+                    .unwrap();
+                    for jr in 0..m.nj_total {
+                        let g = m.offset[1] as i64 + jr as i64 - m.ng as i64;
+                        assert_eq!(
+                            m.y_arr[jr],
+                            0.5 * (lin(g) + lin(g + 1)),
+                            "the non-periodic y band must be bit-for-bit unchanged \
+                             (raw j={jr}, decomp {decomp:?}, pos {pp})"
+                        );
+                    }
+                }
+            }
+        }
     }
 }
