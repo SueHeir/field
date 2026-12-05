@@ -928,6 +928,99 @@ mpi_backend` compiles" claim is unverified by any automated check, and
 than enabling that feature (which would unify it across the whole workspace
 build). Filed as a follow-up in `VALIDATION.md`.
 
+**Added 2026-12-05 (branch `auto/cfd-field-corner-ghost-halo-26`).** The goal
+that opened this branch asked for the 26-neighbour exchange to be *added*. It was
+already there — `link_offsets` has emitted the 12 edge and 8 corner directions
+under `HaloTopology::Full26` since `3aef4a1`, and the ladder above gates it. What
+was missing was a test of the emitted link **set**: the three tests above look at
+a single process position (`[0,0,0]` of a `2,2,2`), assert a count of 26 at an
+interior rank, and compare mirrored index lists through cell *centroids* with a
+`1e-12` tolerance. Four tests were added to close that:
+
+- `the_full26_direction_list_is_six_faces_twelve_edges_eight_corners_matched_in_pairs`
+  — the direction list itself: 26 entries, no duplicates, no zero direction, the
+  6/12/8 class split, every direction matched by its negation (which is what
+  makes the two ends of a link agree on the block they exchange), and the
+  face-only list equal to the first six entries of the full one, in order. A
+  count of 26 alone cannot see a duplicated or unmatched direction.
+- `full26_emits_one_link_per_direction_with_the_right_rank_and_block_volume` —
+  at an interior rank of a `3,3,3` grid with **three distinct** local extents
+  (`[4,3,5]`, so a face block cannot be mistaken for an edge block by shape),
+  link *k* is direction *k*: the right neighbour rank, and a block volume of
+  `ng` layers on each non-zero axis × the interior extent on each zero axis. It
+  also asserts the 26 links go to 26 **distinct** ranks, because
+  `halo_exchange_forward_all` does one blocking `sendrecv_f64` per link and two
+  links to the same peer would be two unordered messages on one pair.
+- `full26_links_partition_the_remotely_owned_ghost_region_at_every_process_position`
+  — all **27** positions of a `3,3,3` grid (interior, face, edge and corner
+  ranks) over an 11×8×10 grid divisible by nothing. At each: the recv lists are
+  pairwise disjoint, and their union equals an independently computed set — the
+  ghost cells whose **global index** lies inside the global domain — so coverage
+  and non-overlap are checked against something that is not the plan. Skipped
+  directions are exactly where an off-by-one lives, and no previous test looked
+  at any position but the all-zero corner.
+- `mirrored_links_agree_on_the_global_cell_index_in_both_directions` — the
+  producer contract is an *ordering* contract over a positional `f64` buffer, so
+  a `1e-12` centroid comparison is the wrong instrument. This compares the
+  integer global index, exactly, for all 26 directions, and in the reverse
+  pairing too (`halo_exchange_reverse_all` swaps the send/recv roles).
+
+`field_core`'s plan construction is **unchanged** — these are `#[cfg(test)]`
+additions only, and no behaviour moved.
+
+**Measured, by running it** (this supersedes the `field_core 43/43` figure above,
+which predates several later additions):
+
+```
+cargo test -p field_core --lib                   ->  exit 0, 68 passed, 0 failed    (elizabeth-hpc, build queue, debug)
+cargo test --release                             ->  exit 0, field_core 68/68, 0 failed
+                                                     (mini-2 / Elizabeths-Mac-Mini-2, Apple M6, aarch64-apple-darwin, via mac-run)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_RC=0, ALL CHECKS PASSED  (mini-2, aarch64-apple-darwin, OpenMPI 5.0.11)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_RC=0, ALL CHECKS PASSED  (mini-1, aarch64-apple-darwin, OpenMPI 5.0.11)
+```
+
+Every count in the sweep's summary line is identical on the two Macs.
+
+The sweep on that run is the parallel half of the goal's proof, and it reports
+the numbers the goal asked for: **196** halo cases over the 1/2/3/4/6/8-rank
+ladder plus the four forced shapes; of **50,488** edge/corner ghosts with an
+owner elsewhere in the domain, `face_only` fills **0** and `full26` fills
+**50,488**, all **bitwise** exact against the global-index oracle; **22**
+decomposition/stencil runs bitwise identical to the single-rank run (serial
+oracle digests `upwind 01fa499138cb92c0`, `box27 0dadffa51ff61025`); and the
+negative control — the same 27-point stencil on a `face_only` plan at 8 ranks —
+differs from serial in **3,510 of 3,510** cells, max |Δ| `2.034e0`. The
+`8 cube` (`2,2,2`) case is the decomposition the goal named: rank `(0,0,0)`'s
+corner neighbour `(1,1,1)` is **not** one of its face neighbours, so the corner
+link is reached only by the diagonal directions.
+
+**Downstream, re-checked on this branch.** A scratch `dev_field_efvm` with its
+`../field` path deps repointed at this worktree (and the same GRASS-unifying
+`[patch]` this box needs, recorded above) builds **all targets in release**
+(`BUILD_RC=0`, 32.5 s) and passes `validation/run.sh smoke` →
+`ALL VALIDATIONS PASSED (mode=smoke)`, `SMOKE_RC=0`, with the MUSCL leg's fitted
+order **2.064** (design 2.0) — elizabeth-hpc build queue, because `mac-run` ships
+the current worktree and cannot ship an out-of-worktree scratch tree.
+
+**Two pre-existing failures this run surfaced, and did not fix** (neither is in
+this branch's diff; both are on `origin/main` as of `73bb9ab`):
+
+- `cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition
+  --all-targets -- -D warnings` exits **101**, not 0, on *both* hosts:
+  `clippy::type_complexity` on `crates/field_core/src/hierarchy.rs:550`
+  (`restrict: &dyn Fn(&MeshHierarchy, usize, &[f64], &mut [f64])`, in the lib
+  test target), under clippy 1.96.0 on elizabeth-hpc and 1.100.0 on mini-1; the
+  Mac's newer clippy adds a second, `clippy::manual_slice_fill` on
+  `crates/field_core/src/operator.rs:191`. The exit-0 figure recorded further up
+  this file predates `hierarchy.rs`'s current test helper.
+- `examples/bench_halo_partition/plots/halo_partition.svg` as committed is
+  **stale**: it still plots the pre-fix stretched-hierarchy restriction errors
+  (`2.1e-04`, `4.4e-04`), while the fixed `MeshHierarchy::restrict` now produces
+  `6.0e-16`. Regenerating it changes six lines, so the "regenerates
+  byte-identically (`sha256 6752a720…`)" claim above no longer holds. The sweep
+  says so itself ("RECORDED DEFECT CHANGED") and still exits 0. Left alone here
+  as out of this goal's scope.
+
 ### Coupling ownership directory (`field_p4est`, `field_core`)
 
 **Tier:** API contract. Valid serially *and* under `mpirun`, but only asserted
