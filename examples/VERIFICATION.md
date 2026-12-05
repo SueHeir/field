@@ -3060,10 +3060,31 @@ any rank count's does — strictly more comparison than before, not less.
 | | elizabeth-hpc (x86_64, OpenMPI 4.1.6, rustc 1.96.1) | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6, aarch64-apple-darwin, OpenMPI 5.0.11) |
 |---|---|---|
 | `cargo test --release -p field_p4est` | `CARGO_TEST_EXIT=0`, 2 + 2 + 1 passed (job 7452) | see below |
-| `cargo test --release --workspace` | MAC_WS_PLACEHOLDER_HPC | MAC_WS_PLACEHOLDER |
+| `cargo test --release --workspace` | `WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** over 21 test binaries (job 7512) | MAC_WS_PLACEHOLDER |
 | `tests/mpi_two_rank_gate.py` at `np = 1, 2, 4` | `GATE_EXIT=0`, `RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS`, `ALL CHECKS PASSED` (job 7455) | MAC_GATE_PLACEHOLDER |
-| `cargo clippy --release -p field_p4est --all-targets` | CLIPPY_PLACEHOLDER_HPC | MAC_CLIPPY_PLACEHOLDER |
-| `dev_field_efvm` (sibling-path downstream): build, test, `validation/run.sh smoke` | EFVM_PLACEHOLDER | not run there (see weaknesses) |
+| `cargo clippy --release -p field_p4est --all-targets` | `CLIPPY_EXIT=0` with `-D warnings` (job 7498) | MAC_CLIPPY_PLACEHOLDER |
+| `dev_field_efvm` (sibling-path downstream): build, test, `validation/run.sh smoke` | `BUILD_EXIT=0`, `TEST_EXIT=0` (9 passed, 0 failed), `SMOKE_EXIT=0` — `ALL VALIDATIONS PASSED (mode=smoke)`, which is the isentropic-vortex Godunov and MUSCL order gates plus plane-Poiseuille (job 7511) | not run there (see weaknesses) |
+
+Two further notes on the downstream check, both of which cost real time and
+should save the next worker some:
+
+- **`dev_field_efvm` cannot be built against current `field` with a plain
+  sibling checkout.** `field`'s root `Cargo.toml` takes GRASS from a **git**
+  URL; `dev_field_efvm`'s takes it from a **sibling path**. Both end up in one
+  graph, so there are two `grass_scheduler` crates and `ScheduleSet` does not
+  unify — `error[E0277]: the trait bound MeshScheduleSet: ScheduleSet is not
+  satisfied`, 15 errors in `cfd_solver` and 1 in `cfd_boundary`. That is a
+  **pre-existing** integration break between the two repos, nothing to do with
+  this change. The check above ran in a throwaway clone whose GRASS deps were
+  pointed at the same git source `field` uses, which collapses the graph to one
+  `grass_app` — verified by counting entries in the resolved `Cargo.lock`: 2
+  before, 1 after. `field`'s own `Cargo.toml` documents the other route, a
+  `[patch]` in a git-ignored `.cargo/config.toml`.
+- **`/home/suehr/projects/field` and `/home/suehr/projects/grass` are stale
+  working copies.** `projects/field`'s `main` is old enough to still path-dep
+  GRASS, and `projects/grass`'s `main` carries `grass_app` 0.1.0 against 0.1.1
+  at the git source. A "baseline" built from them looks green for the wrong
+  reason and is a baseline for nothing.
 
 ### Honest weaknesses
 
@@ -3103,6 +3124,16 @@ any rank count's does — strictly more comparison than before, not less.
   wedged-launcher mode the `mac-fleet` skill documents — and mini-2 showed
   `active=5/4`, so `mac-run` jobs queued behind other agents' work for most of
   this session. The aarch64 column is mini-2 only.
+- **The downstream check has no clean A/B.** `dev_field_efvm` builds, tests and
+  smoke-gates green against **this branch**; the matching run against this
+  branch's merge base was not obtained, because the first attempt was
+  mis-pointed at an old `field` commit (an artifact of which branch the
+  throwaway clone had checked out) and there was no time for another queue round
+  trip. So the claim proved is "green with this change", not "green with this
+  change and no greener without it". The change touches `field_p4est`, which
+  `dev_field_efvm`'s gated crates do not link at all — it sits behind the
+  optional `mpi_backend` feature — so a regression from here would have had to
+  arrive through `field_core`, which this change does not touch.
 - **`dev_field_efvm` was checked on elizabeth-hpc, not on a Mac.** It depends on
   `field` as a *sibling path dependency* (`path = "../field/crates/field_core"`),
   and `mac-run` ships one worktree; proving the downstream build on a Mac would
