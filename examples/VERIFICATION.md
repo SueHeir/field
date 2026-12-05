@@ -2368,12 +2368,36 @@ cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
                                                                 numeric fields of all 12 cases
 ```
 
-The downstream `dev_field_efvm` check (`cargo build --all-targets`, `cargo test`,
-`./validation/run.sh smoke`, all exit 0) is the one item in this entry **not**
-re-run by the second pass: it was measured at `7f3b56c` (job 7247 above), and
-`7f3b56c..HEAD` touches only `examples/VERIFICATION.md`,
-`bench_amr_conservation/README.md`, `bench_amr_conservation/sweep.py` and
-`bench_amr_conservation/out_x86/` — no crate source, so no FIELD API or
-behaviour a consumer could see changed after it ran. `sweep.py`'s only change is
-the reported-never-gated cross-architecture comparison, verified locally by the
-`--no-run` run above.
+The downstream check was re-run too, on the pushed branch rather than the
+working tree:
+
+```
+# elizabeth-hpc, build queue, job 7342: a throwaway tree with sibling
+# dev_field_efvm (da60f9e), field (this branch at edb09e6, cloned from the
+# pushed ref) and grass (main, 7b38507), plus the .cargo/config.toml [patch]
+# that points the GRASS git URL FIELD's crates declare at the same sibling path
+# dev_field_efvm uses -- without it the two GRASS sources are distinct crates
+# and the graph does not typecheck
+cargo build --all-targets                               EFVM_BUILD_EXIT=0
+cargo test                                              EFVM_TEST_EXIT=0
+./validation/run.sh smoke                               EFVM_SMOKE_EXIT=0
+                                                                ALL VALIDATIONS PASSED (mode=smoke),
+                                                                3 min 43 s; fitted orders 0.889
+                                                                (design 1.0, first-order isentropic
+                                                                vortex) and 2.064 (design 2.0, MUSCL),
+                                                                unchanged from the pre-branch values --
+                                                                expected, because dev_field_efvm's
+                                                                gated smoke cases are serial and
+                                                                uniform, so neither the ghost mirroring
+                                                                nor the centroid fix can reach them
+```
+
+So nothing in this entry rests on the first pass's word: every exit code above
+was captured by the second pass, directly, with no pipe between the command and
+`$?`. The one claim that could **not** be re-measured is mini-1's run of the
+ladder — mini-1 was unreachable all through the second pass (`mac-run --status`:
+`BAD cargo -V failed/hung: timeout`, the wedged-launcher failure mode). Its
+contribution is still partly checkable from committed data, though: `out_prefix/`
+was written on mini-1 and `out/` on mini-2, and 9 of those 12 case pairs are
+bit-identical, so the cross-mini claim is independently confirmed for every leg
+except `ref_boundary`, which is the one the fix changes.

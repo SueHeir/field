@@ -359,6 +359,15 @@ def main():
     # contraction or a different libm is a legitimate platform difference, not a
     # regression, and hard-gating it would make a new host a red build. It is
     # reported so that a change which *does* perturb it is visible.
+    #
+    # NOTE, and it is a duplication worth retiring: `bench_conduction_transient/
+    # sweep.py` already has an equivalent field-by-field cross-host comparator
+    # (`data/` vs `data_mac/`, its `--cross-host` path), and this is the second
+    # copy of the idea in this repo. The two differ in one deliberate way —
+    # theirs can FAIL the sweep, this one only reports — so unifying them means
+    # agreeing a `gate: bool` and moving the walk into `tools/sweeplib.py`,
+    # which is a change to a shared file and so belongs in its own commit. See
+    # the PROMOTE followup on this branch.
     if os.path.isdir(ARCH_DIR) and cases:
         provenance = ("host", "arch", "wall_seconds")
         worst_rel, worst_where, compared, missing = 0.0, "-", 0, []
