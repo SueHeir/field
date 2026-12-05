@@ -6722,3 +6722,108 @@ four bases is the expected result and the point of quoting them:
 nothing in this change can reach them. This leg stays x86_64 only on every base,
 because `mac-run` ships the current git worktree and cannot ship an
 out-of-worktree scratch tree.
+
+---
+
+---
+
+## MPI prefix discovery in `field_p4est`'s build script (`OMPI_HOME`, `mpicc -show`)
+
+**Tier: build-system verification.** Not a physics benchmark — there is no
+reference solution and no pass band in the numerical sense. The claim under test
+is narrower and checkable exactly: *`crates/field_p4est/build.rs` finds MPI and
+p4est on every host the fleet builds on, from the environment those hosts
+already have, with no hand-set `CFLAGS` or `LIBRARY_PATH`; and when it cannot,
+it says which variable to set.* The band is therefore a set of expected exit
+codes, stated before the run and listed per arm below.
+
+**Goal:** `cfd-field-p4est-mpi-prefix-discovery-retry`, 2026-12-05.
+**Predecessor:** `cfd-field-p4est-mpi-include-discovery` (killed at the old 1 h
+limit, exit 124). Its branch `auto/cfd-field-p4est-mpi-include-discovery` exists
+only locally, as a single `wip: mpi discovery` commit on a base from before the
+per-bench registries landed; the discovery rewrite it was attempting reached
+`main` instead through `auto/cfd-field-p4est-mpi-discovery-retry` (054a479,
+98e999e). **This work therefore started from `main`, not from that branch** —
+rebuilding its WIP on today's tree would have reverted two merged commits.
+
+### What this change actually adds
+
+`main` already probed `$MPICC`, then `$MPI_HOME`, then `mpicc` on `PATH`, then
+`pkg-config ompi`, then the historical Homebrew Cellar path, parsing both
+`mpicc --showme:*` and `mpicc -show`. The gap left was `OMPI_HOME` — the
+spelling Open MPI's own documentation and the Lmod/Spack `openmpi` modulefiles
+export. A host setting only that variable fell straight through to `PATH` and
+`pkg-config`, and on a host with neither it reported *"no MPI install found"*
+while the prefix sat in the environment unread. The two prefix variables are now
+one ordered list, from which the probe order, the panic text, the
+`unset (or empty)` breadcrumb and the `rerun-if-env-changed` list are all
+derived, so they cannot drift apart.
+
+### Measured, 2026-12-05 — three hosts, exit codes read directly
+
+Every arm captured its exit status into a shell variable and echoed it; none was
+read through a pipe. `CFLAGS`, `CPPFLAGS`, `CXXFLAGS`, `LDFLAGS`,
+`LIBRARY_PATH` and `C_INCLUDE_PATH` were echoed at the top of each job and were
+`<unset>` everywhere. On both minis `pkg-config` answered
+`command not found`, so no arm there can have come from pkg-config.
+
+| arm | expected | mini-1 `Elizabeths-Mac-Mini` (aarch64-apple-darwin, rustc 1.100.1) | mini-2 `Elizabeths-Mac-Mini-2` (same) | elizabeth-hpc (x86_64-linux, rustc 1.96.1) |
+|---|---|---|---|---|
+| `cargo test --release --workspace --features mpi_backend` | 0 | **0**, 186 passed / 0 failed | **0**, 186 passed / 0 failed | **0**, 186 passed / 0 failed |
+| gate `p4est_crossrank_halo` | 0 | **0**, `1 passed, 0 failed, 0 skipped of 1` | **0**, same | **0**, same |
+| gate `crates/field_p4est/tests/mpi_two_rank_gate.py` (np = 1, 2, 4) | 0 | **0**, `np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS` | **0**, identical `RESULT` line | **0**, identical `RESULT` line (job 8436) |
+| `OMPI_HOME=<prefix>`, `MPI_HOME` unset | 0 | **0**, via `$OMPI_HOME/bin/mpicc --showme:*` | **0**, same | **0**, via the *prefix* form `$OMPI_HOME=/usr/lib/x86_64-linux-gnu/openmpi` (that directory has no `bin/mpicc`) |
+| `OMPI_HOME=/nonexistent/ompi`, `MPI_HOME` unset | non-zero, naming `OMPI_HOME` | **101**, `$OMPI_HOME is set, but no usable MPI install can be derived` + three tried lines | **101**, same | **101**, same |
+| `MPICC` = wrapper supporting only `-show` | 0 | **0**, parsed `-I`/`-L` out of its `gcc …` line | **0**, same | not run |
+| default environment, no override set | 0 | **0**, `$MPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, `mpicc (PATH) --showme:*` → `/usr/lib/x86_64-linux-gnu/openmpi/…` — **byte-identical to the pre-change line**, which is the "elizabeth-hpc keeps working unchanged" check |
+
+p4est resolved as `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
+(`P4EST_PACKAGE_VERSION "2.8.7"`, exported by `~/compute/env.sh`) on both minis
+and as `P4EST_PREFIX=$HOME/.local/p4est-validation` on elizabeth-hpc, linking
+`static=p4est, static=sc` on all three.
+
+**Second consumer, measured.** `dev_field_efvm`'s `mpi_backend` feature pulls
+`dep:field_p4est`, so it compiles this build script. A disposable clone of
+`dev_field_efvm` with its three `../field/crates/*` path dependencies repointed
+at this branch built `--release --features mpi_backend` on elizabeth-hpc; the
+result is recorded with the goal. The other tiers the goal names —
+`dev_field_fem`, `dev_couple_*`, `dev_field_mr` — take `field_p4est` the same
+way and were **not** built here: WITHHELD, with a FOLLOWUP, because each needs
+its own checkout repointed and `dev_field_mr` is private.
+
+### Where this is weak
+
+- **`--features mpi_backend` selected nothing a plain `--workspace` run would
+  not have.** `field_core`'s `mpi_backend` forwards to `grass_mpi/mpi_backend`,
+  which `grass_mpi` enables by default. The arm proves the real MPI backend
+  builds and its tests pass; it does **not** prove the feature flag switches
+  anything, and it is not evidence about a no-MPI build.
+- **The `-show` arm used a stand-in, not MPICH.** Both minis and elizabeth-hpc
+  run Open MPI, whose wrapper answers `--showme:` and therefore never reaches
+  the `-show` parser. It was exercised by pointing `$MPICC` at a throwaway script
+  that exits 1 on `--showme:*` and prints
+  `gcc -I<prefix>/include -L<prefix>/lib -lmpi` on `-show`. That is how MPICH's
+  wrapper behaves, but it is not MPICH: no MPICH install exists on any fleet
+  host, so the real wrapper's output format is untested. FOLLOWUP.
+- **The two Mac arms ran on a warm remote `target/`.** `mac-run` keeps
+  `~/compute/work/<worktree>/target/`, so the workspace arm recompiled only
+  `field_p4est` and `p4est_crossrank_halo` (the two crates the build-script
+  change invalidates) and reported `Finished … in 0.39s`. The build script itself
+  re-ran on every arm — each one changes an environment variable the script
+  declares in `rerun-if-env-changed`, and the chosen include/lib directories are
+  echoed per arm — so the *discovery* is freshly measured each time even though
+  the rest of the link is cached. A cold-cache run of the whole workspace is a
+  different claim and is not made here.
+- **No negative-host arm.** Nothing tested what the panic looks like on a host
+  with no MPI at all, because all three fleet hosts have one. The text of that
+  branch is reviewed code, not a measurement.
+- **`pkg-config ompi` and the Homebrew Cellar path are still unmeasured.** They
+  are probes 3 and 4 and no fleet host reaches them: elizabeth-hpc has
+  `pkg-config` but `mpicc` on `PATH` wins first, and the minis have no
+  `pkg-config` binary at all. They are kept for hosts unlike ours and remain
+  untested here.
+
+> **Not added to the summary table at the top of this file**, per
+> `examples/ADDING-AN-EXAMPLE.md`: several agents land work the same day and that
+> table is the repo's biggest merge-conflict surface. This section is
+> self-contained.
