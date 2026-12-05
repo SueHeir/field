@@ -66,6 +66,51 @@ each time; the only thing that moved was the per-case `build_secs`, which is
 why it is no longer in the committed JSON. After the final run
 `git status --porcelain` is empty for every committed file in this directory.
 
+## Re-run after the operators moved into `field_core`
+
+The three operators and the non-orthogonality diagnostic were promoted out of
+`src/mms.rs` into `field_core::operators` and `field_core::verify`
+(see [README.md, "What moved into the substrate"](README.md#what-moved-into-the-substrate)).
+Everything in this file was produced *before* that move, so the move had to be
+shown to be arithmetic-neutral rather than asserted to be. **Nothing below has
+been re-baselined: the numbers above are the originals.**
+
+**Comparison 1 — same host, before against after. Byte-identical.** The full
+18-case ladder was run twice on `elizabeth-hpc` (x86_64-unknown-linux-gnu, rustc
+1.96.1), from two directory copies: one a pristine `git archive` of the parent
+commit `ae5cec4`, one of the promoted tree. Both through
+`sweep.py --local --jobs 6`, one process per case.
+
+```
+sha256  results/operators.json       2d5a1d12d2e6604a832d5f531bb93a560a5e1401e8fde538c119d3f24e560266   (both)
+sha256  plots/mesh_operators.svg     318e0bf8a4f5fd46193923d5408820e3f7542198a1ee4468359fdf6aa959b4d5   (both)
+both runs -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
+```
+
+`cmp` reports no difference in either artefact. Every one of the 5 079 scalars
+in the JSON — each residual at each rung, each fitted order, each successive-pair
+order, each precondition, each pinned miss — is bit-identical across the move.
+That is the proof obligation discharged: the promotion moved the arithmetic
+verbatim, summation order included.
+
+**Comparison 2 — against the committed record, on the host it was recorded on.**
+The same ladder re-run on `Elizabeths-Mac-Mini-2` (aarch64-apple-darwin) through
+`mac-run`, compared digit by digit against the committed
+`results/operators.json`. See the table immediately below.
+
+**What a cross-architecture comparison does and does not show.** The x86_64 runs
+of comparison 1 are *not* byte-identical to the committed aarch64 record, and
+were never expected to be — the "Reproducing" section below said so before this
+change. Quantified, so the caveat is a number rather than a hedge: of 5 079
+scalars, **395 differ**, all of them in the last three or four significant
+figures, worst relative difference **3.8e-9** (a successive-pair order, `uniform
+div stored all linf`, rung 5). The residuals themselves differ by at most
+**2.0e-9** relative. All 30 band verdicts, all 5 pins, `pre_registered_met = 25`,
+and the empty `failures` and `withheld` lists are identical. So the two
+architectures agree to about nine digits and disagree about nothing that is
+gated — which is why comparison 1 is same-host (it isolates the refactor) and
+comparison 2 is same-architecture (it isolates the record).
+
 ## Pre-registration provenance
 
 | what | commit | when |
