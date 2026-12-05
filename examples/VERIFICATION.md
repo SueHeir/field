@@ -375,13 +375,22 @@ byte-identity means a decomposition changed nothing. Its limits:
   rank-local by construction, and both the operators and the volumes come from
   FIELD, so it confirms an internal algebraic identity, not agreement with an
   outside reference.
-- **Not run in CI.** Like `p4est_crossrank_halo`, this is a manual sweep;
-  `.github/workflows/ci.yml` still runs only `fem_poisson`. And
-  `field_core`'s own `CommPlugin` line that selects `MpiCommBackend` over
-  `SingleProcessComm` on the `mpi_backend` feature is still covered by nothing,
-  because the example supplies its own `"comm"` provider (enabling
-  `field_core/mpi_backend` from an example would unify that feature across the
-  whole workspace build).
+- **`CommPlugin`'s backend selection is still covered by nothing.** The gate
+  itself runs in CI (see below), but `field_core`'s own `CommPlugin` line that
+  selects `MpiCommBackend` over `SingleProcessComm` on the `mpi_backend`
+  feature is not exercised, because the example supplies its own `"comm"`
+  provider — enabling `field_core/mpi_backend` from an example would unify that
+  feature across the whole workspace build and hand every other example an MPI
+  backend. `--features mpi_backend` is built by no CI job.
+- **In CI only on a pinned runner, and the rank ladder is over-subscribed
+  there.** `.github/workflows/ci.yml` runs this sweep on every push and pull
+  request (measured green on GitHub run 47463860888, 2026-12-05: `ALL CHECKS
+  PASSED`, 64 halo cases, 11 decompositions at digest `cc45a2eebc24d3f4`, same
+  value as elizabeth-hpc). But the runner has 4 cores and the ladder goes to 8
+  ranks, so everything above `-np 2` runs under `--oversubscribe`; that is a
+  scheduling difference, not a correctness one, but it means CI is not
+  exercising 8 ranks on 8 cores. And the image is pinned `ubuntu-24.04` for the
+  rsmpi reason recorded below.
 - Only `f64` and `[f64; 3]` columns are exchanged; `bool` and struct `Component`
   columns go through the same packing code but are not exercised multi-rank.
 
@@ -679,7 +688,7 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
-| `bench_halo_partition` | `UniformMesh` halo exactness, partition invariance, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) | `forward_max_err == 0.0`, byte-identical gathered field, AMR identities ≤ 1e-13 | **PASS**; 138,384 face ghosts bitwise exact over 64 cases, 11 decompositions at digest `01fa499138cb92c0`, AMR worst `8.9e-16` | ran it on mini-2, mini-1 and elizabeth-hpc; exit `0`, `ALL CHECKS PASSED` on each | halo oracle shares FIELD's indexing convention; the advection stencil is face-only so it cannot see the missing diagonal ghosts; serial AMR; **not in CI**; records 3 limitations it does not gate |
+| `bench_halo_partition` | `UniformMesh` halo exactness, partition invariance, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) | `forward_max_err == 0.0`, byte-identical gathered field, AMR identities ≤ 1e-13 | **PASS**; 138,384 face ghosts bitwise exact over 64 cases, 11 decompositions bitwise identical to serial, AMR worst `8.9e-16` | ran it on mini-1, mini-2 and elizabeth-hpc; exit `0`, `ALL CHECKS PASSED` on each; also green in CI, run 47463860888 | halo oracle shares FIELD's indexing convention; the advection stencil is face-only so it cannot see the missing diagonal ghosts; serial AMR; CI over-subscribes the 8-rank rungs onto 4 cores; records 3 limitations it does not gate |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal | API contract | exact | **PASS**; 31/31 field_core | ran it, `TEST_EXIT=0` | **serial metadata only** — no `UniformMesh` data ever crosses a rank; `halo.rs` has zero tests |
 | `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 1 tests | ran it, `TEST_EXIT=0` | the p4est directory test is written for multi-rank but `cargo test` runs it at size 1 |
@@ -689,7 +698,7 @@ path CI exercises is not bit-for-bit the one measured in this document.
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on 4 of 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch (run 47457017284, 2m17s); **FAIL on `main`** since 2026-11-28 — `mpi` 0.8.0 will not compile on the ubuntu-26.04 image | ran the workflow, read the logs | runner pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break; `field_p4est` exempt from the docs gate; `mpi_backend` never built explicitly |
+| CI build + docs gates | workspace builds and tests; all five `sweep.py` gates; `missing_docs` denied on 4 of 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch (run 47457017284, 2m17s); **FAIL on `main`** since 2026-11-28 — `mpi` 0.8.0 will not compile on the ubuntu-26.04 image | ran the workflow, read the logs | runner pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break; `field_p4est` exempt from the docs gate; `mpi_backend` never built explicitly |
 
 ## What is not verified
 
@@ -719,13 +728,14 @@ path CI exercises is not bit-for-bit the one measured in this document.
   `ConsVar` as one column) is only exercised downstream in `dev_field_efvm`.
 - **`field_p4est`'s public documentation.** Exempt from the `missing_docs` gate
   by the workflow's own design note.
-- **`bench_halo_partition`, in CI.** The other four `sweep.py` gates run on
-  every push and PR; this one needs up to 8 MPI ranks, so it runs only when
-  someone runs it.
-- **`sweep.py` gates on a current runner image.** The four that do run in CI
-  run only on a pinned `ubuntu-24.04`; nothing in this repo builds at all on
-  the ubuntu-26.04 image that `ubuntu-latest` resolves to, because `mpi` 0.8.0
-  does not compile there.
+- **`sweep.py` gates on a current runner image.** All five now run on every
+  push and PR, but only on a pinned `ubuntu-24.04`; nothing in this repo builds
+  at all on the ubuntu-26.04 image that `ubuntu-latest` resolves to, because
+  `mpi` 0.8.0 does not compile there.
+- **A rank ladder on as many cores as ranks, in CI.** The 8-rank rungs of
+  `bench_halo_partition` run over-subscribed on the 4-core runner. The
+  un-over-subscribed ladder is measured only by hand, on the Macs and
+  elizabeth-hpc.
 - **Performance of any kind.** No benchmark, no framework-overhead measurement,
   no scaling study. Sibling repos do this (`dev_field_lbm`'s `examples/bench`
   compares an App against a bare loop; `dev_soil_mpm`'s `examples/overhead` does

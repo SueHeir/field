@@ -9,12 +9,20 @@ Before this bench, FIELD's own `examples/VERIFICATION.md` described the
 
 Every `dev_field_efvm` result rides on that path — the halo exchange and the
 partitioning are what a decomposed CFD run *is*. This bench closes the hole with
-four gates run over a rank ladder, and records two substrate limitations it
-measured along the way.
+four gates run over a rank ladder, and records three substrate problems it
+measured along the way (two limitations and one documentation-vs-code defect).
 
 ```bash
 python3 examples/bench_halo_partition/sweep.py     # builds, runs the ladder, regenerates the plot
 ```
+
+It runs as a CI gate on every push and pull request
+(`.github/workflows/ci.yml`), so a regression in `halo.rs` or
+`from_config_decomposed` fails the build rather than waiting for someone to
+remember the sweep. The caveat is that a GitHub runner has 4 cores and the
+ladder goes to 8 ranks, so everything above `-np 2` runs there under
+`--oversubscribe` — a scheduling difference, not a numerical one, but it means
+CI is not the place the un-over-subscribed ladder is measured.
 
 It needs `mpirun` on `PATH` and nothing else — no numpy, no matplotlib (the
 figure is hand-built SVG so it regenerates byte-identically). A single case can
@@ -86,7 +94,8 @@ using `field_core::CommPlugin`, because `CommPlugin` selects the real backend on
 unifies it across the whole workspace build — every other example would silently
 acquire an MPI backend. So the one line of `CommPlugin` that picks
 `MpiCommBackend` over `SingleProcessComm` is still not covered by anything, and
-**`--features mpi_backend` is still built by no CI workflow**.
+**`--features mpi_backend` is still built by no CI job** — this sweep running in
+CI does not change that, and it needs its own job rather than another example.
 
 ## Gate 2 — halo exactness (`halo`)
 
@@ -261,8 +270,9 @@ on **2026-12-05**, on **three** hosts across **two** architectures:
 | host | arch | MPI | result | digest |
 |---|---|---|---|---|
 | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | exit `0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` |
-| mini-1 (Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | exit `0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` |
+| mini-1 (`Elizabeths-Mac-Mini`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | exit `0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` |
 | elizabeth-hpc, `build` queue | `x86_64-unknown-linux-gnu` | OpenMPI (system) | exit `0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` |
+| GitHub Actions `ubuntu-24.04`, run [47463860888](https://github.com/SueHeir/field/actions/runs/47463860888) | `x86_64-unknown-linux-gnu` | OpenMPI 4.1.6, over-subscribed to 8 ranks on 4 cores | exit `0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` |
 
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
@@ -272,12 +282,16 @@ byte.
 
 All 11 decompositions agree with the single-rank run on **each** host; the two
 *architectures* disagree with each other on the digest value, which is the
-`sin`/`cos` and FMA difference the band is explicitly scoped to exclude (the two
-Macs agree with each other exactly). Every other number below — ghost counts,
-`forward_max_err`, the AMR identities, the geometry deviations — is identical on
-all three hosts, and `plots/halo_partition.svg` regenerates **byte-identically**
-on all three (`sha256
-5389ed3cc70b88c65633f9ce5971af681e02d0bec470aab8483dc8e9fcc360ac`).
+`sin`/`cos` and FMA difference the band is explicitly scoped to exclude. Within
+an architecture the digest is stable across machines *and* across MPI
+implementations: the two Macs agree exactly with each other on OpenMPI 5.0.11,
+and elizabeth-hpc agrees exactly with the GitHub runner — different CPUs,
+OpenMPI 5.0.x versus 4.1.6, and over-subscribed versus not. Every other number
+below — ghost counts, `forward_max_err`, the AMR identities, the geometry
+deviations — is identical on all four, and `plots/halo_partition.svg`
+regenerates **byte-identically** (`sha256
+5389ed3cc70b88c65633f9ce5971af681e02d0bec470aab8483dc8e9fcc360ac`) on the three
+hosts where it was checked against the committed file.
 The figure therefore deliberately does **not** draw the digest value; it draws
 how many decompositions agree. No timing is claimed.
 
@@ -399,3 +413,9 @@ by anything in the stack, so like the geometry deviation this is latent.
 - **No physics, no performance, no restart.** FIELD still has no determinism or
   restart gate; this bench's digest is a cross-decomposition comparison inside a
   single sweep, not a recorded golden value.
+- **CI runs the ladder over-subscribed.** The gate runs on every push and PR,
+  but on 4 cores, so 3-, 4-, 6- and 8-rank rungs share cores there. The
+  arrangement where each rank has a core of its own is measured only by hand,
+  on the Macs and on elizabeth-hpc. That affects nothing numerical — the digest
+  came out identical on the runner and on elizabeth-hpc — but a defect that
+  needs genuine concurrency to appear would not be reliably reproduced in CI.
