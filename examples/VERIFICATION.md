@@ -5693,13 +5693,53 @@ tests are the two that do not depend on it.
 
 ### Side effects measured, not assumed
 
-`bench_mesh_identities`' **I4 across the ghost layer** row records cross-rank
-face centroids agreeing to `≤ 4.75e-16` of the domain diagonal, with the note
-that "bitwise equality is not required there". With the centroid now taken from
-the low-side cell that quantity is **bitwise zero**, so that row's measured
-number is now pessimistic rather than wrong; its gate band is unchanged and
-still passes. The row itself belongs to that benchmark's entry and is left for
-its owner to re-measure — a FOLLOWUP.
+Every `examples/*/bench.toml` gate was re-run after the change, and
+`bench_mesh_identities` — the one benchmark whose whole job is to measure face
+geometry — was run **twice**: once on this branch and once on the commit this
+branch was cut from (`3f42048`), so the comparison is a controlled one rather
+than a reading against a committed record of unknown age. Its 65 `IDENT`
+records carry 3 265 measured fields. **3 165 are bit-identical** between the
+two runs, and exactly three quantities move:
 
-Every `examples/*/bench.toml` gate was re-run on the Macs after the change: see
-the run record at the end of this entry.
+| Field | Records | Base `3f42048` | This branch | Reading |
+|---|---|---|---|---|
+| `g_cent` — cross-rank ghost/face centroid agreement | 11 | `1.48e-17` … `4.75e-16` | **`0.0`** in all 11 | the improvement this change is for: the centroid two ranks compute for a shared face is now bitwise equal, where `VERIFICATION.md`'s I4 row says "bitwise equality is not required there" |
+| `i2_cond`, `i2_rel` — divergence-theorem condition and relative error | 36 | `1.91e-16` / `5.96e-15` | `1.43e-16` / `3.96e-15` | **tighter**, on every stretched record; the identity is summed in the new order and over the canonicalised centroids |
+| `i3_face_cent`, `i3_face_cent_dom` — transform-equivariance of the face centroid | 9 | `0.0` … `1.63e-15` | `1.48e-17` … `1.02e-14` | **looser**, and only in records that are *already failing* — see below |
+
+The nine records where `i3_face_cent` got looser are, every one of them, a
+`ranks=4` `1,2,2` or `2,2,1` stretched case whose `i3_vol` is **0.32 to 0.63**
+against a band of `1e-14`: the two meshes being compared there already disagree
+about their own cell *volumes* by 30–63 %, so a face-centroid comparison between
+them is not measuring a face centroid. In every record that is not already in
+that regime — including `('uniform', 'dilate1p3', 4, '4,1,1')` and
+`('stretched', 'dilate1p3', 4, '4,1,1')`, both of which pass — the only field
+that moves is `g_cent`, and it moves to zero.
+
+### `bench_mesh_identities` is red before this branch and equally red after it
+
+Stated plainly because the gate summary says FAIL: `bench_mesh_identities`'
+`sweep.py` exits **1** on this branch, and it exits **1** on `3f42048` as well.
+The failing set is **identical**: the same 20 `FAIL:` lines, the same values
+(`i3_vol = 3.225000e-01` / `6.327160e-01`, `i3_cellcent = 7.942712e-03` /
+`1.251831e-02`), all of them `mpi-r4` and `mpi-r4-122` on the *stretched*
+family. `diff` over the two sorted `FAIL:` lists is empty. That is a
+pre-existing defect in stretched-mesh partitioning, not this change — it is
+reported as a FOLLOWUP and deliberately not fixed here.
+
+| Gate | This branch | `3f42048` |
+|---|---|---|
+| `bench_mesh_identities` | FAIL (exit 1, 20 failures) | FAIL (exit 1, the same 20) |
+| the other 12 gates | PASS | not re-run (unchanged inputs) |
+
+### Cost, not measured
+
+The loop makes three passes over the mesh (one per axis) where the cell-major
+loop made one. Within a plane the order is free, so x and y faces are emitted
+`k`-innermost — the unit-stride axis of the flat layout — and a z-face plane,
+which cannot be, addresses its cells with stride `nk_total`. **No timing was
+taken and no performance claim is made in either direction.** For a
+memory-bound flux loop three streams of the field is plausibly more traffic
+than one; against that, the old loop's `+axis` `other` index jumped a whole
+`nj_total · nk_total` stride on every x face. Which dominates is an open
+question and a FOLLOWUP, not something this entry asserts.

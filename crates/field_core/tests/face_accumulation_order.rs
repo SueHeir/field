@@ -294,6 +294,9 @@ fn the_declared_per_cell_face_order_holds_on_every_rank() {
     }
     assert!(grids_run >= 20, "only {grids_run} process grids ran; the arm is thin");
     assert!(cells_checked > 50_000, "only {cells_checked} cells checked");
+    println!(
+        "COUNT declared_order grids={grids_run} local_cells_checked={cells_checked}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -344,6 +347,12 @@ fn cell_sums_are_bitwise_identical_at_1_2_4_and_8_ranks() {
                     ran += 1;
                 }
                 assert!(ran >= 10, "only {ran} grids ran at ng={ng}");
+                println!(
+                    "COUNT cell_sums ng={ng} stretch={stretch} periodic={} grids={ran} \
+                     cells={} serial_digest={want:016x}",
+                    periodicity != HaloPeriodicity::NONE,
+                    want_field.len()
+                );
             }
         }
     }
@@ -440,6 +449,10 @@ fn face_geometry_is_bitwise_partition_independent() {
             ran += 1;
         }
         assert!(ran >= 10, "only {ran} grids ran");
+        println!(
+            "COUNT face_geometry stretch={stretch} grids={ran} faces_per_grid={}",
+            want.len()
+        );
     }
 }
 
@@ -571,6 +584,11 @@ fn the_legacy_cell_major_order_really_did_depend_on_the_partition() {
     }
     assert_eq!(differing_grids, 5, "every grid in the control list must have run");
     assert!(worst_cells > 100, "the legacy order disagreed on only {worst_cells} cells");
+    println!(
+        "COUNT legacy_control grids={differing_grids} worst_cells_differing={worst_cells} \
+         of {}",
+        legacy_serial.len()
+    );
 }
 
 #[test]
@@ -625,6 +643,7 @@ fn the_quantity_is_order_sensitive_at_all() {
         }
     }
     assert_eq!(moved, 5, "only {moved} of 5 rotations moved the digest");
+    println!("COUNT order_sensitivity rotations_that_moved_the_digest={moved} of 5");
 }
 
 // ---------------------------------------------------------------------------
@@ -655,6 +674,7 @@ fn the_reordering_changed_no_face_count_and_no_patch_tag() {
             }
         });
         assert_eq!(faces, 3 * nx * ny * nz + ny * nz + nx * nz + nx * ny);
+        println!("COUNT face_set stretch={stretch} faces={faces} boundary={by_side:?}");
         assert_eq!(by_side, [ny * nz, ny * nz, nx * nz, nx * nz, nx * ny, nx * ny]);
         for i in 0..nx {
             for j in 0..ny {
