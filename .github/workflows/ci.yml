@@ -40,7 +40,9 @@ jobs:
     # A cold cache has to build the GRASS git dependencies plus five release
     # binaries, so this is generous; the multi-rank step below has its own much
     # tighter timeout so a wedged mpirun fails fast instead of burning the job.
-    timeout-minutes: 60
+    # Raised from 60 on 2026-12-05 to pay for the release-mode test compile
+    # added below, which is a second full codegen of every default member.
+    timeout-minutes: 75
     steps:
       # No sibling checkout of SueHeir/grass: FIELD takes GRASS as a git
       # dependency (see Cargo.toml), so this job is also the regression gate
@@ -62,6 +64,38 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # ── the compile gate, first, because it is the cheapest and the widest ──
+      #
+      # `cargo check --workspace --all-targets` with p4est on. This is the step
+      # that would have caught the breakage of 2026-12-05, when
+      # `UniformMeshConfig` gained a public `x_edges` field and four exhaustive
+      # struct literals were not migrated: two inside `#[cfg(test)]` modules
+      # (`field_core`'s `hierarchy.rs` and `verify.rs`) and two in example
+      # binaries. `origin/main` then spent several hours where
+      # `cargo check --workspace --all-targets` exited 101 and
+      # `cargo test -p field_core` did not compile at all, which took two
+      # registry gates red with it and broke `dev_field_efvm`'s and
+      # `dev_field_mr`'s CI, both of which path-depend on this tree.
+      #
+      # Three things about it are deliberate:
+      #
+      #   * `--all-targets`, not a bare build. A plain `cargo build` compiles
+      #     lib and bin targets only, so it cannot see a `#[cfg(test)]` module
+      #     — half of that breakage was invisible to it by construction.
+      #   * `--workspace`, not the default members. `field_p4est` and
+      #     `examples/p4est_crossrank_halo` are deliberately outside the default
+      #     set (see Cargo.toml), so only `--workspace` compiles them, and only
+      #     with `P4EST_PREFIX` set.
+      #   * **first**. `check` is minutes where the build+test steps below are
+      #     tens of minutes on a cold cache, so a type error is named in the
+      #     first step instead of after a full release build. It does not weaken
+      #     the bare-clone gate that follows: step `env:` does not leak, so that
+      #     step still runs with no `P4EST_PREFIX`.
+      - name: Check workspace, every target, p4est enabled
+        env:
+          P4EST_PREFIX: /usr
+        run: cargo check --workspace --all-targets
+
       # Standalone gate: default members only, no P4EST_PREFIX, nothing checked
       # out next to this repo. This is exactly what a user who clones from
       # GitHub gets. Fails if a sibling path dep reappears, or if a crate
@@ -80,6 +114,17 @@ jobs:
         env:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
+
+      # Release, over the default members. Everything above this line compiles
+      # the test targets in the dev profile only, and `cargo test --release` is
+      # the exact command two independent workers measured red on `origin/main`
+      # on 2026-12-05 — so it is the command this job should be running, not an
+      # algebraically equivalent one. It also means every assertion in the suite
+      # is checked with optimisations on, where the arithmetic is the arithmetic
+      # the recorded benchmark numbers were produced with (`debug_assertions`
+      # off, FMA contraction allowed). Default members, so it needs no p4est.
+      - name: Test default members in release
+        run: cargo test --release
 
       # Cold-cache clippy gate over the entire FIELD workspace.
       #

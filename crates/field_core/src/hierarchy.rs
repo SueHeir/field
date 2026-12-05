@@ -465,9 +465,7 @@ mod tests {
             ng: 2,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0, 1.0, 1.0],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         }
     }
 
@@ -582,9 +580,8 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.0; 3],
-            x_edges: None,
             y_edges: Some(vec![0.0, 0.25, 1.0]),
-            z_edges: None,
+            ..Default::default()
         };
         let h = MeshHierarchy::from_base(&cfg, 2);
         let fine = h.level(0);
@@ -754,9 +751,8 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
-            x_edges: None,
             y_edges: Some(UniformMeshConfig::geometric_edges(16, 0.0, 0.75, 1.12)),
-            z_edges: None,
+            ..Default::default()
         };
         MeshHierarchy::from_base(&cfg, 3)
     }
@@ -784,9 +780,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         }
         .geometric_y_edges(1.12)
         .geometric_z_edges(1.20);
@@ -866,8 +860,7 @@ mod tests {
             bounds_lo: [0.0; 3],
             bounds_hi: [0.05, 0.4, 0.3],
             x_edges: Some(UniformMeshConfig::geometric_edges(32, 0.0, 0.05, 1.12)),
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         };
         MeshHierarchy::from_base(&cfg, levels)
     }
@@ -951,9 +944,7 @@ mod tests {
             ng: 1,
             bounds_lo: [0.0; 3],
             bounds_hi: [1.3, 0.75, 0.45],
-            x_edges: None,
-            y_edges: None,
-            z_edges: None,
+            ..Default::default()
         }
         .geometric_y_edges(1.12)
         .geometric_z_edges(1.20);

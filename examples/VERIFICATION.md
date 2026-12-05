@@ -5654,7 +5654,11 @@ python3 tools/registry.py index && ... check                        REG_EXIT=0
 dev_field_efvm HEAD da60f9e, built against THIS field worktree      BUILD_EXIT=0  (job 8106)
   (scratch tree, `cargo build --release --workspace --all-targets`,
    plus the [patch] unifying GRASS to one instance and the
-   DOWNSTREAM-x_edges.patch main ships for that tier)
+   per-axis downstream patch main shipped for that tier at the time.
+   That patch file was deleted on 2026-12-05 and superseded by the
+   `..Default::default()` migration in
+   `crates/field_core/MIGRATING-x_edges.md`; see the
+   "green base, compile gate" section at the end of this file.)
   validation/run.sh smoke -> "ALL VALIDATIONS PASSED (mode=smoke)"  SMOKE_EXIT=0
 ```
 

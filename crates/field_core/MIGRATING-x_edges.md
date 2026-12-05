@@ -4,56 +4,122 @@
 2026-12-05 (see `crates/field_core/src/uniform.rs`). This file exists for one
 reason: **a new public field breaks every exhaustive struct literal**, in this
 repo and in every sibling repo that builds a `UniformMeshConfig` without
-`..Default::default()`. The fix is one line per site and changes nothing.
+`..Default::default()`. The fix is one edit per site and changes nothing.
+
+> **Updated 2026-12-05.** Of the 41 `UniformMeshConfig` literals in this repo,
+> 36 now end with `..Default::default()` and 3 more with another base
+> (`..cfg()`, `..base.clone()`), so a *further* axis or knob added to this struct
+> is no longer a source-breaking change inside `field`. The recommended
+> downstream migration changed with them: use `..Default::default()`, not a
+> per-axis `x_edges: None,`. The pre-generated `DOWNSTREAM-x_edges.patch` that
+> did the latter has been deleted — it encoded the version of the fix that
+> breaks again next time, and it was a diff against another repository's source
+> carried inside this one.
+>
+> Section "Why the field could not be added without breaking them" below is kept
+> for the record and is the thing that is now *fixed*: it could not be added
+> without breaking them **because the literals were exhaustive**, which is no
+> longer true here.
 
 ## What to do
 
-Add `x_edges: None,` to the literal:
+**Use `..Default::default()`.** `UniformMeshConfig` implements `Default`, so a
+literal that ends with the functional-update syntax is immune to this breakage
+and to the next one:
 
 ```rust
 let cfg = UniformMeshConfig {
     nx, ny, nz, ng,
     bounds_lo: [0.0; 3],
     bounds_hi: [1.0; 3],
-    x_edges: None,   // <- add this
-    y_edges: None,
-    z_edges: None,
+    ..Default::default()      // <- not `x_edges: None, y_edges: None, z_edges: None,`
 };
 ```
 
-`None` is exactly the old behaviour: x is uniform, `spacing(0, i)` returns the
-same scalar for every `i`, and `cell_centroid` / `cell_volume` on a non-graded x
-axis are **bitwise** what they were before the field existed (`field_core`'s
+Grading one axis is the same shape — name the axis you grade, default the rest:
+
+```rust
+let cfg = UniformMeshConfig {
+    nx, ny, nz, ng,
+    bounds_lo: [0.0; 3],
+    bounds_hi: [1.0; 3],
+    y_edges: Some(UniformMeshConfig::geometric_edges(ny, 0.0, 1.0, 1.12)),
+    ..Default::default()
+};
+```
+
+The default is exactly the old behaviour on every axis it covers: the axis is
+uniform, `spacing(a, i)` returns the same scalar for every `i`, and
+`cell_centroid` / `cell_volume` on a non-graded x axis are **bitwise** what they
+were before the field existed (`field_core`'s
 `a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed` asserts that
 with `==`, across four decompositions). There is nothing to re-validate.
 
-Literals that already use `..Default::default()` need no change at all.
+Note the two fields the default *does* set to something other than zero —
+`ng: 2` and `bounds_hi: [1.0; 3]`, with `nx = ny = nz = 1`. Those are a
+plausible starting grid, not a neutral element, so keep every field your mesh
+actually depends on explicit and let `..Default::default()` cover only the ones
+you were passing `None` to. That is what the literals in this repo do.
+
+**Two literals are deliberately still exhaustive**, and should stay that way:
+`coarsen_config` in `crates/field_core/src/hierarchy.rs` and `coarsen_n_times`
+in `examples/bench_conduction_transient/main.rs`. Both *transform* a config into
+a coarser one, so every axis has to be decimated explicitly; defaulting a field
+there would silently drop a grading on the new axis instead of coarsening it,
+and the `E0063` is exactly the review the next axis deserves. The rule is:
+**update syntax where a field means "I do not use this", exhaustive where
+leaving a field out would be a bug.**
+
+### The mechanical edit
+
+Every in-repo literal was migrated on 2026-12-05 by deleting the `None` edge
+lines and appending the update syntax. For a sibling repo that has not got
+`x_edges` in its literals yet, the whole migration is:
+
+```sh
+# from the repo root; collapses the two-line `y_edges: None, z_edges: None,`
+# tail that predates x_edges into `..Default::default()`
+python3 - <<'EOF'
+import re, pathlib
+pat = re.compile(r"^([ \t]*)y_edges: None,\n[ \t]*z_edges: None,\n", re.M)
+for p in pathlib.Path(".").rglob("*.rs"):
+    if "target" in p.parts: continue
+    s = p.read_text(); s2, n = pat.subn(r"\1..Default::default()\n", s)
+    if n: p.write_text(s2); print(p, n)
+EOF
+cargo check --workspace --all-targets
+```
+
+Adding `x_edges: None,` instead also compiles, and that is what
+`DOWNSTREAM-x_edges.patch` (deleted 2026-12-05) did. Do not do that: it leaves
+the literal exhaustive, so the *next* field added to `UniformMeshConfig` breaks
+it again, which is the whole defect this file exists to describe.
 
 ## Who needs it
 
 Counted with `grep -rn '^\s*y_edges:' --include='*.rs'` on 2026-12-05, in the
 sibling checkouts under `~/projects`:
 
-| repo | exhaustive literals |
-|---|---|
-| `dev_field_efvm` | 14 |
-| `dev_couple_dem_cfd` | 4 |
-| `dev_couple_sph_cfd` | 2 |
-| `dev_field_fem` | 1 |
-| `dev_couple_matrix` | 1 |
+| repo | exhaustive literals | state on 2026-12-05 |
+|---|---|---|
+| `dev_field_efvm` | 14 | **not migrated** — see below |
+| `dev_couple_dem_cfd` | 4 | not migrated |
+| `dev_couple_sph_cfd` | 2 | not migrated |
+| `dev_field_fem` | 1 | not migrated |
+| `dev_couple_matrix` | 1 | not migrated |
 
-`DOWNSTREAM-x_edges.patch`, next to this file, is the mechanical patch for
-`dev_field_efvm` (14 hunks, 14 added lines, nothing else). It was generated from
-the scratch tree used to prove that tier still builds, so it is the patch that
-was actually tested, not a sketch. Apply with:
+`dev_field_efvm` path-depends on this tree (`field_core = { path =
+"../field/crates/field_core" }`), so its build is **red against `field` `main`
+until that repo lands its own 14-line commit**. Measured on `elizabeth-hpc` on
+2026-12-05, `dev_field_efvm` `da60f9e` against `field` `dbff790` in a scratch
+graft: `cargo check --workspace --all-targets` exits **101**, three `E0063`s
+reported (`crates/cfd_output/src/lib.rs:169`, `crates/cfd_solver/src/tests.rs:14`
+and `:263`) before cargo stopped. With the `..Default::default()` migration above
+applied to all 14 sites and nothing else changed, the same command exits **0**.
 
-```sh
-cd ~/projects/dev_field_efvm
-patch -p1 < ~/projects/field/crates/field_core/DOWNSTREAM-x_edges.patch
-```
-
-The other four repos are a `grep` away and are carried as follow-on goals,
-because they are other repositories' PRs rather than this one's.
+That migration is a `dev_field_efvm` pull request, not this repo's: `field`
+carrying a diff against another repository's source was the workaround, and it
+is what `DOWNSTREAM-x_edges.patch` was. The recipe above replaces it.
 
 ## Why the field could not be added without breaking them
 
