@@ -22,6 +22,16 @@ p4est's replicated global partition markers directly, so lookups neither copy
 the global leaf set nor communicate over MPI. Create the borrowed view after a
 regrid when constructing the next set of coupling routes.
 
+Point ownership is **half-open on every axis**: a point on a shared cell face
+belongs to the upper cell, and a point on the domain's *upper* boundary belongs
+to no cell and has no owner. That is the same rule `find_leaf_at` uses, which
+buys a coupling consumer the invariant `owner_rank_at(p) == Some(r)` **iff**
+rank `r`'s `find_leaf_at(p)` is `Some(_)` — so "route the point to its owner,
+then resolve it to a cell there" cannot half-succeed. Note it differs from
+`field_core::PartitionDirectory`, which keeps the global upper boundary inside
+the domain; see the doc comment on `ForestGrid::owner_rank_at` for why, and
+`examples/VERIFICATION.md` for the measurements behind the choice.
+
 ## Example
 
 ```rust,ignore
