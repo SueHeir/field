@@ -125,9 +125,9 @@ fn a_cache_across_a_refine_is_invalidated_and_recomputed() {
     let mut worst = 0.0f64;
     for c in 0..mesh.n_local_cells() {
         let want = mesh.cell_size_at(c);
-        for axis in 0..3 {
+        for (axis, w) in want.iter().enumerate() {
             let got = sizes.column(axis)[c];
-            worst = worst.max(((got - want[axis]) / want[axis]).abs());
+            worst = worst.max(((got - w) / w).abs());
         }
     }
     assert!(worst < 1e-14, "worst relative h_i error {worst:e} on the forest exceeds round-off");
@@ -152,9 +152,8 @@ fn a_cache_keyed_on_one_forest_is_not_valid_for_another() {
 
     let mut cache: CachedGeometry<f64> = CachedGeometry::new(1);
     cache.cells_with(&a, |m, mut cols| {
-        let col = cols.column_mut(0);
-        for c in 0..col.len() {
-            col[c] = m.cell_volume(c);
+        for (c, slot) in cols.column_mut(0).iter_mut().enumerate() {
+            *slot = m.cell_volume(c);
         }
     });
     assert!(cache.is_valid_for(&a));
