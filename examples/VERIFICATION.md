@@ -2051,7 +2051,7 @@ the build fails before the probe is ever reached.
 | `bench_conduction_transient` | transient conduction vs. three closed-form solutions: spatial + temporal order, maximum principle at the stability limit, insulated enthalpy conservation, AMR restriction of a solver-produced field, 1/2/4/8-rank bitwise invariance | analytic solution + exact identity + self-convergence + decomposition invariance | see the entry's table (orders in `[1.85, 2.15]`, enthalpy `< 1e-12`, `R(P(x))=x < 1e-14`, restriction cell integral `< 1e-13` on **both** meshes, same digest at 1/2/4/8 ranks on one host) | **PASS**, 20/20 gates; spatial order 2.0003 / 2.0005 / 1.9228 (uniform) and 1.9682 (stretched), temporal 1.0293, maximum principle 0.000e+00 at the limit with the first violation at ×2.0, enthalpy 4.253e-15, `R(P(x))=x` 1.110e-16, stretched restriction cell integral 2.293e-14, digest `e07d11d97d487c99` at all four rank counts | full sweep on **both** hosts: `elizabeth-hpc` (queue job 6785) and `mini-2` via `mac-run` (exit 0, 33 s); `sweep.py --check` re-asserts every band from the committed JSON and `--cross-host` re-asserts the two-host agreement (worst 2.356e-09 over 1301 fields) | **no primary-source page citation** (C&J equation numbers unverified everywhere, section number secondary-attribution only for case (a); substitution into the PDE stands in); forward Euler only; constant `α`; AMR is the uniform hierarchy, not a forest; `x` never stretched; stretched order band is wide; bitwise digest is per-architecture |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal, halo topology, ghost-width refusal | API contract | exact | **PASS**; 43/43 field_core | ran it, `cargo test --release --workspace` exit 0, 68 passed | **serial metadata only** — no `UniformMesh` data ever crosses a rank in `cargo test`; multi-rank coverage is `bench_halo_partition` |
-| `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 1 tests | ran it, `TEST_EXIT=0` | the p4est directory test is written for multi-rank but `cargo test` runs it at size 1 |
+| `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 2 tests | ran it, `TEST_EXIT=0` | the p4est directory tests are written for multi-rank but `cargo test` runs them at size 1; the cross-rank half is the `np = 1/2/4` gate in the `owner_rank_at` section below. The two directories deliberately **disagree** about the global upper boundary (`field_core` closed, `field_p4est` half-open) — see that section |
 | Serial ghost no-op (`field_p4est`) | no phantom ghosts in serial | API contract (negative control) | exact | **PASS** | ran it, `TEST_EXIT=0` | one-rank case by construction |
 | `FieldData` derive + registry | forward overwrites, reverse accumulates, zero is selective, duplicates rejected | API contract | exact | **PASS**; 6 + 5 tests | ran it, `TEST_EXIT=0` | in-process only; the exchange driver that consumes these is untested |
 | `Component` round-trips | `f64`, `[f64; N]`, `bool` pack/unpack | API contract | exact | **PASS**; 3 tests | ran it, `TEST_EXIT=0` | no struct `Component` (the README's headline case) is tested here |
@@ -2566,14 +2566,20 @@ worth recording because the partition itself is p4est's choice, not this gate's.
   pass or fail on how p4est chose to cut.
 - **One pre-existing defect found and deliberately not gated.**
   `grid.owner_rank_at([1.0, 1.0, 0.25])` — a point on the **closed** upper
-  boundary — answers `Some(0)` on rank 0 and `Some(1)` on rank 1 under `mpirun
-  -np 2` (measured on mini-2, 2026-12-05), while `find_leaf_at` on the same point
-  answers `None` everywhere because leaves are half-open. So the global owner
-  directory is **not rank-consistent** on the closed upper faces of the domain.
-  `tests/partition_directory.rs` already avoids this by cross-checking only its
-  interior probes, and this gate does the same, with the reason written down at
-  the probe list. It is a `field_p4est` `src/` defect this goal does not own;
-  recorded as a follow-up.
+  boundary — named an owner while `find_leaf_at` on the same point answered
+  `None` everywhere, because leaves are half-open. `tests/partition_directory.rs`
+  already avoided this by cross-checking only its interior probes, and this gate
+  did the same, with the reason written down at the probe list. It is a
+  `field_p4est` `src/` defect this goal did not own; recorded as a follow-up.
+  **Superseded 2026-12-05** by the `owner_rank_at` section at the end of this
+  document, which fixed it. Note the claim made here — that the point "answers
+  `Some(0)` on rank 0 and `Some(1)` on rank 1 under `mpirun -np 2`" — **did not
+  reproduce**: the query was already single-valued across ranks at
+  `np = 1, 2, 3, 4, 5`, and the most likely reading of the original observation is
+  that the old probe list complained on rank 1 only, which reads as rank 0 having
+  answered something different. The rest of the bullet (the owner/leaf
+  disagreement) was real, and a worse wrong-rank defect sat underneath it. The
+  probe list here is no longer interior-only.
 - **Only `np = 2` was run under a launcher that reports the failure.** The
   deadlock-avoidance argument for "exit without finalising on failure" is
   reasoned from `MPI_Finalize` being collective; it was not *provoked* by making
@@ -2914,3 +2920,240 @@ benchmark's work, not this one's — see the FOLLOWUP.
 
 (The earlier `bench_conduction_transient` fragment this section used to name was
 added on `main` by `a730421` while this branch was in flight.)
+## `owner_rank_at`: the closed upper boundary, and a wrong-rank defect underneath it
+
+Added **2026-12-05**, branch `auto/cfd-field-owner-rank-closed-boundary`.
+Tier: **API contract + cross-rank consistency** (no numerics; every quantity is
+an integer rank or a `None`). Every exit code below was read directly from the
+process that produced it, never through a pipe.
+
+### What was reported, and what measurement actually found
+
+The entry above recorded, as a pre-existing defect it deliberately did not gate,
+that `grid.owner_rank_at([1.0, 1.0, 0.25])` — a point on the **closed** upper
+boundary of the 4×4×1 brick over `[0,1]×[0,1]×[0,0.25]` — "answers `Some(0)` on
+rank 0 and `Some(1)` on rank 1 under `mpirun -np 2`". The goal for this branch
+was to pick between returning `None` there and clamping to one globally agreed
+owner.
+
+**The rank disagreement does not reproduce, and the function cannot produce
+one.** A standalone C probe that includes `csrc/shim.c` directly, so it can call
+`p8est_comm_find_owner` with a chosen initial guess, was run at `np = 1, 2, 3, 4,
+5` on elizabeth-hpc (queue jobs 7425–7441) over the same forest the gate builds
+(4×4×1 brick, `min_level = 1`, refined to level 3 inside a sphere of radius
+0.30). At all five rank counts, for all eight corners, all six face centres and
+their inward-nudged counterparts: **0 rank disagreements, and 0 cases where the
+answer depended on the guess** (`guess = 0`, `guess = mpisize-1` and
+`guess = mpirank` agreed everywhere). That is expected on reading the code: the
+query's only rank-dependent input was the initial guess handed to
+`p8est_comm_find_owner`, which is a binary search over the replicated
+`global_first_position` array and correct from any starting point.
+
+What *does* reproduce is the second half of the report — `owner_rank_at` named an
+owner whose own `find_leaf_at` answered `None`, on every rank — plus a defect
+nobody had looked for:
+
+| | measured before | after |
+|---|---|---|
+| `owner_rank_at` on the three **upper** faces (e.g. `[1.0, 1.0, 0.25]`) | `Some(r)`, same `r` on every rank, but **no** rank's `find_leaf_at` finds a leaf | `None` on every rank |
+| `owner_rank_at([0.5, 0.0, 0.125])` (a **face centre**, strictly inside) at `np = 4` | `Some(0)` on every rank; the leaf containing it is on **rank 1** | `Some(1)`, and rank 1 is where `find_leaf_at` finds it |
+| `owner_rank_at([0.5, 0.5, 0.0])` at `np = 4` | `Some(2)`; leaf on **rank 3** | `Some(3)` |
+| `owner_rank_at([1.0−ε, 0.5, 0.125])` at `np = 5` | `Some(3)`; leaf on **rank 4** | `Some(4)` |
+| rank disagreements, `np = 1..5`, 18 probes | **0** | **0** |
+| owner/leaf disagreements, `np = 1..5`, 18 probes | **38** | **0** |
+
+The wrong-rank defect is the serious one, and it is a routing bug of exactly the
+kind the coupling consumers were worried about: `dev_couple_dem_cfd` routes
+particle positions to fluid ranks by `owner_rank`, so from `np = 4` up it would
+have sent a particle in a perfectly interior cell to a rank that does not hold
+that cell. Cause: `amr_forest_owner_rank` computed the brick tree index as
+`tx + Tx*(ty + Ty*tz)`, but `p8est_connectivity_new_brick` numbers trees in a
+**bit-interleaved, Morton-like order** — p4est 2.8.7,
+`src/p4est_connectivity.c`, `brick_linear_to_xyz` iterated over a padded
+power-of-two box (`logx`/`rankx`/`n_iter`). On the 4×4×1 brick 8 of the 16 trees
+get a different index under the two orders; `np = 1` and `np = 2` happened to cut
+the forest where that did not matter for the probes anyone had tried.
+
+### The fix
+
+`amr_forest_owner_rank` now asks p8est to walk its own global partition —
+`p8est_search_partition` with a point callback whose containment test is the
+*same* `[qlo, qhi)` test `search_point_qf` uses for `find_leaf_at`. p4est
+supplies `which_tree`, so no tree-numbering assumption survives; the search
+reads only `global_first_position`, which is replicated bit-identically, so rank
+agreement now holds **by construction** rather than by the binary search
+happening to be guess-independent on a given p4est build. NaN coordinates are
+rejected by writing the test as `!(lo <= p && p < hi)` rather than
+`p < lo || p >= hi`, so a NaN prunes instead of descending to a bogus owner.
+Cost: one point-callback call per root tree plus a descent of the one split
+branch that contains the point — no communication, independent of the leaf
+count.
+
+### Which of the two proposed fixes, and why the other was rejected
+
+Chosen: **`None` on the closed upper boundary**, matching `find_leaf_at`.
+
+The deciding evidence is that *"clamp to one globally agreed owner" is what the
+code already did.* The measurement above shows the query is already
+single-valued across ranks at `np = 1..5`; it already clamped a point on the
+upper boundary into the last quadrant of the last tree and returned that
+quadrant's owner, the same answer on every rank. Choosing the clamp would
+therefore have changed nothing and left the defect — an owner that cannot
+resolve the point to a cell — standing. The two options were framed on a premise
+measurement did not support.
+
+The invariant each choice gives a coupling consumer:
+
+| choice | invariant | what it costs |
+|---|---|---|
+| **half-open (`None`)** | `owner_rank_at(p) == Some(r)` **iff** rank `r`'s `find_leaf_at(p)` is `Some(_)`. One domain, `[lo, hi)`, shared by `owner_rank_at`, `find_leaf_at` and the degenerate case of `overlapping_ranks`. "Route the point, then look up the cell" cannot half-succeed. | a sample placed exactly *on* a closed upper wall has no owner, and the consumer must move it inward itself |
+| clamp (rejected) | ownership is **total** on the closed box `[lo, hi]`, matching `field_core::PartitionDirectory`, whose doc comment says "the global high boundary remains inside the domain" and whose unit test asserts `owner_rank([1.0, 0.5, 0.5]) == Some(1)` (`crates/field_core/src/partition.rs:216`) | `owner_rank_at` names a rank whose `find_leaf_at` returns `None` for that same point, so the failure moves from routing time to lookup time — on a *remote* rank, after a message was sent. Nothing is repaired; only the symptom moves. |
+
+Both conventions force a consumer that wants a wall-surface sample to decide
+something. Half-open makes it decide at the call site that knows the physics,
+early and loudly; the clamp makes it decide after a wasted message, in a layer
+that does not. The cost is real and is written on the method: a consumer wanting
+a point on a closed upper boundary moves it in by a fraction of
+`cell_size_at_level`.
+
+**This leaves `field_p4est` and `field_core` disagreeing about the global upper
+boundary, and that is recorded rather than papered over.** The two are the same
+coupling-facing concept with different backings: `field_core`'s directory is
+built from closed per-rank *extents* and has no cell lookup to contradict, so its
+closed-above rule costs nothing there; `field_p4est`'s sits on real half-open
+leaves, where the biconditional is available. Reconciling them is a follow-up.
+
+### What is gated, and where
+
+| gated | band | np = 1 | np = 2 | np = 4 |
+|---|---|---|---|---|
+| `owner_rank_at(p) == Some(rank)` iff this rank's `find_leaf_at(p)` is `Some(_)`, for all 8 corners + 6 face centres | exact, on **every** rank | PASS | PASS | PASS |
+| the same, for each probe nudged a quarter of the finest cell off every upper boundary it touches | exact; every nudged point **must** have an owner | PASS | PASS | PASS |
+| a probe on the upper boundary answers `None`; one not on it answers `Some(r)`, `0 ≤ r < size` | exact | PASS | PASS | PASS |
+| every rank prints the **same** `boundary_owners` list | exact string equality between processes | `0,x,x,x,x,x,x,x,0,x,0,x,0,x` | `0,x,x,x,x,x,x,x,1,x,0,x,1,x` on both ranks | `0,x,x,x,x,x,x,x,2,x,1,x,3,x` on all four |
+| *which* probes have an owner does not depend on the rank count | exact | `o.......o.o.o.` | same | same |
+| at least one probe has an owner (so the agreement check is not vacuous) | `> 0` | 1 of 14 | 4 of 14 | 4 of 14 |
+| `overlapping_ranks` on a degenerate support answers the point query | exact | PASS | PASS | PASS |
+| a positive-volume support whose `hi` merely touches the upper boundary still overlaps some rank | non-empty | PASS | PASS | PASS |
+
+Two places, because a single process cannot see a cross-rank disagreement:
+
+- `crates/field_p4est/tests/partition_directory.rs`, new test
+  `closed_boundary_ownership_is_half_open_and_agrees_with_leaf_search`, asserts
+  the biconditional **in-process on whichever rank runs it**. That is what forces
+  agreement: a rank naming an owner its peers did not name is the rank whose own
+  leaf search contradicts it. Runs at size 1 under plain `cargo test`.
+- `crates/field_p4est/tests/mpi_two_rank.rs` prints the per-rank
+  `boundary_owners=` list, and `tests/mpi_two_rank_gate.py` compares it
+  **between processes** and reports the first disagreeing probe by index.
+
+The gate's rank ladder gains **`np = 4`**, for a measured reason rather than for
+symmetry: it is the lowest rank count on this brick at which the Morton and
+lexicographic tree indices of a probe's brick cell land on different ranks. The
+old ladder (`np = 1, 2`) could not see the wrong-rank defect at all. Adding it
+also required making the coarse/fine-face comparison select the rank counts whose
+cut straddles no coarse/fine face, instead of switching itself off entirely when
+any rank count's does — strictly more comparison than before, not less.
+
+### Results
+
+| | elizabeth-hpc (x86_64, OpenMPI 4.1.6, rustc 1.96.1) | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6, aarch64-apple-darwin, OpenMPI 5.0.11) |
+|---|---|---|
+| `cargo test --release -p field_p4est` | `CARGO_TEST_EXIT=0`, 2 + 2 + 1 passed (job 7452) | see below |
+| `cargo test --release --workspace` | `WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** over 21 test binaries (job 7512) | `MAC_WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** — identical to elizabeth-hpc, on rustc 1.100.1 |
+| `tests/mpi_two_rank_gate.py` at `np = 1, 2, 4` | `GATE_EXIT=0`, `RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS`, `ALL CHECKS PASSED` (job 7455) | `MAC_GATE_EXIT=0`, the **same `RESULT` line to the digit**, `ALL CHECKS PASSED` |
+| `cargo clippy --release -p field_p4est --all-targets` | `CLIPPY_EXIT=0` with `-D warnings` (job 7498) | `MAC_CLIPPY_STRICT_EXIT=101`, and **not on this change**: clippy 1.100.1's only complaint is `clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191` — the pre-existing lint this document already records — and `field_core` is a dependency, so the run never reaches a `field_p4est` target. Lint locations were counted on the Mac: exactly one, in `field_core`. elizabeth-hpc's clippy 1.96.0 run above is the one that is a gate |
+| `dev_field_efvm` (sibling-path downstream): build, test, `validation/run.sh smoke` | `BUILD_EXIT=0`, `TEST_EXIT=0` (9 passed, 0 failed), `SMOKE_EXIT=0` — `ALL VALIDATIONS PASSED (mode=smoke)`, which is the isentropic-vortex Godunov and MUSCL order gates plus plane-Poiseuille (job 7511) | not run there (see weaknesses) |
+
+Two further notes on the downstream check, both of which cost real time and
+should save the next worker some:
+
+- **`dev_field_efvm` cannot be built against current `field` with a plain
+  sibling checkout.** `field`'s root `Cargo.toml` takes GRASS from a **git**
+  URL; `dev_field_efvm`'s takes it from a **sibling path**. Both end up in one
+  graph, so there are two `grass_scheduler` crates and `ScheduleSet` does not
+  unify — `error[E0277]: the trait bound MeshScheduleSet: ScheduleSet is not
+  satisfied`, 15 errors in `cfd_solver` and 1 in `cfd_boundary`. That is a
+  **pre-existing** integration break between the two repos, nothing to do with
+  this change. The check above ran in a throwaway clone whose GRASS deps were
+  pointed at the same git source `field` uses, which collapses the graph to one
+  `grass_app` — verified by counting entries in the resolved `Cargo.lock`: 2
+  before, 1 after. `field`'s own `Cargo.toml` documents the other route, a
+  `[patch]` in a git-ignored `.cargo/config.toml`.
+- **`/home/suehr/projects/field` and `/home/suehr/projects/grass` are stale
+  working copies.** `projects/field`'s `main` is old enough to still path-dep
+  GRASS, and `projects/grass`'s `main` carries `grass_app` 0.1.0 against 0.1.1
+  at the git source. A "baseline" built from them looks green for the wrong
+  reason and is a baseline for nothing.
+
+**Every per-rank number is identical on x86_64-linux and
+aarch64-apple-darwin**, including the new `boundary_owners` field, byte for
+byte, at all three rank counts: `0,x,x,x,x,x,x,x,0,x,0,x,0,x` at np = 1,
+`0,x,x,x,x,x,x,x,1,x,0,x,1,x` at np = 2 and `0,x,x,x,x,x,x,x,2,x,1,x,3,x` at
+np = 4. Those are integers out of p4est's partition markers rather than
+floating-point results, so agreement is expected — but the *partition* is
+p4est's choice, not this gate's, and p4est choosing the same cut on both
+architectures is worth having on the record.
+
+### Honest weaknesses
+
+- **The reported symptom was never reproduced, because it appears not to exist.**
+  The most likely reading of the original measurement is a misattribution: with
+  the old probe list, `[1.0, 1.0, 0.25]` produced a complaint on **rank 1 only**
+  (`owner == rank` was true there while `find_leaf_at` said `None`), and rank 0
+  stayed silent (both sides false). "A complaint on rank 1 saying owner 1, and
+  nothing from rank 0" reads very easily as "rank 0 says 0". That is a
+  reconstruction, not a measurement: the original run's logs are gone and this
+  branch could not re-run the pre-fix binary on mini-2 (see below). What *is*
+  measured is the post-hoc probe at `np = 1..5` showing no rank-dependence and no
+  guess-dependence.
+- **The wrong-rank defect was found by accident, not by the gate that now covers
+  it.** It turned up only because the diagnostic swept `np = 3, 4, 5` looking for
+  a rank disagreement. Nothing in the repo would have found it; `np = 4` is in the
+  ladder now, but a brick whose Morton/lexicographic mismatch only bites at
+  `np = 8` or higher is still ungated.
+- **The ladder is `np = 1, 2, 4`, not a real ladder.** No `np = 3` (the
+  non-power-of-two case, where the cut lands mid-tree), and no run above 4.
+- **The boundary probes are 14 points, not a surface.** Eight corners and six
+  face centres on one brick. A face *interior* point that is not the centre, or a
+  brick with unequal tree counts per axis (where the Morton padding is
+  asymmetric), is covered by nothing.
+- **`cell_size_at_level` is the nudge's only reference.** The inward-nudged
+  check uses a quarter of the finest cell. If `cell_size_at_level` were itself
+  wrong, the nudge could land in a different cell than intended and the check
+  would still pass.
+- **The cost claim is reasoned, not benchmarked.** "One point-callback call per
+  root tree plus one descent" is read off p4est's documented recursion rule
+  ("the recursion will only go down branches that are split between multiple
+  processors"), not timed. On a brick with many trees the new query is
+  measurably more work per point than the old binary search, and nothing here
+  measures that or gates against a regression in it.
+- **mini-1 was unreachable and mini-2 was saturated.** `mac-run --status`
+  reported `mini-1 BAD cargo -V failed/hung: timeout` throughout — the
+  wedged-launcher mode the `mac-fleet` skill documents — and mini-2 showed
+  `active=5/4`, so the first `mac-run` attempt waited ~55 minutes for a slot
+  before dying unrun, and the real one went through `qsub -q agent` with a
+  bounded `--wait`. The aarch64 column is mini-2 only, so "both minis" is again
+  only half met, for the same reason as the entry above.
+- **clippy under `-D warnings` is not gated on the Macs' toolchain, and still
+  could not be.** Same pre-existing `field_core` lint as the entry above, now
+  re-measured on this branch: one lint, `clippy::manual_slice_fill` at
+  `crates/field_core/src/operator.rs:191`, which stops the run inside a
+  dependency. The new boundary test is therefore **unlinted** by clippy 1.100.1,
+  not lint-clean under it. It *is* clean under elizabeth-hpc's 1.96.0 with
+  `-D warnings`.
+- **The downstream check has no clean A/B.** `dev_field_efvm` builds, tests and
+  smoke-gates green against **this branch**; the matching run against this
+  branch's merge base was not obtained, because the first attempt was
+  mis-pointed at an old `field` commit (an artifact of which branch the
+  throwaway clone had checked out) and there was no time for another queue round
+  trip. So the claim proved is "green with this change", not "green with this
+  change and no greener without it". The change touches `field_p4est`, which
+  `dev_field_efvm`'s gated crates do not link at all — it sits behind the
+  optional `mpi_backend` feature — so a regression from here would have had to
+  arrive through `field_core`, which this change does not touch.
+- **`dev_field_efvm` was checked on elizabeth-hpc, not on a Mac.** It depends on
+  `field` as a *sibling path dependency* (`path = "../field/crates/field_core"`),
+  and `mac-run` ships one worktree; proving the downstream build on a Mac would
+  need both trees there. It was built and gated against this branch in a scratch
+  clone with a symlinked sibling layout on elizabeth-hpc instead.

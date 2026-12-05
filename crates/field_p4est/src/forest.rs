@@ -570,6 +570,47 @@ impl ForestGrid {
 
     /// Owner rank of a physical point according to p8est's current global
     /// partition markers. This local query stays valid after repartitioning.
+    ///
+    /// # Convention: cells are half-open, so the domain is `[lo, hi)`
+    ///
+    /// A point belongs to the unique cell whose extent contains it under
+    /// `lo <= p < hi` on **every** axis — the same rule [`Self::find_leaf_at`]
+    /// uses. Two consequences, both deliberate:
+    ///
+    /// * A point on a shared cell face belongs to the **upper** cell, so no
+    ///   interior face is double-claimed.
+    /// * A point on the domain's **upper** boundary (any coordinate equal to
+    ///   `xmax`/`ymax`/`zmax`) is in **no** cell and returns `None`, exactly as
+    ///   it does when queried for a leaf. The lower boundary is included.
+    ///
+    /// That gives a coupling consumer one invariant, and it is the one worth
+    /// having:
+    ///
+    /// ```text
+    /// owner_rank_at(p) == Some(r)  <=>  rank r's find_leaf_at(p) is Some(_)
+    /// ```
+    ///
+    /// So "route the point to its owner, then look up the cell there" cannot
+    /// half-succeed: if a point has an owner, that owner can resolve it to a
+    /// cell, and if it has no owner, the caller finds out at routing time
+    /// rather than on a remote rank after a message was sent. A consumer that
+    /// wants a sample *on* a closed upper boundary (a wall-surface sample, say)
+    /// must move it into the domain itself — by a fraction of
+    /// [`Self::cell_size_at_level`] — because that choice depends on physics
+    /// this crate does not know.
+    ///
+    /// The answer is **identical on every rank**: the query reads only
+    /// p8est's `global_first_position` markers, which are replicated
+    /// bit-identically, and nothing rank-local. Gated at np = 1 and np = 2 by
+    /// `tests/mpi_two_rank.rs` plus `tests/mpi_two_rank_gate.py`, and in-process
+    /// at every rank count by `tests/partition_directory.rs`.
+    ///
+    /// Note this differs from [`field_core::PartitionDirectory::owner_rank`],
+    /// which keeps the global *upper* boundary inside the domain. That
+    /// directory is built from closed per-rank extents and has no cell lookup
+    /// to contradict; this one sits on real half-open leaves, where the
+    /// biconditional above is available and more useful. Reconciling the two
+    /// is a follow-up, not a silent difference.
     pub fn owner_rank_at(&self, point: [f64; 3]) -> Option<i32> {
         let rank = unsafe { amr_forest_owner_rank(self.handle, point[0], point[1], point[2]) };
         (rank >= 0).then_some(rank)
