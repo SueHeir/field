@@ -464,8 +464,17 @@ fn main() {
 
     let stop_reason = if !complete { "wall_clock_cap" } else { "complete" };
 
+    // Provenance first: every timing below belongs to one host and one arch,
+    // and a Mac number must never be read as an elizabeth-hpc number.
     println!(
-        "case={} n_cells={} steps_planned={} steps_recompute={} steps_cached={} regrids={} \
+        "HOST host={} arch={} os={} slot={}",
+        std::env::var("MAC_RUN_HOST").unwrap_or_else(|_| hostname()),
+        std::env::consts::ARCH,
+        std::env::consts::OS,
+        std::env::var("MAC_RUN_SLOT").unwrap_or_else(|_| "-".into()),
+    );
+    println!(
+        "CASE case={} n_cells={} steps_planned={} steps_recompute={} steps_cached={} regrids={} \
          sweeps_recompute={} sweeps_cached={} \
          sizes_ns_recompute={:.1} sizes_ns_cached={:.1} \
          reduce_ns_recompute={:.1} reduce_ns_cached={:.1} \
@@ -516,10 +525,24 @@ fn main() {
         },
     );
 
+    println!("DONE");
+
     if !complete {
+        // INCOMPLETE is never a PASS, and it is a distinct exit code so a sweep
+        // can tell "ran out of wall clock" from "the gate went red".
         std::process::exit(3);
     }
     if !pass {
         std::process::exit(1);
     }
+}
+
+/// The machine's own name, for a run that did not come through `mac-run`.
+fn hostname() -> String {
+    std::fs::read_to_string("/proc/sys/kernel/hostname")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| std::env::var("HOSTNAME").ok())
+        .unwrap_or_else(|| "unknown".into())
 }
