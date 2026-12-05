@@ -3218,10 +3218,17 @@ architectures is worth having on the record.
   and `mac-run` ships one worktree; proving the downstream build on a Mac would
   need both trees there. It was built and gated against this branch in a scratch
   clone with a symlinked sibling layout on elizabeth-hpc instead.
+
+---
+
 ## The two `field_amr` face-geometry defects, fixed and gated
 
-Added **2026-12-05**, branch `auto/cfd-field-amr-face-geometry-defects`, on
-`main` at `c74de9b`. Tier: **exact identity** for the substrate change,
+Added **2026-12-05**, branch `auto/cfd-field-amr-face-geometry-defects`,
+re-measured on `main` at **`df4ab58`** (the tree it merges into; `main` moved
+twice under this branch during the session — `c74de9b` added
+`bench_mesh_operators`' registry fragment, `df4ab58` added
+`bench_stretched_ghost_geometry` and changed `UniformMesh`'s ghost geometry —
+and every number below is from the final rebase, not an earlier one). Tier: **exact identity** for the substrate change,
 **self-convergence against a manufactured solution** for the operator
 consequence. Every exit code below was read directly from the shell on the line
 after the command, never through a pipe.
@@ -3270,19 +3277,23 @@ honest weakness below.
 
 | command | exit | result |
 |---|---:|---|
-| `cargo test --release` (the default-member set), jobs **7482** and **7555** (re-run after the rustfmt commit) | **0** | **139 passed, 0 failed, 9 ignored.** `field_amr` is **9** of those, up from 6: the three new tests are `divergence_theorem_volume_from_stored_face_metrics` (three configurations, one with non-dyadic bounds and a fine/fine interface), `face_centroid_is_the_face_centre_not_the_centre_midpoint`, and `every_face_is_emitted_exactly_once` (which also re-sums every leaf's six side areas, so deduplicating cannot have lost face area) |
-| `python3 tools/registry.py check`, job **7489** | **0** | `registry check OK: 10 example directories, 10 fragments, 9 gates, INDEX.md fresh` (python 3.14.4, tomllib) |
-| `python3 examples/bench_mesh_identities/sweep.py`, job **7500** | **1** | **20 violations, all of them pre-existing on `main`** — the `stretched` family's two 4-rank arms that split a graded axis (`i3_vol = 3.225000e-01` / `6.327160e-01`, `i3_cellcent = 7.942712e-03` / `1.251831e-02`, each across all five variants). The **forest arm is clean**: worst round-off residual `1.348e-16` against a `1e-14` band, worst cell-scale residual `3.553e-15` against `1e-9`, and every exact-zero count 0 including `i4_bytedups` |
-| `python3 examples/bench_mesh_operators/sweep.py --local`, job **7514** | **0** | `CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`, nothing withheld |
+| `cargo test --release` (the default-member set), job **7573** on the final rebase | **0** | **142 passed, 0 failed, 9 ignored** (139 on the previous base; the extra three are `main`'s own `bench_stretched_ghost_geometry` work, not this branch's). `field_amr` is **9** of those, up from 6: the three new tests are `divergence_theorem_volume_from_stored_face_metrics` (three configurations, one with non-dyadic bounds and a fine/fine interface), `face_centroid_is_the_face_centre_not_the_centre_midpoint`, and `every_face_is_emitted_exactly_once` (which also re-sums every leaf's six side areas, so deduplicating cannot have lost face area) |
+| `python3 tools/registry.py check`, job **7573** | **1** | **`examples/INDEX.md` is stale, and it is stale on `df4ab58` itself** — the same command fails identically on a pristine `git archive origin/main`. The generator's own summary line reads "**10** example directories, **9** with an executable gate" where there are now 11 and 10, because `bench_stretched_ghost_geometry` landed without re-running `tools/registry.py index`. One generated line, not this branch's, and deliberately **not** fixed here: `examples/INDEX.md` is a shared registry file and `examples/ADDING-AN-EXAMPLE.md` says to keep a benchmark's edits to its own directory. Carried as a FOLLOWUP. On the previous base (`c74de9b`, job 7489) this command exited **0**: `registry check OK: 10 example directories, 10 fragments, 9 gates, INDEX.md fresh` |
+| `python3 examples/bench_mesh_identities/sweep.py`, jobs **7500** and **7573** (both bases, identical output) | **1** | **20 violations, all of them pre-existing on `main`** — the `stretched` family's two 4-rank arms that split a graded axis (`i3_vol = 3.225000e-01` / `6.327160e-01`, `i3_cellcent = 7.942712e-03` / `1.251831e-02`, each across all five variants). The **forest arm is clean**: worst round-off residual `1.348e-16` against a `1e-14` band, worst cell-scale residual `3.553e-15` against `1e-9`, and every exact-zero count 0 including `i4_bytedups` |
+| `python3 examples/bench_mesh_operators/sweep.py --local`, jobs **7514** and **7573** (both bases, identical output) | **0** | `CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`, nothing withheld |
 | `RUSTFLAGS=-D warnings cargo build -p field_core -p field_amr -p field_derive -p field_transfer -p field_p4est --lib` — the `docs-coverage` workflow's own command, so the `missing_docs` gate over the new public surface, job **7553** | **0** | nothing new is undocumented |
 | `cargo clippy --release -p field_amr --all-targets -- -D warnings`, job **7553** | **0** | clippy 1.96.0 |
 | `cargo fmt -- --check`, jobs **7553** and **7555** | **1** both times | it reported a diff on the lines this branch added; that was applied (`cargo fmt -p field_amr`, which touches no line this branch did not add) and `crates/field_amr/src/lib.rs` no longer appears in its output. The repo-wide check is still red and **was before this change**: 27 other files are unformatted, across `field_core`, `field_derive`, `field_p4est`, `field_transfer` and five other examples. `cargo fmt` is not a CI gate here; a repo-wide `cargo fmt` is a FOLLOWUP, not something a substrate fix should bundle |
 | `python3 tools/registry.py gates` (all nine, with `P4EST_PREFIX` set), job **7535** | **1** | `7 passed, 2 failed, 0 skipped of 9`. The two failures are `bench_mesh_identities` (the 20 rows above) and `bench_mesh_operators` — the latter **not a numerical failure**: this run was made in a scratch copy with no `.git`, and that bench's gate shells out to `mac-run`, which refuses with `rc=64 mac-run: not inside a git worktree` for all 18 cases. Run with `--local` in a real worktree the same gate exits 0, as the row above shows. `p4est_crossrank_halo` **passes** here, which it does not without `P4EST_PREFIX` |
 
 The committed `results/*.json` (all six) and `plots/mesh_identities.svg` in
-`bench_mesh_identities/` were **reproduced byte for byte** by job 7500 — same
-host as the committed artifacts, and the check that nothing in the sweep is
-run-dependent.
+`bench_mesh_identities/` were **reproduced byte for byte** by jobs 7500 and
+7573 — same host as the committed artifacts, and the check that nothing in the
+sweep is run- or base-dependent. Notably `df4ab58`'s change to `UniformMesh`'s
+ghost geometry moves **nothing** in this bench, including the 20 pre-existing
+`stretched` violations, whose magnitudes are unchanged to the last digit: that
+change fixes the band an *adjacent rank* does not own, while this bench's red is
+its own stale oracle for the band one does.
 
 ### Measured — the promotions this made possible
 
@@ -3390,12 +3401,19 @@ file, and is not worked around in either repo.
   one record per face. That is **code inspection, not a measurement**, and an
   earlier claim in this file that the same defect had been *measured* on a real
   p4est forest is withdrawn as unsupported. A real p4est arm is a FOLLOWUP.
-- **The repo's gate is still red, for an unrelated reason.** `tools/registry.py
-  gates` exits 1 because `bench_mesh_identities`' own analytic ghost-box oracle
+- **Two of the repo's gates are still red, neither for a reason this change
+  introduces.** `tools/registry.py gates` exits 1 because
+  `bench_mesh_identities`' own analytic ghost-box oracle
   (`StructuredSpec::boxes`) still extrapolates the *rank-local* end spacing,
-  which `UniformMesh` stopped doing in `629ab09`. That is this bench's code to
-  fix, it is pre-existing on `main`, and it is carried as a FOLLOWUP rather than
-  folded into a substrate fix.
+  which `UniformMesh` stopped doing in `629ab09`; and `tools/registry.py check`
+  exits 1 because `examples/INDEX.md`'s generated summary line is stale on
+  `df4ab58`. Both are pre-existing on `main` — the first is verified by running
+  the same sweep from `bf2cc65` and corroborated by `main`'s own measurement
+  against `d2dfa15`, the second by running `registry.py check` on a pristine
+  `git archive origin/main`. Both are carried as FOLLOWUPs rather than folded
+  into a substrate fix: the first is a different defect with a different cause,
+  and the second is a shared registry file this benchmark is told not to edit
+  outside its own directory.
 
 > **Not added to the summary table above**, per
 > `examples/ADDING-AN-EXAMPLE.md`: several agents land benchmarks the same day
