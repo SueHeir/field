@@ -3460,8 +3460,8 @@ Neumaier-compensated.
 |---|---|
 | **evidence tier** | **Exact identity** — a closed box conserves mass and energy to round-off in any conservative discretisation; no external reference, no convergence argument. Plus an **unrefined-forest control** and an independent `UniformMesh` control at the same finest h. Partly *self-consistent*: `audit_telescope` and `audit_restrict_*` walk the same `for_each_face` / `restrict_to_base` they check. |
 | **bands** | `energy_drift`, `mom_resid`, `div_resid` ≤ **1e-11**; `mass_drift`, `wall_mass_leak`, `wall_energy_leak`, `audit_area_closure`, `audit_telescope` ≤ **1e-12**; `audit_restrict_integral_rel`, `audit_rpx_max_abs` ≤ **1e-13**; `audit_aliased_ghosts` == **0** (integer); `min_rho > 0`, `min_p > 0`; refined-leg `energy_drift` / `noref` control at the same h ≤ **10×** |
-| **result** | **PASS**, all 14 gates, all 12 cases. Worst `energy_drift` **1.687e-16**, worst `mass_drift` **2.570e-16**, worst `div_resid` **2.569e-16**, worst `wall_energy_leak` **6.846e-18**, `audit_restrict_integral_rel` **0.0 exactly** on all 8 forest cases, `audit_rpx_max_abs` ≤ **4.441e-16**, aliased ghosts **0** everywhere. Refined-vs-control ratio **1.10×** (was **8.2e+13×**). |
-| **hosts** | **Three machines, two architectures, two toolchains.** Both Mac minis (Apple M6, 12 cores, `aarch64-apple-darwin`, Darwin 27.2.0, `rustc 1.100.1`, via `mac-run`): the committed `out/` is mini-2's run, mini-1 ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed. elizabeth-hpc (AMD Ryzen 9 9955HX, `x86_64-unknown-linux-gnu`, `rustc 1.96.1`, queue job 7308): the committed `out_x86/`, **bit-identical to `out/` over all 924 numeric fields** of all 12 cases, comparing every numeric key of every sample and ignoring only `host`, `arch` and `wall_seconds`. `sweep.py` prints that comparison every run and never gates it. `out_prefix/` is mini-1's. Finest rung: 574,600 cells, 700 steps — 81 s (mini-2), 121 s (mini-1), 645 s (elizabeth-hpc under fleet load, six cases concurrent). |
+| **result** | **PASS**, all 14 gates, all 12 cases, re-measured on the merged tree (see *Re-verification on the merged tree* below). Worst `energy_drift` **1.687e-16**, worst `mass_drift` **2.570e-16**, worst `div_resid` **2.570e-16**, worst `wall_energy_leak` **7.434e-18**, `audit_area_closure` ≤ **4.337e-19**, `audit_telescope` ≤ **2.878e-15**, `audit_restrict_integral_rel` **0.0 exactly** on all **9** forest cases, `audit_rpx_max_abs` ≤ **4.441e-16**, aliased ghosts **0** everywhere. Refined-vs-control ratio **1.10×** (was **8.2e+13×**). |
+| **hosts** | **Three machines, two architectures, two toolchains.** Both Mac minis (Apple M6, 12 cores, `aarch64-apple-darwin`, Darwin 27.2.0, `rustc 1.100.1`, via `mac-run`): the committed `out/` is mini-2's run, mini-1 ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed. elizabeth-hpc (AMD Ryzen 9 9955HX, `x86_64-unknown-linux-gnu`, `rustc 1.96.1`, queue job 7308): the committed `out_x86/`, **bit-identical to `out/` over all 924 numeric fields** of all 12 cases, comparing every numeric key of every sample and ignoring only `host`, `arch` and `wall_seconds`. `sweep.py` prints that comparison every run and never gates it. `out_prefix/` is mini-1's. **Where this is now weaker:** the committed `out/` and `out_x86/` were both re-run on the merged tree and are still bit-identical over all 924 fields, but the **mini-1 leg was not re-run** — `mac-run --status` reported mini-1 `BAD` (`cargo -V` timing out) for this whole sitting, so the cross-mini byte-identity claim stands on the pre-merge tree only. Finest rung on the merged tree: 574,600 cells, 700 steps — **27.2 s** (mini-2), **256.1 s** (elizabeth-hpc under fleet load, six cases concurrent). Those are not comparable with the pre-merge 81/121/645 s: the face dedup that `origin/main` landed under this branch cut that leg's face work exactly 4×. |
 
 ### The defect, localised by measurement
 
@@ -3993,3 +3993,101 @@ referring to a different crate). Nothing in CI runs rustdoc with `-D warnings`
 today — `docs-coverage.yml` denies **rustc** warnings via `RUSTFLAGS` — so this
 is not a red build, and it is reported here rather than fixed because it is
 outside this goal.
+
+### Re-verification on the merged tree (2026-12-05, final sitting)
+
+`origin/main` moved under this branch while it was open and brought in the
+concurrent goal `cfd-field-amr-face-geometry-defects`, which rewrites the same
+face walk this branch changes. Everything below was re-measured after that
+merge (`77508c1`); nothing in this entry is inherited from the pre-merge tree
+except where it says so explicitly.
+
+**The merge, and what it cost this branch.** The two changes compose, but not
+symmetrically:
+
+- This branch's **ghost-band mirroring** survives unchanged. It is the fix for
+  the conservation defect and it is what this entry is about.
+- This branch's **face-centroid** fix was **dropped** in the merge. `main`'s is
+  more complete — it also deduplicates same-level faces, which were being
+  emitted as 4 byte-identical records — so the resolution took `main`'s
+  formulation wholesale. This entry no longer claims that fix; see *The two
+  `field_amr` face-geometry defects, fixed and gated* above.
+- The interaction needed checking and was checked. Once the ghost band mirrors
+  refinement, a boundary face at a refined cell is a *level-1/level-1* interface,
+  so `main`'s "emit a same-level face only from the lowest slot" rule now
+  applies to it. It still emits one face per fine boundary leaf, each with its
+  own ghost, because a fine leaf occupies a single slot. Both crates' unit tests
+  pass in the same run: `every_face_is_emitted_exactly_once` (`main`'s) and
+  `every_boundary_ghost_serves_exactly_one_owner` (this branch's), 11 tests in
+  `field_amr`, 0 failures.
+
+**What the dedup did to the measured numbers.** No conserved quantity moved:
+`mass_drift` and `energy_drift` are bit-identical before and after the merge on
+every leg. Only `n_faces` and the round-off-level residuals changed. That is
+worth stating as a result, because it is an independent corroboration that the
+dedup is flux-neutral, measured by a gate that was not built to test it:
+
+| | pre-merge | merged | |
+|---|---|---|---|
+| `ref_boundary_n32` `n_faces` | 124,416 | 62,448 | same-level records deduplicated |
+| `ref_boundary_n32` `n_boundary_faces` | 12,288 | 4,320 | |
+| `noref_n64` `n_faces` | 6,389,760 | 1,597,440 | exactly 4x — `noref` is *all* same-level faces |
+| `noref_n64` wall (mini-2) | 117.2 s | 27.2 s | 4x less face work, not a hardware result |
+| `uniform_n64` `n_faces` | 1,597,440 | 1,597,440 | `UniformMesh` does not use the forest face walk |
+
+The last two rows are the useful ones: an unrefined `ForestMesh` and a
+`UniformMesh` at the same resolution now agree on the face count **exactly**,
+which this benchmark gets for free from carrying both controls.
+
+**What was run.**
+
+```
+# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run, merged tree
+cargo build --release -p bench_amr_conservation          exit 0
+python3 examples/bench_amr_conservation/sweep.py         exit 0  ALL GATES PASSED
+                                                         12 cases, 33 s wall
+# elizabeth-hpc, build queue, job 7666,
+# P4EST_PREFIX=$HOME/.local/p4est-validation
+cargo test --release --workspace                         WS_EXIT=0       149 passed, 0 failed
+cargo test --release        (default members)            DEFAULT_EXIT=0  144 passed, 0 failed
+# the two differ by field_p4est's 5 tests, which need p4est
+
+# elizabeth-hpc, build queue, job 7667: the x86-64 leg, 12 cases at -P 6
+examples/bench_amr_conservation/out_x86/                 X86_LADDER_EXIT=0
+python3 examples/bench_amr_conservation/sweep.py --no-run
+    cross-architecture: 12/12 cases, 924 numeric fields,
+    worst relative difference 0.000e+00 -- bit-identical
+
+# elizabeth-hpc, build queue, job 7689: downstream scratch tree -- siblings
+# dev_field_efvm (da60f9e, which declares field by *path*), field (this branch),
+# grass (becbc61 via the git source both sides resolve to), plus a
+# .cargo/config.toml [patch] unifying the GRASS git URL with the sibling path
+cargo build --release                                    EFVM_BUILD_EXIT=0
+./validation/run.sh          (smoke)                     EFVM_SMOKE_EXIT=0
+    isentropic_vortex_convergence        1 passed   59.9 s
+    isentropic_vortex_muscl_convergence  1 passed  104.9 s
+    poiseuille_channel_validation        1 passed    8.0 s
+```
+
+**Where this re-verification is weak, named.**
+
+- **The mini-1 leg was not re-run.** `mac-run --status` reported mini-1 `BAD`
+  (`cargo -V` timing out) for the whole sitting, so the cross-mini
+  byte-identity claim in the table above rests on the pre-merge tree. The
+  cross-*architecture* claim (mini-2 vs elizabeth-hpc) *was* re-established on
+  the merged tree and is bit-identical over all 924 fields.
+- **`out_prefix/` is now two changes behind `out/`,** not one: it predates both
+  this branch's fix and the face-geometry fix. An earlier revision of the bench
+  README claimed every leg except `ref_boundary` was bit-identical between the
+  two directories; that is **no longer true** and has been corrected there with
+  a per-leg table. `ref_boundary` is still the only leg where a *gated*
+  quantity moves.
+- **A mis-wired run, recorded because the trap is easy to repeat.** Queue job
+  7693 was a first attempt at the downstream Sedov re-check that patched only
+  the GRASS git URL. The Sedov benchmark lives on a branch of `dev_field_efvm`
+  that declares **field** by git URL too, so cargo silently compiled
+  `field_amr` from github `main` (`8732e027`) and the sibling checkout was
+  ignored. It reported `energy_drift = 3.615e-2` — i.e. it faithfully measured
+  the *unfixed* crate. The re-run below adds a FIELD `[patch]` and a build-log
+  assertion that fails loudly if `field_amr` ever again resolves to the git
+  source. Anyone repeating this must patch **both** URLs.
