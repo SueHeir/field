@@ -109,7 +109,20 @@ cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition -
                                                              ->  exit 0                                   (elizabeth-hpc)
 RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive -p field_transfer -p field_p4est --lib
                                                              ->  exit 0   (the docs-coverage missing_docs gate, over the new public surface)
-``` The digest multiplier was deliberately kept bit-identical to
+```
+
+**The downstream CFD tier was checked too**, since `field_core` is substrate it
+consumes: a scratch copy of `dev_field_efvm` with its `../field` path deps
+repointed at this branch builds **all targets in release** (exit 0) and passes
+its own validation gate — `validation/run.sh smoke` →
+`ALL VALIDATIONS PASSED (mode=smoke)`, exit 0: isentropic-vortex convergence
+(48.8 s), the MUSCL second-order leg (102.4 s), and the analytic plane-Poiseuille
+profile (8.3 s). The scratch copy also had to add a `[patch]` unifying GRASS to
+one instance, because `dev_field_efvm` path-depends on `~/projects/grass` while
+`field` pins GRASS by git URL; that is an unrelated, pre-existing property of
+this box's checkouts (the local `grass` is on a feature branch, not the pinned
+commit) and is recorded as a follow-up rather than worked around in either
+repo. The digest multiplier was deliberately kept bit-identical to
 the bench's (one hex digit off the canonical FNV-64 prime, documented as such in
 `field_core::invariance`), because the value of a bitwise gate is that its
 reference numbers do not move.
