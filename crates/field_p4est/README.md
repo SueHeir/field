@@ -63,7 +63,23 @@ environment variable at all.
 - `P4EST_PREFIX=<prefix>` — an explicit install holding `include/p8est_bits.h`
   and `lib/libp4est.*`. Set but not usable is **fatal**, never a fall-through:
   linking a different p4est than the one asked for is worse than not building.
-- `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` — a private source build.
+- `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` — a private source build, **on a host
+  that has a `pkg-config` binary**. Neither Mac mini does, so there it is inert.
+
+#### On the fleet's Mac minis: `P4EST_PREFIX` comes from `~/compute/env.sh`
+
+Both minis carry a source-built p4est 2.8.7 under `~/compute/opt/p4est-2.8.7`,
+reached through a `~/compute/opt/p4est` symlink, and the fleet's
+`~/compute/env.sh` — which `mac-run` sources before every job — exports
+`P4EST_PREFIX="${P4EST_PREFIX:-$HOME/compute/opt/p4est}"` for it. **Nothing has
+to be named in a `mac-run` command line**; a job that exports its own value
+still wins. The alternative was to add `$HOME/compute/opt/*` to
+`standard_prefixes()` here; `env.sh` was chosen because `~/compute/opt` is a
+convention of *this fleet*, not of the platform, and every other consumer of
+this crate would otherwise pay for — and could be captured by — the extra probe.
+`P4EST_PREFIX` is also probe 1 and fatal when unusable, so a pinned fleet
+install cannot be silently shadowed. The reasoning in full is in the repository
+README under "p4est on the Mac minis".
 
 ### MPI
 
@@ -100,6 +116,37 @@ no hard-coded path ever will.
 MPI is probed **before** p4est deliberately: p4est is the dependency more often
 missing, so probing MPI first means a host without p4est still prints a verified
 MPI line before the p4est failure, and one build tells you about both halves.
+
+## Tests, and the multi-rank one
+
+`cargo test -p field_p4est` runs four libtest tests (1 lib + 2 in
+`tests/forest_mesh.rs` + 1 in `tests/partition_directory.rs`) and one
+custom-harness target, `tests/mpi_two_rank.rs`, which libtest does not count.
+
+That target is `harness = false` on purpose. `ForestGrid::new` calls `MPI_Init`
+when nothing else has, and `field_p4est::finalize()` owns the matching
+`MPI_Finalize` — but libtest owns `main` and ends the process itself, so no
+`#[test]` function can be the last thing to run. A libtest binary from this
+crate under `mpirun -np 2` therefore passes on every rank and still makes
+`mpirun` exit **1** (`prterun`: "this process called init, but exited without
+calling finalize"), which silently turns any exit-code gate into a false
+failure. `tests/mpi_two_rank.rs` owns its own `main` so it can finalize; on a
+*failed* check it exits 101 **without** finalising, because `MPI_Finalize` is
+collective and finalising after an abandoned check can deadlock instead of
+failing.
+
+Gate it on its real multi-rank result with
+
+```sh
+python3 crates/field_p4est/tests/mpi_two_rank_gate.py
+```
+
+which runs that binary at `np = 1` and `np = 2` and checks `mpirun`'s exit code,
+every rank's own `status=`, and the rank-summed quantities (leaf volumes against
+the domain volume, leaf counts against p4est's global count, halo recv/send
+against p4est's ghost/mirror counts, and the global leaf count identical at both
+rank counts). Evidence and bands: `examples/VERIFICATION.md`, "The multi-rank
+p4est gate".
 
 ## License
 

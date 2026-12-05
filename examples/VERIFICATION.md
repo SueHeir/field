@@ -2427,7 +2427,7 @@ signal instead of a false one.
 | libtest binary under `mpirun -np 2` (the defect) | `LIBTEST_MPI_EXIT=1` | `MAC_LIBTEST_MPI_EXIT=1` |
 | `tests/mpi_two_rank` under `mpirun -np 2` (the fix) | `FIXED_MPI_EXIT=0` | `MAC_FIXED_MPI_EXIT=0` |
 | `tests/mpi_two_rank_gate.py` | `GATE_EXIT=0`, `ALL CHECKS PASSED` | `MAC_GATE_EXIT=0`, `ALL CHECKS PASSED` |
-| `cargo clippy --release -p field_p4est --all-targets -- -D warnings` | `CLIPPY_EXIT=0` | see "weaknesses" below |
+| `cargo clippy --release -p field_p4est --all-targets -- -D warnings` | `CLIPPY_EXIT=0` | `MAC_CLIPPY_EXIT=101`, and **not on this change**: clippy 1.100.1 stops at `clippy::manual_slice_fill` in `crates/field_core/src/operator.rs:191` — the pre-existing lint recorded twice above — before it reaches any `field_p4est` target |
 
 ### What the two-rank run is gated on
 
@@ -2493,14 +2493,18 @@ worth recording because the partition itself is p4est's choice, not this gate's.
   deadlock-avoidance argument for "exit without finalising on failure" is
   reasoned from `MPI_Finalize` being collective; it was not *provoked* by making
   one rank fail asymmetrically on purpose.
-- **clippy on the Macs' newer toolchain was not made a gate.** The
-  `-D warnings` run above is elizabeth-hpc's clippy 1.96.0. The minis run 1.100.x,
-  whose extra lints are already red on pre-existing code in this repo (recorded
-  twice above), so a Mac clippy run cannot distinguish this change from that
-  backlog.
+- **clippy on the Macs' newer toolchain is not a gate, and could not be.** The
+  `-D warnings` run above is elizabeth-hpc's clippy 1.96.0. On mini-2, clippy
+  1.100.1 exits 101 on `clippy::manual_slice_fill` in
+  `crates/field_core/src/operator.rs:191` — the pre-existing lint this document
+  already records twice — and `field_core` is a dependency, so the run never
+  reaches a `field_p4est` target at all. The new test target is therefore
+  **unlinted by 1.100.1**, not lint-clean under it.
 - **mini-1 was unreachable for the whole session.** `mac-run --status` reported
-  `mini-1 BAD cargo -V failed/hung: timeout` on every attempt over ~70 minutes;
-  `ssh` answers and `/usr/bin/true` runs, but `cargo -V` hangs past 150 s — the
-  wedged-launcher mode the `mac-fleet` skill documents, which needs a local login
-  or reboot. The aarch64 half of this entry is therefore **mini-2 only**, not
-  both minis.
+  `mini-1 BAD cargo -V failed/hung: timeout` on every attempt over ~100 minutes,
+  including after its load average had fallen from 34 to 1.5; `ssh` answers and
+  `/usr/bin/true` runs, but `cargo -V` hangs past 150 s. That is the
+  wedged-launcher mode the `mac-fleet` skill documents (stuck
+  `amfid`/`syspolicyd`), which needs a local login or reboot and cannot be fixed
+  by an agent. The aarch64 half of this entry is therefore **mini-2 only**, not
+  both minis, and the goal's "verify on both minis" is only half met.

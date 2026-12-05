@@ -49,11 +49,12 @@ use field_core::{AdaptiveMesh, FvMesh};
 use field_p4est::{ForestGrid, ForestLayout, ForestMesh, ForestPartitionDirectory};
 use std::process;
 
+/// Volume of the layout below: `1 × 1 × 0.25`. The leaf volumes must sum to it.
+const DOMAIN_VOLUME: f64 = 0.25;
+
 /// 4×4×1 brick over [0,1]×[0,1]×[0,0.25]: tree extent 0.25 on every axis, so
 /// cells stay isotropic at every level. `min_level = 1` gives 128 base leaves,
 /// enough that a 2-way partition has a non-trivial seam.
-const DOMAIN_VOLUME: f64 = 0.25;
-
 fn layout() -> ForestLayout {
     ForestLayout {
         trees_x: 4,
