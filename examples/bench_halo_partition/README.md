@@ -470,15 +470,16 @@ on **2026-12-05**, on **three** hosts across **two** architectures:
 |---|---|---|---|---|---|
 | elizabeth-hpc (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 28 s wall (46 s when the example had to be recompiled) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
 | mini-1 (`Elizabeths-Mac-Mini`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.27 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
-| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.25 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
+| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 6.35 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
 
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
-label. (The `SWEEP_EXIT=0` above is a `rc=$?` the queue job echoed. The two Mac
-jobs ended on a non-zero code of their own, from a `git status` tacked onto the
-end of the remote command — `mac-run` does not upload `.git` — so what is
-claimed for them is the sweep's own `ALL CHECKS PASSED` plus the fact that the
-`&&` chain after it ran, which is only reachable on exit 0.)
+label. The `SWEEP_EXIT=0` values above are `$?` echoed by the job that ran it —
+on the queue job for elizabeth-hpc and in the remote command for mini-2. The
+mini-1 figure is the sweep's own `ALL CHECKS PASSED` plus the fact that the
+`&&`-chained command after it ran, which is only reachable on exit 0; that job's
+own exit code was spoiled by a `git status` tacked onto the end of the remote
+command, since `mac-run` does not upload `.git`.
 
 **Every count below is identical on all three hosts**, and
 `plots/halo_partition.svg` regenerates **byte-identically** on all three

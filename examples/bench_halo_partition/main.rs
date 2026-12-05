@@ -1754,8 +1754,7 @@ fn main() {
                 // reduce again so the printed value cannot depend on which rank
                 // formatted the line.
                 let widest = comm.all_reduce_min_f64(r.widest_legal as f64) as usize;
-                let at_widest =
-                    comm.all_reduce_sum_f64(f64::from(r.at_widest)) as i32 == size;
+                let at_widest = comm.all_reduce_sum_f64(f64::from(r.at_widest)) as i32 == size;
 
                 // The contracted gate. On more than one rank: every face ghost
                 // that has an owner is bitwise exact, nothing outside the plan is
