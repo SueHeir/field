@@ -106,6 +106,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_p4est_mpi"
+version = "0.1.0"
+dependencies = [
+ "field_core",
+ "field_p4est",
+ "grass_mpi",
+]
+
+[[package]]
 name = "bench_periodic_halo"
 version = "0.1.0"
 dependencies = [
