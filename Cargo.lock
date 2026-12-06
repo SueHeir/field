@@ -45,6 +45,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_geometry_revision"
+version = "0.1.0"
+dependencies = [
+ "field_amr",
+ "field_core",
+]
+
+[[package]]
 name = "bench_ghost_band_bc_order"
 version = "0.1.0"
 dependencies = [

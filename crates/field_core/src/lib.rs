@@ -37,6 +37,7 @@
 //! | [`mesh`] | the [`FvMesh`] trait family — the finite-volume topology + geometry | **yes** |
 //! | [`field_data`] | [`FieldData`] + [`FieldRegistry`] — per-cell extension state | no (method-agnostic) |
 //! | [`component`] | [`Component`] — f64-serializable column element types | no (method-agnostic) |
+//! | [`geometry`] | [`GeometryRevision`] + [`CachedGeometry`] — geometry-derived arrays that invalidate | no (method-agnostic) |
 //! | [`halo`] | static halo plan + generic forward/reverse exchange | no (method-agnostic) |
 //! | [`uniform`] | [`UniformMesh`] — the structured Cartesian implementation | yes |
 //! | [`schedule`] | [`MeshScheduleSet`] — explicit-step phase ordering | no |
@@ -52,6 +53,7 @@
 
 pub mod component;
 pub mod field_data;
+pub mod geometry;
 pub mod halo;
 pub mod hierarchy;
 pub mod invariance;
@@ -69,6 +71,10 @@ pub use field_data::{FieldData, FieldRegistry, FieldRegistryError};
 /// `#[reverse]` / `#[zero]`-tagged `Vec<C: Component>` columns. (Same name as the
 /// [`FieldData`] trait, different namespace — like `serde::Serialize`.)
 pub use field_derive::FieldData;
+pub use geometry::{
+    AxisCellSizes, CachedGeometry, GeometryColumns, GeometryColumnsMut, GeometryRevision,
+    GeometryRevisionCounter,
+};
 pub use halo::{
     halo_exchange_forward, halo_exchange_forward_all, halo_exchange_reverse_all, HaloLink,
     HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology,
@@ -100,10 +106,10 @@ pub use verify::{
 /// Commonly used FIELD imports.
 pub mod prelude {
     pub use crate::{
-        register_field_data, try_register_field_data, BoundarySide, Bounds3, CommPlugin, Component,
-        DecompositionError, Face, FaceSnap, FieldData, FieldDefaultPlugins, FieldRegistry,
-        FieldRegistryError, FieldRegistryPlugin, FvMesh, HaloPeriodicity, HaloPlanError,
-        HaloTopology,
+        register_field_data, try_register_field_data, AxisCellSizes, BoundarySide, Bounds3,
+        CachedGeometry, CommPlugin, Component, DecompositionError, Face, FaceSnap, FieldData,
+        FieldDefaultPlugins, FieldRegistry, FieldRegistryError, FieldRegistryPlugin, FvMesh,
+        GeometryRevision, GeometryRevisionCounter, HaloPeriodicity, HaloPlanError, HaloTopology,
         MeshScheduleSet, PartitionDirectory, PartitionExtent, StructuredMesh, UniformMesh,
         UniformMeshConfig, UniformMeshPlugin, Vec3,
     };

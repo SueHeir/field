@@ -37,6 +37,7 @@
 //! `ForestMesh` would implement `FvMesh + AdaptiveMesh`; an unstructured mesh
 //! would implement `FvMesh` alone.
 
+use crate::geometry::GeometryRevision;
 use crate::halo::HaloPlan;
 
 /// A 3-component spatial vector (or point), in physical units.
@@ -156,6 +157,47 @@ pub trait FvMesh: Send + Sync + 'static {
     /// routines are themselves method-agnostic — only this accessor lives on the
     /// FV trait.)
     fn halo_plan(&self) -> &HaloPlan;
+
+    /// A monotonic token identifying this mesh's current *geometry generation*.
+    ///
+    /// It must change whenever anything a geometry-derived array could depend on
+    /// changes: cell edges, volumes, face areas, the face list, the ghost band,
+    /// the halo plan, or the refinement state. It must **not** change when only
+    /// field *values* change. Consumers key a cached derived array on it — see
+    /// [`crate::CachedGeometry`] — so a missed change is a silently wrong answer
+    /// and a spurious change costs only one recompute. Bump conservatively.
+    ///
+    /// Implement it by storing a [`crate::GeometryRevisionCounter`], returning
+    /// its `get()` here, and calling `bump()` from every geometry-mutating
+    /// method. Constructing the counter already takes a fresh process-unique
+    /// token, so a mesh that is immutable after construction needs no bump and
+    /// a *rebuilt* mesh still invalidates every cache.
+    ///
+    /// # Why this has a default, and which way the default errs
+    ///
+    /// The default returns
+    /// [`GeometryRevision::UNTRACKED`](crate::GeometryRevision::UNTRACKED),
+    /// which [`crate::CachedGeometry`] treats as *always stale*: a mesh that
+    /// does not override this is never cached, so it is **slow and never
+    /// wrong**. That is the only safe direction for a default. A default that
+    /// returned a fixed token would make every mesh that forgot to override it
+    /// look permanently unchanged — and on an adapting mesh that is a silently
+    /// wrong answer, which is exactly the failure this whole mechanism exists
+    /// to make impossible.
+    ///
+    /// It is a default rather than a required method because `FvMesh` is
+    /// implemented outside this repository (a solver's mock mesh, a perturbed
+    /// test mesh, an adapter around a foreign mesh library), and a required
+    /// method would make adding a cache key a breaking change for all of them
+    /// while buying nothing a conservative default does not already buy.
+    /// FIELD's own meshes all override it, which
+    /// `field_core/tests/geometry_revision.rs` enforces by enumerating them.
+    ///
+    /// The value is process-local and depends on construction order: never
+    /// serialise it, digest it, or compare it between ranks.
+    fn geometry_revision(&self) -> GeometryRevision {
+        GeometryRevision::UNTRACKED
+    }
 }
 
 /// Extension for meshes with structured `(i,j,k)` topology.
