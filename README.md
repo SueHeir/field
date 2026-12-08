@@ -248,7 +248,7 @@ prototype it replaces. Three deliberate departures:
   `FieldRegistry`, the `Component` column trait, static `HaloPlan` + generic
   forward/reverse exchange, `UniformMesh` (physics-free port of toy-cfd's
   `UniformGrid`), `MeshScheduleSet`, and GRASS plugins.
-- **`field_derive`** — `#[derive(FieldData)]` generating resize + forward/reverse/
+- **`field_mesh_derive`** — `#[derive(FieldData)]` generating resize + forward/reverse/
   zero from `#[forward]`/`#[reverse]`/`#[zero]`-tagged `Vec<C: Component>` columns.
   Uniform over `f64`, `[f64; N]`, `bool`, and physics structs (anything `Component`).
 - **`field_core::invariance` + `field_core::verify`** — the substrate's own

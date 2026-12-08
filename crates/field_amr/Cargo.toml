@@ -7,4 +7,4 @@ repository.workspace = true
 description = "FIELD AMR substrate: a block-adaptive ForestMesh implementing FvMesh + AdaptiveMesh."
 
 [dependencies]
-field_core = { path = "../field_core" }
+field_core = { path = "../field_core", version = "0.1.0" }

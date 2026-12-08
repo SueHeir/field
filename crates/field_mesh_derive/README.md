@@ -1,10 +1,10 @@
-# field_derive
+# field_mesh_derive
 
 Procedural macro crate for deriving `field_core::FieldData` implementations.
 
 ## Role
 
-`field_derive` provides `#[derive(FieldData)]` for structs whose fields are
+`field_mesh_derive` provides `#[derive(FieldData)]` for structs whose fields are
 per-cell `Vec<C>` columns where `C: field_core::Component`. The macro generates
 the resize, forward halo, reverse halo, and zeroing methods required by
 `field_core::FieldRegistry`.

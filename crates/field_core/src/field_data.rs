@@ -18,7 +18,7 @@
 //! genuinely needs it (toy-cfd collapsed both into one `#[exchange]`; FIELD does
 //! not, to keep the door open for AMR and FEM).
 //!
-//! Implement this by hand for one-off stores, or derive it (the `field_derive`
+//! Implement this by hand for one-off stores, or derive it (the `field_mesh_derive`
 //! crate, landing next) from a struct of `Vec<f64>` / `Vec<[f64; N]>` columns
 //! tagged `#[forward]` / `#[reverse]` / `#[zero]`.
 

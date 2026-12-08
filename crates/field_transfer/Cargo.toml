@@ -13,7 +13,7 @@ categories = ["simulation", "science"]
 # + point location). The *particle* side is deliberately just position/value
 # slices, so this crate has no dependency on SOIL (or any particle method) — that
 # is what makes it solver-agnostic.
-field_core = { path = "../field_core" }
+field_core = { path = "../field_core", version = "0.1.0" }
 # The *reduction* side of the identity checks. Each of the four identities is a
 # statement about a whole transfer operator, so on a partitioned mesh every sum
 # inside them is a partial sum and has to be all-reduced before the ratio is
