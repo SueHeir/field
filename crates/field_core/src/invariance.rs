@@ -227,10 +227,7 @@ where
     let n_global = global[0] * global[1] * global[2];
     let mut gathered = vec![f64::NAN; n_global];
     let mut place = |buf: &[f64]| {
-        assert!(
-            buf.len() >= HEADER,
-            "gather payload is shorter than its header"
-        );
+        assert!(buf.len() >= HEADER, "gather payload is shorter than its header");
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let off = [buf[0] as usize, buf[1] as usize, buf[2] as usize];
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -249,11 +246,7 @@ where
                 }
             }
         }
-        assert_eq!(
-            p,
-            buf.len(),
-            "gather payload length disagrees with its header"
-        );
+        assert_eq!(p, buf.len(), "gather payload length disagrees with its header");
     };
     place(&payload);
     for _ in 1..comm.size() {
@@ -289,7 +282,8 @@ where
     M: StructuredMesh,
     F: Fn(usize) -> f64,
 {
-    gather_cells_to_root(mesh, offset, global, value, comm).map(|g| GlobalFieldSummary::of(&g))
+    gather_cells_to_root(mesh, offset, global, value, comm)
+        .map(|g| GlobalFieldSummary::of(&g))
 }
 
 #[cfg(test)]
@@ -354,8 +348,8 @@ mod tests {
                 }
             }
         }
-        let got =
-            gather_cells_to_root(&mesh, offset, global, |c| tag[c], &comm).expect("rank 0 gathers");
+        let got = gather_cells_to_root(&mesh, offset, global, |c| tag[c], &comm)
+            .expect("rank 0 gathers");
         #[allow(clippy::cast_precision_loss)]
         let want: Vec<f64> = (0..global[0] * global[1] * global[2])
             .map(|i| i as f64)
