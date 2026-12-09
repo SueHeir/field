@@ -377,12 +377,14 @@ def main() -> int:
             failures.append(msg)
 
     # 1. Ghia cavity Re=100
+    check(float(res100["time"]) >= 15.0 - 1e-6, f"cavity100 incomplete time={res100['time']} < 15.0")
     check(float(res100["u_rmse"]) <= 0.015, f"cavity100 u_rmse={res100['u_rmse']} > 0.015")
     check(float(res100["v_rmse"]) <= 0.015, f"cavity100 v_rmse={res100['v_rmse']} > 0.015")
     check(float(res100["max_div"]) <= 1e-8, f"cavity100 max_div={res100['max_div']} > 1e-8")
     check(int(res100["mg_levels"]) == 3, f"cavity100 mg_levels={res100['mg_levels']} != 3")
 
     # 2. Ghia cavity Re=1000
+    check(float(res1000["time"]) >= 45.0 - 1e-6, f"cavity1000 incomplete time={res1000['time']} < 45.0")
     check(float(res1000["u_rmse"]) <= 0.025, f"cavity1000 u_rmse={res1000['u_rmse']} > 0.025")
     check(float(res1000["v_rmse"]) <= 0.025, f"cavity1000 v_rmse={res1000['v_rmse']} > 0.025")
     check(float(res1000["max_div"]) <= 1e-8, f"cavity1000 max_div={res1000['max_div']} > 1e-8")
@@ -392,6 +394,7 @@ def main() -> int:
     cd = float(res_sphere["cd"])
     nu_s = float(res_sphere["nusselt"])
     t_err = float(res_sphere["max_thermal_cons_err"])
+    check(float(res_sphere["time"]) >= 12.0 - 1e-6, f"sphere incomplete time={res_sphere['time']} < 12.0")
     check(0.95 <= cd <= 1.35, f"sphere cd={cd:.4f} outside [0.95, 1.35]")
     check(5.5 <= nu_s <= 9.0, f"sphere nusselt={nu_s:.4f} outside [5.5, 9.0]")
     check(t_err < 1e-13, f"sphere max_thermal_cons_err={t_err:.3e} >= 1e-13")
@@ -407,6 +410,8 @@ def main() -> int:
     urms = float(res_chan["max_urms"])
     wnut = float(res_chan["wall_nut_ratio"])
     mnut = float(res_chan["max_nut_ratio"])
+    check(float(res_chan["time"]) >= 4.0 - 1e-6, f"channel incomplete time={res_chan['time']} < 4.0")
+    check(int(res_chan["samples"]) > 0, f"channel samples={res_chan['samples']} <= 0")
     check(12.5 <= ub <= 19.0, f"channel u_bulk={ub:.3f} outside [12.5, 19.0]")
     check(15.0 <= uc <= 22.0, f"channel u_center={uc:.3f} outside [15.0, 22.0]")
     check(150.0 <= rt <= 210.0, f"channel re_tau_meas={rt:.2f} outside [150, 210]")

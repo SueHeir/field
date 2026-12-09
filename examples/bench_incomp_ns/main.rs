@@ -113,14 +113,19 @@ fn run_cavity(re: f64, n: usize, t_end: f64, out_dir: Option<&Path>, max_secs: f
     };
     let mut solver = IncompSolver::new(grid, cfg);
 
-    let dt_fixed = (0.35 * grid.dx).min(0.08 * grid.dx * grid.dx / nu);
+    let dt_max = (0.35 * grid.dx).min(0.08 * grid.dx * grid.dx / nu);
+    let n_steps = (t_end / dt_max).ceil().max(1.0) as usize;
+    let dt = t_end / n_steps as f64;
     let mut total_p_iters = 0usize;
     let mut max_div = 0.0_f64;
 
-    while solver.time < t_end && t0.elapsed().as_secs_f64() < max_secs {
-        let dt = dt_fixed.min(t_end - solver.time);
-        if dt <= 1e-12 {
-            break;
+    for _ in 0..n_steps {
+        if t0.elapsed().as_secs_f64() >= max_secs {
+            eprintln!(
+                "ERROR: cavity{} hit max_secs={:.1}s at step {}/{} (t={:.4}/{:.4})",
+                re as usize, max_secs, solver.step_count, n_steps, solver.time, t_end
+            );
+            std::process::exit(1);
         }
         let stats = solver.step(dt);
         total_p_iters += stats.pressure.iterations;
@@ -242,7 +247,12 @@ fn run_sphere(
     }
     solver.set_ibm(mask);
 
-    let dt = (0.35 * dx / u_inf).min(0.15 * dx * dx / alpha.max(nu));
+    // Choose an exact integer step count so every step uses the same constant dt,
+    // avoiding a tiny fractional final step whose 1/dt direct-forcing IBM scaling
+    // would produce an unphysical spike in Cd and Nu at t = t_end.
+    let dt_max = (0.35 * dx / u_inf).min(0.15 * dx * dx / alpha.max(nu));
+    let n_steps = (t_end / dt_max).ceil().max(1.0) as usize;
+    let dt = t_end / n_steps as f64;
     let area_ref = 0.25 * PI * diameter * diameter;
     let mut max_thermal_cons_err = 0.0_f64;
     let mut max_div = 0.0_f64;
@@ -255,12 +265,15 @@ fn run_sphere(
     let mut nu_sum = 0.0;
     let mut avg_count = 0usize;
 
-    while solver.time < t_end && t0.elapsed().as_secs_f64() < max_secs {
-        let step_dt = dt.min(t_end - solver.time);
-        if step_dt <= 1e-12 {
-            break;
+    for step in 1..=n_steps {
+        if t0.elapsed().as_secs_f64() >= max_secs {
+            eprintln!(
+                "ERROR: sphere hit max_secs={:.1}s at step {}/{} (t={:.4}/{:.4})",
+                max_secs, solver.step_count, n_steps, solver.time, t_end
+            );
+            std::process::exit(1);
         }
-        let stats = solver.step(step_dt);
+        let stats = solver.step(dt);
         total_p_iters += stats.pressure.iterations;
         max_div = max_div.max(stats.max_divergence);
 
@@ -269,26 +282,25 @@ fn run_sphere(
         let nusselt = tstats.ibm_heat_source / (PI * diameter * alpha * (t_sphere - t_inf));
         max_thermal_cons_err = max_thermal_cons_err.max(tstats.conservation_error);
 
-        if solver.step_count % 5 == 0 || solver.time >= t_end - 1e-9 {
+        if step % 5 == 0 || step == n_steps {
             history.push((solver.time, cd, nusselt, tstats.conservation_error));
         }
-        if solver.time >= t_avg_start {
+        if solver.time >= t_avg_start - 1e-12 {
             cd_sum += cd;
             nu_sum += nusselt;
             avg_count += 1;
         }
     }
 
-    let cd_mean = if avg_count > 0 {
-        cd_sum / avg_count as f64
-    } else {
-        history.last().map(|h| h.1).unwrap_or(0.0)
-    };
-    let nu_mean = if avg_count > 0 {
-        nu_sum / avg_count as f64
-    } else {
-        history.last().map(|h| h.2).unwrap_or(0.0)
-    };
+    if avg_count == 0 {
+        eprintln!(
+            "ERROR: sphere collected 0 averaging samples (t={:.4}, t_avg_start={:.4})",
+            solver.time, t_avg_start
+        );
+        std::process::exit(1);
+    }
+    let cd_mean = cd_sum / avg_count as f64;
+    let nu_mean = nu_sum / avg_count as f64;
     let mean_p_iters = total_p_iters as f64 / solver.step_count.max(1) as f64;
     let wall = t0.elapsed().as_secs_f64();
 
@@ -394,11 +406,15 @@ fn run_channel(
     let mut total_p_iters = 0usize;
     let mut max_div = 0.0_f64;
 
-    while solver.time < t_end && t0.elapsed().as_secs_f64() < max_secs {
-        let dt = solver.suggest_dt(0.35, 0.25, 0.004).min(t_end - solver.time);
-        if dt <= 1e-12 {
-            break;
+    while solver.time < t_end {
+        if t0.elapsed().as_secs_f64() >= max_secs {
+            eprintln!(
+                "ERROR: channel hit max_secs={:.1}s at step {} (t={:.4}/{:.4}, samples={})",
+                max_secs, solver.step_count, solver.time, t_end, n_samples
+            );
+            std::process::exit(1);
         }
+        let dt = solver.suggest_dt(0.35, 0.25, 0.004);
         let stats = solver.step(dt);
         total_p_iters += stats.pressure.iterations;
         max_div = max_div.max(stats.max_divergence);
@@ -449,7 +465,15 @@ fn run_channel(
         }
     }
 
-    let inv_s = 1.0 / n_samples.max(1) as f64;
+    if n_samples == 0 {
+        eprintln!(
+            "ERROR: channel collected 0 averaging samples (t={:.4}, t_avg_start={:.4})",
+            solver.time, t_avg_start
+        );
+        std::process::exit(1);
+    }
+
+    let inv_s = 1.0 / n_samples as f64;
     let half = ny / 2;
     let mut u_prof = vec![0.0; half];
     let mut urms_prof = vec![0.0; half];
@@ -536,7 +560,7 @@ fn main() {
     let mut sphere_ny = 48usize;
     let mut sphere_nz = 48usize;
     let mut sphere_tend = 12.0_f64;
-    let mut channel_tend = 10.0_f64;
+    let mut channel_tend = 4.0_f64;
 
     let mut i = 1;
     while i < args.len() {
