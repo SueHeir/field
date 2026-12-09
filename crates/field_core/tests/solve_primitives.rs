@@ -81,9 +81,7 @@ fn unit_spacing_mesh(nx: usize, ny: usize, nz: usize, ng: usize) -> UniformMesh 
         ng,
         bounds_lo: [0.0; 3],
         bounds_hi: [nx as f64, ny as f64, nz as f64],
-        x_edges: None,
-        y_edges: None,
-        z_edges: None,
+        ..Default::default()
     })
 }
 

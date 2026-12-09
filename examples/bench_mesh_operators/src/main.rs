@@ -244,11 +244,11 @@ fn build_structured(n: usize, graded: bool) -> Built {
         ng: NG,
         bounds_lo: LO,
         bounds_hi: HI,
-        // Compile-only addition for field_core's new x grading axis (this bench
-        // grades y/z); x grading is gated by field_core's own unit tests.
-        x_edges: None,
+        // This bench grades y/z only, so x takes the default (ungraded); x
+        // grading is gated by field_core's own unit tests.
         y_edges,
         z_edges,
+        ..Default::default()
     };
     let mesh = UniformMesh::from_config(&cfg);
     let faces = harvest(&mesh);

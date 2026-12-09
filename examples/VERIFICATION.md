@@ -5654,7 +5654,11 @@ python3 tools/registry.py index && ... check                        REG_EXIT=0
 dev_field_efvm HEAD da60f9e, built against THIS field worktree      BUILD_EXIT=0  (job 8106)
   (scratch tree, `cargo build --release --workspace --all-targets`,
    plus the [patch] unifying GRASS to one instance and the
-   DOWNSTREAM-x_edges.patch main ships for that tier)
+   per-axis downstream patch main shipped for that tier at the time.
+   That patch file was deleted on 2026-12-05 and superseded by the
+   `..Default::default()` migration in
+   `crates/field_core/MIGRATING-x_edges.md`; see the
+   "green base, compile gate" section at the end of this file.)
   validation/run.sh smoke -> "ALL VALIDATIONS PASSED (mode=smoke)"  SMOKE_EXIT=0
 ```
 
@@ -7869,3 +7873,368 @@ the first run from whole-history (failed at 2.9e-5, an ill-conditioned quantity
 near convergence) to first-secant-per-window — iterate parity band unchanged;
 `O(m^2)` scalar all-reduces per IQN-ILS iteration, no timing claimed. Full
 detail: `examples/bench_coupling_mpi/README.md`.
+---
+
+## A green base, a compile gate, and the third axis `interior_spacing_deviation` was not checking
+
+*Added 2026-12-05 (`auto/cfd-field-x-edges-green-base-and-check-gate`, first
+measured on base `dbff790`, re-measured on `50f5497`, and **re-measured in full
+on `5c26fda`** (`v0.1.0`) — see "Re-earned on the third base" below). This
+section is about **software** verification: what the repo
+guarantees about its own compile, and one verification helper that was
+measuring two axes out of three. It adds no physics and changes no band.*
+
+**Evidence tier:** *API contract* for the loop widening (a declared helper must
+check what it says it checks) and *exact identity* for its gate (the deviation
+is 0 bitwise, not within a tolerance). Everything else here is a build gate, not
+a numerical claim.
+
+### What was wrong
+
+On 2026-12-05, `UniformMeshConfig` gained a public `x_edges` field (`1de1a47`)
+and four exhaustive struct literals were not migrated, so `origin/main` did not
+compile: `cargo check --workspace --all-targets` and `cargo test -p field_core`
+both failed with `E0063`. Two of the four sites were inside `#[cfg(test)]`
+modules and two were example binaries. That took two registry gates red with it
+and broke `dev_field_efvm`, which path-depends on this tree.
+
+**Those four lines were already fixed before this branch started**, by
+`8c22281` on a pending branch that has since landed on `main`. Re-measured here
+from a pristine `git archive origin/main dbff790` tree, on **mini-1**
+(`Elizabeths-Mac-Mini`, Apple M6, `aarch64-apple-darwin`, `cargo 1.100.1`), via
+`mac-run`:
+
+```
+BEFORE (origin/main dbff790, pristine archive)
+cargo check --workspace --all-targets      RC=0
+cargo check --all-targets                  RC=0
+cargo test -p field_core --no-run          RC=0
+cargo test --release                       RC=0   (default members, 0 failed)
+cargo test --release -p field_core         RC=0   (120 test names, 102 unit, 0 failed)
+cargo test --release --workspace           RC=0   (186 passed, 0 failed, 32 suites)
+cargo build --release --workspace --all-targets  RC=0
+python3 tools/registry.py check            RC=0
+```
+
+So `main` compiles. The defect this section records is that **nothing made it
+stay that way**, and that the fix applied was the one that breaks again next
+time.
+
+### What this branch gates
+
+#### 1. The next axis addition is not a breaking change
+
+`x_edges: None,` leaves a literal exhaustive. Every literal in the repo that was
+naming `None` for an axis it does not use now ends with `..Default::default()`:
+36 of 41 literals, plus 3 on another base (`..cfg()`, `..base.clone()`).
+
+Measured rather than asserted. A stand-in field `pub w_edges: Option<Vec<f64>>`
+was injected into `UniformMeshConfig` (declaration plus its `Default` entry,
+byte-identically in both trees) and `cargo check --all-targets` run in each, on
+`elizabeth-hpc`, x86-64 Linux, `cargo 1.96.1`, queue job **8427**:
+
+| tree | exit | `E0063` errors | distinct sites |
+|---|---|---|---|
+| `origin/main` `dbff790` | 101 | 19 | **18** |
+| this branch | 101 | 2 | **1** |
+
+The 18 included `crates/field_core/src/verify.rs:1117`, one of the four sites
+that broke main in the first place. The 1 that remains is
+`crates/field_core/src/hierarchy.rs:441`, `coarsen_config`, and it is left
+exhaustive **on purpose**: that function transforms a config into a coarser one,
+so a defaulted field there would silently drop a grading instead of decimating
+it. `examples/bench_conduction_transient`'s `coarsen_n_times` is the same case
+and does not appear in the count only because `field_core` fails first. The rule
+is written down in `crates/field_core/MIGRATING-x_edges.md`: update syntax where
+a field means "I do not use this", exhaustive where leaving it out would be a
+bug.
+
+**Pass band:** a new public field on `UniformMeshConfig` must break **at most
+the 2 transform sites**. 18 is a fail; 1 is a pass.
+
+#### 2. The CI gate
+
+`.github/workflows/ci.yml` now runs, as its *first* compile step,
+`cargo check --workspace --all-targets` with `P4EST_PREFIX=/usr`; and, after the
+workspace tests, `cargo test --release` over the default members. The job
+timeout went 60 -> 75 minutes to pay for the second codegen.
+
+The honest account of why this was missing: `cargo build --workspace
+--all-targets` has been in that file since `b43c0a5` and **would** have caught
+all four sites (`--all-targets` compiles `#[cfg(test)]` modules, and
+`examples/bench_*` is a `default-members` glob, so neither category was outside
+its reach). What actually happened is that from 2026-11-28 to 2026-12-05 the job
+died at its *first* step on the `ubuntu-26.04` image -- the reason the
+`runs-on: ubuntu-24.04` pin and its comment exist -- so nothing after it ran at
+all. Two things are genuinely new: a `check` placed before anything expensive,
+so a type error costs a minute instead of a cold release build; and a
+release-profile compile of the test targets, which nothing in the job did and
+which is the exact profile (`cargo test --release`) the two independent red
+measurements used.
+
+#### 3. `interior_spacing_deviation` checked y and z only
+
+`field_core::verify::interior_spacing_deviation` looped `for axis in 1..3`. That
+was correct while x was uniform-only -- `spacing(0, i)` could not vary -- and
+silently wrong from the moment `x_edges` landed: a **graded x axis**, which is
+the axis a plume impinging normal to a surface grades on, was checked by no
+caller, in `field_core` or in `bench_halo_partition`. It loops `0..3` now.
+
+New gate, `verify::tests::interior_spacing_deviation_checks_a_graded_x_axis`:
+
+- **Gate.** On a 16x6x4 mesh with `x_edges` a 1.12-geometric grading, the
+  deviation is `== 0.0` exactly -- not within a tolerance -- at decompositions
+  `[1,1,1]`, `[2,1,1]`, `[4,1,1]` and `[2,2,1]`, three of which cut x. 0 is
+  achievable because an interior cell's edges are *sliced* from the global edge
+  array rather than recomputed.
+- **Falsification.** Against an oracle graded at ratio 1.30 instead of 1.12, the
+  deviation must exceed `1e-3`; and the y/z terms computed alone must still be
+  `== 0.0`, so the non-zero value is provably the x axis and not a leak from
+  another. Under the old `1..3` loop the first of those is 0 and the test cannot
+  fail.
+- **Non-vacuity.** The fixture asserts its own first x cell is under half the
+  width of its last, so "graded" is not a label.
+
+**No measured number moves.** On a non-graded x axis `UniformMesh` fills every
+entry of `dx_arr` with `(bounds_hi[0]-bounds_lo[0])/nx` and `CellOracle::spacing`
+returns that same expression, so the new x term is bitwise `0.0` and the maximum
+over three axes equals the maximum over two. Confirmed by running the whole
+suite on both trees, on two different Macs:
+
+```
+                                        BEFORE (mini-1)      AFTER (mini-2)
+cargo test --release --workspace        186 passed, 0 failed  187 passed, 0 failed
+  suites reporting                      32                    32
+cargo test --release (default members)  RC=0                  RC=0
+field_core test names                   120                   121
+  names removed                         --                    0
+  names added                           --                    1 (the new test)
+cargo check --workspace --all-targets   RC=0                  RC=0
+cargo build --release --workspace --all-targets  RC=0         RC=0
+python3 tools/registry.py check         RC=0                  RC=0
+  "15 example directories, 15 fragments, 14 gates, INDEX.md fresh"
+```
+
+Both Macs now have p4est at `P4EST_PREFIX=$HOME/compute/opt/p4est`, so this is
+the first record in this file of the **`--workspace` suite, p4est included,
+passing on aarch64/macOS**; the predecessor entry had to withhold it.
+
+**No new lint.** `cargo clippy --all-targets -- -D warnings` over the fourteen
+packages this branch touches plus their substrate (every default member except
+`bench_conduction_transient`, whose 8 pre-existing lints are recorded in the
+predecessor entry), both trees, `elizabeth-hpc`, `cargo 1.96.1`, queue job
+**8468**:
+
+```
+BEFORE  exit 101, 8 errors, 7 sites, all examples/bench_amr_conservation/main.rs
+AFTER   exit 101, 8 errors, the identical 7 sites, same line numbers
+```
+
+Identical line numbers, not merely the same count: every one of them is above
+this branch's edit in that file. On the Macs (Rust 1.100) clippy additionally
+fails at `crates/field_core/src/operator.rs:191` on `manual_slice_fill`, before
+and after, on code this branch does not touch — a toolchain difference the
+predecessor entry already records, not a regression.
+
+#### 4. The downstream patch file is deleted
+
+`crates/field_core/DOWNSTREAM-x_edges.patch` was a diff against
+`dev_field_efvm`'s source, carried inside this repository, that added
+`x_edges: None,` to its 14 literals. It is deleted. Carrying another repo's diff
+here is the workaround, and the form it encoded is the one that breaks on the
+next axis. `MIGRATING-x_edges.md` now gives the `..Default::default()` recipe
+instead.
+
+What the patch was papering over is **not fixed by deleting it**, and is
+recorded rather than claimed:
+
+| scratch graft, `elizabeth-hpc`, `cargo 1.96.1` | result |
+|---|---|
+| `dev_field_efvm` `da60f9e` vs field `dbff790`, unpatched (job **8421**) | `cargo check --workspace --all-targets` exits **101** -- `E0063 missing field x_edges` at `crates/cfd_output/src/lib.rs:169`, `crates/cfd_solver/src/tests.rs:14` and `:263` |
+| `dev_field_efvm` + the `..Default::default()` migration (14 sites) vs **this branch** (jobs **8430**, **8449**) | `cargo check --workspace --all-targets` exits **0**; `cargo test --release --workspace` exits **0** with **41 passed, 0 failed** over 29 suites -- the same 41 the predecessor entry recorded for that tier |
+
+So `dev_field_efvm`'s build is red against field `main` right now and has been
+since `1de1a47`, and the fix is a 14-site commit in **that** repository, not
+this one. FOLLOWUP.
+
+### Re-earned on the second base (`50f5497`)
+
+`origin/main` moved from `dbff790` to **`50f5497`** while this branch was being
+measured (`cfd-field-graded-x-axis-ladder-bench` landed, adding
+`examples/bench_graded_x_axis` and a fifteenth gate). The branch was rebased and
+**every claim above was re-run from scratch on the new base**, both halves on
+the same day with the same toolchain, on the two Macs in parallel: BEFORE is a
+pristine `git archive origin/main 50f5497` tree on **mini-1**
+(`Elizabeths-Mac-Mini`), AFTER is this branch on **mini-2**
+(`Elizabeths-Mac-Mini-2`), both `aarch64-apple-darwin`, `cargo 1.100.1`, p4est
+at `$HOME/compute/opt/p4est`.
+
+| check | BEFORE (`50f5497`, mini-1) | AFTER (this branch, mini-2) |
+|---|---|---|
+| `cargo check --workspace --all-targets` | **0** | **0** |
+| `cargo test --release --workspace` | **0** — 186 passed, 0 failed, 33 suites | **0** — **187** passed, 0 failed, 33 suites |
+| `cargo test --release` (default members) | **0** | **0** |
+| `python3 tools/registry.py check` | **0** — 16 dirs, 16 fragments, 15 gates, INDEX.md fresh | **0** — identical line |
+| `python3 tools/registry.py gates` | **0** — **15 passed, 0 failed, 0 skipped of 15** | **0** — **15 passed, 0 failed, 0 skipped of 15** |
+| sha256 over every committed `plots/`, `results*/` and `*.json` under `examples/`, **before** the gate run | `09c02eaa…` | **`09c02eaa…` — bit-identical** |
+
+The one-test difference is the new test and nothing else. The identical
+pre-gate digest is the "no committed number moved" statement in its strongest
+form: a single hash over every committed record and plot in the repo, equal
+across the two trees.
+
+That digest *does* change when the gates run — `7e7ab4a3…` on the BEFORE tree
+and `4ee88fe5…` on the AFTER tree, both different from the committed
+`09c02eaa…`. That happens on the **unmodified base too**, which is what rules
+this branch out as the cause: several gates re-stamp `host` and `wall_secs`
+into their own records, and these two runs were on different Macs. A
+cross-tree equality after the gate run is therefore not available from this
+pair, and is not claimed. What is claimed is that all 15 gates assert their own
+pass bands and all 15 passed on both trees.
+
+`examples/bench_graded_x_axis`, which landed in `50f5497`, carries its own
+nine-line `interior_spacing_deviation_all_axes` — a verbatim `0..3` copy of the
+function widened here, written because `field_core`'s looped `1..3`. That copy
+is now redundant, and three statements in its README plus two doc-comments in
+its `src/main.rs` that say `field_core::verify::interior_spacing_deviation`
+"still loops `for axis in 1..3`" are now **stale**. They are deliberately not
+edited here: that benchmark belongs to `cfd-field-graded-x-axis-ladder-bench`
+and a cross-owner edit to a just-landed bench is a merge conflict for no gain.
+FOLLOWUP. Nothing it *measures* changes either way — it calls only its own copy,
+so its numbers do not depend on this change, and all 15 gates passing above is
+the check on that.
+
+### Re-earned on the third base (`5c26fda`, `v0.1.0`)
+
+Rebased onto `origin/main` `5c26fda` (2026-12-09) and re-run from scratch on
+**mini-2** (`Elizabeths-Mac-Mini-2`, `aarch64-apple-darwin`, `cargo 1.100.1`,
+`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) via `mac-run`: BEFORE is a
+pristine `git archive origin/main 5c26fda` tree; AFTER is this rebased branch.
+
+| check | BEFORE (`5c26fda`, mini-2) | AFTER (this branch, mini-2) |
+|---|---|---|
+| `cargo check --workspace --all-targets` | **0** | **0** |
+| `cargo test --release --workspace` | **0** — 186 passed, 0 failed, 33 suites | **0** — **187** passed, 0 failed, 33 suites |
+| `cargo test --release` (default members, no `P4EST_PREFIX`) | **0** | **0** |
+| `python3 tools/registry.py check` | **0** — 16 dirs, 16 fragments, 15 gates, INDEX.md fresh | **0** — identical line |
+| `python3 tools/registry.py gates` | **0** — **15 passed, 0 failed, 0 skipped of 15** | **0** — **15 passed, 0 failed, 0 skipped of 15** |
+| sha256 over committed `plots/`, `results*/`, `*.json` under `examples/` before gates | `5b7d8c78…` | **`5b7d8c78…` — bit-identical** |
+
+Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
+the repo's own `tools/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`
+(with GRASS `3e00781` `v0.1.2` matching `5c26fda`'s pin and
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, `elizabeth-hpc`, queue job
+**10984**): unpatched `dev_field_efvm` exits **101** (`E0063: missing field
+x_edges`); with only the 14-site `..Default::default()` migration applied in a
+scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits **0**
+(`Downstream EFVM check passed`).
+
+### Re-earned on the fourth base (`351a632`)
+
+Rebased onto `origin/main` `351a632` (2026-12-09, after `cfd-field-stl-sdf-geometry-loader`,
+`cfd-field-clippy-manual-slice-fill`, and `cfd-field-p4est-mpi-gate-ci-rank-ladder`
+landed) and re-run from scratch on **mini-2** (`Elizabeths-Mac-Mini-2`,
+`aarch64-apple-darwin`, `cargo 1.100.1`, `clippy 0.1.100`,
+`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) via `mac-run`: BEFORE is a
+pristine `git archive origin/main 351a632` tree; AFTER is this rebased branch.
+
+| check | BEFORE (`351a632`, mini-2) | AFTER (this branch, mini-2) |
+|---|---|---|
+| `cargo check --workspace --all-targets` | **0** | **0** |
+| `cargo test --release --workspace` | **0** — 201 passed, 0 failed, 10 ignored, 37 suites | **0** — **202** passed, 0 failed, 10 ignored, 37 suites |
+| `cargo test --release` (default members, no `P4EST_PREFIX`) | **0** | **0** |
+| cold-cache `cargo clippy --workspace --all-targets --no-deps -- -D warnings` | **101** (`crates/field_geom/src/bvh.rs:568`, pre-existing `clippy::needless_range_loop`) | **101** (identical pre-existing `field_geom` error; 0 errors in branch diff) |
+| `python3 tools/registry.py check` | **0** — 17 dirs, 17 fragments, 16 gates, 3 crosschecks (6 citations), INDEX.md fresh | **0** — identical line |
+| `python3 tools/registry.py gates` | **0** — **16 passed, 0 failed, 0 skipped of 16** | **0** — **16 passed, 0 failed, 0 skipped of 16** |
+| sha256 over committed `plots/`, `results*/`, `*.json` under `examples/` before gates | `e327ac8e…` | **`e327ac8e…` — bit-identical** |
+
+Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
+`tools/check_efvm_downstream.sh --workspace --cargo-arg --all-targets` (with GRASS
+`3e00781` `v0.1.2` and `P4EST_PREFIX=$HOME/.local/p4est-validation`,
+`elizabeth-hpc`, queue job **11094**): unpatched `dev_field_efvm` exits **101**
+(`E0063: missing field x_edges`); with only the 14-site `..Default::default()`
+migration applied in a scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits
+**0** (`Downstream EFVM check passed`).
+
+### Re-earned on the fifth base (`67b8701`), with the red base measured
+
+Rebased onto `origin/main` `67b8701` (2026-12-09, after
+`cfd-field-stale-evidence-and-cold-cache-clippy-gate`,
+`cfd-field-deterministic-cell-accumulation-order` and
+`cfd-field-downstream-consumer-build-gate` landed; the CI edits of the first
+rebased cleanly under this branch's two new steps). Three pristine trees, run
+concurrently via `mac-run`, `aarch64-apple-darwin`, `cargo 1.100.1`,
+`P4EST_PREFIX=$HOME/compute/opt/p4est` except where stated:
+
+| check | RED (`3f42048`, mini-1) | BEFORE (`67b8701`, mini-2) | AFTER (this branch, mini-2) |
+|---|---|---|---|
+| `cargo check --workspace --all-targets` | **101** | **0** | **0** |
+| `cargo test -p field_core --no-run` | **101** | — | — |
+| `cargo test --release` (default members, no `P4EST_PREFIX`) | **101** | **0** | **0** |
+| `cargo test --release --workspace` | — | **0** — 253 passed, 0 failed, 10 ignored, 45 suites | **0** — **254** passed, 0 failed, 10 ignored, 45 suites |
+| `field_core` lib test names (`--list`) | — | 161 | **162** (the one new test) |
+
+The RED column is the state the goal was written against, read directly: the
+`E0063 missing field x_edges` errors cargo reports before stopping are at
+`crates/field_core/src/hierarchy.rs:844`, `crates/field_core/src/verify.rs:1117`
+and `examples/bench_ghost_band_bc_order/src/main.rs:175` -- three of the goal's
+four sites; the fourth (`bench_amr_conservation`) is not reached because cargo
+stops at the first failing crates. BEFORE is green because `8c22281` fixed those
+four lines first (see the honest weaknesses below).
+
+**Downstream, without the patch.** `dev_field_efvm` `main` is now **`5a0d015`**,
+which has landed its own `x_edges: None,` migration. A pristine `git archive`
+of it against this branch -- `crates/field_core/DOWNSTREAM-x_edges.patch`
+deleted, nothing applied -- through
+`.github/scripts/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`
+(GRASS `3e00781` = this tree's `Cargo.lock` pin,
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, `elizabeth-hpc`, queue job
+**11244**) exits **0**: `Downstream EFVM check passed`. This supersedes the
+"red against field main" statements in the sections above, which were true of
+`da60f9e`. Its literals are still exhaustive, so they will break on the next
+field; moving them to `..Default::default()` is that repo's FOLLOWUP.
+`dev_field_mr` is private and was not grafted here (WITHHELD, as in the
+downstream matrix baseline).
+
+### Honest weaknesses
+
+- **The four literals in the goal were already fixed.** This branch did not
+  un-break `main`; `8c22281` did, before this work started, and the "before"
+  column above is green because of it. What is new here is the structural fix,
+  the gate and the x-axis check. Anyone reading the goal title should read that
+  first.
+- **The CI gate is not proved by running CI.** The two new steps are the exact
+  commands measured green on both Macs and (for the p4est-enabled check) on
+  the Macs' p4est install, but GitHub Actions has not executed the edited
+  workflow on this branch; nothing here can run it. The `ubuntu-24.04` runner
+  also differs from both measurement hosts in toolchain (stable vs 1.96.1 vs
+  1.100.1) and p4est version. The 60 -> 75 minute timeout is also a guess: the
+  release test compile was never timed on a cold GitHub cache, only on a Mac
+  with a warm shared sccache, where it is seconds. If a cold run overruns, the
+  number to raise is that one.
+- **The `w_edges` experiment measures source-compatibility, not behaviour.** It
+  shows that adding a field no longer breaks 18 sites. It says nothing about
+  whether a future axis would be *handled correctly* at those 36 sites -- a
+  defaulted field compiles and is then ignored, which is the right answer for
+  "I do not grade this axis" and the wrong one if the new field were, say, a
+  required physical bound. That trade is why the two transform sites were left
+  exhaustive, and it is a judgement, not a measurement.
+- **`interior_spacing_deviation`'s x gate is single-rank-array deep.** It
+  compares the mesh's spacing against the oracle's for interior cells only. The
+  ghost band on a graded x axis is `ghost_centroid_deviation`'s and
+  `bench_stretched_ghost_geometry`'s job, and that bench still grades y and z
+  only -- so an x-graded *ghost band* is gated by `field_core`'s own unit tests
+  (`an_x_graded_ghost_band_is_bitwise_the_owners_geometry`) and by no benchmark.
+- **The falsification band `1e-3` is coarse.** It is a "this is obviously
+  different" threshold chosen so a ratio change of 1.12 -> 1.30 cannot pass by
+  accident, not a sensitivity floor. The real statement is the `== 0.0` on the
+  correct side; the falsification only establishes non-vacuity.
+- **No new MPI run.** Every decomposition in the new test is built with
+  `from_config_decomposed`, which is the serial construction of one rank's view.
+  That is the right unit for a geometry check and it is *not* a halo exchange;
+  the ranks never talk.
+- **`cargo fmt --check` is red before and after**, as the predecessor entry
+  records, and `origin/main` `351a632` currently fails the newly-added
+  cold-cache workspace clippy gate at `crates/field_geom/src/bvh.rs:568`
+  (`clippy::needless_range_loop`, pre-existing from `5057636`, outside this
+  branch's scope; reported as a followup).

@@ -137,12 +137,12 @@ fn structured(n: usize, ng: usize, stretch: bool) -> UniformMesh {
         // `field_core` grew an x grading axis after this suite was written; these
         // fixtures grade y and z, and x stays uniform on purpose (it is what makes
         // the `u = x^2` Laplacian gate exact here).
-        x_edges: None,
         y_edges: stretch
             .then(|| UniformMeshConfig::geometric_edges(n, 0.0, 1.0, total_to_per_cell(n, 3.0))),
         z_edges: stretch.then(|| {
             UniformMeshConfig::geometric_edges(n, 0.0, 1.0, total_to_per_cell(n, 1.0 / 3.0))
         }),
+        ..Default::default()
     };
     UniformMesh::from_config(&cfg)
 }
@@ -406,9 +406,9 @@ fn fixed_per_cell_ratio_is_not_a_second_order_sequence() {
             // `field_core` grew an x grading axis after this suite was written; these
             // fixtures grade y and z, and x stays uniform on purpose (it is what makes
             // the `u = x^2` Laplacian gate exact here).
-            x_edges: None,
             y_edges: Some(UniformMeshConfig::geometric_edges(n, 0.0, 1.0, 1.12)),
             z_edges: Some(UniformMeshConfig::geometric_edges(n, 0.0, 1.0, 0.9)),
+            ..Default::default()
         };
         let mesh = UniformMesh::from_config(&cfg);
         let u = seed(&mesh, u_trig);
