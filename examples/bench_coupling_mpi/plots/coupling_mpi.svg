@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="470" viewBox="0 0 920 470">
+<rect width="920" height="470" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">Partitioned coupling accelerators under MPI: rank-count parity</text>
+<text x="896" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">field_transfer accelerate_reduced (CommReduction) vs serial, N=4096, 3 time windows</text>
+<text x="24" y="76" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">max |x_p - x_serial| / max |x|</text>
+<rect x="90" y="90" width="520" height="300" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="90" y1="390.0" x2="610" y2="390.0" stroke="#e2e8f0"/>
+<text x="84" y="394.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-17</text>
+<line x1="90" y1="354.7" x2="610" y2="354.7" stroke="#e2e8f0"/>
+<text x="84" y="358.70588235294116" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-15</text>
+<line x1="90" y1="319.4" x2="610" y2="319.4" stroke="#e2e8f0"/>
+<text x="84" y="323.4117647058823" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-13</text>
+<line x1="90" y1="284.1" x2="610" y2="284.1" stroke="#e2e8f0"/>
+<text x="84" y="288.11764705882354" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-11</text>
+<line x1="90" y1="248.8" x2="610" y2="248.8" stroke="#e2e8f0"/>
+<text x="84" y="252.8235294117647" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-9</text>
+<line x1="90" y1="213.5" x2="610" y2="213.5" stroke="#e2e8f0"/>
+<text x="84" y="217.52941176470588" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-7</text>
+<line x1="90" y1="178.2" x2="610" y2="178.2" stroke="#e2e8f0"/>
+<text x="84" y="182.23529411764707" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-5</text>
+<line x1="90" y1="142.9" x2="610" y2="142.9" stroke="#e2e8f0"/>
+<text x="84" y="146.94117647058823" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="90" y1="107.6" x2="610" y2="107.6" stroke="#e2e8f0"/>
+<text x="84" y="111.64705882352942" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="end" font-weight="normal">1e-1</text>
+<line x1="90" y1="301.8" x2="610" y2="301.8" stroke="#d97706" stroke-dasharray="5,4"/>
+<text x="606" y="297.7647058823529" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="end" font-weight="normal">parity band 1e-12</text>
+<line x1="90" y1="248.8" x2="610" y2="248.8" stroke="#d97706" stroke-dasharray="5,4"/>
+<text x="606" y="244.8235294117647" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="end" font-weight="normal">control threshold 1e-9</text>
+<text x="150.0" y="406" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">1 rank</text>
+<text x="283.33333333333337" y="406" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">2 ranks</text>
+<text x="416.6666666666667" y="406" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">3 ranks</text>
+<text x="550.0" y="406" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="middle" font-weight="normal">4 ranks</text>
+<circle cx="142.0" cy="390.0" r="5" fill="#2563eb"/>
+<circle cx="158.0" cy="390.0" r="5" fill="#16a34a"/>
+<circle cx="275.3" cy="348.2" r="5" fill="#2563eb"/>
+<circle cx="275.3" cy="272.1" r="5" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="291.3" cy="313.7" r="5" fill="#16a34a"/>
+<circle cx="291.3" cy="154.4" r="5" fill="none" stroke="#16a34a" stroke-width="2"/>
+<circle cx="408.7" cy="350.5" r="5" fill="#2563eb"/>
+<circle cx="408.7" cy="271.8" r="5" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="424.7" cy="316.4" r="5" fill="#16a34a"/>
+<circle cx="424.7" cy="156.3" r="5" fill="none" stroke="#16a34a" stroke-width="2"/>
+<circle cx="542.0" cy="345.4" r="5" fill="#2563eb"/>
+<circle cx="542.0" cy="269.1" r="5" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="558.0" cy="313.6" r="5" fill="#16a34a"/>
+<circle cx="558.0" cy="177.6" r="5" fill="none" stroke="#16a34a" stroke-width="2"/>
+<text x="96" y="382" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="start" font-weight="normal">0 is drawn at 1e-17</text>
+<circle cx="646" cy="100" r="5" fill="#2563eb" stroke="#2563eb" stroke-width="2"/>
+<text x="658" y="104" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="normal">Aitken, reduced (this PR)</text>
+<circle cx="646" cy="118" r="5" fill="none" stroke="#2563eb" stroke-width="2"/>
+<text x="658" y="122" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="normal">Aitken, unreduced (pre-hook)</text>
+<circle cx="646" cy="136" r="5" fill="#16a34a" stroke="#16a34a" stroke-width="2"/>
+<text x="658" y="140" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="normal">IQN-ILS, reduced (this PR)</text>
+<circle cx="646" cy="154" r="5" fill="none" stroke="#16a34a" stroke-width="2"/>
+<text x="658" y="158" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="normal">IQN-ILS, unreduced (pre-hook)</text>
+<text x="640" y="200" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">ranks  accel     iters    exact_rel</text>
+<text x="640" y="215" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  1   aitken   18,19,19  8.4e-11</text>
+<text x="640" y="230" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  1   iqn_ils  13,11,12  1.6e-11</text>
+<text x="640" y="245" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  2   aitken   18,19,19  8.4e-11</text>
+<text x="640" y="260" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  2   iqn_ils  13,11,12  1.6e-11</text>
+<text x="640" y="275" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  3   aitken   18,19,19  8.4e-11</text>
+<text x="640" y="290" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  3   iqn_ils  13,11,12  1.6e-11</text>
+<text x="640" y="305" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  4   aitken   18,19,19  8.4e-11</text>
+<text x="640" y="320" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">  4   iqn_ils  13,11,12  1.6e-11</text>
+<text x="24" y="460" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Generated by examples/bench_coupling_mpi/sweep.py (stdlib SVG)</text>
+</svg>
