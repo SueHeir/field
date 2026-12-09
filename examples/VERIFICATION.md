@@ -6885,3 +6885,43 @@ is WITHHELD; there was nothing to run.
 > `examples/ADDING-AN-EXAMPLE.md`: several agents land work the same day and that
 > table is the repo's biggest merge-conflict surface. This section is
 > self-contained.
+
+---
+
+## Full-workspace clippy gate across clippy 0.1.96 and 0.1.100 (`auto/cfd-field-clippy-manual-slice-fill`, 2026-12-09)
+
+**What this closes.** Earlier entries in this document recorded that `crates/field_core/src/operator.rs:191` tripped `clippy::manual_slice_fill` under the Mac minis' `clippy 0.1.100` (blocking `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est` and downstream `field_core` consumers `dev_field_fem` and `dev_field_mr` on aarch64), while `elizabeth-hpc`'s `clippy 0.1.96` did not emit that lint. On base `5c26fda`, `crates/field_core/src/operator.rs:191` was already fixed by commit `3bbed52` ("Use slice fill for FIELD cell vectors", 2026-12-05), leaving all five library crates (`field_core`, `field_mesh_derive`, `field_amr`, `field_p4est`, `field_transfer`) clippy-clean on both toolchains.
+
+Sweeping the full workspace (`--workspace --all-targets --keep-going`) on both toolchains exposed remaining lints in six example packages:
+
+- **Clippy 0.1.100-only lints** (not emitted by 0.1.96):
+  - `examples/bench_periodic_halo/main.rs:667` (`needless_range_loop`, sibling manual slice fill -> `f.u[..n_total].fill(0.0)`)
+  - `examples/bench_halo_partition/main.rs:1082` (`needless_range_loop`, sibling manual slice fill -> `f.u[..n_total].fill(0.0)`)
+  - `examples/p4est_crossrank_halo/main.rs:164` (`needless_range_loop` on `field.value`)
+  - `examples/bench_mesh_identities/src/identities.rs:247` (`needless_range_loop` on `f.area_normal`, also compiled by `bench_mesh_operators`)
+- **Pre-existing lints on both 0.1.96 and 0.1.100**:
+  - `examples/bench_amr_conservation/main.rs`: 6 `needless_range_loop` sites (lines 287, 393, 560, 562, 575, 635) and 1 `manual_is_multiple_of` (line 718).
+  - `examples/bench_conduction_transient`: `too_many_arguments` (`analytic.rs:109`), `excessive_precision` (`specfun.rs:43`, `specfun.rs:194-208`, `main.rs:610` — truncated literals verified bit-identical in IEEE-754 `f64`, reference `TABLE` marked `#[allow(clippy::excessive_precision)]`), `manual_is_multiple_of` (`stepper.rs:168`), and `needless_range_loop` (`stepper.rs:208, 355, 364, 381`; line 208 was emitted on 0.1.96 only).
+
+### Measured before/after exit codes (base `5c26fda`)
+
+| Host & toolchain | Command | Before | After |
+|---|---|---|---|
+| `elizabeth-hpc` (`x86_64`, `rustc 1.96.1`, `clippy 0.1.96`, `P4EST_PREFIX=$HOME/.local/p4est-validation`) | `RUSTFLAGS='-D warnings' cargo clippy --workspace --all-targets` | **101** | **0** |
+| `elizabeth-hpc` (`x86_64`, `clippy 0.1.96`) | `cargo clippy --workspace --all-targets -- -D warnings` | **101** | **0** |
+| `elizabeth-hpc` (`x86_64`, `clippy 0.1.96`) | `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est --all-targets` | — | **0** |
+| `mini-2` (`Elizabeths-Mac-Mini-2`, `arm64`, `rustc 1.100.1`, `clippy 0.1.100`, `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) | `RUSTFLAGS='-D warnings' cargo clippy --workspace --all-targets` | **101** | **0** |
+| `mini-2` (`arm64`, `clippy 0.1.100`) | `cargo clippy --workspace --all-targets -- -D warnings` | **101** | **0** |
+| `mini-2` (`arm64`, `clippy 0.1.100`) | `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est --all-targets` | — | **0** |
+
+### Regression & downstream checks
+
+- `cargo test --workspace` on `elizabeth-hpc` (job 11036) and `mini-2` (`mac-run`): **exit 0** on both (33 suites, 186 passed, 0 failed, 10 ignored — identical to baseline job 10992).
+- `bench_conduction_transient selfcheck`: **exit 0**, every numeric JSON field bit-identical to pre-change baseline (only `wall_seconds` differed).
+- `dev_field_efvm` (`origin/main` `78e221a`, `--features mpi_backend`, pinned GRASS `3e00781`) via `tools/check_efvm_downstream.sh`: **exit 0** (job 11036).
+- `python3 tools/registry.py check`: **exit 0** (`16 example directories, 16 fragments, 15 gates, INDEX.md fresh`).
+
+### Where this is weak
+
+- `.github/workflows/ci.yml` widens the cold-cache clippy gate to `--workspace --all-targets --no-deps -- -D warnings` and records the two measured toolchains (`clippy 0.1.96` on `elizabeth-hpc` and `clippy 0.1.100` on `mini-2`), but runs against rolling `dtolnay/rust-toolchain@stable`, so a future Rust release introducing new lints may require a follow-up sweep.
+- The `mini-2` runs used the warm remote `target/` and shared `sccache` on `mini-2`; all touched crates and workspace targets were rechecked, and `field_core` was already clean from `3bbed52`.

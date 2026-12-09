@@ -81,7 +81,7 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
-      # Cold-cache clippy gate over every library crate in FIELD.
+      # Cold-cache clippy gate over the entire FIELD workspace.
       #
       # Why a fresh CARGO_TARGET_DIR instead of the cached `target/`:
       # `cargo clippy -- -D warnings` only emits lints for units it actually
@@ -91,22 +91,29 @@ jobs:
       # library crate carries a warning (such as the pre-existing
       # `manual_slice_fill` in `crates/field_core/src/operator.rs`, fixed in
       # commit 3bbed52). Using an empty `CARGO_TARGET_DIR` outside the cached
-      # `target/` guarantees every library crate is recompiled and linted on
-      # every CI run, without invalidating the build cache for later steps.
+      # `target/` guarantees every crate is recompiled and linted on every CI
+      # run, without invalidating the build cache for later steps.
       #
-      # Scope: all five FIELD library crates (`field_core`, `field_amr`,
-      # `field_transfer`, `field_mesh_derive`, `field_p4est`), which are the
-      # crates inherited by downstream consumers (`dev_field_fem`,
-      # `dev_field_mr`, `dev_field_efvm`). Two pre-existing example crates
-      # (`bench_conduction_transient`, `bench_amr_conservation`) still have
-      # clippy diagnostics; once cleaned up, widen this to `--workspace`.
-      - name: Cold-cache library clippy (--no-deps, -D warnings)
+      # Scope: the full workspace (`--workspace --all-targets --no-deps`),
+      # covering all five FIELD library crates (`field_core`, `field_amr`,
+      # `field_transfer`, `field_mesh_derive`, `field_p4est`, inherited by
+      # downstream consumers `dev_field_fem`, `dev_field_mr`, `dev_field_efvm`)
+      # plus all example binaries and tests.
+      #
+      # Measured clippy versions (2026-12-09, branch
+      # `auto/cfd-field-clippy-manual-slice-fill`):
+      #   * elizabeth-hpc (x86_64-unknown-linux-gnu):
+      #       rustc 1.96.1 / clippy 0.1.96 (31fca3adb2 2026-06-26) -> exit 0
+      #   * mini-2 (Elizabeths-Mac-Mini-2, aarch64-apple-darwin):
+      #       rustc 1.100.1 / clippy 0.1.100 (20ddd01716 2026-11-25) -> exit 0
+      - name: Cold-cache workspace clippy (--workspace --all-targets --no-deps, -D warnings)
         env:
           P4EST_PREFIX: /usr
           CARGO_TARGET_DIR: ${{ runner.temp }}/clippy-target
         run: |
+          cargo clippy --version
           rm -rf "$CARGO_TARGET_DIR"
-          cargo clippy -p field_core -p field_amr -p field_transfer -p field_mesh_derive -p field_p4est --all-targets --no-deps -- -D warnings
+          cargo clippy --workspace --all-targets --no-deps -- -D warnings
           rm -rf "$CARGO_TARGET_DIR"
 
       # The registry gate reads its fragments with `tomllib` where the

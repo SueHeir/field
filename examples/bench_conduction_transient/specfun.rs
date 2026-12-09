@@ -40,7 +40,7 @@ const EPS: f64 = 1.0e-17;
 const TINY: f64 = 1.0e-300;
 
 /// Branch point: `z² = a + 1 = 1.5`.
-const SWITCH: f64 = 1.224_744_871_391_589_0;
+const SWITCH: f64 = 1.224_744_871_391_589;
 
 /// `e^{-z²}`, computed so that the *relative* accuracy does not degrade as `z`
 /// grows.
@@ -189,6 +189,7 @@ mod tests {
     ///
     /// The table straddles the `SWITCH` branch point deliberately (1.2247…,
     /// then 1.3), so a discontinuity between the two expansions would show up.
+    #[allow(clippy::excessive_precision)]
     const TABLE: &[(f64, f64)] = &[
         (0.0, 1.0),
         (1e-08, 0.9999999887162083290448744),

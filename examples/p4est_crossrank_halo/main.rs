@@ -161,8 +161,8 @@ fn main() {
 
     let mut field = ScalarField::default();
     field.resize(mesh.n_cells_total());
-    for c in 0..mesh.n_cells_total() {
-        field.value[c] = if mesh.is_local_cell(c) {
+    for (c, val) in field.value.iter_mut().enumerate().take(mesh.n_cells_total()) {
+        *val = if mesh.is_local_cell(c) {
             analytic_value(mesh.cell_centroid(c), mesh.cell_volume(c))
         } else {
             -9.87654321e30

@@ -284,13 +284,13 @@ impl Kahan {
 
 fn totals<M: FvMesh>(mesh: &M, u: &[Cons]) -> Cons {
     let mut acc = [Kahan::default(); 5];
-    for c in 0..mesh.n_cells_total() {
+    for (c, uc) in u.iter().enumerate().take(mesh.n_cells_total()) {
         if !mesh.is_local_cell(c) {
             continue;
         }
         let v = mesh.cell_volume(c);
         for k in 0..5 {
-            acc[k].add(u[c][k] * v);
+            acc[k].add(uc[k] * v);
         }
     }
     let mut t = [0.0; 5];
@@ -390,11 +390,10 @@ fn run<M: FvMesh>(mesh: &M, prob: &Problem, h_min: f64) -> RunResult {
         // CFL from the finest cell width (the generic-mesh `cell_volume^(1/3)`
         // estimate is wrong for anisotropic cells, so the width is passed in).
         let mut lambda = 0.0f64;
-        for c in 0..n {
+        for (c, uc) in u.iter().enumerate().take(n) {
             if !mesh.is_local_cell(c) {
                 continue;
             }
-            let uc = &u[c];
             if uc[0] <= 0.0 {
                 continue;
             }
@@ -557,10 +556,10 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
     let boundary_area = boundary_area_acc.total();
 
     let mut area_closure = 0.0f64;
-    for c in 0..n {
+    for (c, net_c) in net.iter().enumerate().take(n) {
         if mesh.is_local_cell(c) {
-            for d in 0..3 {
-                area_closure = area_closure.max(net[c][d].abs());
+            for &v in net_c {
+                area_closure = area_closure.max(v.abs());
             }
         }
     }
@@ -572,9 +571,9 @@ fn audit<M: FvMesh>(mesh: &M, n_cf: usize) -> MeshAudit {
     // mesh. Compensated it is 1e-16 there.
     let total = {
         let mut acc = Kahan::default();
-        for c in 0..n {
+        for (c, &rhs_c) in rhs.iter().enumerate().take(n) {
             if mesh.is_local_cell(c) {
-                acc.add(rhs[c] * mesh.cell_volume(c));
+                acc.add(rhs_c * mesh.cell_volume(c));
             }
         }
         acc.total()
@@ -632,7 +631,7 @@ fn transfer_audit(mesh: &ForestMesh, prob: &Problem) -> TransferAudit {
         (prob.hi[2] - lo[2]) / (bd[2] - 2) as f64,
     ];
     let mut leaf_acc = Kahan::default();
-    for c in 0..n {
+    for (c, &field_c) in field.iter().enumerate().take(n) {
         let p = mesh.cell_centroid(c);
         let mut ci = [0usize; 3];
         for a in 0..3 {
@@ -642,7 +641,7 @@ fn transfer_audit(mesh: &ForestMesh, prob: &Problem) -> TransferAudit {
         let b = (ci[0] * bd[1] + ci[1]) * bd[2] + ci[2];
         let v = mesh.cell_volume(c);
         vol[b] += v;
-        leaf_acc.add(field[c] * v);
+        leaf_acc.add(field_c * v);
     }
     let leaf_sum = leaf_acc.total();
     let base_sum = {
@@ -715,7 +714,7 @@ impl Leg {
 }
 
 fn forest_config(prob: &Problem, n: usize, leg: Leg) -> ForestConfig {
-    assert!(n % 4 == 0, "--n must be a multiple of 4");
+    assert!(n.is_multiple_of(4), "--n must be a multiple of 4");
     let ncz = n / 4;
     let dc = (prob.hi[0] - prob.lo[0]) / n as f64;
     let mut refine = Vec::new();

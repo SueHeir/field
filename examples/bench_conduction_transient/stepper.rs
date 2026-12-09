@@ -165,7 +165,7 @@ impl Geom {
     /// Whether this rank owns the physical boundary on `side` (`axis*2 + hi`).
     pub fn owns_side(&self, side: usize, local: [usize; 3]) -> bool {
         let a = side / 2;
-        if side % 2 == 0 {
+        if side.is_multiple_of(2) {
             self.offset[a] == 0
         } else {
             self.offset[a] + local[a] == self.n[a]
@@ -205,8 +205,8 @@ pub fn max_diagonal(mesh: &UniformMesh, geom: &Geom, alpha: f64) -> f64 {
             for k in 0..dims[2] {
                 let loc = [i, j, k];
                 let mut d = 0.0;
-                for a in 0..3 {
-                    let g = geom.global_index(a, loc[a] + ng, ng);
+                for (a, &loc_a) in loc.iter().enumerate() {
+                    let g = geom.global_index(a, loc_a + ng, ng);
                     let h = geom.h_global(a, g);
                     for hi in 0..2 {
                         let side = a * 2 + hi;
@@ -297,8 +297,8 @@ pub fn euler_step(
                 let tc = t_old[c];
                 let loc = [i, j, k];
                 let mut lap = 0.0f64;
-                for a in 0..3 {
-                    let g = geom.global_index(a, loc[a] + ng, ng);
+                for (a, &loc_a) in loc.iter().enumerate() {
+                    let g = geom.global_index(a, loc_a + ng, ng);
                     let h = geom.h_global(a, g);
                     let dm = 0.5 * (h + geom.h_global(a, g - 1));
                     let dp = 0.5 * (h + geom.h_global(a, g + 1));
@@ -352,8 +352,8 @@ pub fn spacing_deviation(mesh: &UniformMesh, geom: &Geom) -> (f64, f64) {
             mesh.cell_centroid(mesh.idx_raw(raw[0], raw[1], raw[2]))[a]
         };
         let mut h_mesh = vec![0.0f64; td[a]];
-        for r in ng..ng + dims[a] {
-            h_mesh[r] = mesh.spacing(a, r - ng);
+        for (r, h_r) in h_mesh.iter_mut().enumerate().skip(ng).take(dims[a]) {
+            *h_r = mesh.spacing(a, r - ng);
         }
         for r in (0..ng).rev() {
             h_mesh[r] = 2.0 * (centre(r + 1) - centre(r)) - h_mesh[r + 1];
@@ -361,9 +361,9 @@ pub fn spacing_deviation(mesh: &UniformMesh, geom: &Geom) -> (f64, f64) {
         for r in ng + dims[a]..td[a] {
             h_mesh[r] = 2.0 * (centre(r) - centre(r - 1)) - h_mesh[r - 1];
         }
-        for r in 0..td[a] {
+        for (r, &h_r) in h_mesh.iter().enumerate().take(td[a]) {
             let want = geom.h_global(a, geom.global_index(a, r, ng));
-            let rel = ((h_mesh[r] - want) / want).abs();
+            let rel = ((h_r - want) / want).abs();
             if r >= ng && r < ng + dims[a] {
                 interior = interior.max(rel);
             } else {
@@ -378,10 +378,10 @@ pub fn spacing_deviation(mesh: &UniformMesh, geom: &Geom) -> (f64, f64) {
 pub fn local_extremes(mesh: &UniformMesh, t: &[f64]) -> (f64, f64) {
     let mut lo = f64::INFINITY;
     let mut hi = f64::NEG_INFINITY;
-    for c in 0..mesh.n_cells_total() {
+    for (c, &tc) in t.iter().enumerate().take(mesh.n_cells_total()) {
         if mesh.is_local_cell(c) {
-            lo = lo.min(t[c]);
-            hi = hi.max(t[c]);
+            lo = lo.min(tc);
+            hi = hi.max(tc);
         }
     }
     (lo, hi)
