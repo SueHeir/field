@@ -212,11 +212,11 @@ coordinates, each with a verdict — is
 
 ## Tests, and the multi-rank gate
 
-`cargo test -p field_p4est` runs ten libtest tests (1 in the lib + 5 in
-`tests/brick_tree_map.rs` + 2 in `tests/forest_mesh.rs` + 2 in
-`tests/partition_directory.rs`). That is this crate's **serial** coverage and it
-is all of it: the custom-harness target `tests/mpi_two_rank.rs`, which libtest
-did not count, is gone -- see below for where it went.
+`cargo test -p field_p4est` runs five libtest tests (1 in the lib + 2 in
+`tests/forest_mesh.rs` + 2 in `tests/partition_directory.rs`) plus two
+custom-harness targets (`tests/brick_tree_map.rs` and `tests/empty_rank_owner.rs`,
+which libtest does not count). The former `tests/mpi_two_rank.rs` target is gone
+-- see below for where it went.
 
 The multi-rank gate is not here. It used to be: `tests/mpi_two_rank.rs`, a
 `harness = false` target, with `tests/mpi_two_rank_gate.py` next to it to gate

@@ -7413,3 +7413,27 @@ explicit `--oversubscribe` beats a `:NOOVERSUBSCRIBE` mapping policy, and a
 hostfile `max_slots` segfaults this `mpirun` instead of declining); and the
 non-power-of-two asymmetric brick remains open as a followup. Rebasing onto a
 fifth base changes none of that and no band was touched.
+
+#### Re-measured on `5c26fda` (FIELD v0.1.0, 2026-12-09)
+
+Rebased onto `5c26fda` (`release: prepare FIELD 0.1.0`, incorporating `4e1d1bf`
+MPI prefix discovery in `field_p4est/build.rs`, `4b7796f` `empty_rank_owner`,
+`10ba19e` `brick_tree_map` lockstep harness, and `field_derive ->
+field_mesh_derive` + `GRASS 0.1.2`), removed the dangling `[[test]] name =
+"mpi_two_rank"` block left behind in `crates/field_p4est/Cargo.toml` during
+merge, and re-verified on both architectures:
+
+| what | where | result |
+|---|---|---|
+| `tools/registry.py check` | `elizabeth-hpc` (job **10971**) and `Elizabeths-Mac-Mini-2` (`mac-run`) | *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* (`RC=0`) |
+| `tools/registry.py gates --only bench_p4est_mpi` | `elizabeth-hpc` (job **10971**) | `::: PASS bench_p4est_mpi (exit 0)`, all 6 rungs `np = 1, 2, 3, 4, 6, 8`, all 24 rank lines `status=PASS` |
+| `tools/registry.py gates` (full CI suite) | `Elizabeths-Mac-Mini-2` (`arm64-Darwin`, `P4EST_PREFIX=/Users/suehr/compute/opt/p4est` from `~/compute/env.sh`, nothing set on CLI) | **16 passed, 0 failed, 0 skipped of 16**, including `::: PASS bench_p4est_mpi (exit 0)` |
+| cross-arch per-rank diff (`x86_64-Linux` vs `arm64-Darwin`) | `elizabeth-hpc` job **10971** vs `Elizabeths-Mac-Mini-2` | **24/24 `P4EST_MPI` lines byte-identical** |
+| regenerated plot pulled from `mini-2` | `mac-run --pull examples/bench_p4est_mpi/plots/p4est_mpi_ladder.svg` | `git diff` empty — byte-identical |
+| `cargo clippy -p field_p4est -p bench_p4est_mpi --all-targets -- -D warnings` | `elizabeth-hpc` (job **10983**) | exit **0** |
+| `cargo test --workspace` | `elizabeth-hpc` (job **10971**) and `Elizabeths-Mac-Mini-2` | **186 passed, 0 failed, 10 ignored** (libtest) + `brick_tree_map` and `empty_rank_owner` custom harnesses passing (186 vs 191 above because `10ba19e` converted `brick_tree_map.rs`'s 5 tests to `harness = false`) |
+| `env -u P4EST_PREFIX cargo build` & `cargo test` | `elizabeth-hpc` (job **10971**) and `Elizabeths-Mac-Mini-2` (build) | exit **0** |
+
+The `mac-fleet` skill (`~/.claude/skills/mac-fleet/SKILL.md`, line 33) still
+carries the stale `"no p4est on the Macs yet"` parenthetical and needs a
+fleet-side edit.

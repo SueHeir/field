@@ -14,18 +14,21 @@ field_core = { path = "../field_core" }
 cc = "1"
 pkg-config = "0.3"
 
-# Multi-rank gates need a custom harness: libtest ends the process itself (and
+# Multi-rank tests need a custom harness: libtest ends the process itself (and
 # runs `#[test]` functions on a thread pool in unspecified order), so no
 # `#[test]` function can be the last thing to run, and a libtest binary from
 # this crate consequently exits without the `MPI_Finalize` that
 # `ForestGrid::new`'s `MPI_Init` requires -- which makes `mpirun` exit 1 on a
-# run where every rank passed. See the module docs in tests/mpi_two_rank.rs and
-# tests/brick_tree_map.rs.
-[[test]]
-name = "mpi_two_rank"
-path = "tests/mpi_two_rank.rs"
-harness = false
-
+# run where every rank passed. See the module docs in tests/brick_tree_map.rs
+# and tests/empty_rank_owner.rs.
+#
+# Note: `tests/mpi_two_rank.rs` (and `tests/mpi_two_rank_gate.py`) used to live
+# here as well, but CI discovers gates from the `[gate]` block of each
+# `examples/*/bench.toml` (`tools/registry.py gates`), so a crate test has no
+# fragment and was run automatically by nothing. Both moved to
+# `examples/bench_p4est_mpi/`, where they are an ordinary benchmark (`[[bin]]`
+# owning `main`, plus `sweep.py` + `bench.toml` declaring `needs_p4est = true`)
+# with the 1/2/3/4/6/8 rank ladder and forward/reverse halo value exchange.
 [[test]]
 name = "brick_tree_map"
 path = "tests/brick_tree_map.rs"
@@ -35,21 +38,3 @@ harness = false
 name = "empty_rank_owner"
 path = "tests/empty_rank_owner.rs"
 harness = false
-# No `[[test]]` block, and deliberately no multi-rank test target at all.
-#
-# `tests/mpi_two_rank.rs` used to live here as a `harness = false` target,
-# because `ForestGrid::new` calls `MPI_Init` and libtest ends the process
-# without the matching `MPI_Finalize`, so a libtest binary from this crate makes
-# `mpirun` exit 1 on a run where every rank passed. Owning `main` fixed that,
-# and a python script next to it gated the real multi-rank result.
-#
-# The script was run by nothing. CI discovers gates from the `[gate]` block of
-# each `examples/*/bench.toml` (`tools/registry.py gates`), and a crate test has
-# no fragment, so the gate could not be discovered and the defect it closes
-# could come back silently. Both files moved to `examples/bench_p4est_mpi/`,
-# where they are an ordinary benchmark: a `[[bin]]` that owns `main` for the
-# same reason, and a `sweep.py` that CI finds like every other gate. The rank
-# ladder and the halo value exchange were added there.
-#
-# `cargo test -p field_p4est` still runs this crate's serial coverage:
-# `tests/forest_mesh.rs` and `tests/partition_directory.rs`, plus the lib tests.

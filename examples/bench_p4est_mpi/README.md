@@ -38,11 +38,12 @@ block went with them:
 | `tests/mpi_two_rank.rs` (`harness = false` test target) | `examples/bench_p4est_mpi/main.rs` (plain `[[bin]]`) |
 | `tests/mpi_two_rank_gate.py` (run by nothing) | `examples/bench_p4est_mpi/sweep.py` (run by `tools/registry.py gates`) |
 
-`cargo test -p field_p4est` still runs that crate's serial coverage — on the
-base this is measured against, **ten** libtest tests (1 in the lib, 5 in
-`tests/brick_tree_map.rs`, 2 in `tests/forest_mesh.rs`, 2 in
-`tests/partition_directory.rs`), all passing. What it no longer carries is a
-test *target* that only ever meant anything under `mpirun`.
+`cargo test -p field_p4est` still runs that crate's remaining coverage — on the
+base this is measured against (`5c26fda`), **five** libtest tests (1 in the lib,
+2 in `tests/forest_mesh.rs`, 2 in `tests/partition_directory.rs`) plus two
+custom-harness targets (`tests/brick_tree_map.rs` and `tests/empty_rank_owner.rs`),
+all passing. What it no longer carries is the `mpi_two_rank` target that CI could
+not discover.
 
 ## The defect this gate protects
 
