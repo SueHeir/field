@@ -18,6 +18,7 @@ members = [
     "crates/field_geom",
     "crates/field_p4est",
     "crates/field_transfer",
+    "crates/field_vtk",
     "examples/bench_conduction_transient",
     "examples/bench_halo_partition",
     "examples/bench_mesh_identities",
@@ -65,6 +66,7 @@ default-members = [
     "crates/field_amr",
     "crates/field_geom",
     "crates/field_transfer",
+    "crates/field_vtk",
     # "every `bench_` example except the p4est ones", spelled as two globs
     # because cargo's `default-members` has no way to subtract a name from a
     # glob -- measured 2026-12-05: adding `examples/bench_p4est_mpi/` made it a
