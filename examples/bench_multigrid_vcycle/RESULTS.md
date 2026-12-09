@@ -59,7 +59,8 @@ per-case output, all 96 rows, is committed:
 
 ```
 x86-64  (elizabeth-hpc, queue job 11297): 96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
-AARCH64_SUMMARY_PLACEHOLDER
+aarch64 (mini-2 via mac-run, exit 0):        96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
+cross-host gate, new results/ vs new results_aarch64/: 96 cases, worst relative disagreement 0.000e+00 (exact equality everywhere)
 ```
 
 No factor moved, so there is no moved factor to report as a finding; the pinned
@@ -73,7 +74,7 @@ measurement of the substrate's conservative operator and it still diverges, whic
 is what keeps the rustdoc warning honest. What changed is that a consumer now has
 the solver-grade operator in the crate. Every single-rank damped-Jacobi case that
 diverges (`rho_asym > 1`) under `prolong`, beside the same case under
-`prolong_multilinear` (x86-64; aarch64 identical):
+`prolong_multilinear` (x86-64; the aarch64 table is byte-identical):
 
 | case (damped Jacobi) | `prolong` `rho_asym` | L2 error after 40 cycles | `prolong_multilinear` `rho_asym` | L2 error | converges? |
 |---|---|---|---|---|---|
