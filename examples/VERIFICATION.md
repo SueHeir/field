@@ -8774,6 +8774,13 @@ No digit of any gate quantity moved, so there is nothing to re-baseline.
 The branch's `cargo test --release` was also run on elizabeth-hpc (x86_64,
 `qsub` job 11285): exit 0.
 
+Downstream builds, `.github/scripts/check_downstream_matrix.sh` against this
+branch on mini-1 (`mac-run` exit 0): `dev_field_efvm` (`--workspace --features
+mpi_backend`) PASS, `dev_couple_dem_cfd` PASS, `dev_couple_sph_cfd` PASS;
+`dev_field_fem` WITHHELD (could not be cloned from the Mac); `dev_field_mr`
+WITHHELD (private, by design). No downstream repo references
+`DecompositionError`, so losing `Eq` and gaining a variant breaks none of them.
+
 ### Honest weaknesses
 
 - **`bench_forest_multilevel_faces` is red on `main` and was not verified by
@@ -8787,6 +8794,10 @@ The branch's `cargo test --release` was also run on elizabeth-hpc (x86_64,
 - **"Strictly increasing" is the non-degeneracy test.** A positive but tiny
   width (say `1e-300`) is accepted. A relative floor would have to be a
   chosen number with no reference behind it, so none was added.
+- **Downstream was built, not gated.** The matrix compiles `dev_field_efvm`
+  and the couplers against this branch; it does not run their validation
+  gates. A downstream case that today hand-builds an invalid edge array would
+  now be refused at run time, and only running its gates would show that.
 - **`bounds_lo/bounds_hi` are not reconciled with an explicit edge array**,
   and an inverted bounding box on a *uniform* axis is still not refused.
   Both are separate defects and were deliberately left alone.
