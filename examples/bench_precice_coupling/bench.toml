@@ -1,0 +1,15 @@
+# Per-example registry fragment -- see examples/ADDING-AN-EXAMPLE.md.
+
+[bench]
+name    = "bench_precice_coupling"
+summary = "preCICE-parity partitioned coupling (IQN-ILS, Aitken) and conservative/consistent mismatched-grid mapping (RBF, Nearest-Projection) verified on stiff added-mass FSI oscillators (converging where explicit diverges) and two-domain coupled CHT conservation."
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Partitioned multiphysics coupling and mismatched-grid mapping (`bench_precice_coupling`)"
+
+[gate]
+script = "sweep.py"
+timeout_minutes = 10
+needs_p4est = false

@@ -7437,3 +7437,30 @@ merge, and re-verified on both architectures:
 The `mac-fleet` skill (`~/.claude/skills/mac-fleet/SKILL.md`, line 33) still
 carries the stale `"no p4est on the Macs yet"` parenthetical and needs a
 fleet-side edit.
+
+---
+
+### Partitioned multiphysics coupling and mismatched-grid mapping (`bench_precice_coupling`)
+
+- **Evidence tier:** Verification (closed-form discrete monolithic FSI step, exact algebraic interface conservation, and closed-form 1D CHT mean heat rate).
+- **Capabilities under test:** `field_transfer::coupling` (`IqnIlsAccelerator` with QR2 collinearity filtering and time-window reuse, `AitkenAccelerator` dynamic under-relaxation, `ConstantRelaxation`) and `field_transfer::mapping` (`RbfMapper` with Thin-Plate Spline / Wendland C2 / C0 / Gaussian / VolumeSpline and rank-safe integrated linear polynomial augmentation, plus `NearestProjectionMapper` onto 1D edges / 2D triangles).
+- **Second consumers (FIELD substrate rule):** shared by CFD (`dev_field_efvm`), FEM (`dev_field_fem`), conduction, and hybrid particle-mesh multiphysics tiers.
+- **Independent references & pass bands:**
+  1. **Stiff added-mass FSI oscillator** (25 Backward-Euler steps, $m_a / m_s \in \{2, 10, 25, 100\}$): explicit coupling ($\omega = 1$) must diverge ($|d| > 10^4$ after 10 iterations for $m_a / m_s \ge 10$); Aitken and IQN-ILS must converge on every step with $\max |d - d_{\text{mono}}| < 10^{-10}$, and IQN-ILS with reuse must average $\le 4$ iterations/step.
+  2. **Two-domain coupled CHT across coprime mismatched grids** ($N_{y,1} = 13$ vs $N_{y,2} = 19$, conductivity ratio $k_1 / k_2 = 10$ where unrelaxed Dirichlet–Neumann diverges, non-uniform left wall $T_L(y) = 400 + 40 \cos(\pi y / H)$, right wall $T_R = 300$): interface heat-rate conservation relative error $< 10^{-12}$, global two-domain energy balance $< 10^{-11}$, and mean heat rate within $1\%$ of exact 1D CHT.
+- **Measured results (elizabeth-hpc, `x86_64-unknown-linux-gnu`, `python3 examples/bench_precice_coupling/sweep.py`):**
+
+| Case | Parameter / Mapper | Explicit / Iters | Error / Conservation | Verdict |
+|---|---|---|---|---|
+| FSI 1-DOF | $m_a/m_s = 2$ | explicit `1.447e-1`; Aitken `2.04` / IQN-ILS `2.04` iters/step | Aitken `8.049e-16`, IQN-ILS `5.274e-16` | PASS |
+| FSI 1-DOF | $m_a/m_s = 10$ | explicit `3.724e5` (diverges); Aitken `2.04` / IQN-ILS `2.04` | Aitken `3.469e-17`, IQN-ILS `1.183e-15` | PASS |
+| FSI 1-DOF | $m_a/m_s = 25$ | explicit `1.495e9` (diverges); Aitken `2.04` / IQN-ILS `2.04` | Aitken `6.765e-17`, IQN-ILS `9.208e-15` | PASS |
+| FSI 1-DOF | $m_a/m_s = 100$ | explicit `4.025e14` (diverges); Aitken `2.04` / IQN-ILS `2.04` | Aitken `2.518e-16`, IQN-ILS `2.650e-14` | PASS |
+| CHT 13 vs 19 | `rbf_tps` | `12` IQN-ILS iters | `iface=0.000e0`, `global=5.544e-13`, `q_exact=2.375e-4` | PASS |
+| CHT 13 vs 19 | `rbf_wendland_c2` | `12` IQN-ILS iters | `iface=3.127e-16`, `global=6.914e-13`, `q_exact=4.870e-5` | PASS |
+| CHT 13 vs 19 | `nearest_projection` | `12` IQN-ILS iters | `iface=0.000e0`, `global=4.947e-13`, `q_exact=8.045e-4` | PASS |
+
+- **Where this is weak:**
+  - `RbfMapper` uses dense $O(N^3)$ LU factorization (suitable for hundreds of interface vertices, not $10^4+$-vertex 3D surfaces without partition-of-unity RBF or sparse/FMM solves).
+  - `AitkenAccelerator` and `IqnIlsAccelerator` compute dot products locally (serial); MPI-partitioned interface vectors need an all-reduce hook before scaling across distributed interface ranks.
+  - Both mappers assume a static interface geometry per construction; large-deformation FSI rebuilds the mapper when the interface moves.
