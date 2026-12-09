@@ -2,9 +2,12 @@
 //!
 //! A reusable, self-contained incompressible fluid dynamics capability built on
 //! FIELD's geometry primitives (`field_core::Vec3`, `field_core::Bounds3`) for
-//! multiple consumers across the stack (low-Mach / incompressible CFD benchmarks,
-//! particle-resolved CFD-DEM / immersed-boundary coupling, LBM cross-validation,
-//! and conjugate heat transfer).
+//! multiple consumers across the stack. Its non-CFD consumer is heat-conduction /
+//! porous-flow material response: [`GmgPcgSolver`] is a cell-centred Poisson
+//! solver (steady conduction, Darcy pressure) and [`step_thermal`] with zero
+//! velocity is a conservative explicit heat-conduction stepper; both are verified
+//! flow-free in `tests/non_cfd_consumer_verification.rs`. CFD consumers
+//! (low-Mach cross-checks, particle-resolved IBM) use the full solver.
 //!
 //! ## Capabilities
 //!

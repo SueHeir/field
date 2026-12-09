@@ -1,0 +1,4 @@
+=== dev_field_fem runtime gate: field@e99e79c host=elizabeth-hpc arch=Linux x86_64 rustc 1.96.1 (31fca3adb 2026-06-26)
+rev field: e99e79c79763a2dce6cd73b37e2808021ffa5b67
+rev grass: 47c33cbbf63e58b9f6654413cd021c4423ad6562
+rev dev_field_fem: 163890042e6501296a421f740f78aa5573bf9d87
