@@ -1,0 +1,13 @@
+[bench]
+name = "bench_incomp_ns"
+summary = "3-D staggered-MAC incompressible NS + 3-level GMG-PCG + WALE LES + Direct-Forcing Momentum/Thermal IBM validation: Ghia cavity (Re=100,1000), 3-D Re=100 sphere drag & Nusselt (<1e-13 thermal conservation), and Re_tau=180 turbulent channel flow."
+default_member = true
+
+[[entry]]
+doc = "VALIDATION.md"
+heading = "### `bench_incomp_ns` — 3-D staggered-MAC incompressible NS, GMG-PCG, WALE LES, and direct-forcing momentum & thermal IBM"
+
+[gate]
+script = "sweep.py"
+timeout_minutes = 15
+needs_p4est = false

@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+<rect width="900" height="620" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">field_incomp — 2-D Ghia Lid-Driven Cavity (Re = 100, 1000)</text>
+<text x="876" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">Re=100 (64x64): u_rmse=0.0018, v_rmse=0.0043 | Re=1000 (128x128): u_rmse=0.0019, v_rmse=0.0055</text>
+<text x="24" y="81" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">Vertical centerline u(0.5, y) vs Ghia, Ghia &amp; Shin (1982) Table I</text>
+<rect x="60" y="95" width="590" height="220" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60.0" y1="95" x2="60.0" y2="315" stroke="#e2e8f0"/>
+<text x="60.0" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.00</text>
+<line x1="207.5" y1="95" x2="207.5" y2="315" stroke="#e2e8f0"/>
+<text x="207.5" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.25</text>
+<line x1="355.0" y1="95" x2="355.0" y2="315" stroke="#e2e8f0"/>
+<text x="355.0" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.50</text>
+<line x1="502.5" y1="95" x2="502.5" y2="315" stroke="#e2e8f0"/>
+<text x="502.5" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.75</text>
+<line x1="650.0" y1="95" x2="650.0" y2="315" stroke="#e2e8f0"/>
+<text x="650.0" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">1.00</text>
+<line x1="60" y1="315.0" x2="650" y2="315.0" stroke="#e2e8f0"/>
+<text x="52" y="319.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">-0.5</text>
+<line x1="60" y1="244.0" x2="650" y2="244.0" stroke="#e2e8f0"/>
+<text x="52" y="248.03225806451616" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0.0</text>
+<line x1="60" y1="173.1" x2="650" y2="173.1" stroke="#e2e8f0"/>
+<text x="52" y="177.06451612903226" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0.5</text>
+<line x1="60" y1="102.1" x2="650" y2="102.1" stroke="#e2e8f0"/>
+<text x="52" y="106.0967741935484" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">1.0</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="60.00,244.03 92.27,249.32 96.88,249.98 101.48,250.64 119.94,253.16 161.42,258.43 225.97,266.30 327.33,274.20 355.00,273.53 424.15,263.70 493.30,243.52 562.44,210.64 622.33,146.02 626.93,139.10 631.59,131.69 636.19,124.37 650.00,102.10"/>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="60.00,244.03 92.27,269.34 96.88,272.26 101.48,275.10 119.94,285.81 161.42,298.19 225.97,283.33 327.33,259.16 355.00,252.73 424.15,236.13 493.30,217.75 562.44,197.02 622.33,177.72 626.93,171.30 631.59,162.14 636.19,150.19 650.00,102.10"/>
+<circle cx="650.0" cy="102.1" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="636.2" cy="124.6" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="631.6" cy="132.1" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="626.9" cy="139.4" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="622.3" cy="146.5" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="562.4" cy="211.2" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="493.3" cy="243.6" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="424.1" cy="263.4" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="355.0" cy="273.2" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="327.3" cy="274.0" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="226.0" cy="266.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="161.4" cy="258.4" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="119.9" cy="253.2" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="101.5" cy="250.8" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="96.9" cy="250.0" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="92.3" cy="249.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="60.0" cy="244.0" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="650.0" cy="102.1" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="636.2" cy="150.5" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="631.6" cy="162.4" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="626.9" cy="171.5" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="622.3" cy="177.9" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="562.4" cy="196.8" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="493.3" cy="217.5" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="424.1" cy="235.9" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="355.0" cy="252.7" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="327.3" cy="259.1" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="226.0" cy="283.5" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="161.4" cy="298.4" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="119.9" cy="286.2" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="101.5" cy="275.6" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="96.9" cy="272.7" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="92.3" cy="269.7" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="60.0" cy="244.0" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<text x="668" y="115" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="bold">Legend (u vs y)</text>
+<text x="668" y="135" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">— Re=100 field_incomp</text>
+<text x="668" y="151" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">o  Re=100 Ghia (1982)</text>
+<text x="668" y="171" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">— Re=1000 field_incomp</text>
+<text x="668" y="187" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">o  Re=1000 Ghia (1982)</text>
+<text x="668" y="215" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">max|div|100: 1.074e-10</text>
+<text x="668" y="230" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">max|div|1000: 3.309e-10</text>
+<text x="24" y="351" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">Horizontal centerline v(x, 0.5) vs Ghia, Ghia &amp; Shin (1982) Table II</text>
+<rect x="60" y="365" width="590" height="215" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60.0" y1="365" x2="60.0" y2="580" stroke="#e2e8f0"/>
+<text x="60.0" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.00</text>
+<line x1="207.5" y1="365" x2="207.5" y2="580" stroke="#e2e8f0"/>
+<text x="207.5" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.25</text>
+<line x1="355.0" y1="365" x2="355.0" y2="580" stroke="#e2e8f0"/>
+<text x="355.0" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.50</text>
+<line x1="502.5" y1="365" x2="502.5" y2="580" stroke="#e2e8f0"/>
+<text x="502.5" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0.75</text>
+<line x1="650.0" y1="365" x2="650.0" y2="580" stroke="#e2e8f0"/>
+<text x="650.0" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">1.00</text>
+<line x1="60" y1="580.0" x2="650" y2="580.0" stroke="#e2e8f0"/>
+<text x="52" y="584.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">-0.6</text>
+<line x1="60" y1="518.6" x2="650" y2="518.6" stroke="#e2e8f0"/>
+<text x="52" y="522.5714285714286" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">-0.3</text>
+<line x1="60" y1="457.1" x2="650" y2="457.1" stroke="#e2e8f0"/>
+<text x="52" y="461.1428571428571" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0.0</text>
+<line x1="60" y1="395.7" x2="650" y2="395.7" stroke="#e2e8f0"/>
+<text x="52" y="399.7142857142857" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0.3</text>
+<line x1="60" y1="365.0" x2="650" y2="365.0" stroke="#e2e8f0"/>
+<text x="52" y="369.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0.5</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="60.00,457.14 96.88,437.89 101.48,436.05 106.08,434.45 115.34,431.46 152.22,423.64 193.69,420.64 198.30,420.62 355.00,445.38 534.77,508.86 567.05,504.84 594.72,493.35 617.73,479.39 622.33,476.25 626.93,473.12 631.59,469.87 650.00,457.14"/>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="60.00,457.14 96.88,400.86 101.48,397.72 106.08,394.97 115.34,390.31 152.22,381.37 193.69,389.70 198.30,391.42 355.00,451.87 534.77,521.83 567.05,543.53 594.72,563.09 617.73,539.69 622.33,528.57 626.93,516.11 631.59,502.82 650.00,457.14"/>
+<circle cx="650.0" cy="457.1" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="631.6" cy="469.2" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="626.9" cy="472.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="622.3" cy="475.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="617.7" cy="478.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="594.7" cy="491.8" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="567.0" cy="503.1" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="534.8" cy="507.4" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="355.0" cy="446.0" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="198.3" cy="421.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="193.7" cy="421.3" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="152.2" cy="424.2" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="115.3" cy="431.9" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="106.1" cy="434.8" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="101.5" cy="436.5" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="96.9" cy="438.2" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="60.0" cy="457.1" r="3" fill="none" stroke="#2563eb" stroke-width="1.5"/>
+<circle cx="650.0" cy="457.1" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="631.6" cy="500.9" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="626.9" cy="513.8" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="622.3" cy="526.2" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="617.7" cy="537.4" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="594.7" cy="562.7" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="567.0" cy="544.5" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="534.8" cy="522.6" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="355.0" cy="452.0" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="198.3" cy="391.1" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="193.7" cy="389.4" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="152.2" cy="381.2" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="115.3" cy="390.3" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="106.1" cy="395.0" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="101.5" cy="397.7" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="96.9" cy="400.9" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="60.0" cy="457.1" r="3" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<text x="668" y="385" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="bold">Mean PCG iters / step</text>
+<text x="668" y="405" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">Re=100:  9.79 (3-lvl GMG)</text>
+<text x="668" y="423" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">Re=1000: 15.96 (3-lvl GMG)</text>
+<text x="24" y="610" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Generated by examples/bench_incomp_ns/sweep.py on Elizabeths-Mac-Mini-2 (arm64)</text>
+</svg>

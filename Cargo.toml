@@ -67,6 +67,7 @@ default-members = [
     "crates/field_geom",
     "crates/field_transfer",
     "crates/field_vtk",
+    "crates/field_incomp",
     # "every `bench_` example except the p4est ones", spelled as two globs
     # because cargo's `default-members` has no way to subtract a name from a
     # glob -- measured 2026-12-05: adding `examples/bench_p4est_mpi/` made it a
@@ -124,6 +125,7 @@ repository = "https://github.com/SueHeir/field"
 [workspace.dependencies]
 field_geom = { path = "crates/field_geom", version = "0.1.0" }
 field_mesh_derive = { path = "crates/field_mesh_derive", version = "0.1.0" }
+field_incomp = { path = "crates/field_incomp", version = "0.1.0" }
 grass_app = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
 grass_scheduler = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
 grass_derive = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }

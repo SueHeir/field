@@ -1,0 +1,14 @@
+[package]
+name = "field_incomp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Reusable 3-D staggered-MAC incompressible Navier-Stokes solver with symmetric 3-level GMG-PCG pressure projection, WALE/Smagorinsky LES, and direct-forcing momentum and thermal IBM."
+keywords = ["cfd", "navier-stokes", "multigrid", "les", "ibm"]
+categories = ["simulation", "science"]
+
+[dependencies]
+field_core = { path = "../field_core", version = "0.1.0" }
+rayon = "1"
+serde.workspace = true

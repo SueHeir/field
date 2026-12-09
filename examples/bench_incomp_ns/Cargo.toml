@@ -1,0 +1,14 @@
+[package]
+name = "bench_incomp_ns"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "bench_incomp_ns"
+path = "main.rs"
+
+[dependencies]
+field_incomp.workspace = true

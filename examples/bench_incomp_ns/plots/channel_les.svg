@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620">
+<rect width="900" height="620" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">field_incomp — 3-D Turbulent Channel Flow (Re_tau = 180, WALE LES)</text>
+<text x="876" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">Grid 48x48x32 | Ub+=15.86 (DNS 15.63), Uc+=18.62 (DNS 18.20), Re_tau_meas=200.0</text>
+<text x="24" y="81" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">Mean velocity U+(y+) vs viscous sublayer and log-law (Moser et al. 1999)</text>
+<rect x="60" y="95" width="590" height="220" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="111.9" y1="95" x2="111.9" y2="315" stroke="#e2e8f0"/>
+<text x="111.94692142142597" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">3</text>
+<line x1="266.2" y1="95" x2="266.2" y2="315" stroke="#e2e8f0"/>
+<text x="266.1961512791255" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">10</text>
+<line x1="406.9" y1="95" x2="406.9" y2="315" stroke="#e2e8f0"/>
+<text x="406.94692142142594" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">30</text>
+<line x1="561.2" y1="95" x2="561.2" y2="315" stroke="#e2e8f0"/>
+<text x="561.1961512791255" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">100</text>
+<line x1="636.5" y1="95" x2="636.5" y2="315" stroke="#e2e8f0"/>
+<text x="636.5015402846008" y="329" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">180</text>
+<line x1="60" y1="315.0" x2="650" y2="315.0" stroke="#e2e8f0"/>
+<text x="52" y="319.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0</text>
+<line x1="60" y1="265.0" x2="650" y2="265.0" stroke="#e2e8f0"/>
+<text x="52" y="269.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">5</text>
+<line x1="60" y1="215.0" x2="650" y2="215.0" stroke="#e2e8f0"/>
+<text x="52" y="219.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">10</text>
+<line x1="60" y1="165.0" x2="650" y2="165.0" stroke="#e2e8f0"/>
+<text x="52" y="169.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">15</text>
+<line x1="60" y1="115.0" x2="650" y2="115.0" stroke="#e2e8f0"/>
+<text x="52" y="119.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">20</text>
+<polyline fill="none" stroke="#64748b" stroke-dasharray="4,3" stroke-width="1.5" points="60.00,295.00 148.80,275.00 200.75,255.00 237.61,235.00 278.41,205.00"/>
+<polyline fill="none" stroke="#16a34a" stroke-dasharray="6,4" stroke-width="1.5" points="318.14,196.95 406.95,180.04 495.75,163.14 584.55,146.23 636.50,136.34"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="140.54,268.68 281.29,215.24 346.73,197.26 389.84,184.32 422.04,175.43 447.75,168.73 469.15,163.23 487.48,158.60 503.52,154.78 517.77,151.51 530.59,148.53 542.25,145.83 552.93,143.45 562.79,141.51 571.94,139.80 580.49,138.23 588.50,136.74 596.04,135.28 603.15,133.88 609.90,132.59 616.31,131.43 622.41,130.46 628.23,129.57 633.80,128.82"/>
+<text x="668" y="115" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="bold">Mean profile</text>
+<text x="668" y="135" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">— WALE LES</text>
+<text x="668" y="151" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#16a34a" text-anchor="start" font-weight="normal">-- U+ = (1/0.41)ln(y+)+5.2</text>
+<text x="668" y="167" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">-- U+ = y+</text>
+<text x="668" y="191" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="start" font-weight="normal">Ub+ = 15.86 (laminar: 60)</text>
+<text x="668" y="207" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="start" font-weight="normal">Uc+ = 18.62 (laminar: 90)</text>
+<text x="24" y="351" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">Turbulence intensities (u'_rms+, -&lt;u'v'&gt;+) and WALE eddy viscosity (nu_t/nu)</text>
+<rect x="60" y="365" width="590" height="215" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60.0" y1="365" x2="60.0" y2="580" stroke="#e2e8f0"/>
+<text x="60.0" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">0</text>
+<line x1="207.5" y1="365" x2="207.5" y2="580" stroke="#e2e8f0"/>
+<text x="207.5" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">45</text>
+<line x1="355.0" y1="365" x2="355.0" y2="580" stroke="#e2e8f0"/>
+<text x="355.0" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">90</text>
+<line x1="502.5" y1="365" x2="502.5" y2="580" stroke="#e2e8f0"/>
+<text x="502.5" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">135</text>
+<line x1="650.0" y1="365" x2="650.0" y2="580" stroke="#e2e8f0"/>
+<text x="650.0" y="594" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="middle" font-weight="normal">180</text>
+<line x1="60" y1="580.0" x2="650" y2="580.0" stroke="#e2e8f0"/>
+<text x="52" y="584.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">0.0</text>
+<line x1="60" y1="518.6" x2="650" y2="518.6" stroke="#e2e8f0"/>
+<text x="52" y="522.5714285714286" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">1.0</text>
+<line x1="60" y1="457.1" x2="650" y2="457.1" stroke="#e2e8f0"/>
+<text x="52" y="461.1428571428571" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">2.0</text>
+<line x1="60" y1="395.7" x2="650" y2="395.7" stroke="#e2e8f0"/>
+<text x="52" y="399.7142857142857" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="end" font-weight="normal">3.0</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="72.29,461.47 96.88,394.51 121.46,426.27 146.04,438.02 170.62,448.18 195.21,456.61 219.79,464.50 244.38,471.84 268.96,477.75 293.54,483.18 318.12,488.69 342.71,494.08 367.29,498.73 391.88,502.10 416.46,505.03 441.04,507.43 465.62,509.48 490.21,511.64 514.79,514.14 539.38,517.27 563.96,520.40 588.54,522.89 613.12,525.08 637.71,526.26"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="72.29,567.40 96.88,532.26 121.46,528.53 146.04,525.20 170.62,525.70 195.21,527.16 219.79,529.17 244.38,531.62 268.96,534.21 293.54,537.05 318.12,539.91 342.71,542.83 367.29,545.63 391.88,548.49 416.46,551.51 441.04,554.59 465.62,557.77 490.21,560.91 514.79,564.00 539.38,567.09 563.96,570.14 588.54,573.12 613.12,576.17 637.71,578.96"/>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="72.29,579.29 96.88,574.16 121.46,565.93 146.04,564.26 170.62,563.67 195.21,563.49 219.79,563.59 244.38,563.80 268.96,564.18 293.54,564.74 318.12,565.16 342.71,565.65 367.29,566.26 391.88,566.95 416.46,567.73 441.04,568.28 465.62,568.80 490.21,569.21 514.79,569.69 539.38,570.32 563.96,571.10 588.54,572.34 613.12,574.19 637.71,575.34"/>
+<text x="668" y="385" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#334155" text-anchor="start" font-weight="bold">Second-order stats</text>
+<text x="668" y="405" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">— u'_rms+ (max 3.02)</text>
+<text x="668" y="423" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">— -&lt;u'v'&gt;+ (max 0.89)</text>
+<text x="668" y="441" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">— nu_t/nu (max 0.27)</text>
+<text x="668" y="461" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">wall nu_t/nu = 0.0115</text>
+<text x="24" y="610" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Generated by examples/bench_incomp_ns/sweep.py on Elizabeths-Mac-Mini-2 (arm64)</text>
+</svg>
