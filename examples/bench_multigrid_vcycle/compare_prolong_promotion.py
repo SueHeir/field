@@ -81,7 +81,11 @@ def main() -> int:
         with open(p) as fh:
             w = json.load(fh)
         new_by_name[n] = w
-        diffs = sorted(k for k in set(o) | set(w) if k not in EXEMPT and o.get(k) != w.get(k))
+        # Compare canonical JSON text, not Python values: the binary writes
+        # `jacobi_omega: NaN` for RBGS cases, and NaN != NaN would report a
+        # move that is not one.
+        diffs = sorted(k for k in set(o) | set(w) if k not in EXEMPT
+                       and json.dumps(o.get(k)) != json.dumps(w.get(k)))
         same = "yes" if not diffs else "MOVED: " + ",".join(diffs)
         if diffs:
             moved_cases.append(n)

@@ -34,13 +34,16 @@ It adds no physics to the substrate. Everything grid-shaped comes from
 |---|---|
 | the levels, and the 2:1 relation between them | `field_core::MeshHierarchy` |
 | coarse-grid right-hand side | `MeshHierarchy::restrict` (cell-centred full weighting = volume-weighted child mean) |
-| coarse-grid correction transfer | `MeshHierarchy::prolong` (piecewise-constant injection) |
+| coarse-grid correction transfer | `MeshHierarchy::prolong` (piecewise-constant injection, `--prolong injection`) or `MeshHierarchy::prolong_multilinear` (cell-centred multilinear, `--prolong bilinear`) |
 | the ghost exchange the smoother rides on | each level's `field_core::HaloPlan` + `halo_exchange_forward` |
 | the operator `A` | `examples/matrixfree_laplacian::FvNegativeLaplacian` |
 | the partition-independent iterate digest | `field_core::partition_digest` |
 
-The example contributes the cycle (`src/vcycle.rs`), the two relaxation schemes,
-and a *control* prolongation. One substrate addition was needed and is in this
+The example contributes the cycle (`src/vcycle.rs`) and the two relaxation
+schemes. It originally also carried a *control* prolongation; that has since been
+promoted into `field_core` as `MeshHierarchy::prolong_multilinear` (see
+[*Promotion of the control into `field_core`*](RESULTS.md#promotion-of-the-control-into-field_core)
+in `RESULTS.md`). One substrate addition was needed and is in this
 PR: `MeshHierarchy::try_from_base_decomposed`, which builds this rank's partition
 of every level with the same process grid throughout, so each level carries a
 halo plan whose links address the same neighbours the fine level's do. The
@@ -234,7 +237,9 @@ by the quality of its transfer pair rather than by its smoother.
 
 So the whole matrix is run twice: once with `--prolong injection` (the substrate
 operator, the thing under test) and once with `--prolong bilinear`, a cell-centred
-multilinear interpolation implemented in `src/vcycle.rs`. If injection misses and
+multilinear interpolation — originally implemented in `src/vcycle.rs`, now
+`field_core`'s `MeshHierarchy::prolong_multilinear`, moved there verbatim once
+this benchmark showed `prolong` diverging. If injection misses and
 bilinear hits, the limit is the substrate's prolongation; if both miss, the cycle
 or the operator is wrong. Which of the two it is changes what a consumer should
 do, so the benchmark measures it instead of arguing it.
@@ -259,7 +264,7 @@ global cell count is 1 is inactive in the operator), `ng = 1`, `HaloTopology::Fu
 | schedule | V(1,1), V(2,1) |
 | smoother | damped Jacobi, red-black Gauss–Seidel |
 | Jacobi weight | ω = 2/3 (p. 21, 1-D optimum) over the whole matrix; ω = 4/5 (Ex. 8(c) p. 70, 2-D optimum) over the Jacobi part of it |
-| prolongation | `injection` (substrate), `bilinear` (control) |
+| prolongation | `injection` (`MeshHierarchy::prolong`, the conservative transfer under test), `bilinear` (`MeshHierarchy::prolong_multilinear`, the control, now also a substrate operator) |
 | ranks (invariance arm) | 1, 2, 4 |
 
 48 factor cases, 24 Jacobi-weight sensitivity cases and 24 rank-arm cases. 64 is the smallest resolution that
