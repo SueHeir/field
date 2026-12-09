@@ -8816,6 +8816,63 @@ branch with the same override, so any difference would be this change.
   `y_edges: None, z_edges: None` in a struct literal, which compiles
   unchanged.
 
+### Downstream: `dev_field_efvm` (the CFD tier), base vs branch on the Macs
+
+The FIELD rule needs `dev_field_efvm` to still build and pass its gates, and
+this change touches public API it uses (`DecompositionError` gains the
+`EdgeArray` variant and loses `Eq`; `UniformMesh`, `PartitionDirectory` and
+`CellOracle` now validate their edges). It uses explicit `x_edges` /
+`y_edges` in 11 files, including stretched meshes built with
+`geometric_edges`.
+
+**Setup.** `dev_field_efvm` `origin/main` `ac0886d` takes FIELD by git
+(`rev = 67b8701`), so a sibling path checkout is *not* what it builds.
+Two scratch trees (under `$TMPDIR`, not committed) each held an archive of
+efvm `ac0886d` and of one FIELD tree (base `a83887d` or this branch), with a
+`.cargo/config.toml` `[patch."https://github.com/SueHeir/field.git"]`
+pointing `field_core`, `field_amr`, `field_p4est`, `field_geom` and
+`field_mesh_derive` at that FIELD tree. GRASS stays on the git pin
+`3e00781` that efvm and FIELD share. `cargo tree -i field_core` confirmed
+`field_core` resolved to the staged path on both sides, and efvm's own
+`assert-single-copy.py "serial graph"` exited 0 on both (one GRASS, one
+FIELD). The efvm source and lock are untouched. The serial (non-`mpi_backend`)
+graph was tested, since the Macs have no p4est.
+
+**Test suite** (`cargo test --release --workspace --no-fail-fast`, base on
+mini-2, branch on mini-1, run at the same time, exit codes read directly):
+
+| | base `a83887d` | this branch |
+|---|---|---|
+| exit code | 101 | 101 |
+| per-test outcomes | 509 listed: 503 ok, 1 FAILED, 5 ignored | **identical list** (sorted `test ... ok/FAILED/ignored` lines diff empty) |
+| the one failure | `test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation`, "solid cell count 160 off" (`crates/test_cfd/src/lib.rs:432`) | same test, same message |
+
+The failure is **not caused by this change**: it fails identically on base, and
+it also failed in an earlier run of efvm `ac0886d` against its *own* pinned
+FIELD `67b8701` with no patch at all (mini-1, same message). It is recorded
+as a follow-up for efvm, not fixed here.
+
+**Gates.** The 25 gates `examples/ci_validation.py` runs in `full` mode
+without MPI (15 smoke + 10 full-serial) were each run on their own, not
+stop-on-first-failure, through a small runner that calls the script's own
+`smoke_gates()` / `full_serial_gates()` lists so the commands are exactly
+CI's. Each gate's stdout was diffed base vs branch, ignoring only cargo's
+progress lines and the remote directory name.
+
+| gates | base | branch | stdout base vs branch |
+|---|---|---|---|
+| 0-16: isentropic vortex (1st order, MUSCL), Poiseuille, Sod exact, periodic pulse, Poisson MMS, resolved sphere drag, viscous-analytic JSON, surface loads, `bench_verification` x3, CFL dt agreement, CFL diffusive gate, wall heat-flux JSON, isentropic vortex (full), Schaefer-Turek cylinder drag | all exit 0 | all exit 0 | identical except wall-clock (`finished in`, a `secs` column) and the order in which parallel test threads interleaved their prints in `sod_exact_convergence` (same lines, different order) |
+| 20-24: oblique shock judge, Prandtl-Meyer unit tests + judge, `bench_mms_viscous_operator` (57 checks), wall heat-flux JSON | all exit 0 | all exit 0 | identical except per-row seconds and test-thread order. This includes the `trig3d-stretched` MMS rows, built on explicit, strongly graded edge arrays (stretch up to 4.6), so they go through the new check: every L2 error printed is the same digits |
+| 17: `sphere_drag_validation` (144x72x72, 9000 substeps) | **WITHHELD**: hit the 3600 s per-gate cap | **WITHHELD**: same | the Cd(marker) / Cd(staircase) trajectory is identical at every printed step both sides reached (0-6000; the branch side also printed 7000) |
+| 18: `dkt_sedimentation` | **WITHHELD**: 900 s cap | **WITHHELD**: same | the 19 lines printed are identical (through step 26000) |
+| 19: `blast_waves --all` | **WITHHELD**: 900 s cap | **WITHHELD**: same | identical (it had only started its first case) |
+
+So, over everything that finished, no digit moved and no verdict changed.
+The three WITHHELD gates are heavy `full`-mode gates that did not finish in
+the time this goal could spend on them. They are equally unfinished on base,
+so they are not a FAIL of this change, but they are also not proven equal past
+the steps printed.
+
 ### Honest weaknesses
 
 - **The two p4est gates were not run** (`bench_p4est_mpi`,
@@ -8827,6 +8884,13 @@ branch with the same override, so any difference would be this change.
 - **"Strictly increasing" is the non-degeneracy test.** A positive but tiny
   width (say `1e-300`) is accepted. A relative floor would have to be a
   chosen number with no reference behind it, so none was added.
+- **The efvm comparison is incomplete at the heavy end.** Three `full` gates
+  (sphere drag, DKT, blast waves) were cut at their time caps on both sides
+  and are WITHHELD. The MPI / p4est gates of `ci_validation.py full` and the
+  `mpi_backend` feature build were not run (no p4est on the Macs), and the 27
+  manifest entries that `ci_validation.py` excludes by design were not run.
+  Base and branch test suites ran on different Macs, so only the non-timing
+  digits are compared.
 - **Downstream was tested, not gated.** A downstream case that today
   hand-builds an invalid edge array would now be refused at run time; only
   its own sweeps would show that, and they were not run. `dev_field_fem`
