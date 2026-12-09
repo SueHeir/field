@@ -5384,22 +5384,38 @@ about the refactor rather than about the environment.
 
 ```
 cargo test --workspace && cargo test --release --workspace
-                                       (mini-2, aarch64-apple-darwin, rustc 1.100.1, mac-run)
-  -> 0 (debug) and 0 (release); 34 suites, 208 passed, 0 failed, 10 ignored each
-       (68 suites / 416 passed concatenated), on base `5c26fda`.
+                                       (mini-1, aarch64-apple-darwin, rustc 1.100.1, mac-run)
+  -> MAC_FIELD_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored each
+       (74 suites / 446 passed concatenated), on base `5057636`, wall=23s.
        `tests/operators_closed_form.rs`: 19/19 in both.
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                        (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
-  -> 0; 34 suites, 208 passed, 0 failed, 10 ignored
+  -> LOCAL_WS_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored
   tests/operators_closed_form.rs: 19 tests, 19 passed, in every arm
 python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64, build queue)
-  -> 0; 22/30 bands met, both artefacts byte-identical to the committed record,
+  -> LOCAL_SWEEP_EXIT=0; 22/30 bands met, both artefacts byte-identical to the committed record,
        and `git status --porcelain examples/bench_mesh_operators/` empty afterwards
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
-                                       (elizabeth-hpc, x86_64, build queue)  -> 0
+                                       (elizabeth-hpc, x86_64, build queue)  -> LOCAL_CLIPPY_EXIT=0
 RUSTFLAGS='-D missing-docs' cargo check -p field_core
                                        (mini-2 and elizabeth-hpc)  -> 0
-python3 tools/registry.py check        -> 0; 16 directories, 16 fragments, 15 gates
+python3 tools/registry.py check        -> 0; 16 directories, 16 fragments, 15 gates, 3 crosschecks (6 citations)
+
+Downstream dev_field_efvm (gitea/main 4426387, patched to this FIELD branch via .cargo/config.toml,
+                           elizabeth-hpc, x86_64, rustc 1.96.1, P4EST_PREFIX=~/.local/p4est-validation):
+  cargo metadata --format-version 1 --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend \
+    | python3 -I .github/scripts/assert-single-copy.py  -> 0
+  cargo build --workspace --all-targets --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend -> 0
+  python3 examples/ci_validation.py smoke  -> 0 (ALL VALIDATIONS PASSED (mode=smoke))
+  cargo test --examples --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+    -> 0 (58 suites, 48 passed, 0 failed, 0 ignored)
+  cargo test --no-run -p test_cfd --features test_cfd/mpi_backend --test p4est_cutcell \
+    --test p4est_euler --test p4est_isentropic_vortex_order --test p4est_muscl --test p4est_regrid -> 0
+  cargo test --workspace --no-fail-fast --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+    -> 101 (49 suites, 480 passed, 2 failed, 5 ignored; both failures —
+       field_efvm_noneq::tests::axisym_sphere_freestream_and_short_shock_positivity and
+       test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation — reproduced bit-identically
+       on unpatched dev_field_efvm gitea/main 4426387: exit 101 each)
 ```
 
 #### Honest weaknesses

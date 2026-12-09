@@ -576,24 +576,24 @@ re-baselined; no band, no pin and no committed number was touched.**
 ### The reproduction, old against new
 
 The record this branch has to reproduce is the one committed on `main` at
-**`5c26fda`** (`release: prepare FIELD 0.1.0 (rename field_derive ->
-field_mesh_derive, pin GRASS 0.1.2)`), which is the base this branch is merged
-with: `results/operators.json` and `plots/mesh_operators.svg` exactly as they
-sit there, 18 of 18 cases, nothing withheld. Those artefacts were recorded on
-**`elizabeth-hpc`** (x86_64-unknown-linux-gnu, rustc 1.96.1), so the comparison
-runs there too — one host for the cases *and* the fit, which is the tightest
-form this bench's reproducibility claim can take.
+**`5057636`** (`fleet: cfd-field-stl-sdf-geometry-loader (agent-reviewed)`),
+which is the base this branch is merged with: `results/operators.json` and
+`plots/mesh_operators.svg` exactly as they sit there, 18 of 18 cases, nothing
+withheld. Those artefacts were recorded on **`elizabeth-hpc`**
+(x86_64-unknown-linux-gnu, rustc 1.96.1), so the comparison runs there too — one
+host for the cases *and* the fit, which is the tightest form this bench's
+reproducibility claim can take.
 
 The comparison was verified against the committed record on `origin/main`
-(`5c26fda`), and earlier against pristine `git archive` copies of `caf0e40`,
+(`5057636`), and earlier against pristine `git archive` copies of `caf0e40`,
 `80dbaaf`, and `3f42048` — `main` moved several times under this branch and the
 in-place sweep was re-run on each rather than carried over.
 
 | run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
 |---|---|---|---|
-| **old** — the committed record | `origin/main` at `5c26fda`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
-| **old, re-measured** | pristine `git archive` copy (verified on `3f42048`; unchanged on `5c26fda`) | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
-| **new** — the promotion | this worktree on `5c26fda`, in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old** — the committed record | `origin/main` at `5057636`, as committed | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old, re-measured** | pristine `git archive` copy (verified on `3f42048`; unchanged on `5057636`) | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **new** — the promotion | this worktree on `5057636`, in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
 
 ```
 sha256  results/operators.json     dcc3d6a8f3c054582adf27b2822a7a5ec740c2758021b783ef4b6c2c3de329ac
@@ -634,38 +634,72 @@ that block is *in* the hashed file.
 
 ### The rest of the gates, at the commit under review
 
-Everything below was measured on base `5c26fda`, with every line of Rust in this
+Everything below was measured on base `5057636`, with every line of Rust in this
 branch in its final state. `main` moved several times under this branch
-(`caf0e40` → `80dbaaf` → `3f42048` → `dbff790` → `5c26fda`) and the comparison
-and workspace test suites were re-run on `5c26fda` rather than carried over; the
-committed hashes never changed on any of them.
+(`caf0e40` → `80dbaaf` → `3f42048` → `dbff790` → `5c26fda` → `5057636`) and the
+comparison and workspace test suites were re-run on `5057636` rather than
+carried over; the committed hashes never changed on any of them.
 
 ```
 cargo test --workspace && cargo test --release --workspace
-                                 (mini-2, aarch64-apple-darwin, rustc 1.100.1, via mac-run)
-  -> EXIT_CARGO_TEST_DEBUG=0, EXIT_CARGO_TEST_RELEASE=0
-     34 suites, 208 passed, 0 failed, 10 ignored (each, debug and release;
-     68 suites / 416 passed concatenated)
+                                 (mini-1, aarch64-apple-darwin, rustc 1.100.1, via mac-run)
+  -> MAC_FIELD_EXIT=0
+     37 suites, 223 passed, 0 failed, 10 ignored (each, debug and release;
+     74 suites / 446 passed concatenated)
      tests/operators_closed_form.rs: 19 tests, 19 passed, in both
-     wall=27s on mini-2 (after ~15 min waiting for a busy fleet slot)
+     wall=23s on mini-1
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
                                  (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
-  -> exit 0; 34 suites, 208 passed, 0 failed, 10 ignored
+  -> LOCAL_WS_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored
      tests/operators_closed_form.rs: 19 tests, 19 passed
 python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64, build queue)
-  -> exit 0; CHECKS PASSED WITH 8 PINNED BAND MISSES
+  -> LOCAL_SWEEP_EXIT=0; CHECKS PASSED WITH 8 PINNED BAND MISSES
      (22/30 pre-registered bands met)
      results/operators.json    -> dcc3d6a8…329ac   (the committed value)
      plots/mesh_operators.svg  -> 130c2e56…cdb6   (the committed value)
      git status --porcelain examples/bench_mesh_operators/ (after in-place overwrite) -> empty
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
                                  (elizabeth-hpc, x86_64, build queue)
-  -> exit 0
+  -> LOCAL_CLIPPY_EXIT=0
 RUSTFLAGS='-D missing-docs' cargo check -p field_core
                                  (mini-2 and elizabeth-hpc)
   -> exit 0
 python3 tools/registry.py check
-  -> exit 0; 16 example directories, 16 fragments, 15 gates, INDEX.md fresh
+  -> exit 0; 16 example directories, 16 fragments, 15 gates, 3 crosschecks (6 citations), INDEX.md fresh
+```
+
+#### Downstream `dev_field_efvm` verification (CFD track rule)
+
+Because this PR modifies `field` `src/` (`crates/field_core/src/{lib,operators,verify}.rs`),
+`dev_field_efvm` (`gitea/main` `4426387`, pinned to FIELD `5c26fda` / GRASS
+`3e00781a`) was archived into an isolated staging directory under `$TMPDIR`,
+patched via `.cargo/config.toml` `[patch."https://github.com/SueHeir/field.git"]`
+to resolve `field_core`, `field_amr`, and `field_p4est` from this worktree, and
+built and gated on `elizabeth-hpc` (`x86_64`, `rustc 1.96.1`,
+`P4EST_PREFIX=~/.local/p4est-validation`, build queue):
+
+```
+cargo metadata --format-version 1 --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend \
+  | python3 -I .github/scripts/assert-single-copy.py
+  -> EFVM_META_EXIT=0, EFVM_SINGLE_COPY_EXIT=0
+     (field_core, field_amr, field_p4est, field_mesh_derive all resolved to this worktree)
+cargo build --workspace --all-targets --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+  -> EFVM_BUILD_EXIT=0  (Finished dev profile in 24.35s)
+python3 examples/ci_validation.py smoke
+  -> EFVM_SMOKE_EXIT=0  (ALL VALIDATIONS PASSED (mode=smoke))
+cargo test --examples --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+  -> EFVM_PATCHED_EXAMPLES_EXIT=0  (58 suites, 48 passed, 0 failed, 0 ignored)
+cargo test --no-run -p test_cfd --features test_cfd/mpi_backend \
+  --test p4est_cutcell --test p4est_euler --test p4est_isentropic_vortex_order \
+  --test p4est_muscl --test p4est_regrid
+  -> EFVM_PATCHED_P4EST_TARGETS_EXIT=0  (all 5 p4est AMR tests also passed in --workspace)
+cargo test --workspace --no-fail-fast --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+  -> EFVM_PATCHED_WS_EXIT=101  (49 suites, 480 passed, 2 failed, 5 ignored)
+     Pre-existing failures confirmed bit-identical on unpatched dev_field_efvm gitea/main (4426387):
+     1. field_efvm_noneq::tests::axisym_sphere_freestream_and_short_shock_positivity
+        (src N drift: 0.0000000000010374307629240959; unpatched control EFVM_CTRL_NONEQ_EXIT=101, identical drift)
+     2. test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation
+        (solid cell count 160 off; unpatched control EFVM_CTRL_CYL_EXIT=101, identical panic)
 ```
 
 All `mac-run` exit codes were read directly from `$?` with no pipe in between.
