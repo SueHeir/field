@@ -5065,11 +5065,11 @@ benchmarks that had never persisted records. Pass B, with those records
 committed, is the real measurement — the comparator against committed evidence
 rather than against a fixture:
 
-| Benchmark | cases | fields compared | result |
-|---|---|---|---|
-| `bench_mesh_identities` | 6 | 3 980 | identical to the recorded baseline |
-| `bench_periodic_halo` | 3 | 9 727 | identical to the recorded baseline |
-| `bench_stretched_ghost_geometry` | 1 | 14 256 | identical to the recorded baseline |
+| Benchmark | cases | fields compared | run_id | result |
+|---|---|---|---|---|
+| `bench_mesh_identities` | 6 | 3 980 | `elizabeth-hpc/x86_64/a46cae5dc7ec` | identical to the recorded baseline over 6 cases, 3980 fields |
+| `bench_periodic_halo` | 3 | 9 727 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 3 cases, 9727 fields |
+| `bench_stretched_ghost_geometry` | 1 | 14 256 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 1 cases, 14256 fields |
 
 **27 963 fields**, every one reproduced exactly by a second run of the same
 binaries on the same host.
@@ -5230,11 +5230,11 @@ The complete normalized diff is **character-identical** to the one in
 `proof/README.md` measured on `caf0e40`, including every field count. So the
 refactor neutrality is unchanged by the newer base, and separately:
 
-| Benchmark | cases | fields | against the committed baseline |
-|---|---|---|---|
-| `bench_mesh_identities` | 6 | 3 980 | identical |
-| `bench_periodic_halo` | 3 | 9 727 | identical |
-| `bench_stretched_ghost_geometry` | 1 | 14 256 | identical |
+| Benchmark | cases | fields | run_id | against the committed baseline |
+|---|---|---|---|---|
+| `bench_mesh_identities` | 6 | 3 980 | `elizabeth-hpc/x86_64/a46cae5dc7ec` | identical to the recorded baseline over 6 cases, 3980 fields |
+| `bench_periodic_halo` | 3 | 9 727 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 3 cases, 9727 fields |
+| `bench_stretched_ghost_geometry` | 1 | 14 256 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 1 cases, 14256 fields |
 
 **27 963 fields, every one still bit-identical to records committed before the
 rebase** — so the `x_edges` work landed on main without moving a digit of these
@@ -5248,7 +5248,10 @@ rebased tree: **66 tests, OK**. `python3 -I tools/registry.py check`: **rc 0**,
 
 The one thing the re-run *did* change is the three `crosscheck.json` files, and
 only their `run_id` field — `elizabeth-hpc/x86_64/9708381d8529` →
-`elizabeth-hpc/x86_64/1195e29049e4`, because the rebase moved the commit. Every
+`elizabeth-hpc/x86_64/1195e29049e4`, because the rebase moved the commit
+(`bench_mesh_identities/crosscheck.json` was subsequently restamped to
+`elizabeth-hpc/x86_64/a46cae5dc7ec` in commit `a46cae5` after its oracle fix,
+which is what the `run_id` column in the tables above now cites). Every
 `summary`, `fields` and `target` in them is byte-identical. That is the
 stale-record mechanism working in the direction it is built for: the numbers did
 not move, the run behind them did, and the record says so rather than letting a

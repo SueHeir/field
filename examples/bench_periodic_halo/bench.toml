@@ -4,6 +4,7 @@
 name    = "bench_periodic_halo"
 summary = "The periodic rank-wrap halo: a wrapped ghost is bitwise its owner's value, a fully periodic 27-point relaxation is byte-identical at 1/2/3/4/6/8 ranks, and the wrap-off run differs."
 default_member = true
+crosscheck = "crosscheck.json"
 
 [[entry]]
 doc     = "VERIFICATION.md"
