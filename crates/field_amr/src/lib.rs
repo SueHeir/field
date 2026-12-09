@@ -90,7 +90,10 @@
 // `ForestMesh` is intentionally NOT a `StructuredMesh` (no global i,j,k):
 // structured-only physics (viscous, IBM) stays on `UniformMesh`; the inviscid
 // solver runs here through the generic `FvMesh` path.
-use field_core::{AdaptiveMesh, CoarseFineFace, Face, FvMesh, HaloPlan, Vec3};
+use field_core::{
+    AdaptiveMesh, CoarseFineFace, Face, FvMesh, GeometryRevision, GeometryRevisionCounter,
+    HaloPlan, Vec3,
+};
 
 /// Build spec for a two-level [`ForestMesh`]: a coarse base grid plus the
 /// interior coarse cells (0-based interior indices) to refine `2×2×2`.
@@ -193,6 +196,14 @@ pub struct ForestMesh {
     faces: Vec<Face>,
     coarse_fine: Vec<CoarseFineFace>,
     halo: HaloPlan,
+    /// This mesh's geometry generation, for [`FvMesh::geometry_revision`].
+    ///
+    /// Like [`field_core::UniformMesh`], this mesh is immutable after
+    /// construction (no `&mut self` method exists), so the token is taken once
+    /// in `from_config` and never bumped. Re-running `from_config` — which is
+    /// how a caller changes the refinement list — yields a different token, so a
+    /// cache built against the previous mesh invalidates.
+    geom_rev: GeometryRevisionCounter,
 }
 
 impl ForestMesh {
@@ -508,6 +519,7 @@ impl ForestMesh {
             faces,
             coarse_fine,
             halo: HaloPlan::empty(),
+            geom_rev: GeometryRevisionCounter::new(),
         }
     }
 
@@ -637,6 +649,9 @@ impl FvMesh for ForestMesh {
     }
     fn halo_plan(&self) -> &HaloPlan {
         &self.halo
+    }
+    fn geometry_revision(&self) -> GeometryRevision {
+        self.geom_rev.get()
     }
 }
 

@@ -51,7 +51,10 @@
 
 use field_core::operators::{face_divergence, face_divergence_pair, two_point_laplacian};
 use field_core::verify::non_orthogonality;
-use field_core::{Face, FvMesh, HaloPlan, UniformMesh, UniformMeshConfig, Vec3};
+use field_core::{
+    Face, FvMesh, GeometryRevision, GeometryRevisionCounter, HaloPlan, UniformMesh,
+    UniformMeshConfig, Vec3,
+};
 
 // ───────────────────────────── the test fields ─────────────────────────────
 
@@ -532,6 +535,7 @@ fn non_orthogonality_matches_a_hand_computed_value_on_a_skewed_pair() {
         area_normal: [4.0, 0.0, 0.0],
         volume: 1.0,
         halo: HaloPlan::default(),
+        geom_rev: GeometryRevisionCounter::new(),
     };
     let mut got = Vec::new();
     mesh.for_each_face(&mut |f| got.push(non_orthogonality(&mesh, f)));
@@ -544,6 +548,7 @@ fn non_orthogonality_matches_a_hand_computed_value_on_a_skewed_pair() {
         area_normal: [-4.0, 0.0, 0.0],
         volume: 1.0,
         halo: HaloPlan::default(),
+        geom_rev: GeometryRevisionCounter::new(),
     };
     let mut got = Vec::new();
     flipped.for_each_face(&mut |f| got.push(non_orthogonality(&flipped, f)));
@@ -556,6 +561,7 @@ fn non_orthogonality_matches_a_hand_computed_value_on_a_skewed_pair() {
         area_normal: [4.0, 0.0, 0.0],
         volume: 1.0,
         halo: HaloPlan::default(),
+        geom_rev: GeometryRevisionCounter::new(),
     };
     let mut got = Vec::new();
     two_axis.for_each_face(&mut |f| got.push(non_orthogonality(&two_axis, f)));
@@ -660,6 +666,8 @@ struct TwoCellMesh {
     area_normal: Vec3,
     volume: f64,
     halo: HaloPlan,
+    /// Immutable once built: taken once at construction, never bumped.
+    geom_rev: GeometryRevisionCounter,
 }
 
 impl FvMesh for TwoCellMesh {
@@ -693,6 +701,9 @@ impl FvMesh for TwoCellMesh {
     }
     fn halo_plan(&self) -> &HaloPlan {
         &self.halo
+    }
+    fn geometry_revision(&self) -> GeometryRevision {
+        self.geom_rev.get()
     }
 }
 
@@ -731,6 +742,8 @@ struct TwoLevelMesh {
     /// Owned cell count (the ghosts follow them in storage).
     n_owned: usize,
     halo: HaloPlan,
+    /// Immutable once built: taken once at construction, never bumped.
+    geom_rev: GeometryRevisionCounter,
 }
 
 /// Storage index of the fine leaf at integer offset `[i, j, k]`, each `< 2`.
@@ -753,6 +766,7 @@ impl TwoLevelMesh {
             level: Vec::new(),
             n_owned: 9,
             halo: HaloPlan::default(),
+            geom_rev: GeometryRevisionCounter::new(),
         };
         // Cell 0: the coarse cell. Cells 1..9: the fine leaves, in the order
         // `fine_index` defines.
@@ -902,6 +916,9 @@ impl FvMesh for TwoLevelMesh {
     }
     fn halo_plan(&self) -> &HaloPlan {
         &self.halo
+    }
+    fn geometry_revision(&self) -> GeometryRevision {
+        self.geom_rev.get()
     }
 }
 

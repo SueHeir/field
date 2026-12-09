@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="680" viewBox="0 0 980 680">
+<rect width="980" height="680" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">Caching a geometry-derived array against FvMesh::geometry_revision</text>
+<text x="956" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">per-step cost of obtaining h_i = V/S_i, and the bitwise agreement of the two modes</text>
+<text x="24" y="78" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">per-step cost of obtaining the sizes array (ns, log)</text>
+<rect x="60" y="92" width="670" height="224" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="292.0" x2="730" y2="292.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="295.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<line x1="60" y1="269.2" x2="730" y2="269.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="272.19594293366464" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e1</text>
+<line x1="60" y1="246.4" x2="730" y2="246.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="249.39188586732928" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e2</text>
+<line x1="60" y1="223.6" x2="730" y2="223.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="226.58782880099392" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e3</text>
+<line x1="60" y1="200.8" x2="730" y2="200.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="203.78377173465856" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e4</text>
+<line x1="60" y1="178.0" x2="730" y2="178.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="180.9797146683232" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e5</text>
+<line x1="60" y1="155.2" x2="730" y2="155.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="158.17565760198787" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e6</text>
+<line x1="60" y1="132.4" x2="730" y2="132.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="135.3716005356525" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e7</text>
+<rect x="85.8" y="140.7" width="16" height="151.3" fill="#64748b" opacity="0.85"/>
+<rect x="105.8" y="159.7" width="16" height="132.3" fill="#dc2626" opacity="0.85"/>
+<rect x="125.8" y="208.2" width="16" height="83.8" fill="#16a34a" opacity="0.85"/>
+<text x="115.83333333333334" y="308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">uniform n32</text>
+<rect x="197.5" y="141.9" width="16" height="150.1" fill="#64748b" opacity="0.85"/>
+<rect x="217.5" y="159.9" width="16" height="132.1" fill="#dc2626" opacity="0.85"/>
+<rect x="237.5" y="207.9" width="16" height="84.1" fill="#16a34a" opacity="0.85"/>
+<text x="227.5" y="308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">stretched n32</text>
+<rect x="309.2" y="127.8" width="16" height="164.2" fill="#64748b" opacity="0.85"/>
+<rect x="329.2" y="147.1" width="16" height="144.9" fill="#dc2626" opacity="0.85"/>
+<rect x="349.2" y="196.5" width="16" height="95.5" fill="#16a34a" opacity="0.85"/>
+<text x="339.1666666666667" y="308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">stretched n48</text>
+<rect x="420.8" y="116.7" width="16" height="175.3" fill="#64748b" opacity="0.85"/>
+<rect x="440.8" y="138.7" width="16" height="153.3" fill="#dc2626" opacity="0.85"/>
+<rect x="460.8" y="177.2" width="16" height="114.8" fill="#16a34a" opacity="0.85"/>
+<text x="450.83333333333337" y="308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">stretched n64</text>
+<rect x="532.5" y="170.8" width="16" height="121.2" fill="#64748b" opacity="0.85"/>
+<rect x="552.5" y="191.2" width="16" height="100.8" fill="#dc2626" opacity="0.85"/>
+<rect x="572.5" y="236.6" width="16" height="55.4" fill="#16a34a" opacity="0.85"/>
+<text x="562.5" y="308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">forest amr</text>
+<rect x="644.2" y="142.0" width="16" height="150.0" fill="#64748b" opacity="0.85"/>
+<rect x="664.2" y="161.2" width="16" height="130.8" fill="#dc2626" opacity="0.85"/>
+<rect x="684.2" y="191.6" width="16" height="100.4" fill="#16a34a" opacity="0.85"/>
+<text x="674.1666666666667" y="308" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">adapting n32</text>
+<rect x="744" y="94" width="12" height="12" fill="#64748b" opacity="0.85"/>
+<text x="762" y="104" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">one RK3-shaped face sweep (3 substages)</text>
+<rect x="744" y="114" width="12" height="12" fill="#dc2626" opacity="0.85"/>
+<text x="762" y="124" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">sizes recomputed every step</text>
+<rect x="744" y="134" width="12" height="12" fill="#16a34a" opacity="0.85"/>
+<text x="762" y="144" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">sizes cached on the revision</text>
+<text x="24" y="358" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">cost ratio (cached/recompute) and the non-vacuity control</text>
+<rect x="60" y="372" width="670" height="208" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="534.4" x2="730" y2="534.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="537.421052631579" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="60" y1="491.3" x2="730" y2="491.3" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="494.2631578947368" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<line x1="60" y1="448.1" x2="730" y2="448.1" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="451.10526315789474" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-1</text>
+<line x1="60" y1="404.9" x2="730" y2="404.9" stroke="#e2e8f0" stroke-width="1"/>
+<text x="54" y="407.9473684210526" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e0</text>
+<line x1="60" y1="430.9" x2="730" y2="430.9" stroke="#dc2626" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="744" y="433.9310101520489" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">cost band 0.25</text>
+<line x1="60" y1="461.1" x2="730" y2="461.1" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="744" y="464.0970840233929" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">vacuity floor 0.05</text>
+<circle cx="105.8" cy="496.9" r="4.5" fill="#16a34a"/>
+<circle cx="125.8" cy="440.8" r="4.5" fill="#dc2626"/>
+<text x="115.83333333333334" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">uniform n32</text>
+<circle cx="217.5" cy="495.8" r="4.5" fill="#16a34a"/>
+<circle cx="237.5" cy="439.0" r="4.5" fill="#dc2626"/>
+<text x="227.5" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">stretched n32</text>
+<circle cx="329.2" cy="498.6" r="4.5" fill="#16a34a"/>
+<circle cx="349.2" cy="441.4" r="4.5" fill="#dc2626"/>
+<text x="339.1666666666667" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">stretched n48</text>
+<circle cx="440.8" cy="477.9" r="4.5" fill="#16a34a"/>
+<circle cx="460.8" cy="446.6" r="4.5" fill="#dc2626"/>
+<text x="450.83333333333337" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">stretched n64</text>
+<circle cx="552.5" cy="490.7" r="4.5" fill="#16a34a"/>
+<circle cx="572.5" cy="443.5" r="4.5" fill="#dc2626"/>
+<text x="562.5" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">forest amr</text>
+<circle cx="664.2" cy="462.6" r="4.5" fill="#16a34a"/>
+<circle cx="684.2" cy="441.3" r="4.5" fill="#dc2626"/>
+<text x="674.1666666666667" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">adapting n32</text>
+<text x="744" y="392" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">green: cached/recompute</text>
+<text x="744" y="408" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">red: recompute/face</text>
+<text x="24" y="670" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">bitwise: all 18 CFL/rhs/sizes comparisons identical between modes. worst cost ratio 0.0462 (adapting_n32); least recompute/face 0.1084 (stretched_n64). hosts: Elizabeths-Mac-Mini (aarch64). Timings are not reproducible; the digests are.</text>
+</svg>
