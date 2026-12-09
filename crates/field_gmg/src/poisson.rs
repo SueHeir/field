@@ -1,7 +1,11 @@
 //! Symmetric 3-level Geometric Multigrid Preconditioned Conjugate Gradient
 //! (GMG-PCG) solver for the cell-centred Poisson equation `-lap(phi) = f`
 //! (steady conduction, Darcy pore pressure, electrostatic potential, a
-//! projection pressure) on a uniform Cartesian [`MacGrid`].
+//! projection pressure) on a uniform Cartesian [`MacGrid`], and for its
+//! variable-coefficient / implicit-step form
+//! `sigma phi - div(beta grad phi) = f` with a positive face coefficient `beta`
+//! and a non-negative cell diagonal `sigma`
+//! ([`GmgPcgSolver::with_coefficients`]).
 //!
 //! ## Symmetry guarantee for PCG
 //!
@@ -80,6 +84,35 @@ pub struct SolveStats {
     pub converged: bool,
 }
 
+/// Per-level operator coefficients of `sigma phi - div(beta grad phi)`, stored
+/// as *face weights* `w = beta_face / h^2` (so the constant-coefficient
+/// Laplacian is `w = 1 / h^2` on every face) plus a cell-wise non-negative
+/// diagonal `sigma`.
+#[derive(Clone, Debug)]
+struct Coefs {
+    /// x-face weights, `(nx + 1) * ny * nz`, indexed like [`MacGrid::u_idx`].
+    wx: Vec<f64>,
+    /// y-face weights, `nx * (ny + 1) * nz`, indexed like [`MacGrid::v_idx`].
+    wy: Vec<f64>,
+    /// z-face weights, `nx * ny * (nz + 1)`, indexed like [`MacGrid::w_idx`].
+    wz: Vec<f64>,
+    /// Cell diagonal shift `sigma >= 0`, `nx * ny * nz`.
+    sigma: Vec<f64>,
+}
+
+impl Coefs {
+    /// Constant unit-`beta`, zero-`sigma` coefficients for spacing `(dx, dy, dz)`.
+    fn laplacian(nx: usize, ny: usize, nz: usize, dx: f64, dy: f64, dz: f64) -> Self {
+        let inv_dz2 = if nz > 1 { 1.0 / (dz * dz) } else { 0.0 };
+        Self {
+            wx: vec![1.0 / (dx * dx); (nx + 1) * ny * nz],
+            wy: vec![1.0 / (dy * dy); nx * (ny + 1) * nz],
+            wz: vec![inv_dz2; nx * ny * (nz + 1)],
+            sigma: vec![0.0; nx * ny * nz],
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 struct MgLevel {
     nx: usize,
@@ -88,9 +121,7 @@ struct MgLevel {
     dx: f64,
     dy: f64,
     dz: f64,
-    inv_dx2: f64,
-    inv_dy2: f64,
-    inv_dz2: f64,
+    coefs: Coefs,
     bcs: [PoissonBc; 6],
     /// Whether Red-Black Gauss-Seidel is valid and symmetric at this level.
     use_rbgs: bool,
@@ -126,9 +157,7 @@ impl MgLevel {
             dx,
             dy,
             dz,
-            inv_dx2: 1.0 / (dx * dx),
-            inv_dy2: 1.0 / (dy * dy),
-            inv_dz2: if nz > 1 { 1.0 / (dz * dz) } else { 0.0 },
+            coefs: Coefs::laplacian(nx, ny, nz, dx, dy, dz),
             bcs,
             use_rbgs,
             coarsen_factor: [1, 1, 1],
@@ -144,123 +173,8 @@ impl MgLevel {
     }
 
     #[inline]
-    fn idx(&self, i: usize, j: usize, k: usize) -> usize {
-        (k * self.ny + j) * self.nx + i
-    }
-
-    /// Evaluate diagonal entry `a_diag` and off-diagonal neighbor sum `sum_nb`
-    /// such that `(L x)_{i,j,k} = a_diag * x_{i,j,k} - sum_nb`.
-    #[inline]
     fn stencil(&self, x: &[f64], i: usize, j: usize, k: usize) -> (f64, f64) {
-        let nx = self.nx;
-        let ny = self.ny;
-        let nz = self.nz;
-        let mut diag = 0.0;
-        let mut nb = 0.0;
-
-        // X-minus
-        if i > 0 {
-            diag += self.inv_dx2;
-            nb += self.inv_dx2 * x[self.idx(i - 1, j, k)];
-        } else {
-            match self.bcs[0] {
-                PoissonBc::Periodic if nx > 1 => {
-                    diag += self.inv_dx2;
-                    nb += self.inv_dx2 * x[self.idx(nx - 1, j, k)];
-                }
-                PoissonBc::DirichletZero => {
-                    diag += 2.0 * self.inv_dx2;
-                }
-                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
-            }
-        }
-
-        // X-plus
-        if i + 1 < nx {
-            diag += self.inv_dx2;
-            nb += self.inv_dx2 * x[self.idx(i + 1, j, k)];
-        } else {
-            match self.bcs[1] {
-                PoissonBc::Periodic if nx > 1 => {
-                    diag += self.inv_dx2;
-                    nb += self.inv_dx2 * x[self.idx(0, j, k)];
-                }
-                PoissonBc::DirichletZero => {
-                    diag += 2.0 * self.inv_dx2;
-                }
-                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
-            }
-        }
-
-        // Y-minus
-        if j > 0 {
-            diag += self.inv_dy2;
-            nb += self.inv_dy2 * x[self.idx(i, j - 1, k)];
-        } else {
-            match self.bcs[2] {
-                PoissonBc::Periodic if ny > 1 => {
-                    diag += self.inv_dy2;
-                    nb += self.inv_dy2 * x[self.idx(i, ny - 1, k)];
-                }
-                PoissonBc::DirichletZero => {
-                    diag += 2.0 * self.inv_dy2;
-                }
-                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
-            }
-        }
-
-        // Y-plus
-        if j + 1 < ny {
-            diag += self.inv_dy2;
-            nb += self.inv_dy2 * x[self.idx(i, j + 1, k)];
-        } else {
-            match self.bcs[3] {
-                PoissonBc::Periodic if ny > 1 => {
-                    diag += self.inv_dy2;
-                    nb += self.inv_dy2 * x[self.idx(i, 0, k)];
-                }
-                PoissonBc::DirichletZero => {
-                    diag += 2.0 * self.inv_dy2;
-                }
-                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
-            }
-        }
-
-        // Z-axis (active only when nz > 1)
-        if nz > 1 {
-            if k > 0 {
-                diag += self.inv_dz2;
-                nb += self.inv_dz2 * x[self.idx(i, j, k - 1)];
-            } else {
-                match self.bcs[4] {
-                    PoissonBc::Periodic => {
-                        diag += self.inv_dz2;
-                        nb += self.inv_dz2 * x[self.idx(i, j, nz - 1)];
-                    }
-                    PoissonBc::DirichletZero => {
-                        diag += 2.0 * self.inv_dz2;
-                    }
-                    PoissonBc::NeumannZero => {}
-                }
-            }
-            if k + 1 < nz {
-                diag += self.inv_dz2;
-                nb += self.inv_dz2 * x[self.idx(i, j, k + 1)];
-            } else {
-                match self.bcs[5] {
-                    PoissonBc::Periodic => {
-                        diag += self.inv_dz2;
-                        nb += self.inv_dz2 * x[self.idx(i, j, 0)];
-                    }
-                    PoissonBc::DirichletZero => {
-                        diag += 2.0 * self.inv_dz2;
-                    }
-                    PoissonBc::NeumannZero => {}
-                }
-            }
-        }
-
-        (diag, nb)
+        stencil_raw(self.nx, self.ny, self.nz, &self.coefs, self.bcs, x, i, j, k)
     }
 
     /// Compute `out = L x`.
@@ -294,14 +208,10 @@ impl MgLevel {
 
     /// Compute residual `self.r = self.b - L self.x`.
     fn compute_residual(&mut self, parallel_threshold: usize) {
-        let nx = self.nx;
-        let ny = self.ny;
-        let nz = self.nz;
+        let (nx, ny, nz) = (self.nx, self.ny, self.nz);
         let slab = nx * ny;
-        let inv_dx2 = self.inv_dx2;
-        let inv_dy2 = self.inv_dy2;
-        let inv_dz2 = self.inv_dz2;
         let bcs = self.bcs;
+        let coefs = &self.coefs;
         let x = &self.x;
         let b = &self.b;
         let r = &mut self.r;
@@ -311,8 +221,7 @@ impl MgLevel {
                 for j in 0..ny {
                     let row = j * nx;
                     for i in 0..nx {
-                        let (diag, nb) =
-                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x, i, j, k);
+                        let (diag, nb) = stencil_raw(nx, ny, nz, coefs, bcs, x, i, j, k);
                         let c = k * slab + row + i;
                         r_k[row + i] = b[c] - (diag * x[c] - nb);
                     }
@@ -323,8 +232,7 @@ impl MgLevel {
                 for j in 0..ny {
                     let base = (k * ny + j) * nx;
                     for i in 0..nx {
-                        let (diag, nb) =
-                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x, i, j, k);
+                        let (diag, nb) = stencil_raw(nx, ny, nz, coefs, bcs, x, i, j, k);
                         let c = base + i;
                         r[c] = b[c] - (diag * x[c] - nb);
                     }
@@ -335,34 +243,28 @@ impl MgLevel {
 
     /// Single color sweep of Red-Black Gauss-Seidel (`color` is `0` for Red, `1` for Black).
     fn rbgs_color(&mut self, color: usize, parallel_threshold: usize) {
-        let nx = self.nx;
-        let ny = self.ny;
-        let nz = self.nz;
+        let (nx, ny, nz) = (self.nx, self.ny, self.nz);
         let slab = nx * ny;
-        let inv_dx2 = self.inv_dx2;
-        let inv_dy2 = self.inv_dy2;
-        let inv_dz2 = self.inv_dz2;
         let bcs = self.bcs;
 
         if nx * ny * nz >= parallel_threshold && nz > 1 {
-            // Read-only view of opposite color via raw pointer is safe because cells
-            // of `color` only read neighbors of `1 - color` and only write `color`.
-            // To remain 100% safe Rust without `unsafe`, copy into `r`? No — we can
-            // compute updated values into `r` for `color` cells in parallel and copy
-            // back, OR simply read `x` into `r` for that color. Let's keep 100% safe Rust!
+            // Cells of `color` read only neighbours of `1 - color`, so the new
+            // values are computed into `r` in parallel and copied back: safe Rust,
+            // and bitwise identical to the serial sweep.
+            let coefs = &self.coefs;
             let x_ref: &[f64] = &self.x;
             let b_ref: &[f64] = &self.b;
             let r_mut: &mut [f64] = &mut self.r;
             r_mut.par_chunks_mut(slab).enumerate().for_each(|(k, r_k)| {
                 for j in 0..ny {
                     let row = j * nx;
-                    let i_start = (color + j + k) & 1;
-                    let mut i = i_start;
+                    let mut i = (color + j + k) & 1;
                     while i < nx {
-                        let (diag, nb) =
-                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
+                        let (diag, nb) = stencil_raw(nx, ny, nz, coefs, bcs, x_ref, i, j, k);
                         if diag > 0.0 {
                             r_k[row + i] = (b_ref[k * slab + row + i] + nb) / diag;
+                        } else {
+                            r_k[row + i] = x_ref[k * slab + row + i];
                         }
                         i += 2;
                     }
@@ -375,8 +277,7 @@ impl MgLevel {
                 .for_each(|(k, x_k)| {
                     for j in 0..ny {
                         let row = j * nx;
-                        let i_start = (color + j + k) & 1;
-                        let mut i = i_start;
+                        let mut i = (color + j + k) & 1;
                         while i < nx {
                             x_k[row + i] = r_ref[k * slab + row + i];
                             i += 2;
@@ -387,12 +288,10 @@ impl MgLevel {
             for k in 0..nz {
                 for j in 0..ny {
                     let base = (k * ny + j) * nx;
-                    let i_start = (color + j + k) & 1;
-                    let mut i = i_start;
+                    let mut i = (color + j + k) & 1;
                     while i < nx {
-                        let (diag, nb) = stencil_raw(
-                            nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, &self.x, i, j, k,
-                        );
+                        let (diag, nb) =
+                            stencil_raw(nx, ny, nz, &self.coefs, bcs, &self.x, i, j, k);
                         if diag > 0.0 {
                             self.x[base + i] = (self.b[base + i] + nb) / diag;
                         }
@@ -405,14 +304,10 @@ impl MgLevel {
 
     /// Damped Jacobi sweep (fallback when a periodic axis has odd size > 1).
     fn jacobi_sweep(&mut self, omega: f64, parallel_threshold: usize) {
-        let nx = self.nx;
-        let ny = self.ny;
-        let nz = self.nz;
+        let (nx, ny, nz) = (self.nx, self.ny, self.nz);
         let slab = nx * ny;
-        let inv_dx2 = self.inv_dx2;
-        let inv_dy2 = self.inv_dy2;
-        let inv_dz2 = self.inv_dz2;
         let bcs = self.bcs;
+        let coefs = &self.coefs;
         let x_ref = &self.x;
         let b_ref = &self.b;
 
@@ -425,9 +320,7 @@ impl MgLevel {
                         let row = j * nx;
                         for i in 0..nx {
                             let c = k * slab + row + i;
-                            let (diag, nb) = stencil_raw(
-                                nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k,
-                            );
+                            let (diag, nb) = stencil_raw(nx, ny, nz, coefs, bcs, x_ref, i, j, k);
                             if diag > 0.0 {
                                 r_k[row + i] =
                                     (1.0 - omega) * x_ref[c] + omega * (b_ref[c] + nb) / diag;
@@ -443,8 +336,7 @@ impl MgLevel {
                     let base = (k * ny + j) * nx;
                     for i in 0..nx {
                         let c = base + i;
-                        let (diag, nb) =
-                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
+                        let (diag, nb) = stencil_raw(nx, ny, nz, coefs, bcs, x_ref, i, j, k);
                         if diag > 0.0 {
                             self.r[c] = (1.0 - omega) * x_ref[c] + omega * (b_ref[c] + nb) / diag;
                         } else {
@@ -484,15 +376,102 @@ impl MgLevel {
     }
 }
 
+/// Re-discretise the fine level's coefficients on the next coarser level.
+///
+/// A coarse face coincides with `f_t1 * f_t2` fine faces (the tangential
+/// block); its `beta` is their arithmetic mean, and its weight is that `beta`
+/// over the coarse spacing squared, i.e. `mean(w_fine) / f_n^2` where `f_n` is
+/// the coarsening factor normal to the face. `sigma` is volume-averaged, which
+/// is exactly the Galerkin product `R diag(sigma) P` for this `R`, `P` pair.
+/// Every coarse operator is again a symmetric two-point-flux operator, so the
+/// V-cycle stays symmetric for any positive `beta`.
+fn coarsen_coefs(fine: &MgLevel, coarse: &mut MgLevel) {
+    let [fx, fy, fz] = fine.coarsen_factor;
+    let (fnx, fny) = (fine.nx, fine.ny);
+    let (cnx, cny, cnz) = (coarse.nx, coarse.ny, coarse.nz);
+    let f = &fine.coefs;
+    let c = &mut coarse.coefs;
+
+    // x faces: coarse (I, J, K) <- fine (fx*I, J*fy+dj, K*fz+dk)
+    let sx = 1.0 / ((fy * fz) as f64 * (fx * fx) as f64);
+    for ck in 0..cnz {
+        for cj in 0..cny {
+            for ci in 0..=cnx {
+                let mut sum = 0.0;
+                for dk in 0..fz {
+                    for dj in 0..fy {
+                        let (fi, fj, fk) = (ci * fx, cj * fy + dj, ck * fz + dk);
+                        sum += f.wx[(fk * fny + fj) * (fnx + 1) + fi];
+                    }
+                }
+                c.wx[(ck * cny + cj) * (cnx + 1) + ci] = sum * sx;
+            }
+        }
+    }
+    // y faces: coarse (I, J, K) <- fine (I*fx+di, fy*J, K*fz+dk)
+    let sy = 1.0 / ((fx * fz) as f64 * (fy * fy) as f64);
+    for ck in 0..cnz {
+        for cj in 0..=cny {
+            for ci in 0..cnx {
+                let mut sum = 0.0;
+                for dk in 0..fz {
+                    for di in 0..fx {
+                        let (fi, fj, fk) = (ci * fx + di, cj * fy, ck * fz + dk);
+                        sum += f.wy[(fk * (fny + 1) + fj) * fnx + fi];
+                    }
+                }
+                c.wy[(ck * (cny + 1) + cj) * cnx + ci] = sum * sy;
+            }
+        }
+    }
+    // z faces: coarse (I, J, K) <- fine (I*fx+di, J*fy+dj, fz*K)
+    let sz = 1.0 / ((fx * fy) as f64 * (fz * fz) as f64);
+    for ck in 0..=cnz {
+        for cj in 0..cny {
+            for ci in 0..cnx {
+                let mut sum = 0.0;
+                for dj in 0..fy {
+                    for di in 0..fx {
+                        let (fi, fj, fk) = (ci * fx + di, cj * fy + dj, ck * fz);
+                        sum += f.wz[(fk * fny + fj) * fnx + fi];
+                    }
+                }
+                c.wz[(ck * cny + cj) * cnx + ci] = sum * sz;
+            }
+        }
+    }
+    // sigma: volume average
+    let inv = 1.0 / (fx * fy * fz) as f64;
+    for ck in 0..cnz {
+        for cj in 0..cny {
+            for ci in 0..cnx {
+                let mut sum = 0.0;
+                for dk in 0..fz {
+                    for dj in 0..fy {
+                        for di in 0..fx {
+                            let (fi, fj, fk) = (ci * fx + di, cj * fy + dj, ck * fz + dk);
+                            sum += f.sigma[(fk * fny + fj) * fnx + fi];
+                        }
+                    }
+                }
+                c.sigma[(ck * cny + cj) * cnx + ci] = sum * inv;
+            }
+        }
+    }
+}
+
+/// Two-point-flux stencil of `sigma phi - div(beta grad phi)`:
+/// `(L x)_c = diag * x_c - nb`.
+///
+/// On a periodic axis the wrap-around face is face index `0` for both cells it
+/// couples (face index `n` is ignored), so the operator stays symmetric.
 #[inline]
 #[allow(clippy::too_many_arguments)]
 fn stencil_raw(
     nx: usize,
     ny: usize,
     nz: usize,
-    inv_dx2: f64,
-    inv_dy2: f64,
-    inv_dz2: f64,
+    coefs: &Coefs,
     bcs: [PoissonBc; 6],
     x: &[f64],
     i: usize,
@@ -500,89 +479,105 @@ fn stencil_raw(
     k: usize,
 ) -> (f64, f64) {
     let idx = |ii: usize, jj: usize, kk: usize| (kk * ny + jj) * nx + ii;
-    let mut diag = 0.0;
+    let xf = |ii: usize, jj: usize, kk: usize| (kk * ny + jj) * (nx + 1) + ii;
+    let yf = |ii: usize, jj: usize, kk: usize| (kk * (ny + 1) + jj) * nx + ii;
+    let zf = |ii: usize, jj: usize, kk: usize| (kk * ny + jj) * nx + ii;
+    let (wx, wy, wz) = (&coefs.wx, &coefs.wy, &coefs.wz);
+    let mut diag = coefs.sigma[idx(i, j, k)];
     let mut nb = 0.0;
 
     if i > 0 {
-        diag += inv_dx2;
-        nb += inv_dx2 * x[idx(i - 1, j, k)];
+        let w = wx[xf(i, j, k)];
+        diag += w;
+        nb += w * x[idx(i - 1, j, k)];
     } else {
         match bcs[0] {
             PoissonBc::Periodic if nx > 1 => {
-                diag += inv_dx2;
-                nb += inv_dx2 * x[idx(nx - 1, j, k)];
+                let w = wx[xf(0, j, k)];
+                diag += w;
+                nb += w * x[idx(nx - 1, j, k)];
             }
-            PoissonBc::DirichletZero => diag += 2.0 * inv_dx2,
+            PoissonBc::DirichletZero => diag += 2.0 * wx[xf(0, j, k)],
             PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
     if i + 1 < nx {
-        diag += inv_dx2;
-        nb += inv_dx2 * x[idx(i + 1, j, k)];
+        let w = wx[xf(i + 1, j, k)];
+        diag += w;
+        nb += w * x[idx(i + 1, j, k)];
     } else {
         match bcs[1] {
             PoissonBc::Periodic if nx > 1 => {
-                diag += inv_dx2;
-                nb += inv_dx2 * x[idx(0, j, k)];
+                let w = wx[xf(0, j, k)];
+                diag += w;
+                nb += w * x[idx(0, j, k)];
             }
-            PoissonBc::DirichletZero => diag += 2.0 * inv_dx2,
+            PoissonBc::DirichletZero => diag += 2.0 * wx[xf(nx, j, k)],
             PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
     if j > 0 {
-        diag += inv_dy2;
-        nb += inv_dy2 * x[idx(i, j - 1, k)];
+        let w = wy[yf(i, j, k)];
+        diag += w;
+        nb += w * x[idx(i, j - 1, k)];
     } else {
         match bcs[2] {
             PoissonBc::Periodic if ny > 1 => {
-                diag += inv_dy2;
-                nb += inv_dy2 * x[idx(i, ny - 1, k)];
+                let w = wy[yf(i, 0, k)];
+                diag += w;
+                nb += w * x[idx(i, ny - 1, k)];
             }
-            PoissonBc::DirichletZero => diag += 2.0 * inv_dy2,
+            PoissonBc::DirichletZero => diag += 2.0 * wy[yf(i, 0, k)],
             PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
     if j + 1 < ny {
-        diag += inv_dy2;
-        nb += inv_dy2 * x[idx(i, j + 1, k)];
+        let w = wy[yf(i, j + 1, k)];
+        diag += w;
+        nb += w * x[idx(i, j + 1, k)];
     } else {
         match bcs[3] {
             PoissonBc::Periodic if ny > 1 => {
-                diag += inv_dy2;
-                nb += inv_dy2 * x[idx(i, 0, k)];
+                let w = wy[yf(i, 0, k)];
+                diag += w;
+                nb += w * x[idx(i, 0, k)];
             }
-            PoissonBc::DirichletZero => diag += 2.0 * inv_dy2,
+            PoissonBc::DirichletZero => diag += 2.0 * wy[yf(i, ny, k)],
             PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
     if nz > 1 {
         if k > 0 {
-            diag += inv_dz2;
-            nb += inv_dz2 * x[idx(i, j, k - 1)];
+            let w = wz[zf(i, j, k)];
+            diag += w;
+            nb += w * x[idx(i, j, k - 1)];
         } else {
             match bcs[4] {
                 PoissonBc::Periodic => {
-                    diag += inv_dz2;
-                    nb += inv_dz2 * x[idx(i, j, nz - 1)];
+                    let w = wz[zf(i, j, 0)];
+                    diag += w;
+                    nb += w * x[idx(i, j, nz - 1)];
                 }
-                PoissonBc::DirichletZero => diag += 2.0 * inv_dz2,
+                PoissonBc::DirichletZero => diag += 2.0 * wz[zf(i, j, 0)],
                 PoissonBc::NeumannZero => {}
             }
         }
         if k + 1 < nz {
-            diag += inv_dz2;
-            nb += inv_dz2 * x[idx(i, j, k + 1)];
+            let w = wz[zf(i, j, k + 1)];
+            diag += w;
+            nb += w * x[idx(i, j, k + 1)];
         } else {
             match bcs[5] {
                 PoissonBc::Periodic => {
-                    diag += inv_dz2;
-                    nb += inv_dz2 * x[idx(i, j, 0)];
+                    let w = wz[zf(i, j, 0)];
+                    diag += w;
+                    nb += w * x[idx(i, j, 0)];
                 }
-                PoissonBc::DirichletZero => diag += 2.0 * inv_dz2,
+                PoissonBc::DirichletZero => diag += 2.0 * wz[zf(i, j, nz)],
                 PoissonBc::NeumannZero => {}
             }
         }
@@ -644,7 +639,7 @@ impl GmgPcgSolver {
             levels.push(MgLevel::new(cnx, cny, cnz, cdx, cdy, cdz, bcs));
         }
 
-        let singular = !bcs.contains(&PoissonBc::DirichletZero);
+        let singular = crate::bc::is_singular(&bcs);
         let n = grid.num_cells();
 
         Self {
@@ -656,6 +651,94 @@ impl GmgPcgSolver {
             p: vec![0.0; n],
             ap: vec![0.0; n],
         }
+    }
+
+    /// Build the solver for the variable-coefficient operator
+    /// `L phi = sigma phi - div(beta grad phi)` (cell-centred, two-point flux).
+    ///
+    /// - `beta` is the **face** coefficient (a conductivity, a Darcy mobility
+    ///   `K / mu`, a permittivity), one positive value per staggered face, laid
+    ///   out exactly like a [`FaceField`](crate::FaceField) on `grid`. How a
+    ///   cell-wise property becomes a face value is the consumer's choice; the
+    ///   distance-weighted harmonic mean of the two cells is the one that keeps
+    ///   the flux continuous across a material jump. On a domain-boundary face
+    ///   the value is the boundary conductance used by the Dirichlet closure.
+    ///   On a periodic axis the face at index `0` is the wrap-around face and
+    ///   the face at index `n` is ignored.
+    /// - `sigma` (optional) is a non-negative per-cell diagonal, e.g.
+    ///   `rho c_p / (theta dt)` for an implicit conduction step. Any positive
+    ///   entry makes the operator non-singular even without a Dirichlet face.
+    ///
+    /// Boundary data: both lifts are linear in their data, so the same calls
+    /// work with scaled data. Pass [`add_dirichlet_lift`](crate::add_dirichlet_lift)
+    /// `beta_face * g_D`, and [`add_neumann_lift`](crate::add_neumann_lift)
+    /// `beta_face * dphi/dn` (outward), which for conduction is the inward heat
+    /// flux per unit area `q_in`.
+    ///
+    /// # Panics
+    /// If a buffer has the wrong length, or any `beta` is not finite and `> 0`,
+    /// or any `sigma` is not finite and `>= 0`.
+    pub fn with_coefficients(
+        grid: &MacGrid,
+        bcs: [PoissonBc; 6],
+        config: GmgPcgConfig,
+        beta: &crate::FaceField,
+        sigma: Option<&[f64]>,
+    ) -> Self {
+        let mut s = Self::new(grid, bcs, config);
+        s.set_coefficients(beta, sigma);
+        s
+    }
+
+    /// Replace the operator coefficients in place (no reallocation), e.g. after
+    /// re-freezing temperature-dependent properties in a Picard loop. Same
+    /// contract as [`Self::with_coefficients`].
+    pub fn set_coefficients(&mut self, beta: &crate::FaceField, sigma: Option<&[f64]>) {
+        let l0 = &mut self.levels[0];
+        let (nx, ny, nz) = (l0.nx, l0.ny, l0.nz);
+        assert_eq!(beta.u.len(), (nx + 1) * ny * nz, "beta.u length");
+        assert_eq!(beta.v.len(), nx * (ny + 1) * nz, "beta.v length");
+        assert_eq!(beta.w.len(), nx * ny * (nz + 1), "beta.w length");
+        let ok = |v: &f64| v.is_finite() && *v > 0.0;
+        assert!(
+            beta.u.iter().all(ok) && beta.v.iter().all(ok) && beta.w.iter().all(ok),
+            "beta must be finite and > 0 on every face"
+        );
+        let (ix, iy) = (1.0 / (l0.dx * l0.dx), 1.0 / (l0.dy * l0.dy));
+        let iz = if nz > 1 { 1.0 / (l0.dz * l0.dz) } else { 0.0 };
+        for (w, b) in l0.coefs.wx.iter_mut().zip(&beta.u) {
+            *w = b * ix;
+        }
+        for (w, b) in l0.coefs.wy.iter_mut().zip(&beta.v) {
+            *w = b * iy;
+        }
+        for (w, b) in l0.coefs.wz.iter_mut().zip(&beta.w) {
+            *w = b * iz;
+        }
+        let mut any_sigma = false;
+        match sigma {
+            Some(sg) => {
+                assert_eq!(sg.len(), nx * ny * nz, "sigma length");
+                assert!(
+                    sg.iter().all(|v| v.is_finite() && *v >= 0.0),
+                    "sigma must be finite and >= 0"
+                );
+                any_sigma = sg.iter().any(|v| *v > 0.0);
+                l0.coefs.sigma.copy_from_slice(sg);
+            }
+            None => l0.coefs.sigma.fill(0.0),
+        }
+        for lvl in 1..self.levels.len() {
+            let (left, right) = self.levels.split_at_mut(lvl);
+            coarsen_coefs(&left[lvl - 1], &mut right[0]);
+        }
+        self.singular = crate::bc::is_singular(&self.levels[0].bcs) && !any_sigma;
+    }
+
+    /// Whether the operator has a constant null space (no Dirichlet face and no
+    /// positive `sigma`); [`Self::solve`] then returns the zero-mean solution.
+    pub fn is_singular(&self) -> bool {
+        self.singular
     }
 
     /// Number of active geometric multigrid levels (`1..=config.max_levels`).
@@ -752,10 +835,10 @@ impl GmgPcgSolver {
         self.levels[0].apply_l(x, &mut self.ap, self.config.parallel_threshold);
         let mut rhs_norm2 = 0.0;
         let mut r_norm2 = 0.0;
-        for i in 0..n {
-            let bi = rhs[i] - rhs_mean;
-            let ri = bi - self.ap[i];
-            self.r[i] = ri;
+        for ((r, &b), &ap) in self.r.iter_mut().zip(rhs).zip(&self.ap) {
+            let bi = b - rhs_mean;
+            let ri = bi - ap;
+            *r = ri;
             rhs_norm2 += bi * bi;
             r_norm2 += ri * ri;
         }
@@ -802,10 +885,15 @@ impl GmgPcgSolver {
             let alpha = rz / pap;
 
             let mut r2 = 0.0;
-            for i in 0..n {
-                x[i] += alpha * self.p[i];
-                let ri = self.r[i] - alpha * self.ap[i];
-                self.r[i] = ri;
+            for (((xi, r), &p), &ap) in x
+                .iter_mut()
+                .zip(self.r.iter_mut())
+                .zip(&self.p)
+                .zip(&self.ap)
+            {
+                *xi += alpha * p;
+                let ri = *r - alpha * ap;
+                *r = ri;
                 r2 += ri * ri;
             }
             final_residual = r2.sqrt();

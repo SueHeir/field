@@ -3,7 +3,7 @@
 //! Darcy pore pressure, `-k lap(phi) = s`, with the consumer's own
 //! non-homogeneous Dirichlet / Neumann data lifted into the right-hand side.
 //!
-//! Usage: `bench_gmg_poisson [mms|mms2d|linear|darcy|symmetry|falsify|all]`
+//! Usage: `bench_gmg_poisson [mms|mms2d|linear|darcy|symmetry|falsify|varsym|layered|varmms|all]`
 //! Every measurement is printed as one `RESULT key=value ...` line that
 //! `sweep.py` parses and gates.
 
@@ -456,6 +456,406 @@ fn case_symmetry() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Variable-coefficient operator `sigma phi - div(beta grad phi) = f`: the
+// operator of a conduction solver with k(x), of Darcy with K(x)/mu, and of an
+// implicit conduction step (sigma = rho c_p / dt).
+// ---------------------------------------------------------------------------
+
+/// Smooth positive conductivity, contrast ~ e^(2*1.0) ~ 7 over the unit cube.
+fn kfun(p: [f64; 3]) -> f64 {
+    (0.6 * (2.0 * p[0] + 0.3).sin() + 0.3 * (3.0 * p[1]).cos() + 0.4 * p[2]).exp()
+}
+fn grad_k(p: [f64; 3]) -> [f64; 3] {
+    let k = kfun(p);
+    [
+        k * 1.2 * (2.0 * p[0] + 0.3).cos(),
+        -k * 0.9 * (3.0 * p[1]).sin(),
+        k * 0.4,
+    ]
+}
+/// Smooth non-negative diagonal (a heat capacity over a time step).
+fn sigfun(p: [f64; 3], s0: f64) -> f64 {
+    s0 * (1.0 + 0.5 * (PI * p[0]).sin() * (PI * p[1]).cos())
+}
+
+/// Fill `beta` with `k` evaluated at every face centre.
+fn face_beta(grid: &MacGrid, k: impl Fn([f64; 3]) -> f64) -> FaceField {
+    let mut beta = FaceField::zeros(grid);
+    for kk in 0..grid.nz {
+        for j in 0..grid.ny {
+            for i in 0..=grid.nx {
+                beta.u[grid.u_idx(i, j, kk)] = k(grid.u_pos(i, j, kk));
+            }
+        }
+    }
+    for kk in 0..grid.nz {
+        for j in 0..=grid.ny {
+            for i in 0..grid.nx {
+                beta.v[grid.v_idx(i, j, kk)] = k(grid.v_pos(i, j, kk));
+            }
+        }
+    }
+    for kk in 0..=grid.nz {
+        for j in 0..grid.ny {
+            for i in 0..grid.nx {
+                beta.w[grid.w_idx(i, j, kk)] = k(grid.w_pos(i, j, kk));
+            }
+        }
+    }
+    beta
+}
+
+/// MMS for `sigma phi - div(k grad phi)` with face-centre `k`, `n = 8 .. 128`.
+/// `s0 = 0`: steady conduction with k(x), mixed Dirichlet/Neumann data.
+/// `s0 > 0`: implicit-step operator on an all-Neumann box (non-singular only
+/// because `sigma > 0`, which the solver must detect).
+fn run_varmms(mms: &Mms, s0: f64, grid: MacGrid, case: &str) {
+    let beta = face_beta(&grid, kfun);
+    let mut sigma = vec![0.0; grid.num_cells()];
+    let mut rhs = vec![0.0; grid.num_cells()];
+    for k in 0..grid.nz {
+        for j in 0..grid.ny {
+            for i in 0..grid.nx {
+                let p = grid.cell_center(i, j, k);
+                let c = grid.c_idx(i, j, k);
+                let (gk, gp) = (grad_k(p), mms.grad(p));
+                sigma[c] = sigfun(p, s0);
+                rhs[c] = sigma[c] * mms.phi(p) + kfun(p) * mms.neg_lap(p)
+                    - (gk[0] * gp[0] + gk[1] * gp[1] + gk[2] * gp[2]);
+            }
+        }
+    }
+    for side in FaceSide::ALL {
+        if grid.nz == 1 && side.axis() == 2 {
+            continue;
+        }
+        let nrm = outward_normal(side);
+        match mms.bcs[side.index()] {
+            // the lifts are linear in their data: pass beta_face * g
+            PoissonBc::DirichletZero => {
+                add_dirichlet_lift(&grid, side, |x| kfun(x) * mms.phi(x), &mut rhs)
+            }
+            PoissonBc::NeumannZero => add_neumann_lift(
+                &grid,
+                side,
+                |x| {
+                    let g = mms.grad(x);
+                    kfun(x) * (g[0] * nrm[0] + g[1] * nrm[1] + g[2] * nrm[2])
+                },
+                &mut rhs,
+            ),
+            PoissonBc::Periodic => {}
+        }
+    }
+    let t0 = Instant::now();
+    let sig = if s0 > 0.0 {
+        Some(sigma.as_slice())
+    } else {
+        None
+    };
+    let mut solver = GmgPcgSolver::with_coefficients(&grid, mms.bcs, tight(), &beta, sig);
+    let mut x = vec![0.0; grid.num_cells()];
+    let st = solver.solve(&rhs, &mut x);
+    let secs = t0.elapsed().as_secs_f64();
+    let singular = solver.is_singular();
+    let (l2, linf) = cell_errors(&grid, &x, |p| mms.phi(p), singular);
+    println!(
+        "RESULT case={case} bc={} n={} cells={} levels={} singular={} iters={} converged={} rel_res={:.3e} l2={:.6e} linf={:.6e} secs={:.3}",
+        mms.name,
+        grid.nx,
+        grid.num_cells(),
+        solver.num_levels(),
+        singular,
+        st.iterations,
+        st.converged,
+        st.final_residual / st.initial_residual.max(1e-300),
+        l2,
+        linf,
+        secs
+    );
+}
+
+fn case_varmms() {
+    let base = mms_cases()[1]; // mixed D/N, non-homogeneous data on all six faces
+    let neu = Mms {
+        name: "neumann_sigma",
+        ..mms_cases()[2]
+    };
+    let mixed = Mms {
+        name: "mixed_k",
+        ..base
+    };
+    for n in [8, 16, 32, 64, 128] {
+        run_varmms(&mixed, 0.0, MacGrid::new(n, n, n, 1.0, 1.0, 1.0), "varmms");
+    }
+    for n in [8, 16, 32, 64, 128] {
+        run_varmms(&neu, 50.0, MacGrid::new(n, n, n, 1.0, 1.0, 1.0), "varmms");
+    }
+}
+
+/// Series conduction through three layers with conductivity ratio up to 1e3,
+/// interfaces on cell faces, face conductivity = distance-weighted harmonic mean
+/// of the two cells (the consumer's choice, as a material-response tier makes
+/// it). The exact solution is piecewise linear with flux
+/// `q = (T_hot - T_cold) / sum(L_i / k_i)`; the two-point harmonic stencil
+/// reproduces it exactly, so the error is solver tolerance + roundoff.
+fn case_layered() {
+    // (axis, grid) : layers normal to `axis`
+    // (axis, grid, harmonic): the last entry is the falsification -- the same
+    // problem with an arithmetic face mean, which is wrong at a jump and must
+    // fail the exactness band.
+    let setups: Vec<(usize, MacGrid, bool)> = vec![
+        (0, MacGrid::new(48, 8, 8, 0.03, 0.01, 0.01), true),
+        (2, MacGrid::new(16, 16, 96, 0.02, 0.02, 0.03), true),
+        (0, MacGrid::new(96, 32, 32, 0.03, 0.01, 0.01), true),
+        (0, MacGrid::new(48, 8, 8, 0.03, 0.01, 0.01), false),
+    ];
+    // thickness fraction and conductivity [W/m/K] of each layer, hot side first
+    let layers = [(1.0 / 3.0, 0.05), (1.0 / 3.0, 50.0), (1.0 / 3.0, 0.5)];
+    let (t_hot, t_cold) = (1500.0, 300.0);
+    for (axis, grid, harmonic) in setups {
+        let nax = [grid.nx, grid.ny, grid.nz][axis];
+        let h = [grid.dx, grid.dy, grid.dz][axis];
+        let len = h * nax as f64;
+        // cell conductivity along the layered axis (layer boundaries on faces)
+        let mut kc = vec![0.0; nax];
+        let mut acc = 0;
+        for (li, &(frac, k)) in layers.iter().enumerate() {
+            let nl = if li + 1 == layers.len() {
+                nax - acc
+            } else {
+                (frac * nax as f64).round() as usize
+            };
+            for c in kc.iter_mut().skip(acc).take(nl) {
+                *c = k;
+            }
+            acc += nl;
+        }
+        // face conductivity: harmonic mean inside, the cell value on boundary faces
+        let kface = |f: usize| -> f64 {
+            if f == 0 {
+                kc[0]
+            } else if f == nax {
+                kc[nax - 1]
+            } else {
+                if harmonic {
+                    2.0 * kc[f - 1] * kc[f] / (kc[f - 1] + kc[f])
+                } else {
+                    0.5 * (kc[f - 1] + kc[f])
+                }
+            }
+        };
+        let mut beta = FaceField::zeros(&grid);
+        for kk in 0..grid.nz {
+            for j in 0..grid.ny {
+                for i in 0..=grid.nx {
+                    beta.u[grid.u_idx(i, j, kk)] = if axis == 0 {
+                        kface(i)
+                    } else {
+                        kc[[i.min(grid.nx - 1), j, kk][axis]]
+                    };
+                }
+            }
+        }
+        for kk in 0..grid.nz {
+            for j in 0..=grid.ny {
+                for i in 0..grid.nx {
+                    beta.v[grid.v_idx(i, j, kk)] = if axis == 1 {
+                        kface(j)
+                    } else {
+                        kc[[i, j.min(grid.ny - 1), kk][axis]]
+                    };
+                }
+            }
+        }
+        for kk in 0..=grid.nz {
+            for j in 0..grid.ny {
+                for i in 0..grid.nx {
+                    beta.w[grid.w_idx(i, j, kk)] = if axis == 2 {
+                        kface(kk)
+                    } else {
+                        kc[[i, j, kk.min(grid.nz - 1)][axis]]
+                    };
+                }
+            }
+        }
+        let mut bcs = [N; 6];
+        bcs[2 * axis] = D;
+        bcs[2 * axis + 1] = D;
+        let lo = [FaceSide::XMin, FaceSide::YMin, FaceSide::ZMin][axis];
+        let hi = [FaceSide::XMax, FaceSide::YMax, FaceSide::ZMax][axis];
+        let mut rhs = vec![0.0; grid.num_cells()];
+        add_dirichlet_lift(&grid, lo, |_| kface(0) * t_hot, &mut rhs);
+        add_dirichlet_lift(&grid, hi, |_| kface(nax) * t_cold, &mut rhs);
+        let cfg = GmgPcgConfig {
+            rtol: 1e-14,
+            atol: 1e-300,
+            max_iters: 600,
+            ..GmgPcgConfig::default()
+        };
+        let t0 = Instant::now();
+        let mut solver = GmgPcgSolver::with_coefficients(&grid, bcs, cfg, &beta, None);
+        let mut x = vec![0.0; grid.num_cells()];
+        let st = solver.solve(&rhs, &mut x);
+        let secs = t0.elapsed().as_secs_f64();
+        // exact: series resistance R = sum(L_i / k_i) (layer thickness from the cell counts)
+        let mut r_tot = 0.0;
+        for &k in &kc {
+            r_tot += h / k;
+        }
+        let q = (t_hot - t_cold) / r_tot;
+        // exact cell-centre temperature: integrate the resistance up to the centre
+        let mut t_exact = vec![0.0; nax];
+        let mut r = 0.0;
+        for c in 0..nax {
+            t_exact[c] = t_hot - q * (r + 0.5 * h / kc[c]);
+            r += h / kc[c];
+        }
+        let mut max_err = 0.0_f64;
+        for kk in 0..grid.nz {
+            for j in 0..grid.ny {
+                for i in 0..grid.nx {
+                    let c = [i, j, kk][axis];
+                    max_err = max_err.max((x[grid.c_idx(i, j, kk)] - t_exact[c]).abs());
+                }
+            }
+        }
+        // consumer-side flux through every interior layered-axis face, vs q
+        let mut max_flux_err = 0.0_f64;
+        for kk in 0..grid.nz {
+            for j in 0..grid.ny {
+                for i in 0..grid.nx {
+                    let ijk = [i, j, kk];
+                    if ijk[axis] + 1 >= nax {
+                        continue;
+                    }
+                    let mut nb = ijk;
+                    nb[axis] += 1;
+                    let f = ijk[axis] + 1;
+                    let flux = -kface(f)
+                        * (x[grid.c_idx(nb[0], nb[1], nb[2])] - x[grid.c_idx(i, j, kk)])
+                        / h;
+                    max_flux_err = max_flux_err.max((flux - q).abs() / q);
+                }
+            }
+        }
+        let kmax = layers.iter().map(|l| l.1).fold(0.0, f64::max);
+        let kmin = layers.iter().map(|l| l.1).fold(f64::MAX, f64::min);
+        println!(
+            "RESULT case={} axis={axis} n={}x{}x{} cells={} len={len:.4} contrast={:.0} levels={} iters={} converged={} rel_res={:.3e} q={q:.6e} rel_temp_err={:.3e} rel_flux_err={max_flux_err:.3e} secs={secs:.3}",
+            if harmonic { "layered" } else { "layered_falsify" },
+            grid.nx, grid.ny, grid.nz, grid.num_cells(), kmax / kmin,
+            solver.num_levels(), st.iterations, st.converged,
+            st.final_residual / st.initial_residual.max(1e-300),
+            max_err / (t_hot - t_cold),
+        );
+    }
+}
+
+/// Symmetry of `L` and `M^-1` with a rough, log-uniform random `beta` in
+/// `[1e-3, 1e3]` per face (contrast 1e6) and random `sigma` in `[0, 10]`, on
+/// six grids (2-D, 3-D, periodic, odd periodic, and a Rayon-parallel fine level).
+fn case_varsym() {
+    let cases: Vec<(&str, MacGrid, [PoissonBc; 6], bool)> = vec![
+        (
+            "neumann2d",
+            MacGrid::new_2d(32, 32, 1.0, 1.0),
+            [N, N, N, N, P, P],
+            false,
+        ),
+        (
+            "neumann2d_sigma",
+            MacGrid::new_2d(32, 32, 1.0, 1.0),
+            [N, N, N, N, P, P],
+            true,
+        ),
+        (
+            "mixed3d",
+            MacGrid::new(32, 32, 32, 1.0, 1.0, 1.0),
+            [D, D, N, N, N, N],
+            false,
+        ),
+        (
+            "periodic3d_sigma",
+            MacGrid::new(32, 16, 16, 2.0, 1.0, 1.0),
+            [P, P, N, N, P, P],
+            true,
+        ),
+        (
+            "oddperiodic",
+            MacGrid::new(15, 16, 16, 1.0, 1.0, 1.0),
+            [P, P, D, N, N, N],
+            false,
+        ),
+        (
+            "parallel3d",
+            MacGrid::new(64, 64, 32, 2.0, 2.0, 1.0),
+            [N, D, N, N, N, N],
+            true,
+        ),
+    ];
+    for (name, grid, bcs, with_sigma) in cases {
+        let mut beta = FaceField::zeros(&grid);
+        let lr = |seed, n| -> Vec<f64> {
+            pseudo_rand(seed, n)
+                .into_iter()
+                .map(|r| 10f64.powf(3.0 * r))
+                .collect()
+        };
+        beta.u = lr(1, grid.num_u());
+        beta.v = lr(2, grid.num_v());
+        beta.w = lr(3, grid.num_w());
+        let sigma: Vec<f64> = pseudo_rand(4, grid.num_cells())
+            .into_iter()
+            .map(|r| 5.0 * (r + 1.0))
+            .collect();
+        let sig = if with_sigma {
+            Some(sigma.as_slice())
+        } else {
+            None
+        };
+        // max_iters raised: white-noise 1e6-contrast face coefficients are the
+        // worst case for coefficient-blind coarsening; we measure, not gate, the count.
+        let cfg = GmgPcgConfig {
+            max_iters: 20_000,
+            ..GmgPcgConfig::default()
+        };
+        let mut solver = GmgPcgSolver::with_coefficients(&grid, bcs, cfg, &beta, sig);
+        let n = grid.num_cells();
+        let mut x = pseudo_rand(42, n);
+        let mut y = pseudo_rand(99, n);
+        let singular = solver.is_singular();
+        if singular {
+            for v in [&mut x, &mut y] {
+                let m = v.iter().sum::<f64>() / n as f64;
+                v.iter_mut().for_each(|a| *a -= m);
+            }
+        }
+        let (mut mx, mut my) = (vec![0.0; n], vec![0.0; n]);
+        solver.apply_preconditioner(&x, &mut mx);
+        solver.apply_preconditioner(&y, &mut my);
+        let (a, b) = (dot(&x, &my), dot(&y, &mx));
+        let prec_rel = (a - b).abs() / a.abs();
+        let pos = dot(&x, &mx) > 0.0 && dot(&y, &my) > 0.0;
+        solver.apply_operator(&x, &mut mx);
+        solver.apply_operator(&y, &mut my);
+        let (c, d) = (dot(&x, &my), dot(&y, &mx));
+        let op_rel = (c - d).abs() / c.abs();
+        // and the solve converges on this rough operator
+        let rhs = pseudo_rand(7, n);
+        let mut sol = vec![0.0; n];
+        let cfg_iters = {
+            let st = solver.solve(&rhs, &mut sol);
+            (st.iterations, st.converged)
+        };
+        println!(
+            "RESULT case=varsym grid={name} cells={n} levels={} singular={singular} prec_sym_rel={prec_rel:.3e} op_sym_rel={op_rel:.3e} prec_positive={pos} iters={} converged={}",
+            solver.num_levels(), cfg_iters.0, cfg_iters.1,
+        );
+    }
+}
+
 fn main() {
     let which = std::env::args().nth(1).unwrap_or_else(|| "all".into());
     let all = which == "all";
@@ -476,6 +876,15 @@ fn main() {
     }
     if all || which == "mms" {
         case_mms();
+    }
+    if all || which == "varsym" {
+        case_varsym();
+    }
+    if all || which == "layered" {
+        case_layered();
+    }
+    if all || which == "varmms" {
+        case_varmms();
     }
     println!("DONE {which}");
 }

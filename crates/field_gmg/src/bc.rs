@@ -82,7 +82,8 @@ pub enum PoissonBc {
 }
 
 /// Whether the operator built from `bcs` has the constant nullspace (no
-/// Dirichlet face), in which case the right-hand side must have zero mean for a
+/// Dirichlet face, and no positive `sigma` for a solver built with
+/// [`crate::GmgPcgSolver::with_coefficients`]), in which case the right-hand side must have zero mean for a
 /// solution to exist and the solver projects the mean out.
 #[inline]
 pub fn is_singular(bcs: &[PoissonBc; 6]) -> bool {

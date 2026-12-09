@@ -189,4 +189,91 @@ mod tests {
         }
         assert!(err < 1e-10, "linear profile not recovered: max err {err:e}");
     }
+
+    #[test]
+    fn constant_beta_matches_scaled_laplacian_and_sigma_removes_nullspace() {
+        let grid = MacGrid::new(32, 16, 16, 2.0, 1.0, 1.0);
+        let (n, d) = (PoissonBc::NeumannZero, PoissonBc::DirichletZero);
+        let bcs = [d, n, n, n, d, n];
+        let cfg = GmgPcgConfig {
+            rtol: 1e-13,
+            atol: 1e-300,
+            ..GmgPcgConfig::default()
+        };
+        let rhs = pseudo_rand(3, grid.num_cells());
+        let mut x_ref = vec![0.0; grid.num_cells()];
+        GmgPcgSolver::new(&grid, bcs, cfg).solve(&rhs, &mut x_ref);
+
+        // beta = 4 everywhere: L = 4 (-lap), so x = x_ref / 4
+        let mut beta = FaceField::zeros(&grid);
+        for b in [&mut beta.u, &mut beta.v, &mut beta.w] {
+            b.fill(4.0);
+        }
+        let mut s = GmgPcgSolver::with_coefficients(&grid, bcs, cfg, &beta, None);
+        let mut x = vec![0.0; grid.num_cells()];
+        let st = s.solve(&rhs, &mut x);
+        assert!(st.converged, "{st:?}");
+        let scale = x_ref.iter().fold(0.0_f64, |a, v| a.max(v.abs()));
+        let err = x
+            .iter()
+            .zip(&x_ref)
+            .fold(0.0_f64, |a, (u, v)| a.max((4.0 * u - v).abs()));
+        assert!(
+            err < 1e-10 * scale,
+            "constant beta != scaled Laplacian: {err:e}"
+        );
+
+        // all-Neumann is singular; a positive sigma makes it definite
+        let nb = [n; 6];
+        let mut s0 = GmgPcgSolver::with_coefficients(&grid, nb, cfg, &beta, None);
+        assert!(s0.is_singular());
+        let sigma = vec![1.0; grid.num_cells()];
+        s0.set_coefficients(&beta, Some(&sigma));
+        assert!(!s0.is_singular());
+        let mut y = vec![0.0; grid.num_cells()];
+        let st = s0.solve(&rhs, &mut y);
+        assert!(st.converged, "{st:?}");
+        // sigma*1 integrates the source: sum(sigma y) == sum(rhs) (Neumann fluxes cancel)
+        let (sy, sr): (f64, f64) = (y.iter().sum(), rhs.iter().sum());
+        assert!((sy - sr).abs() < 1e-9 * rhs.iter().map(|v| v.abs()).sum::<f64>());
+    }
+
+    #[test]
+    fn variable_coefficient_vcycle_is_symmetric() {
+        let grid = MacGrid::new(16, 16, 8, 1.0, 1.0, 0.5);
+        let (n, d, p) = (
+            PoissonBc::NeumannZero,
+            PoissonBc::DirichletZero,
+            PoissonBc::Periodic,
+        );
+        let mut beta = FaceField::zeros(&grid);
+        let lr = |seed, len| -> Vec<f64> {
+            pseudo_rand(seed, len)
+                .into_iter()
+                .map(|r| 10f64.powf(2.0 * r))
+                .collect()
+        };
+        beta.u = lr(11, grid.num_u());
+        beta.v = lr(12, grid.num_v());
+        beta.w = lr(13, grid.num_w());
+        let sigma: Vec<f64> = pseudo_rand(14, grid.num_cells())
+            .into_iter()
+            .map(|r| r + 1.0)
+            .collect();
+        for (bcs, sg) in [([p, p, n, d, n, n], None), ([n; 6], Some(sigma.as_slice()))] {
+            let mut s =
+                GmgPcgSolver::with_coefficients(&grid, bcs, GmgPcgConfig::default(), &beta, sg);
+            let x = pseudo_rand(1, grid.num_cells());
+            let y = pseudo_rand(2, grid.num_cells());
+            let (mut mx, mut my) = (vec![0.0; x.len()], vec![0.0; x.len()]);
+            s.apply_preconditioner(&x, &mut mx);
+            s.apply_preconditioner(&y, &mut my);
+            let a: f64 = x.iter().zip(&my).map(|(u, v)| u * v).sum();
+            let b: f64 = y.iter().zip(&mx).map(|(u, v)| u * v).sum();
+            assert!(
+                (a - b).abs() < 1e-12 * a.abs(),
+                "M^-1 not symmetric: {a} vs {b}"
+            );
+        }
+    }
 }

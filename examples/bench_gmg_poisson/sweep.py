@@ -28,6 +28,29 @@ Bands (all fixed from the method, before any run; none is fitted to the data):
              order band above; the gate passes only if it does.
   threshold  a level runs on Rayon iff cells >= PARALLEL_CELL_THRESHOLD and nz > 1.
 
+Variable-coefficient operator sigma phi - div(beta grad phi) = f
+(GmgPcgSolver::with_coefficients; the operator a material-response conduction
+or Darcy solver with k(x), K(x) and an implicit capacity term actually needs):
+
+  varmms     smooth k(x) (contrast ~7) at face centres, n = 8..128: mixed D/N
+             data with sigma = 0, and all-Neumann with sigma > 0 (which the
+             solver must report as non-singular). Same order band [1.9, 2.1]
+             and the same converged / rel_res <= 1e-12 requirement as above.
+  layered    three-layer series conduction, k = 0.05 / 50 / 0.5 W/m/K (contrast
+             1e3), layers normal to x and to z, harmonic face mean: the two-point
+             harmonic stencil is exact for the piecewise-linear solution, so
+             max |T - T_exact| / (T_hot - T_cold) <= 1e-10 (rtol 1e-14 times a
+             conditioning allowance 1e4) and every interior face flux equals the
+             series-resistance flux q = dT / sum(L_i/k_i) to <= 1e-9 relative
+             (one more decade: a flux is a difference of two temperatures over
+             h, scaled by k).
+  layered_falsify  the same problem with an arithmetic face mean must FAIL the
+             layered temperature band; the gate passes only if it does.
+  varsym     log-uniform random face beta in [1e-3, 1e3] (white noise, contrast
+             1e6) +/- random sigma, six grids: symmetry <= 1e-12 as above,
+             M^-1 positive, and the PCG solve converges (iteration count
+             reported, not gated).
+
 PCG iteration counts are reported and plotted, not gated: the hierarchy is a fixed
 3 levels, so the coarsest problem grows with n and the count is not expected to be
 mesh-independent (see README, "Where this check is weak").
@@ -51,13 +74,15 @@ from sweeplib import (  # noqa: E402
     build_release, kv, document, panel, footer, write_svg, txt,
 )
 
-CASES = ["symmetry", "linear", "darcy", "falsify", "mms2d", "mms"]
+CASES = ["symmetry", "linear", "darcy", "falsify", "mms2d", "mms", "varsym", "layered", "varmms"]
 ORDER_LO, ORDER_HI = 1.9, 2.1
 REL_RES_MAX = 1e-12
 LINEAR_MAX = 1e-10
 DARCY_CELL_MAX = 1e-9
 DARCY_GLOBAL_MAX = 1e-10
 SYM_MAX = 1e-12
+LAYER_T_MAX = 1e-10
+LAYER_Q_MAX = 1e-9
 THRESHOLD = 65536
 CASE_TIMEOUT_S = 600
 
@@ -130,6 +155,42 @@ def gate(rows):
         check(len(ords) >= 3 and all(ORDER_LO <= p <= ORDER_HI for p in ords),
               f"{bc}: L2 orders {', '.join(f'{p:.3f}' for p in ords)} in [{ORDER_LO}, {ORDER_HI}]")
 
+    print("\n== variable coefficient: symmetry and convergence on rough beta ==")
+    for r in by.get("varsym", []):
+        ps, os_ = float(r["prec_sym_rel"]), float(r["op_sym_rel"])
+        check(ps <= SYM_MAX and os_ <= SYM_MAX and r["prec_positive"] == "true"
+              and r["converged"] == "true",
+              f"varsym {r['grid']}: prec {ps:.2e}, op {os_:.2e}, positive={r['prec_positive']}, "
+              f"converged in {r['iters']} iters")
+
+    print("\n== variable coefficient: layered series conduction (exact) ==")
+    for r in by.get("layered", []):
+        te, qe = float(r["rel_temp_err"]), float(r["rel_flux_err"])
+        check(r["converged"] == "true" and te <= LAYER_T_MAX and qe <= LAYER_Q_MAX,
+              f"layered axis={r['axis']} {r['n']} contrast {r['contrast']}: T err {te:.2e} <= {LAYER_T_MAX:.0e}, "
+              f"flux err {qe:.2e} <= {LAYER_Q_MAX:.0e} ({r['iters']} iters)")
+    lf = by.get("layered_falsify", [])
+    check(len(lf) == 1 and float(lf[0]["rel_temp_err"]) > LAYER_T_MAX,
+          "arithmetic face mean rejected by the layered band: T err "
+          + (f"{float(lf[0]['rel_temp_err']):.2e}" if lf else "missing"))
+
+    print("\n== variable coefficient: MMS order ==")
+    vl = {}
+    for r in by.get("varmms", []):
+        vl.setdefault(r["bc"], []).append(r)
+        rr = float(r["rel_res"])
+        check(r["converged"] == "true" and rr <= REL_RES_MAX,
+              f"varmms {r['bc']} n={r['n']}: converged, rel_res {rr:.2e}, {r['iters']} iters")
+        if r["bc"] == "neumann_sigma":
+            check(r["singular"] == "false", f"varmms neumann_sigma n={r['n']}: sigma > 0 detected as non-singular")
+    for bc, lad in vl.items():
+        lad.sort(key=lambda r: int(r["n"]))
+        ords = orders([float(r["l2"]) for r in lad])
+        check(len(ords) >= 3 and all(ORDER_LO <= p <= ORDER_HI for p in ords),
+              f"varmms {bc}: L2 orders {', '.join(f'{p:.3f}' for p in ords)} in [{ORDER_LO}, {ORDER_HI}]")
+    check(set(vl) == {"mixed_k", "neumann_sigma"}, f"varmms ladders present: {sorted(vl)}")
+    ladders.update({"var:" + k: v for k, v in vl.items()})
+
     print("\n== coarse-level Rayon avoidance ==")
     for r in rows:
         if "lvl_parallel" not in r:
@@ -151,7 +212,8 @@ def plot(ladders, failed, host):
     parts = document(W, H, "bench_gmg_poisson -- field_gmg as a conduction / Darcy solver",
                      f"cell-centred -lap(phi)=f, GMG-PCG rtol 1e-12; host {host}", failed)
     colors = {"dirichlet": BLUE, "mixed": GREEN, "neumann": AMBER,
-              "periodic": PURPLE, "mixed2d": RED}
+              "periodic": PURPLE, "mixed2d": RED,
+              "var:mixed_k": INK, "var:neumann_sigma": MUTED}
 
     def panel_loglog(y0, y1, key, title, ylog=True):
         x0, x1 = 80, W - 220
@@ -207,7 +269,7 @@ def plot(ladders, failed, host):
         if ylog:
             parts.append(txt(x1 + 12, ly, "- - slope 2 (h^2)", size=10, color=INK))
 
-    panel_loglog(90, 380, "l2", "MMS L2 error vs n (band: every successive order in [1.9, 2.1])")
+    panel_loglog(90, 380, "l2", "MMS L2 error vs n (band: every successive order in [1.9, 2.1]); var: = variable k(x)")
     panel_loglog(440, 700, "iters", "PCG iterations to rtol 1e-12 (reported, not gated)", ylog=False)
     parts.append(footer(H, "3-D ladders n = 8..128 (2.1M cells); 2-D mixed ladder n = 16..512. "
                            "Regenerate: python3 examples/bench_gmg_poisson/sweep.py"))
