@@ -206,7 +206,10 @@ fn gather(cfg: &UniformMeshConfig, decomp: [i32; 3], meshes: &[UniformMesh]) -> 
         "the gather covered {written} of {} global cells",
         out.len()
     );
-    assert!(!out.iter().any(|v| v.is_nan()), "a global cell was never written");
+    assert!(
+        !out.iter().any(|v| v.is_nan()),
+        "a global cell was never written"
+    );
     out
 }
 
@@ -256,7 +259,9 @@ fn the_declared_per_cell_face_order_holds_on_every_rank() {
         let global = global_of(&cfg);
         for (what, decomp) in grids(global) {
             for periodicity in [HaloPeriodicity::NONE, HaloPeriodicity::ALL] {
-                let Some(meshes) = build_all(&cfg, decomp, periodicity) else { continue };
+                let Some(meshes) = build_all(&cfg, decomp, periodicity) else {
+                    continue;
+                };
                 grids_run += 1;
                 for (r, m) in meshes.iter().enumerate() {
                     // The emission-order sequence of direction keys for every
@@ -289,11 +294,12 @@ fn the_declared_per_cell_face_order_holds_on_every_rank() {
             }
         }
     }
-    assert!(grids_run >= 20, "only {grids_run} process grids ran; the arm is thin");
-    assert!(cells_checked > 50_000, "only {cells_checked} cells checked");
-    println!(
-        "COUNT declared_order grids={grids_run} local_cells_checked={cells_checked}"
+    assert!(
+        grids_run >= 20,
+        "only {grids_run} process grids ran; the arm is thin"
     );
+    assert!(cells_checked > 50_000, "only {cells_checked} cells checked");
+    println!("COUNT declared_order grids={grids_run} local_cells_checked={cells_checked}");
 }
 
 // ---------------------------------------------------------------------------
@@ -333,10 +339,13 @@ fn cell_sums_are_bitwise_identical_at_1_2_4_and_8_ranks() {
 
                 let mut ran = 0usize;
                 for (what, decomp) in grids(global) {
-                    let Some(meshes) = build_all(&cfg, decomp, periodicity) else { continue };
+                    let Some(meshes) = build_all(&cfg, decomp, periodicity) else {
+                        continue;
+                    };
                     let got = digest_f64(&gather(&cfg, decomp, &meshes));
                     assert_eq!(
-                        got, want,
+                        got,
+                        want,
                         "ng={ng} stretch={stretch} periodic={} — {what}: digest \
                          {got:016x} != serial {want:016x}",
                         periodicity != HaloPeriodicity::NONE
@@ -386,7 +395,11 @@ fn face_table(
             let (ir, jr, kr) = {
                 let total = m.total_dims();
                 let c = f.owner;
-                (c / (total[1] * total[2]), (c / total[2]) % total[1], c % total[2])
+                (
+                    c / (total[1] * total[2]),
+                    (c / total[2]) % total[1],
+                    c % total[2],
+                )
             };
             let raw = [ir, jr, kr];
             let mut g = [0usize; 3];
@@ -396,7 +409,11 @@ fn face_table(
             // Plane index along `axis`: the owner's own global index for a
             // `+axis` face (the plane on its low side is `g`, its high side
             // `g+1`), and the owner's index for a `-axis` face is the plane.
-            let plane = if signed_area > 0.0 { g[axis] + 1 } else { g[axis] };
+            let plane = if signed_area > 0.0 {
+                g[axis] + 1
+            } else {
+                g[axis]
+            };
             let (t1, t2) = ((axis + 1) % 3, (axis + 2) % 3);
             let key = (axis, plane, g[t1], g[t2]);
             let geom = (f.centroid[axis], signed_area.abs());
@@ -431,11 +448,21 @@ fn face_geometry_is_bitwise_partition_independent() {
         );
         let mut ran = 0usize;
         for (what, decomp) in grids(global) {
-            let Some(meshes) = build_all(&cfg, decomp, HaloPeriodicity::NONE) else { continue };
+            let Some(meshes) = build_all(&cfg, decomp, HaloPeriodicity::NONE) else {
+                continue;
+            };
             let got = face_table(&cfg, decomp, &meshes);
-            assert_eq!(got.len(), want.len(), "{what}: {} faces, want {}", got.len(), want.len());
+            assert_eq!(
+                got.len(),
+                want.len(),
+                "{what}: {} faces, want {}",
+                got.len(),
+                want.len()
+            );
             for (key, g) in &got {
-                let w = want.get(key).unwrap_or_else(|| panic!("{what}: face {key:?} is new"));
+                let w = want
+                    .get(key)
+                    .unwrap_or_else(|| panic!("{what}: face {key:?} is new"));
                 assert_eq!(
                     (g.0.to_bits(), g.1.to_bits()),
                     (w.0.to_bits(), w.1.to_bits()),
@@ -472,11 +499,11 @@ fn accumulate_legacy_order(m: &UniformMesh) -> Vec<f64> {
     let ng = m.n_ghost();
     let mut acc = vec![0.0f64; m.n_cells_total()];
     let emit = |acc: &mut Vec<f64>,
-                    owner: usize,
-                    other: usize,
-                    axis: usize,
-                    centroid: [f64; 3],
-                    signed_area: f64| {
+                owner: usize,
+                other: usize,
+                axis: usize,
+                centroid: [f64; 3],
+                signed_area: f64| {
         let q = face_q(axis, centroid, signed_area);
         acc[owner] += q;
         acc[other] -= q;
@@ -496,7 +523,14 @@ fn accumulate_legacy_order(m: &UniformMesh) -> Vec<f64> {
                     up[axis] += 1;
                     let mut c_hi = cc;
                     c_hi[axis] += 0.5 * d[axis];
-                    emit(&mut acc, owner, m.idx_raw(up[0], up[1], up[2]), axis, c_hi, area[axis]);
+                    emit(
+                        &mut acc,
+                        owner,
+                        m.idx_raw(up[0], up[1], up[2]),
+                        axis,
+                        c_hi,
+                        area[axis],
+                    );
                     // the negative face, only at the low edge of this rank
                     if lo_edge[axis] {
                         let mut dn = raw;
@@ -555,7 +589,9 @@ fn the_legacy_cell_major_order_really_did_depend_on_the_partition() {
     let mut differing_grids = 0usize;
     let mut worst_cells = 0usize;
     for decomp in [[2, 1, 1], [1, 2, 1], [1, 1, 2], [2, 2, 2], [4, 2, 1]] {
-        let Some(meshes) = build_all(&cfg, decomp, HaloPeriodicity::NONE) else { continue };
+        let Some(meshes) = build_all(&cfg, decomp, HaloPeriodicity::NONE) else {
+            continue;
+        };
         let legacy = gather_with(&cfg, decomp, &meshes, accumulate_legacy_order);
         let n_diff = legacy
             .iter()
@@ -579,8 +615,14 @@ fn the_legacy_cell_major_order_really_did_depend_on_the_partition() {
             "{decomp:?}: the declared order did not reproduce serial"
         );
     }
-    assert_eq!(differing_grids, 5, "every grid in the control list must have run");
-    assert!(worst_cells > 100, "the legacy order disagreed on only {worst_cells} cells");
+    assert_eq!(
+        differing_grids, 5,
+        "every grid in the control list must have run"
+    );
+    assert!(
+        worst_cells > 100,
+        "the legacy order disagreed on only {worst_cells} cells"
+    );
     println!(
         "COUNT legacy_control grids={differing_grids} worst_cells_differing={worst_cells} \
          of {}",
@@ -672,7 +714,10 @@ fn the_reordering_changed_no_face_count_and_no_patch_tag() {
         });
         assert_eq!(faces, 3 * nx * ny * nz + ny * nz + nx * nz + nx * ny);
         println!("COUNT face_set stretch={stretch} faces={faces} boundary={by_side:?}");
-        assert_eq!(by_side, [ny * nz, ny * nz, nx * nz, nx * nz, nx * ny, nx * ny]);
+        assert_eq!(
+            by_side,
+            [ny * nz, ny * nz, nx * nz, nx * nz, nx * ny, nx * ny]
+        );
         for i in 0..nx {
             for j in 0..ny {
                 for k in 0..nz {

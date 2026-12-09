@@ -93,14 +93,18 @@ fn build_all(
     topology: HaloTopology,
     periodicity: HaloPeriodicity,
 ) -> Vec<UniformMesh> {
-    let mut by_rank: Vec<Option<UniformMesh>> =
-        (0..(decomp[0] * decomp[1] * decomp[2])).map(|_| None).collect();
+    let mut by_rank: Vec<Option<UniformMesh>> = (0..(decomp[0] * decomp[1] * decomp[2]))
+        .map(|_| None)
+        .collect();
     for pos in positions(decomp) {
         let m = Mesh::try_from_config_decomposed_periodic(cfg, decomp, pos, topology, periodicity)
             .unwrap_or_else(|e| panic!("decomp {decomp:?} pos {pos:?}: {e}"));
         by_rank[rank_of(pos, decomp) as usize] = Some(m);
     }
-    by_rank.into_iter().map(|m| m.expect("every rank position built")).collect()
+    by_rank
+        .into_iter()
+        .map(|m| m.expect("every rank position built"))
+        .collect()
 }
 
 /// Check the producer contract that makes an exchange possible at all, then
@@ -125,7 +129,10 @@ fn check_pairing(meshes: &[UniformMesh], what: &str) {
                 "{what}: rank {r} link to {}: send/recv length differ",
                 l.rank
             );
-            assert!(!l.send_cells.is_empty(), "{what}: rank {r} has an empty link");
+            assert!(
+                !l.send_cells.is_empty(),
+                "{what}: rank {r} has an empty link"
+            );
         }
         for lc in &plan.local_copies {
             assert_eq!(
@@ -136,8 +143,14 @@ fn check_pairing(meshes: &[UniformMesh], what: &str) {
             // A self-wrap reads the interior and writes a ghost; the two blocks
             // must be disjoint or the copy would read what it just wrote.
             for (&sc, &dc) in lc.src_cells.iter().zip(lc.dst_cells.iter()) {
-                assert!(m.is_local_cell(sc), "{what}: rank {r} local copy reads a ghost");
-                assert!(!m.is_local_cell(dc), "{what}: rank {r} local copy writes an interior cell");
+                assert!(
+                    m.is_local_cell(sc),
+                    "{what}: rank {r} local copy reads a ghost"
+                );
+                assert!(
+                    !m.is_local_cell(dc),
+                    "{what}: rank {r} local copy writes an interior cell"
+                );
             }
         }
     }
@@ -347,7 +360,11 @@ fn a_periodic_ghost_equals_its_owner_bitwise_at_every_rung() {
             (HaloTopology::Full26, HaloPeriodicity::ALL, "all axes"),
             // The realistic wall-resolved case: periodic in the two homogeneous
             // directions, physical walls on the stretched one.
-            (HaloTopology::Full26, HaloPeriodicity::on([true, false, true]), "x and z"),
+            (
+                HaloTopology::Full26,
+                HaloPeriodicity::on([true, false, true]),
+                "x and z",
+            ),
         ] {
             for &(ranks, forced, label) in LADDER {
                 let probe = base_cfg(2, stretch);
@@ -370,7 +387,10 @@ fn a_periodic_ghost_equals_its_owner_bitwise_at_every_rung() {
                 );
                 // Bitwise, not nearly: the oracle is a function of the global
                 // integer index, so an exact comparison is meaningful.
-                assert_eq!(t.face_max_abs_err, 0.0, "{what}: a face ghost is not bitwise exact");
+                assert_eq!(
+                    t.face_max_abs_err, 0.0,
+                    "{what}: a face ghost is not bitwise exact"
+                );
                 if topology.covers_diagonals() {
                     assert_eq!(
                         t.diagonal_max_abs_err, 0.0,
@@ -422,8 +442,14 @@ fn without_the_wrap_those_same_ghosts_have_no_owner() {
             "rank {r}: a non-periodic plan must have no self-owned block"
         );
     }
-    assert!(unowned > 0, "the control is vacuous: every ghost had an owner");
-    assert_eq!(written, 0, "{written} of {unowned} unowned ghosts were written");
+    assert!(
+        unowned > 0,
+        "the control is vacuous: every ghost had an owner"
+    );
+    assert_eq!(
+        written, 0,
+        "{written} of {unowned} unowned ghosts were written"
+    );
 }
 
 #[test]
@@ -437,8 +463,14 @@ fn an_unsplit_periodic_axis_wraps_onto_this_rank_as_a_local_copy() {
     let meshes = build_all(&cfg, [4, 1, 1], HaloTopology::Full26, HaloPeriodicity::ALL);
     for (r, m) in meshes.iter().enumerate() {
         let plan = m.halo_plan();
-        assert!(!plan.local_copies.is_empty(), "rank {r}: expected self-owned periodic blocks");
-        assert!(!plan.is_serial(), "rank {r}: a plan with local copies is not serial");
+        assert!(
+            !plan.local_copies.is_empty(),
+            "rank {r}: expected self-owned periodic blocks"
+        );
+        assert!(
+            !plan.is_serial(),
+            "rank {r}: a plan with local copies is not serial"
+        );
         for l in &plan.links {
             assert_ne!(l.rank as usize, r, "rank {r}: no link may be to self");
         }
@@ -447,7 +479,10 @@ fn an_unsplit_periodic_axis_wraps_onto_this_rank_as_a_local_copy() {
     // link at all, and the ghosts are still exact. This is the rung that proves
     // a periodic run needs no communicator.
     let one = build_all(&cfg, [1, 1, 1], HaloTopology::Full26, HaloPeriodicity::ALL);
-    assert!(one[0].halo_plan().links.is_empty(), "a 1-rank plan has no links");
+    assert!(
+        one[0].halo_plan().links.is_empty(),
+        "a 1-rank plan has no links"
+    );
     assert_eq!(
         one[0].halo_plan().local_copies.len(),
         26,
@@ -487,8 +522,16 @@ fn a_periodic_axis_is_not_a_physical_boundary() {
     // 2*(ny*nz) + 2*(nx*nz) + 2*(nx*ny) on a serial mesh.
     let (nx, ny, nz) = (cfg.nx, cfg.ny, cfg.nz);
     assert_eq!(count(&plain), 2 * (ny * nz + nx * nz + nx * ny));
-    assert_eq!(count(&px), 2 * (nx * nz + nx * ny), "the x faces must stop being boundaries");
-    assert_eq!(count(&all), 0, "a fully periodic box has no physical boundary face");
+    assert_eq!(
+        count(&px),
+        2 * (nx * nz + nx * ny),
+        "the x faces must stop being boundaries"
+    );
+    assert_eq!(
+        count(&all),
+        0,
+        "a fully periodic box has no physical boundary face"
+    );
 }
 
 #[test]
@@ -655,7 +698,10 @@ fn the_invariance_gate_is_not_vacuous() {
     // 1. The wrap changes the answer. Without it the edge cells relax against
     //    BC-less (zero-initialised) ghosts instead of their periodic images.
     let open = run_digest(&cfg, [1, 1, 1], HaloPeriodicity::NONE, STEPS);
-    assert_ne!(periodic, open, "periodicity made no difference to the relaxed field");
+    assert_ne!(
+        periodic, open,
+        "periodicity made no difference to the relaxed field"
+    );
     // 2. The stencil actually moves the field.
     let initial = run_digest(&cfg, [1, 1, 1], HaloPeriodicity::ALL, 0);
     assert_ne!(periodic, initial, "12 steps of relaxation changed nothing");
@@ -682,8 +728,12 @@ fn the_invariance_gate_is_not_vacuous() {
 /// rather than recompute them from a local step.
 fn x_graded_cfg(ng: usize) -> UniformMeshConfig {
     let mut cfg = base_cfg(ng, false);
-    cfg.x_edges =
-        Some(UniformMeshConfig::geometric_edges(cfg.nx, cfg.bounds_lo[0], cfg.bounds_hi[0], 1.12));
+    cfg.x_edges = Some(UniformMeshConfig::geometric_edges(
+        cfg.nx,
+        cfg.bounds_lo[0],
+        cfg.bounds_hi[0],
+        1.12,
+    ));
     cfg
 }
 
@@ -709,13 +759,19 @@ fn an_x_graded_ghost_equals_its_owner_bitwise_at_one_and_two_ranks() {
         (HaloTopology::Full26, HaloPeriodicity::ALL, "all axes"),
         // The wall-resolved shape this axis exists for: a physical wall on the
         // graded axis, periodic in the two homogeneous ones.
-        (HaloTopology::Full26, HaloPeriodicity::on([false, true, true]), "y and z"),
+        (
+            HaloTopology::Full26,
+            HaloPeriodicity::on([false, true, true]),
+            "y and z",
+        ),
     ] {
         for &(decomp, label) in X_GRADED_LADDER {
             let probe = x_graded_cfg(2);
             let cfg = x_graded_cfg(widest_ng(&probe, decomp));
-            let what =
-                format!("x-graded {label} decomp {decomp:?} ng={} {topology:?} periodic {pname}", cfg.ng);
+            let what = format!(
+                "x-graded {label} decomp {decomp:?} ng={} {topology:?} periodic {pname}",
+                cfg.ng
+            );
             let (t, wrapped) = run_rung(&cfg, decomp, topology, periodicity, &what);
             let c = &t.counts;
             assert!(
@@ -724,7 +780,10 @@ fn an_x_graded_ghost_equals_its_owner_bitwise_at_one_and_two_ranks() {
                 t.face_max_abs_err,
                 t.diagonal_max_abs_err
             );
-            assert_eq!(t.face_max_abs_err, 0.0, "{what}: a face ghost is not bitwise exact");
+            assert_eq!(
+                t.face_max_abs_err, 0.0,
+                "{what}: a face ghost is not bitwise exact"
+            );
             if topology.covers_diagonals() {
                 assert_eq!(
                     t.diagonal_max_abs_err, 0.0,
@@ -764,5 +823,8 @@ fn an_x_graded_periodic_run_is_bitwise_partition_invariant() {
     // Non-vacuity: the x grading must actually have changed the run, or this
     // gate is the uniform-x gate wearing a different name.
     let uniform = run_digest(&base_cfg(1, false), [1, 1, 1], HaloPeriodicity::ALL, STEPS);
-    assert_ne!(reference, uniform, "grading x made no difference to the relaxed field");
+    assert_ne!(
+        reference, uniform,
+        "grading x made no difference to the relaxed field"
+    );
 }

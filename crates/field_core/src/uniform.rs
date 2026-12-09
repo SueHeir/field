@@ -36,7 +36,9 @@
 //! rank's local interior extent on an axis it has a neighbour across. See
 //! [`crate::halo`] for both.
 
-use crate::halo::{HaloLink, HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology};
+use crate::halo::{
+    HaloLink, HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology,
+};
 use crate::mesh::{BoundarySide, CartesianMesh, Face, FvMesh, StructuredMesh, Vec3};
 use std::fmt;
 
@@ -157,7 +159,9 @@ impl UniformMeshConfig {
             "geometric_edges: ratio must be finite and > 0, got {ratio}"
         );
         if ratio == 1.0 {
-            return (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect();
+            return (0..=n)
+                .map(|i| lo + (i as f64) * (hi - lo) / (n as f64))
+                .collect();
         }
         let mut w = Vec::with_capacity(n);
         let mut s = 1.0f64;
@@ -203,8 +207,12 @@ impl UniformMeshConfig {
     /// ```
     #[must_use]
     pub fn geometric_x_edges(mut self, ratio: f64) -> Self {
-        self.x_edges =
-            Some(Self::geometric_edges(self.nx, self.bounds_lo[0], self.bounds_hi[0], ratio));
+        self.x_edges = Some(Self::geometric_edges(
+            self.nx,
+            self.bounds_lo[0],
+            self.bounds_hi[0],
+            ratio,
+        ));
         self
     }
 
@@ -227,8 +235,12 @@ impl UniformMeshConfig {
     /// ```
     #[must_use]
     pub fn geometric_y_edges(mut self, ratio: f64) -> Self {
-        self.y_edges =
-            Some(Self::geometric_edges(self.ny, self.bounds_lo[1], self.bounds_hi[1], ratio));
+        self.y_edges = Some(Self::geometric_edges(
+            self.ny,
+            self.bounds_lo[1],
+            self.bounds_hi[1],
+            ratio,
+        ));
         self
     }
 
@@ -241,8 +253,12 @@ impl UniformMeshConfig {
     /// Same conditions as [`geometric_edges`](Self::geometric_edges).
     #[must_use]
     pub fn geometric_z_edges(mut self, ratio: f64) -> Self {
-        self.z_edges =
-            Some(Self::geometric_edges(self.nz, self.bounds_lo[2], self.bounds_hi[2], ratio));
+        self.z_edges = Some(Self::geometric_edges(
+            self.nz,
+            self.bounds_lo[2],
+            self.bounds_hi[2],
+            ratio,
+        ));
         self
     }
 
@@ -272,7 +288,9 @@ impl UniformMeshConfig {
             return e.clone();
         }
         let (lo, hi) = (self.bounds_lo[axis], self.bounds_hi[axis]);
-        (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect()
+        (0..=n)
+            .map(|i| lo + (i as f64) * (hi - lo) / (n as f64))
+            .collect()
     }
 
     /// Snap `coord` onto the nearest cell face on `axis`, reporting where it
@@ -341,7 +359,10 @@ impl UniformMeshConfig {
     pub fn snap_to_interior_face(&self, axis: usize, coord: f64) -> FaceSnap {
         let edges = self.axis_edges(axis);
         let n = edges.len() - 1;
-        assert!(n >= 2, "axis {axis} has {n} cell(s); no interior face exists");
+        assert!(
+            n >= 2,
+            "axis {axis} has {n} cell(s); no interior face exists"
+        );
         snap_in_edges(&edges, coord, 1, n - 1)
     }
 }
@@ -561,13 +582,7 @@ impl UniformMesh {
         pos: [i32; 3],
         topology: HaloTopology,
     ) -> Result<Self, DecompositionError> {
-        Self::try_from_config_decomposed_periodic(
-            cfg,
-            decomp,
-            pos,
-            topology,
-            HaloPeriodicity::NONE,
-        )
+        Self::try_from_config_decomposed_periodic(cfg, decomp, pos, topology, HaloPeriodicity::NONE)
     }
 
     /// Build this rank's local partition with both halo opt-ins: an explicit
@@ -745,7 +760,13 @@ impl UniformMesh {
         // axis has no closed form, so it goes through the same global-edge slice
         // y and z use — which is what makes the ghost band partition-invariant.
         let (dx_arr, x_arr) = if cfg.x_edges.is_some() {
-            build_local_arrays(&x_edges_global, local_n[0], offset[0], ng, periodicity.axis(0))
+            build_local_arrays(
+                &x_edges_global,
+                local_n[0],
+                offset[0],
+                ng,
+                periodicity.axis(0),
+            )
         } else {
             let n_total = local_n[0] + 2 * ng;
             let g_lo = offset[0] as i64 - ng as i64;
@@ -760,13 +781,22 @@ impl UniformMesh {
                 .collect();
             (d_arr, c_arr)
         };
-        let (dy_arr, y_arr) =
-            build_local_arrays(&y_edges_global, local_n[1], offset[1], ng, periodicity.axis(1));
-        let (dz_arr, z_arr) =
-            build_local_arrays(&z_edges_global, local_n[2], offset[2], ng, periodicity.axis(2));
+        let (dy_arr, y_arr) = build_local_arrays(
+            &y_edges_global,
+            local_n[1],
+            offset[1],
+            ng,
+            periodicity.axis(1),
+        );
+        let (dz_arr, z_arr) = build_local_arrays(
+            &z_edges_global,
+            local_n[2],
+            offset[2],
+            ng,
+            periodicity.axis(2),
+        );
 
-        let rank_of =
-            |px: i32, py: i32, pz: i32| -> i32 { px * (np[1] * np[2]) + py * np[2] + pz };
+        let rank_of = |px: i32, py: i32, pz: i32| -> i32 { px * (np[1] * np[2]) + py * np[2] + pz };
         // Face neighbours. `-1` means "physical boundary on that side", which is
         // what `for_each_face` tags a BC face from — so a periodic axis must
         // *not* be -1 there even when the process grid does not split it: the
@@ -800,7 +830,11 @@ impl UniformMesh {
             x_arr,
             y_arr,
             z_arr,
-            dx_uniform: if cfg.x_edges.is_some() { None } else { Some(dx) },
+            dx_uniform: if cfg.x_edges.is_some() {
+                None
+            } else {
+                Some(dx)
+            },
             origin: lo,
             offset,
             ni_total: local_n[0] + 2 * ng,
@@ -943,7 +977,10 @@ impl UniformMesh {
         // nesting the peer's `-off` link uses (same first non-zero position).
         let enumerate = |off: [i32; 3]| -> (Vec<usize>, Vec<usize>) {
             let blk = block(off);
-            let p0 = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
+            let p0 = off
+                .iter()
+                .position(|&d| d != 0)
+                .expect("a link direction is non-zero");
             let (p1, p2) = ((p0 + 1) % 3, (p0 + 2) % 3);
             let count = blk[0].2 * blk[1].2 * blk[2].2;
             let mut send = Vec::with_capacity(count);
@@ -978,13 +1015,20 @@ impl UniformMesh {
                 let (src, _) = enumerate(neg);
                 let (_, dst) = enumerate(off);
                 debug_assert_eq!(src.len(), dst.len());
-                local_copies.push(HaloLocalCopy { src_cells: src, dst_cells: dst });
+                local_copies.push(HaloLocalCopy {
+                    src_cells: src,
+                    dst_cells: dst,
+                });
                 continue;
             }
             let (send, recv) = enumerate(off);
             keyed.push((
                 link_order_key(off, wrapped),
-                HaloLink { rank, send_cells: send, recv_cells: recv },
+                HaloLink {
+                    rank,
+                    send_cells: send,
+                    recv_cells: recv,
+                },
             ));
         }
         // Stable sort by the both-ends-equal key, so every channel is enumerated
@@ -1002,7 +1046,12 @@ impl UniformMesh {
         }
         let links = keyed.into_iter().map(|(_, l)| l).collect();
 
-        Ok(HaloPlan::new_periodic(links, local_copies, self.topology, self.periodicity))
+        Ok(HaloPlan::new_periodic(
+            links,
+            local_copies,
+            self.topology,
+            self.periodicity,
+        ))
     }
 
     /// Rank at process-grid position `pos + off`, wrapping on the axes this mesh
@@ -1166,7 +1215,11 @@ impl FvMesh for UniformMesh {
         // changed. `(ni + 1) * nj * nk` x faces, as before.
         for p in 0..=self.ni {
             let hi_face = p > 0;
-            let (owner_r, other_r) = if hi_face { (p + ng - 1, p + ng) } else { (ng, ng - 1) };
+            let (owner_r, other_r) = if hi_face {
+                (p + ng - 1, p + ng)
+            } else {
+                (ng, ng - 1)
+            };
             // Signed normal component and the plane's x coordinate. For a high
             // face both come from the owner, which is the low-side cell — the
             // historical arithmetic, bit for bit. For `p == 0` the plane is read
@@ -1213,7 +1266,11 @@ impl FvMesh for UniformMesh {
         // ── y faces: planes p = 0 ..= nj, ascending ────────────────────────
         for p in 0..=self.nj {
             let hi_face = p > 0;
-            let (owner_r, other_r) = if hi_face { (p + ng - 1, p + ng) } else { (ng, ng - 1) };
+            let (owner_r, other_r) = if hi_face {
+                (p + ng - 1, p + ng)
+            } else {
+                (ng, ng - 1)
+            };
             let sign = if hi_face { 1.0 } else { -1.0 };
             let yf = if hi_face {
                 self.y_arr[owner_r] + 0.5 * self.dy_arr[owner_r]
@@ -1258,7 +1315,11 @@ impl FvMesh for UniformMesh {
         // ── z faces: planes p = 0 ..= nk, ascending ────────────────────────
         for p in 0..=self.nk {
             let hi_face = p > 0;
-            let (owner_r, other_r) = if hi_face { (p + ng - 1, p + ng) } else { (ng, ng - 1) };
+            let (owner_r, other_r) = if hi_face {
+                (p + ng - 1, p + ng)
+            } else {
+                (ng, ng - 1)
+            };
             let sign = if hi_face { 1.0 } else { -1.0 };
             let zf = if hi_face {
                 self.z_arr[owner_r] + 0.5 * self.dz_arr[owner_r]
@@ -1337,8 +1398,8 @@ impl StructuredMesh for UniformMesh {
         // covers interior i = ir-ng, center at origin + (offset + i + 0.5)*dx.
         // A graded x axis brackets `x_arr`, exactly as y and z do.
         let (i_lo, tx) = if let Some(dx) = self.dx_uniform {
-            let pf = (point[0] - self.origin[0]) / dx - 0.5 - self.offset[0] as f64
-                + self.ng as f64;
+            let pf =
+                (point[0] - self.origin[0]) / dx - 0.5 - self.offset[0] as f64 + self.ng as f64;
             let lo_i = pf.floor();
             if lo_i < 0.0 || lo_i >= (self.ni_total as f64) - 1.0 {
                 return None;
@@ -1399,7 +1460,10 @@ impl CartesianMesh for UniformMesh {
 /// direction code, every peer has exactly one link, and the sort is a harmless
 /// permutation of [`link_offsets`] order.
 fn link_order_key(off: [i32; 3], wrapped: u32) -> u32 {
-    let first = off.iter().position(|&d| d != 0).expect("a link direction is non-zero");
+    let first = off
+        .iter()
+        .position(|&d| d != 0)
+        .expect("a link direction is non-zero");
     let sign = if off[first] < 0 { -1 } else { 1 };
     #[allow(clippy::cast_sign_loss)]
     let code = (0..3).fold(0u32, |acc, a| acc * 3 + (sign * off[a] + 1) as u32);
@@ -1449,7 +1513,11 @@ fn bracket_centers(p: f64, arr: &[f64]) -> Option<(usize, f64)> {
         }
     }
     let denom = arr[lo + 1] - arr[lo];
-    let t = if denom.abs() < 1e-30 { 0.0 } else { ((p - arr[lo]) / denom).clamp(0.0, 1.0) };
+    let t = if denom.abs() < 1e-30 {
+        0.0
+    } else {
+        ((p - arr[lo]) / denom).clamp(0.0, 1.0)
+    };
     Some((lo, t))
 }
 
@@ -1463,7 +1531,12 @@ fn snap_in_edges(edges: &[f64], coord: f64, min_index: usize, max_index: usize) 
     debug_assert!(min_index <= max_index && max_index <= n);
     let mut index = min_index;
     let mut best = (edges[min_index] - coord).abs();
-    for (i, &e) in edges.iter().enumerate().take(max_index + 1).skip(min_index + 1) {
+    for (i, &e) in edges
+        .iter()
+        .enumerate()
+        .take(max_index + 1)
+        .skip(min_index + 1)
+    {
         let d = (e - coord).abs();
         if d < best {
             best = d;
@@ -1571,10 +1644,7 @@ impl From<HaloPlanError> for DecompositionError {
 ///
 /// Returns [`DecompositionError::TooManyRanks`] if `size` cannot be placed
 /// without giving some rank zero cells.
-pub fn factor_decomposition(
-    size: i32,
-    global: [usize; 3],
-) -> Result<[i32; 3], DecompositionError> {
+pub fn factor_decomposition(size: i32, global: [usize; 3]) -> Result<[i32; 3], DecompositionError> {
     if size < 1 {
         return Err(DecompositionError::InvalidRankCount(size));
     }
@@ -1716,8 +1786,9 @@ mod tests {
         for n in [1usize, 2, 3, 7, 10, 64] {
             let got = UniformMeshConfig::geometric_edges(n, -0.25, 1.75, 1.0);
             #[allow(clippy::cast_precision_loss)]
-            let want: Vec<f64> =
-                (0..=n).map(|i| -0.25 + (i as f64) * (1.75 - -0.25) / (n as f64)).collect();
+            let want: Vec<f64> = (0..=n)
+                .map(|i| -0.25 + (i as f64) * (1.75 - -0.25) / (n as f64))
+                .collect();
             assert_eq!(got, want, "n = {n}: ratio 1.0 must be bitwise uniform");
         }
         // And bitwise equal to what the mesh itself builds with no edge array.
@@ -1725,7 +1796,11 @@ mod tests {
         let m_graded = UniformMesh::from_config(&graded);
         let m_plain = UniformMesh::from_config(&cfg());
         for c in 0..m_plain.n_cells_total() {
-            assert_eq!(m_graded.cell_centroid(c), m_plain.cell_centroid(c), "cell {c}");
+            assert_eq!(
+                m_graded.cell_centroid(c),
+                m_plain.cell_centroid(c),
+                "cell {c}"
+            );
             assert_eq!(m_graded.cell_volume(c), m_plain.cell_volume(c), "cell {c}");
         }
     }
@@ -1737,8 +1812,12 @@ mod tests {
         // consumer comparing a wall coordinate against `bounds_hi`) relies on
         // the total extent carrying no accumulated drift, which the naive
         // cumulative sum does not give at ratio != 1.
-        for &(n, lo, hi) in &[(1usize, 0.0, 1.0), (8, 0.0, 0.05), (33, -2.0, 7.5), (64, 1.0, 1.1)]
-        {
+        for &(n, lo, hi) in &[
+            (1usize, 0.0, 1.0),
+            (8, 0.0, 0.05),
+            (33, -2.0, 7.5),
+            (64, 1.0, 1.1),
+        ] {
             for &ratio in &[0.5, 0.88, 1.0, 1.12, 1.5, 3.0] {
                 let e = UniformMeshConfig::geometric_edges(n, lo, hi, ratio);
                 assert_eq!(e.len(), n + 1, "n = {n} must give n+1 edges");
@@ -1817,7 +1896,11 @@ mod tests {
         // signed movement in cells.
         let down = c.snap_to_face(0, 0.34);
         assert_eq!(down.index, 3);
-        assert!((down.offset_cells - -0.4).abs() < 1e-12, "{}", down.offset_cells);
+        assert!(
+            (down.offset_cells - -0.4).abs() < 1e-12,
+            "{}",
+            down.offset_cells
+        );
         let up = c.snap_to_face(0, 0.36);
         assert_eq!(up.index, 4);
         assert!((up.offset_cells - 0.4).abs() < 1e-12, "{}", up.offset_cells);
@@ -1905,7 +1988,13 @@ mod tests {
         // (it returns `TooManyRanks`), but nothing stops a caller handing a
         // hand-written `decomp` straight to the mesh builder, and that path used
         // to reach the degenerate local arrays.
-        let c = UniformMeshConfig { nx: 8, ny: 3, nz: 8, ng: 1, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 8,
+            ny: 3,
+            nz: 8,
+            ng: 1,
+            ..cfg()
+        };
         for p in 0..3 {
             assert!(
                 UniformMesh::try_from_config_decomposed(&c, [1, 5, 1], [0, p, 0]).is_ok(),
@@ -1927,7 +2016,13 @@ mod tests {
         // Same on z, and with ng = 0 — the case the halo-plan refusal cannot
         // catch, because a zero-wide ghost band never mis-packs, so before this
         // variant it built a silently degenerate zero-cell mesh.
-        let c0 = UniformMeshConfig { nx: 8, ny: 8, nz: 3, ng: 0, ..cfg() };
+        let c0 = UniformMeshConfig {
+            nx: 8,
+            ny: 8,
+            nz: 3,
+            ng: 0,
+            ..cfg()
+        };
         assert_eq!(
             UniformMesh::try_from_config_decomposed(&c0, [1, 1, 5], [0, 0, 4]).err(),
             Some(DecompositionError::ZeroCellAxis {
@@ -1979,15 +2074,17 @@ mod tests {
         let m = UniformMesh::from_config(&cfg());
         assert!(m.is_local_cell(m.idx(0, 0, 0)));
         assert!(!m.is_local_cell(m.idx_raw(0, 0, 0))); // a corner ghost
-        let local = (0..m.n_cells_total()).filter(|&c| m.is_local_cell(c)).count();
+        let local = (0..m.n_cells_total())
+            .filter(|&c| m.is_local_cell(c))
+            .count();
         assert_eq!(local, m.n_local_cells());
     }
 
     #[test]
     fn axis_neighbors_step_one_cell_each_direction() {
         let m = UniformMesh::from_config(&cfg()); // 10³, ng=2
-        // Interior cell (3,4,5): each axis neighbour is exactly the adjacent
-        // interior cell, matching the structured index step.
+                                                  // Interior cell (3,4,5): each axis neighbour is exactly the adjacent
+                                                  // interior cell, matching the structured index step.
         let c = m.idx(3, 4, 5);
         assert_eq!(m.axis_neighbors(c, 0, true), &[m.idx(4, 4, 5)]);
         assert_eq!(m.axis_neighbors(c, 0, false), &[m.idx(2, 4, 5)]);
@@ -2000,13 +2097,16 @@ mod tests {
     #[test]
     fn axis_neighbors_boundary_cell_returns_ghost_and_ghosts_return_empty() {
         let m = UniformMesh::from_config(&cfg()); // ng = 2
-        // The low-x boundary interior cell's outward (-x) neighbour is the raw
-        // ghost just outside the domain (index one step below in raw x), which a
-        // BC fills — a single valid index, never empty.
+                                                  // The low-x boundary interior cell's outward (-x) neighbour is the raw
+                                                  // ghost just outside the domain (index one step below in raw x), which a
+                                                  // BC fills — a single valid index, never empty.
         let edge = m.idx(0, 4, 5);
         let lo = m.axis_neighbors(edge, 0, false);
         assert_eq!(lo.len(), 1);
-        assert!(!m.is_local_cell(lo[0]), "outward neighbour of a boundary cell is a ghost");
+        assert!(
+            !m.is_local_cell(lo[0]),
+            "outward neighbour of a boundary cell is a ghost"
+        );
         assert_eq!(lo[0], m.idx_raw(1, 4 + 2, 5 + 2));
         // Non-local (ghost) cells carry no reconstruction stencil.
         assert!(m.axis_neighbors(m.idx_raw(0, 0, 0), 0, true).is_empty());
@@ -2015,7 +2115,7 @@ mod tests {
     #[test]
     fn locate_brackets_a_point() {
         let m = UniformMesh::from_config(&cfg()); // 10³, ng=2, [0,1]³, dx=0.1
-        // 0.1 sits halfway between raw cell 2 (center 0.05) and 3 (center 0.15).
+                                                  // 0.1 sits halfway between raw cell 2 (center 0.05) and 3 (center 0.15).
         let (lo, t) = m.locate([0.1, 0.1, 0.1]).unwrap();
         assert_eq!(lo, [2, 2, 2]);
         assert!((0..3).all(|a| (t[a] - 0.5).abs() < 1e-12));
@@ -2045,11 +2145,18 @@ mod tests {
         // z is a single cell → all splitting goes to x and y.
         assert_eq!(factor_decomposition(4, [16, 16, 1]).unwrap(), [2, 2, 1]);
         assert_eq!(factor_decomposition(7, [14, 1, 1]).unwrap(), [7, 1, 1]);
-        for &(size, g) in &[(6i32, [12usize, 12, 12]), (12, [24, 24, 24]), (5, [10, 5, 5])] {
+        for &(size, g) in &[
+            (6i32, [12usize, 12, 12]),
+            (12, [24, 24, 24]),
+            (5, [10, 5, 5]),
+        ] {
             let d = factor_decomposition(size, g).unwrap();
             assert_eq!(d[0] * d[1] * d[2], size, "product must equal rank count");
             for axis in 0..3 {
-                assert!(d[axis] as usize <= g[axis], "never finer than the cell count");
+                assert!(
+                    d[axis] as usize <= g[axis],
+                    "never finer than the cell count"
+                );
             }
         }
     }
@@ -2057,7 +2164,13 @@ mod tests {
     #[test]
     fn decomposition_rejects_over_subscribed_ranks_without_panicking() {
         let err = factor_decomposition(9, [2, 2, 2]).unwrap_err();
-        assert_eq!(err, DecompositionError::TooManyRanks { size: 9, global: [2, 2, 2] });
+        assert_eq!(
+            err,
+            DecompositionError::TooManyRanks {
+                size: 9,
+                global: [2, 2, 2]
+            }
+        );
         assert_eq!(
             err.to_string(),
             "cannot decompose 9 ranks over grid [2, 2, 2]: too many ranks for the cell count"
@@ -2128,7 +2241,12 @@ mod tests {
     #[test]
     fn face_only_is_the_default_and_builds_six_links_in_the_interior() {
         // Middle rank of a 3x3x3 process grid: a neighbour in every direction.
-        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 9,
+            ny: 9,
+            nz: 9,
+            ..cfg()
+        };
         let m = UniformMesh::from_config_decomposed(&c, [3, 3, 3], [1, 1, 1]);
         assert_eq!(m.halo_topology(), HaloTopology::FaceOnly);
         assert_eq!(m.halo_plan().links.len(), 6);
@@ -2137,7 +2255,12 @@ mod tests {
 
     #[test]
     fn full26_builds_twenty_six_links_and_the_first_six_are_the_face_only_plan() {
-        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 9,
+            ny: 9,
+            nz: 9,
+            ..cfg()
+        };
         let face = UniformMesh::from_config_decomposed(&c, [3, 3, 3], [1, 1, 1]);
         // A serial mesh records the topology even though it has no links.
         assert_eq!(
@@ -2156,7 +2279,12 @@ mod tests {
         assert!(full.halo_plan().covers_diagonals());
         // Opting in must not disturb the face links: same ranks, same index
         // lists, same order as the face-only plan.
-        for (a, b) in face.halo_plan().links.iter().zip(full.halo_plan().links.iter()) {
+        for (a, b) in face
+            .halo_plan()
+            .links
+            .iter()
+            .zip(full.halo_plan().links.iter())
+        {
             assert_eq!(a.rank, b.rank);
             assert_eq!(a.send_cells, b.send_cells);
             assert_eq!(a.recv_cells, b.recv_cells);
@@ -2167,7 +2295,13 @@ mod tests {
     fn full26_link_blocks_have_the_right_shapes_and_cover_every_owned_ghost() {
         // 2x2x2 process grid over 8x8x8 with ng = 2: each rank owns 4^3 and has
         // 7 neighbours (3 faces, 3 edges, 1 corner).
-        let c = UniformMeshConfig { nx: 8, ny: 8, nz: 8, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 8,
+            ny: 8,
+            nz: 8,
+            ng: 2,
+            ..cfg()
+        };
         let m = UniformMesh::try_from_config_decomposed_with(
             &c,
             [2, 2, 2],
@@ -2184,13 +2318,24 @@ mod tests {
         // Every recv index is a distinct ghost cell, and together the links cover
         // exactly the ghosts that have an owner in this process grid — the hi-side
         // octant of the ghost band, 6^3 - 4^3 cells of it.
-        let mut recv: Vec<usize> = plan.links.iter().flat_map(|l| l.recv_cells.clone()).collect();
+        let mut recv: Vec<usize> = plan
+            .links
+            .iter()
+            .flat_map(|l| l.recv_cells.clone())
+            .collect();
         let n_recv = recv.len();
         recv.sort_unstable();
         recv.dedup();
-        assert_eq!(recv.len(), n_recv, "a ghost must be written by exactly one link");
+        assert_eq!(
+            recv.len(),
+            n_recv,
+            "a ghost must be written by exactly one link"
+        );
         assert_eq!(n_recv, 6 * 6 * 6 - 4 * 4 * 4);
-        assert!(recv.iter().all(|&c| !m.is_local_cell(c)), "links must only fill ghosts");
+        assert!(
+            recv.iter().all(|&c| !m.is_local_cell(c)),
+            "links must only fill ghosts"
+        );
         // and every send index is an interior cell.
         for l in &plan.links {
             assert_eq!(l.send_cells.len(), l.recv_cells.len());
@@ -2204,7 +2349,13 @@ mod tests {
         // send list must be the neighbour's recv list for the mirrored
         // direction, element for element. Checked by global index, which is the
         // only thing both ranks agree on.
-        let c = UniformMeshConfig { nx: 11, ny: 7, nz: 9, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 11,
+            ny: 7,
+            nz: 9,
+            ng: 2,
+            ..cfg()
+        };
         let decomp = [3, 3, 3];
         let pos = [1, 1, 1];
         for dx in -1i32..=1 {
@@ -2232,8 +2383,11 @@ mod tests {
                     assert_eq!(mine.send_cells.len(), theirs.recv_cells.len(), "{off:?}");
                     // Compare by cell centroid: the same global cell, addressed as
                     // an interior cell here and as a ghost there.
-                    for (k, (&sc, &rc)) in
-                        mine.send_cells.iter().zip(theirs.recv_cells.iter()).enumerate()
+                    for (k, (&sc, &rc)) in mine
+                        .send_cells
+                        .iter()
+                        .zip(theirs.recv_cells.iter())
+                        .enumerate()
                     {
                         let a = me.cell_centroid(sc);
                         let b = nb.cell_centroid(rc);
@@ -2254,7 +2408,13 @@ mod tests {
         // 9 cells over 4 ranks on z: extents 3, 2, 2, 2. At ng = 3 the three thin
         // ranks cannot pack 3 interior layers, and the old plan silently packed
         // send indices that landed in the opposite ghost band.
-        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 9,
+            ny: 9,
+            nz: 9,
+            ng: 3,
+            ..cfg()
+        };
         assert!(
             UniformMesh::try_from_config_decomposed(&c, [1, 1, 4], [0, 0, 0]).is_ok(),
             "a rank that owns exactly ng cells is still legal"
@@ -2277,16 +2437,34 @@ mod tests {
         }
         // Serial: no neighbour on any axis, so no link can mis-pack and a ghost
         // band wider than the interior is accepted.
-        let thin = UniformMeshConfig { nx: 2, ny: 2, nz: 2, ng: 3, ..cfg() };
+        let thin = UniformMeshConfig {
+            nx: 2,
+            ny: 2,
+            nz: 2,
+            ng: 3,
+            ..cfg()
+        };
         assert!(UniformMesh::try_from_config_decomposed(&thin, [1, 1, 1], [0, 0, 0]).is_ok());
         // And an axis that is thin but unsplit is fine even when another is split.
-        let c2 = UniformMeshConfig { nx: 12, ny: 2, nz: 2, ng: 2, ..cfg() };
+        let c2 = UniformMeshConfig {
+            nx: 12,
+            ny: 2,
+            nz: 2,
+            ng: 2,
+            ..cfg()
+        };
         assert!(UniformMesh::try_from_config_decomposed(&c2, [2, 1, 1], [0, 0, 0]).is_ok());
     }
 
     #[test]
     fn the_refusal_also_applies_to_the_diagonal_plan() {
-        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 9,
+            ny: 9,
+            nz: 9,
+            ng: 3,
+            ..cfg()
+        };
         assert!(UniformMesh::try_from_config_decomposed_with(
             &c,
             [1, 1, 4],
@@ -2305,7 +2483,11 @@ mod tests {
         let kr = (cell % t[2]) as i64;
         let jr = ((cell / t[2]) % t[1]) as i64;
         let ir = (cell / (t[1] * t[2])) as i64;
-        [ir - ng + offset[0] as i64, jr - ng + offset[1] as i64, kr - ng + offset[2] as i64]
+        [
+            ir - ng + offset[0] as i64,
+            jr - ng + offset[1] as i64,
+            kr - ng + offset[2] as i64,
+        ]
     }
 
     #[test]
@@ -2315,9 +2497,15 @@ mod tests {
         let mut uniq = offs.clone();
         uniq.sort_unstable();
         uniq.dedup();
-        assert_eq!(uniq.len(), 26, "each direction must be emitted exactly once");
+        assert_eq!(
+            uniq.len(),
+            26,
+            "each direction must be emitted exactly once"
+        );
         let by_class = |n: usize| {
-            offs.iter().filter(|o| o.iter().filter(|&&d| d != 0).count() == n).count()
+            offs.iter()
+                .filter(|o| o.iter().filter(|&&d| d != 0).count() == n)
+                .count()
         };
         assert_eq!(by_class(0), 0, "the zero direction is not a link");
         assert_eq!(by_class(1), 6, "six axis faces");
@@ -2327,7 +2515,10 @@ mod tests {
         // negation: that is what guarantees the neighbour builds the mirrored
         // block for the same pair of ranks.
         for o in &offs {
-            assert!(offs.contains(&[-o[0], -o[1], -o[2]]), "{o:?} has no mirrored direction");
+            assert!(
+                offs.contains(&[-o[0], -o[1], -o[2]]),
+                "{o:?} has no mirrored direction"
+            );
         }
         // The face-only list is the first six entries of the full one, in order.
         let face = link_offsets(HaloTopology::FaceOnly);
@@ -2340,26 +2531,39 @@ mod tests {
         // Interior rank of a 3x3x3 process grid, with a *different* local extent
         // on each axis, so a face block cannot be mistaken for an edge block by
         // coincidence of shape.
-        let c = UniformMeshConfig { nx: 12, ny: 9, nz: 15, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 12,
+            ny: 9,
+            nz: 15,
+            ng: 2,
+            ..cfg()
+        };
         let decomp = [3, 3, 3];
         let pos = [1, 1, 1];
-        let m =
-            UniformMesh::try_from_config_decomposed_with(&c, decomp, pos, HaloTopology::Full26)
-                .unwrap();
+        let m = UniformMesh::try_from_config_decomposed_with(&c, decomp, pos, HaloTopology::Full26)
+            .unwrap();
         let n = m.dims();
         let ng = m.n_ghost();
         assert_eq!(n, [4, 3, 5], "the three axes must have distinct extents");
         let plan = m.halo_plan();
         assert_eq!(plan.links.len(), 26);
         // An interior rank has every direction, so link k is direction k.
-        for (off, l) in link_offsets(HaloTopology::Full26).iter().zip(plan.links.iter()) {
+        for (off, l) in link_offsets(HaloTopology::Full26)
+            .iter()
+            .zip(plan.links.iter())
+        {
             let expect_rank = (pos[0] + off[0]) * (decomp[1] * decomp[2])
                 + (pos[1] + off[1]) * decomp[2]
                 + (pos[2] + off[2]);
-            assert_eq!(l.rank, expect_rank, "direction {off:?} links the wrong rank");
+            assert_eq!(
+                l.rank, expect_rank,
+                "direction {off:?} links the wrong rank"
+            );
             // Block volume: ng layers on each non-zero axis, the whole interior
             // extent on each zero axis.
-            let vol: usize = (0..3).map(|a| if off[a] == 0 { n[a] } else { ng }).product();
+            let vol: usize = (0..3)
+                .map(|a| if off[a] == 0 { n[a] } else { ng })
+                .product();
             assert_eq!(l.send_cells.len(), vol, "send volume for direction {off:?}");
             assert_eq!(l.recv_cells.len(), vol, "recv volume for direction {off:?}");
         }
@@ -2370,7 +2574,10 @@ mod tests {
         ranks.sort_unstable();
         ranks.dedup();
         assert_eq!(ranks.len(), 26, "26 links must go to 26 distinct ranks");
-        assert!(!ranks.contains(&m_rank(pos, decomp)), "no rank links itself");
+        assert!(
+            !ranks.contains(&m_rank(pos, decomp)),
+            "no rank links itself"
+        );
     }
 
     /// `rank = px*(npy*npz) + py*npz + pz`, the ordering `UniformMesh` uses.
@@ -2382,7 +2589,13 @@ mod tests {
     fn full26_links_partition_the_remotely_owned_ghost_region_at_every_process_position() {
         // All 27 positions of a 3x3x3 process grid: interior, face, edge and
         // corner ranks, over a grid divisible by nothing so extents differ.
-        let c = UniformMeshConfig { nx: 11, ny: 8, nz: 10, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 11,
+            ny: 8,
+            nz: 10,
+            ng: 2,
+            ..cfg()
+        };
         let decomp = [3, 3, 3];
         let global = [c.nx, c.ny, c.nz];
         // The expectation below assumes the ghost band reaches the *immediate*
@@ -2392,7 +2605,10 @@ mod tests {
         // test is entitled to make claims about.
         for p in 0..3 {
             let (e, _) = extent_offset(global, decomp, [p, p, p]);
-            assert!(e.iter().all(|&x| x >= c.ng), "ng must not outrun any extent: {e:?}");
+            assert!(
+                e.iter().all(|&x| x >= c.ng),
+                "ng must not outrun any extent: {e:?}"
+            );
         }
         for px in 0..3 {
             for py in 0..3 {
@@ -2435,8 +2651,11 @@ mod tests {
                     }
                     expect.sort_unstable();
                     let plan = m.halo_plan();
-                    let mut got: Vec<usize> =
-                        plan.links.iter().flat_map(|l| l.recv_cells.clone()).collect();
+                    let mut got: Vec<usize> = plan
+                        .links
+                        .iter()
+                        .flat_map(|l| l.recv_cells.clone())
+                        .collect();
                     let n_got = got.len();
                     got.sort_unstable();
                     let mut uniq = got.clone();
@@ -2477,7 +2696,13 @@ mod tests {
         // permuted-but-same-length ordering passes the size assert and delivers
         // wrong-neighbour values. The *reverse* pairing is checked too, since
         // `halo_exchange_reverse_all` swaps the send/recv roles.
-        let c = UniformMeshConfig { nx: 11, ny: 7, nz: 9, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 11,
+            ny: 7,
+            nz: 9,
+            ng: 2,
+            ..cfg()
+        };
         let decomp = [3, 3, 3];
         let pos = [1, 1, 1];
         let global = [c.nx, c.ny, c.nz];
@@ -2500,7 +2725,11 @@ mod tests {
                 .expect("the mirrored link back");
             assert_eq!(mine.send_cells.len(), theirs.recv_cells.len(), "{off:?}");
             assert_eq!(mine.recv_cells.len(), theirs.send_cells.len(), "{off:?}");
-            for (k, (&sc, &rc)) in mine.send_cells.iter().zip(theirs.recv_cells.iter()).enumerate()
+            for (k, (&sc, &rc)) in mine
+                .send_cells
+                .iter()
+                .zip(theirs.recv_cells.iter())
+                .enumerate()
             {
                 assert_eq!(
                     global_ijk(&me, my_off, sc),
@@ -2508,7 +2737,11 @@ mod tests {
                     "forward direction {off:?}, element {k}"
                 );
             }
-            for (k, (&rc, &sc)) in mine.recv_cells.iter().zip(theirs.send_cells.iter()).enumerate()
+            for (k, (&rc, &sc)) in mine
+                .recv_cells
+                .iter()
+                .zip(theirs.send_cells.iter())
+                .enumerate()
             {
                 assert_eq!(
                     global_ijk(&me, my_off, rc),
@@ -2522,7 +2755,13 @@ mod tests {
     #[test]
     #[should_panic(expected = "halo plan refused")]
     fn the_infallible_entry_point_panics_rather_than_corrupting() {
-        let c = UniformMeshConfig { nx: 9, ny: 9, nz: 9, ng: 3, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 9,
+            ny: 9,
+            nz: 9,
+            ng: 3,
+            ..cfg()
+        };
         let _ = UniformMesh::from_config_decomposed(&c, [1, 1, 4], [0, 0, 1]);
     }
 
@@ -2682,11 +2921,9 @@ mod tests {
         let d_first = edges[1] - edges[0];
         let d_last = edges[NY] - edges[NY - 1];
         for &decomp in &[[1i32, 1, 1], [1, 4, 1], [1, 5, 1]] {
-            let lo_rank =
-                UniformMesh::try_from_config_decomposed(&c, decomp, [0, 0, 0]).unwrap();
+            let lo_rank = UniformMesh::try_from_config_decomposed(&c, decomp, [0, 0, 0]).unwrap();
             let hi_rank =
-                UniformMesh::try_from_config_decomposed(&c, decomp, [0, decomp[1] - 1, 0])
-                    .unwrap();
+                UniformMesh::try_from_config_decomposed(&c, decomp, [0, decomp[1] - 1, 0]).unwrap();
             for k in 0..c.ng {
                 // Low side: global edge index -(ng-k) .. -(ng-k)+1.
                 let g = -((c.ng - k) as f64);
@@ -2695,8 +2932,7 @@ mod tests {
                 assert_eq!(got, want, "low ghost {k} under decomp {decomp:?}");
                 // High side.
                 let g = (k + 1) as f64;
-                let want =
-                    0.5 * ((edges[NY] + (g - 1.0) * d_last) + (edges[NY] + g * d_last));
+                let want = 0.5 * ((edges[NY] + (g - 1.0) * d_last) + (edges[NY] + g * d_last));
                 let jr = hi_rank.nj_total - c.ng + k;
                 let got = hi_rank.cell_centroid(hi_rank.raw_idx(hi_rank.ng, jr, hi_rank.ng))[1];
                 assert_eq!(got, want, "high ghost {k} under decomp {decomp:?}");
@@ -2728,7 +2964,13 @@ mod tests {
         //     `e[o] - k·(e[o+1] - e[o])` is not bitwise `e[o-k]` when the spacing
         //     is not a binary fraction. So the uniform band gets *more* exact, not
         //     different-but-equally-good.
-        let c = UniformMeshConfig { nx: 12, ny: 12, nz: 12, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 12,
+            ny: 12,
+            nz: 12,
+            ng: 2,
+            ..cfg()
+        };
         let n = 12usize;
         // Exactly how `build_global_edges` generates a uniform axis.
         let global: Vec<f64> = (0..=n)
@@ -2780,10 +3022,8 @@ mod tests {
                         continue; // no owner, extrapolated by design
                     }
                     let want = 0.5 * (global[g as usize] + global[g as usize + 1]);
-                    new_dev = new_dev
-                        .max((m.cell_centroid(m.raw_idx(ng, jr, ng))[1] - want).abs());
-                    old_dev =
-                        old_dev.max((0.5 * (old_edge(jr) + old_edge(jr + 1)) - want).abs());
+                    new_dev = new_dev.max((m.cell_centroid(m.raw_idx(ng, jr, ng))[1] - want).abs());
+                    old_dev = old_dev.max((0.5 * (old_edge(jr) + old_edge(jr + 1)) - want).abs());
                 }
             }
         }
@@ -2884,7 +3124,8 @@ mod tests {
             "the old extrapolation rule should be visibly wrong here; got {old_dev:e}"
         );
         assert_eq!(
-            new_dev, 0.0,
+            new_dev,
+            0.0,
             "sliced ghost edges must reproduce the global array exactly \
              (old rule's max deviation on this grid: {old_dev:e}, \
               i.e. {:.2} of the nominal 0.05 y cell)",
@@ -2994,12 +3235,18 @@ mod tests {
                 }
                 // Monotone through the whole band, ghosts included.
                 for jr in 1..m.nj_total {
-                    assert!(m.y_arr[jr] > m.y_arr[jr - 1], "wrapped y centres must increase");
+                    assert!(
+                        m.y_arr[jr] > m.y_arr[jr - 1],
+                        "wrapped y centres must increase"
+                    );
                     assert!(m.dy_arr[jr] > 0.0, "every wrapped spacing must be positive");
                 }
             }
         }
-        assert!(n_wrapped > 0, "no wrapped ghost was examined; the test proves nothing");
+        assert!(
+            n_wrapped > 0,
+            "no wrapped ghost was examined; the test proves nothing"
+        );
         println!(
             "WRAP_GEOM wrapped_ghosts={n_wrapped} \
              extrapolated_centre_max_dev={old_centre_dev:e} \
@@ -3023,7 +3270,13 @@ mod tests {
     /// width to the owner's to round-off there too.
     #[test]
     fn a_wrapped_ghost_on_a_uniform_axis_keeps_its_owners_width_to_round_off() {
-        let c = UniformMeshConfig { nx: 6, ny: 13, nz: 4, ng: 2, ..cfg() };
+        let c = UniformMeshConfig {
+            nx: 6,
+            ny: 13,
+            nz: 4,
+            ng: 2,
+            ..cfg()
+        };
         let n = c.ny;
         let edges: Vec<f64> = (0..=n)
             .map(|i| c.bounds_lo[1] + (i as f64) * (c.bounds_hi[1] - c.bounds_lo[1]) / n as f64)
@@ -3153,8 +3406,11 @@ mod tests {
         // and   cell_volume = dx * dy_arr[jr] * dz_arr[kr]
         // Every result FIELD and dev_field_efvm have recorded is pinned to these
         // exact expressions, so the test is `==`, not a tolerance.
-        for &(nx, ny, nz, ng) in &[(10usize, 10usize, 10usize, 2usize), (11, 7, 9, 3), (26, 15, 9, 1)]
-        {
+        for &(nx, ny, nz, ng) in &[
+            (10usize, 10usize, 10usize, 2usize),
+            (11, 7, 9, 3),
+            (26, 15, 9, 1),
+        ] {
             let c = UniformMeshConfig {
                 nx,
                 ny,
@@ -3185,7 +3441,8 @@ mod tests {
                             for (jr, kr) in [(0usize, 0usize), (jt / 2, kt / 2), (jt - 1, kt - 1)] {
                                 let cell = m.idx_raw(ir, jr, kr);
                                 assert_eq!(
-                                    m.cell_centroid(cell)[0], want_x,
+                                    m.cell_centroid(cell)[0],
+                                    want_x,
                                     "x centroid moved at ir={ir} on {decomp:?}/{pos:?}"
                                 );
                                 assert_eq!(
@@ -3210,21 +3467,35 @@ mod tests {
         // w_i / w_{i-1} = r exactly for every interior pair, and Σ w_i = hi - lo.
         const NX: usize = 24;
         const R: f64 = 1.15;
-        let c = UniformMeshConfig { nx: NX, bounds_hi: [0.05, 1.0, 1.0], ..cfg() }
-            .geometric_x_edges(R);
+        let c = UniformMeshConfig {
+            nx: NX,
+            bounds_hi: [0.05, 1.0, 1.0],
+            ..cfg()
+        }
+        .geometric_x_edges(R);
         let m = UniformMesh::from_config(&c);
         let mut total = 0.0;
         for i in 0..NX {
             total += m.spacing(0, i);
         }
-        assert!((total - 0.05).abs() < 1e-15, "x widths sum to {total}, not 0.05");
+        assert!(
+            (total - 0.05).abs() < 1e-15,
+            "x widths sum to {total}, not 0.05"
+        );
         for i in 1..NX - 1 {
             let r = m.spacing(0, i) / m.spacing(0, i - 1);
-            assert!((r - R).abs() < 1e-12, "width ratio at i={i} is {r}, not {R}");
+            assert!(
+                (r - R).abs() < 1e-12,
+                "width ratio at i={i} is {r}, not {R}"
+            );
         }
         // The first width is the closed form w_0 = L·(r - 1)/(r^n - 1).
         let w0 = 0.05 * (R - 1.0) / (R.powi(NX as i32) - 1.0);
-        assert!((m.spacing(0, 0) - w0).abs() < 1e-16, "{} vs {w0}", m.spacing(0, 0));
+        assert!(
+            (m.spacing(0, 0) - w0).abs() < 1e-16,
+            "{} vs {w0}",
+            m.spacing(0, 0)
+        );
     }
 
     #[test]
@@ -3269,7 +3540,10 @@ mod tests {
             }
         }
         let want = 0.02 * 0.4 * 0.3;
-        assert!((sum / want - 1.0).abs() < 1e-14, "Σ V = {sum}, box = {want}");
+        assert!(
+            (sum / want - 1.0).abs() < 1e-14,
+            "Σ V = {sum}, box = {want}"
+        );
     }
 
     #[test]
@@ -3294,9 +3568,15 @@ mod tests {
         const NX: usize = 16;
         const NY: usize = 5;
         const NZ: usize = 3;
-        let c = UniformMeshConfig { nx: NX, ny: NY, nz: NZ, bounds_hi: [0.02, 0.4, 0.3], ..cfg() }
-            .geometric_x_edges(1.2)
-            .geometric_y_edges(1.1);
+        let c = UniformMeshConfig {
+            nx: NX,
+            ny: NY,
+            nz: NZ,
+            bounds_hi: [0.02, 0.4, 0.3],
+            ..cfg()
+        }
+        .geometric_x_edges(1.2)
+        .geometric_y_edges(1.1);
         let m = UniformMesh::from_config(&c);
 
         let n_tot = m.n_cells_total();
@@ -3315,7 +3595,10 @@ mod tests {
         // Non-vacuity: 3·n interior-normal faces plus one low face per boundary
         // cell on each axis.
         let want_faces = 3 * NX * NY * NZ + NY * NZ + NX * NZ + NX * NY;
-        assert_eq!(faces, want_faces, "for_each_face emitted {faces}, not {want_faces}");
+        assert_eq!(
+            faces, want_faces,
+            "for_each_face emitted {faces}, not {want_faces}"
+        );
 
         // Band, stated before running: identity (1) within 2e-16 of the largest
         // single face area in the cell (it is a difference of two products that
@@ -3377,8 +3660,15 @@ mod tests {
         // global edge index is inside [0, nx] must be sliced out of the same
         // global edge array its owner slices, so the two agree *bitwise*.
         const NX: usize = 24;
-        let c = UniformMeshConfig { nx: NX, ny: 6, nz: 4, ng: 3, bounds_hi: [0.05, 0.4, 0.3], ..cfg() }
-            .geometric_x_edges(1.12);
+        let c = UniformMeshConfig {
+            nx: NX,
+            ny: 6,
+            nz: 4,
+            ng: 3,
+            bounds_hi: [0.05, 0.4, 0.3],
+            ..cfg()
+        }
+        .geometric_x_edges(1.12);
         for &decomp in &[[2i32, 1, 1], [3, 1, 1], [4, 1, 1], [6, 1, 1], [2, 2, 1]] {
             let serial = UniformMesh::from_config(&c);
             for px in 0..decomp[0] {
@@ -3415,21 +3705,39 @@ mod tests {
     #[test]
     fn locate_brackets_a_graded_x_axis() {
         const NX: usize = 12;
-        let c = UniformMeshConfig { nx: NX, ny: 4, nz: 4, bounds_hi: [0.05, 1.0, 1.0], ..cfg() }
-            .geometric_x_edges(1.3);
+        let c = UniformMeshConfig {
+            nx: NX,
+            ny: 4,
+            nz: 4,
+            bounds_hi: [0.05, 1.0, 1.0],
+            ..cfg()
+        }
+        .geometric_x_edges(1.3);
         let m = UniformMesh::from_config(&c);
         // The centre of raw cell ir must bracket as (ir, t = 0).
         let [it, _, _] = m.total_dims();
         for ir in 0..it - 1 {
             let p = m.cell_centroid(m.idx_raw(ir, 2 + c.ng, 2 + c.ng));
             let (idx, t) = m.locate(p).expect("an interior centre must bracket");
-            assert_eq!(idx[0], ir, "cell centre of ir={ir} bracketed into {}", idx[0]);
-            assert!(t[0] < 1e-12, "weight at a cell centre should be 0, got {}", t[0]);
+            assert_eq!(
+                idx[0], ir,
+                "cell centre of ir={ir} bracketed into {}",
+                idx[0]
+            );
+            assert!(
+                t[0] < 1e-12,
+                "weight at a cell centre should be 0, got {}",
+                t[0]
+            );
         }
         // Halfway between two centres gives t ~ 0.5.
         let a = m.cell_centroid(m.idx(3, 2, 2))[0];
         let b = m.cell_centroid(m.idx(4, 2, 2))[0];
-        let p = [0.5 * (a + b), m.cell_centroid(m.idx(3, 2, 2))[1], m.cell_centroid(m.idx(3, 2, 2))[2]];
+        let p = [
+            0.5 * (a + b),
+            m.cell_centroid(m.idx(3, 2, 2))[1],
+            m.cell_centroid(m.idx(3, 2, 2))[2],
+        ];
         let (idx, t) = m.locate(p).expect("brackets");
         assert_eq!(idx[0], 3 + c.ng);
         assert!((t[0] - 0.5).abs() < 1e-12, "{}", t[0]);
@@ -3441,7 +3749,11 @@ mod tests {
         // graded path and the closed-form path can only differ by the one
         // rounding step between `0.5·(e_i + e_{i+1})` and `i·dx + 0.5·dx`.
         const NX: usize = 13;
-        let base = UniformMeshConfig { nx: NX, bounds_hi: [1.3, 1.0, 1.0], ..cfg() };
+        let base = UniformMeshConfig {
+            nx: NX,
+            bounds_hi: [1.3, 1.0, 1.0],
+            ..cfg()
+        };
         let graded = base.clone().geometric_x_edges(1.0);
         let mu = UniformMesh::from_config(&base);
         let mg = UniformMesh::from_config(&graded);
@@ -3453,7 +3765,10 @@ mod tests {
         // the normalised width sum, and `e[i+1] - e[i]` is then a few ULP off
         // `(hi - lo)/n` there. Measured here: 2.22e-16 and 1.39e-15.
         for i in 0..NX {
-            let (a, b) = (mu.cell_centroid(mu.idx(i, 0, 0))[0], mg.cell_centroid(mg.idx(i, 0, 0))[0]);
+            let (a, b) = (
+                mu.cell_centroid(mu.idx(i, 0, 0))[0],
+                mg.cell_centroid(mg.idx(i, 0, 0))[0],
+            );
             assert!((a - b).abs() < 1e-15, "centroid i={i}: {a} vs {b}");
             let (su, sg) = (mu.spacing(0, i), mg.spacing(0, i));
             assert!((su - sg).abs() < 4e-15 * su, "spacing i={i}: {su} vs {sg}");
@@ -3462,7 +3777,12 @@ mod tests {
 
     #[test]
     fn the_x_grader_uses_the_configs_own_count_and_bounds() {
-        let base = UniformMeshConfig { nx: 18, bounds_lo: [-0.3, 0.0, 0.0], bounds_hi: [0.9, 1.0, 1.0], ..cfg() };
+        let base = UniformMeshConfig {
+            nx: 18,
+            bounds_lo: [-0.3, 0.0, 0.0],
+            bounds_hi: [0.9, 1.0, 1.0],
+            ..cfg()
+        };
         let c = base.geometric_x_edges(1.07);
         let x = c.x_edges.as_ref().expect("x_edges set");
         assert_eq!(x.len(), 19);
