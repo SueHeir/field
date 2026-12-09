@@ -9,6 +9,7 @@
 //! that arrives in Phase 2 (FlowField generic over the grid backend). For
 //! now this is the same machinery `crates/amr_demo` uses.
 
+use crate::brick::BrickTreeMap;
 use std::ffi::{CString, NulError, c_int, c_void};
 use std::os::raw::c_char;
 use std::path::Path;
@@ -161,7 +162,30 @@ extern "C" {
         out: *mut AmrFaceNeighbors,
     );
     fn amr_forest_search_point(f: *const AmrForest, x: f64, y: f64, z: f64) -> i64;
+    fn amr_forest_search_point_by_vertex_bbox(
+        f: *const AmrForest,
+        x: f64,
+        y: f64,
+        z: f64,
+    ) -> i64;
     fn amr_forest_owner_rank(f: *const AmrForest, x: f64, y: f64, z: f64) -> c_int;
+    fn amr_forest_owner_rank_by_partition_walk(
+        f: *const AmrForest,
+        x: f64,
+        y: f64,
+        z: f64,
+    ) -> c_int;
+    fn amr_forest_brick_trees(f: *const AmrForest, out: *mut i32);
+    fn amr_forest_brick_tree_at_cell(f: *const AmrForest, cx: c_int, cy: c_int, cz: c_int) -> i64;
+    fn amr_forest_fill_brick_tree_map(f: *const AmrForest, out: *mut i32);
+    fn amr_forest_brick_cell_of_point(
+        f: *const AmrForest,
+        x: f64,
+        y: f64,
+        z: f64,
+        out: *mut i32,
+    ) -> c_int;
+    fn amr_forest_tree_lower_corner(f: *const AmrForest, tree: i64, out: *mut f64) -> c_int;
     fn amr_forest_overlapping_ranks(
         f: *const AmrForest,
         lo: *const f64,
@@ -294,6 +318,11 @@ pub struct ForestGrid {
     handle: *mut AmrForest,
     layout: ForestLayout,
     leaf_cache: Vec<LeafInfo>,
+    /// Brick-cell ⇄ root-tree map, read once from the shim's table at
+    /// construction. The brick topology never changes under refine/coarsen
+    /// (only the quadrants inside each tree do), so this is built once and
+    /// never invalidated — which is the point: see [`BrickTreeMap`].
+    brick: BrickTreeMap,
 }
 
 // SAFETY: the `&self` query operations (face_neighbors, leaves, leaf_count,
@@ -332,7 +361,20 @@ impl ForestGrid {
         if handle.is_null() {
             return Err(Error::InitFailed);
         }
-        let mut grid = Self { handle, layout, leaf_cache: Vec::new() };
+        // Read p4est's brick numbering out of the shim once, here. The shim
+        // built it from `p8est_qcoord_to_vertex(conn, t, 0, 0, 0)` and refused
+        // to return a forest whose map is not a bijection onto the brick's
+        // cells, so a non-null handle means the table below is complete.
+        let mut trees = [0i32; 3];
+        // SAFETY: `handle` is non-null and `trees` has the 3 entries the shim writes.
+        unsafe { amr_forest_brick_trees(handle, trees.as_mut_ptr()) };
+        let n_cells = (trees[0] as usize) * (trees[1] as usize) * (trees[2] as usize);
+        let mut tree_of_cell = vec![-1i32; n_cells];
+        // SAFETY: the shim writes exactly `Tx*Ty*Tz` entries.
+        unsafe { amr_forest_fill_brick_tree_map(handle, tree_of_cell.as_mut_ptr()) };
+        let brick = BrickTreeMap::from_table(trees, tree_of_cell);
+
+        let mut grid = Self { handle, layout, leaf_cache: Vec::new(), brick };
         grid.rebuild_leaf_cache();
         Ok(grid)
     }
@@ -563,8 +605,38 @@ impl ForestGrid {
     /// `user_pointer`, so it transiently mutates shared state. The exclusive
     /// borrow is what keeps the type's [`Sync`] impl sound — concurrent
     /// `&ForestGrid` access is then limited to the genuinely read-only queries.
+    ///
+    /// Cells are half-open, `[lo, hi)` on every axis. The point is reduced to a
+    /// `(brick cell, tree-local integer coordinate)` pair by the *same* shim
+    /// routine [`Self::owner_rank_at`] uses — see [`Self::brick_cell_at`] — and
+    /// the descent then compares integers. So the two queries cannot disagree
+    /// about which cell a point is in, even for a point exactly on a face,
+    /// which is what makes the biconditional on [`Self::owner_rank_at`] an
+    /// invariant rather than a coincidence of two floating-point paths.
     pub fn find_leaf_at(&mut self, x: f64, y: f64, z: f64) -> Option<usize> {
         let r = unsafe { amr_forest_search_point(self.handle, x, y, z) };
+        if r < 0 { None } else { Some(r as usize) }
+    }
+
+    /// The reference leaf search: the float basis [`Self::find_leaf_at`] used
+    /// before the brick map, building each visited quadrant's physical bounding
+    /// box from `p8est_qcoord_to_vertex` — including one per root tree, since
+    /// without the map there is no way to know which tree can contain the point.
+    ///
+    /// Same half-open convention and, for any point not within an ulp of a cell
+    /// face, the same leaf. Kept because it shares no code with the fast path:
+    /// `tests/brick_tree_map.rs` asserts the two resolve the same leaf on 810
+    /// interior points of a non-dyadic 3×5×2 brick, and
+    /// `examples/point_query_cost.rs` times both.
+    ///
+    /// Prefer [`Self::find_leaf_at`]. The two bases can disagree for a point
+    /// *exactly* on a face of a non-dyadic brick — this one compares against
+    /// `origin + v*scale`, the fast path divides the affine map out — and that
+    /// is a half-ulp tie between adjacent cells, not a defect in either. The
+    /// invariant that matters is that [`Self::find_leaf_at`] and
+    /// [`Self::owner_rank_at`] share their reduction, so *they* cannot disagree.
+    pub fn find_leaf_at_by_vertex_bbox(&mut self, x: f64, y: f64, z: f64) -> Option<usize> {
+        let r = unsafe { amr_forest_search_point_by_vertex_bbox(self.handle, x, y, z) };
         if r < 0 { None } else { Some(r as usize) }
     }
 
@@ -599,11 +671,25 @@ impl ForestGrid {
     /// [`Self::cell_size_at_level`] — because that choice depends on physics
     /// this crate does not know.
     ///
-    /// The answer is **identical on every rank**: the query reads only
-    /// p8est's `global_first_position` markers, which are replicated
-    /// bit-identically, and nothing rank-local. Gated at np = 1 and np = 2 by
-    /// `tests/mpi_two_rank.rs` plus `tests/mpi_two_rank_gate.py`, and in-process
-    /// at every rank count by `tests/partition_directory.rs`.
+    /// The answer is **identical on every rank**: the query reads only p8est's
+    /// `global_first_position` markers, which are replicated bit-identically,
+    /// plus the brick-cell → tree map, which is a property of the connectivity.
+    /// Nothing rank-local enters it, and the `find_owner` guess is a constant
+    /// rather than `mpirank`, so the answer is not even formally a function of
+    /// who asked. Gated at np = 1 and np = 2 by `tests/mpi_two_rank.rs` plus
+    /// `tests/mpi_two_rank_gate.py`, and in-process at every rank count by
+    /// `tests/partition_directory.rs`.
+    ///
+    /// # Cost
+    ///
+    /// One [`BrickTreeMap`] lookup plus a binary search over `mpisize`:
+    /// **O(log P)** per point, with no per-leaf and no per-tree work, and no
+    /// communication. That matters because the second consumer of this query
+    /// calls it once per particle per step. The equivalent query that walks
+    /// p8est's partition instead costs one callback per root tree per point;
+    /// it is kept as [`Self::owner_rank_at_by_partition_walk`], the oracle this
+    /// one is gated against, and both are timed in
+    /// `examples/point_query_cost.rs`.
     ///
     /// Note this differs from [`field_core::PartitionDirectory::owner_rank`],
     /// which keeps the global *upper* boundary inside the domain. That
@@ -614,6 +700,93 @@ impl ForestGrid {
     pub fn owner_rank_at(&self, point: [f64; 3]) -> Option<i32> {
         let rank = unsafe { amr_forest_owner_rank(self.handle, point[0], point[1], point[2]) };
         (rank >= 0).then_some(rank)
+    }
+
+    /// The reference point-owner query: ask p8est to walk its own global
+    /// partition top-down instead of reducing the point to a `(tree, quadrant)`
+    /// pair.
+    ///
+    /// Same convention and same answer as [`Self::owner_rank_at`], which is the
+    /// point of keeping it: the two share no code, so it is a usable oracle.
+    /// `tests/brick_tree_map.rs` asserts they agree point for point on a brick
+    /// whose tree numbering is *not* lexicographic, and
+    /// `examples/point_query_cost.rs` times both.
+    ///
+    /// Prefer [`Self::owner_rank_at`] in production. This walk calls p4est back
+    /// once per **root tree** per point (O(`n_trees`)), where the map-based
+    /// query is one array index plus a binary search over `mpisize`. On a
+    /// 512-tree brick that is the difference measured in
+    /// `examples/VERIFICATION.md`.
+    pub fn owner_rank_at_by_partition_walk(&self, point: [f64; 3]) -> Option<i32> {
+        let rank = unsafe {
+            amr_forest_owner_rank_by_partition_walk(self.handle, point[0], point[1], point[2])
+        };
+        (rank >= 0).then_some(rank)
+    }
+
+    /// Borrow this forest's brick-cell ⇄ root-tree map.
+    ///
+    /// Built once at construction from p4est's own vertex query and never
+    /// re-derived — read [`BrickTreeMap`] before computing a tree index any
+    /// other way, because `p8est_connectivity_new_brick`'s numbering is
+    /// bit-interleaved, not lexicographic.
+    pub fn brick_tree_map(&self) -> &BrickTreeMap {
+        &self.brick
+    }
+
+    /// Brick cell `[cx, cy, cz]` containing `point`, or `None` when the point
+    /// is outside the **half-open** domain on any axis (or is not finite).
+    ///
+    /// This is the shim's one point reduction, exposed: the same call
+    /// [`Self::owner_rank_at`] and [`Self::find_leaf_at`] make before they do
+    /// anything else, so its half-open convention is theirs exactly.
+    pub fn brick_cell_at(&self, point: [f64; 3]) -> Option<[i32; 3]> {
+        let mut out = [0i32; 3];
+        let ok = unsafe {
+            amr_forest_brick_cell_of_point(
+                self.handle,
+                point[0],
+                point[1],
+                point[2],
+                out.as_mut_ptr(),
+            )
+        };
+        (ok != 0).then_some(out)
+    }
+
+    /// p4est root-tree index containing `point`, or `None` outside the
+    /// half-open domain. [`Self::brick_cell_at`] composed with
+    /// [`BrickTreeMap::tree_at_cell`].
+    ///
+    /// This is the query a coupling tier wants when it needs to group or shard
+    /// samples by root tree; it is also what makes a cross-check against a
+    /// resolved leaf's [`LeafInfo::tree_id`] possible.
+    pub fn tree_at_point(&self, point: [f64; 3]) -> Option<i32> {
+        self.brick.tree_at_cell(self.brick_cell_at(point)?)
+    }
+
+    /// Lower (minimum-coordinate) corner of root tree `tree` in physical units,
+    /// straight from `p8est_qcoord_to_vertex(conn, tree, 0, 0, 0)`. `None` when
+    /// `tree` is out of range.
+    ///
+    /// This is the authority [`BrickTreeMap`] is built from, exposed so the map
+    /// can be gated against p4est itself rather than against a second copy of
+    /// the same belief.
+    pub fn tree_lower_corner(&self, tree: i32) -> Option<[f64; 3]> {
+        let mut out = [0.0f64; 3];
+        let ok =
+            unsafe { amr_forest_tree_lower_corner(self.handle, tree as i64, out.as_mut_ptr()) };
+        (ok != 0).then_some(out)
+    }
+
+    /// Root-tree index of brick cell `cell` straight from the shim's table —
+    /// [`BrickTreeMap::tree_at_cell`] without borrowing the map. `None` when
+    /// the cell is outside the brick.
+    pub fn brick_tree_at_cell(&self, cell: [i32; 3]) -> Option<i32> {
+        let t = unsafe {
+            amr_forest_brick_tree_at_cell(self.handle, cell[0] as c_int, cell[1] as c_int, cell[2] as c_int)
+        };
+        (t >= 0).then_some(t as i32)
     }
 
     /// Sorted owner ranks whose current partition has positive-volume overlap

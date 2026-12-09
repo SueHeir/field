@@ -13,7 +13,7 @@ members = [
     "crates/*",
     "examples/*",
     "crates/field_core",
-    "crates/field_derive",
+    "crates/field_mesh_derive",
     "crates/field_amr",
     "crates/field_p4est",
     "crates/field_transfer",
@@ -56,7 +56,7 @@ members = [
 # red "bare clone" CI step whose cause is unobvious.
 default-members = [
     "crates/field_core",
-    "crates/field_derive",
+    "crates/field_mesh_derive",
     "crates/field_amr",
     "crates/field_transfer",
     "examples/bench_*",
@@ -95,10 +95,10 @@ repository = "https://github.com/SueHeir/field"
 # Keeping the override out of version control is the point: a committed path
 # dep builds for whoever has the sibling checkout and for nobody else.
 [workspace.dependencies]
-field_derive = { path = "crates/field_derive" }
-grass_app = { git = "https://github.com/SueHeir/grass.git", branch = "main" }
-grass_scheduler = { git = "https://github.com/SueHeir/grass.git", branch = "main" }
-grass_derive = { git = "https://github.com/SueHeir/grass.git", branch = "main" }
-grass_mpi = { git = "https://github.com/SueHeir/grass.git", branch = "main" }
-grass_io = { git = "https://github.com/SueHeir/grass.git", branch = "main" }
+field_mesh_derive = { path = "crates/field_mesh_derive", version = "0.1.0" }
+grass_app = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
+grass_scheduler = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
+grass_derive = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
+grass_mpi = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
+grass_io = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
 serde = { version = "1", features = ["derive"] }

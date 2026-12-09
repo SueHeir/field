@@ -14,12 +14,24 @@ field_core = { path = "../field_core" }
 cc = "1"
 pkg-config = "0.3"
 
-# The multi-rank gate needs a custom harness: libtest ends the process itself,
-# so no `#[test]` function can be the last thing to run, and a libtest binary
-# from this crate consequently exits without the `MPI_Finalize` that
+# Multi-rank gates need a custom harness: libtest ends the process itself (and
+# runs `#[test]` functions on a thread pool in unspecified order), so no
+# `#[test]` function can be the last thing to run, and a libtest binary from
+# this crate consequently exits without the `MPI_Finalize` that
 # `ForestGrid::new`'s `MPI_Init` requires -- which makes `mpirun` exit 1 on a
-# run where every rank passed. See the module docs in tests/mpi_two_rank.rs.
+# run where every rank passed. See the module docs in tests/mpi_two_rank.rs and
+# tests/brick_tree_map.rs.
 [[test]]
 name = "mpi_two_rank"
 path = "tests/mpi_two_rank.rs"
+harness = false
+
+[[test]]
+name = "brick_tree_map"
+path = "tests/brick_tree_map.rs"
+harness = false
+
+[[test]]
+name = "empty_rank_owner"
+path = "tests/empty_rank_owner.rs"
 harness = false

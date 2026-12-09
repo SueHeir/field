@@ -60,5 +60,5 @@ jobs:
         env:
           RUSTFLAGS: -D warnings
         run: |
-          cargo build -p field_core -p field_amr -p field_derive \
+          cargo build -p field_core -p field_amr -p field_mesh_derive \
                       -p field_transfer -p field_p4est --lib

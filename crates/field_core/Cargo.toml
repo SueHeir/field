@@ -7,7 +7,7 @@ repository.workspace = true
 description = "FIELD substrate core: physics-agnostic mesh traits, per-cell field registry, and halo exchange."
 
 [dependencies]
-field_derive.workspace = true
+field_mesh_derive.workspace = true
 serde.workspace = true
 grass_app.workspace = true
 grass_scheduler.workspace = true
