@@ -194,10 +194,7 @@ impl DomainVelocityBcs {
     /// Whether the pressure Poisson operator has a constant nullspace (no Dirichlet outflow face).
     #[inline]
     pub fn pressure_is_singular(&self) -> bool {
-        !self
-            .pressure_bcs()
-            .iter()
-            .any(|&b| b == PressureBcKind::DirichletZero)
+        !self.pressure_bcs().contains(&PressureBcKind::DirichletZero)
     }
 
     /// Apply normal-component boundary conditions on all domain boundary faces

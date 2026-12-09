@@ -3,9 +3,9 @@
 //! 1. `cavity100`  - 2-D Ghia et al. (1982) lid-driven cavity at Re = 100 (64x64)
 //! 2. `cavity1000` - 2-D Ghia et al. (1982) lid-driven cavity at Re = 1000 (128x128)
 //! 3. `sphere`     - 3-D Re = 100 stationary isothermal sphere drag & Nusselt (Pr = 0.71,
-//!                   zero empirical closures, <1e-13 discrete thermal conservation)
+//!    zero empirical closures, <1e-13 discrete thermal conservation)
 //! 4. `channel`    - 3-D Re_tau = 180 turbulent channel flow with WALE LES
-//!                   (compared against Moser, Kim & Mansour 1999 DNS)
+//!    (compared against Moser, Kim & Mansour 1999 DNS)
 
 use field_incomp::{
     DomainThermalBcs, DomainVelocityBcs, GmgPcgConfig, IbmMask, IncompConfig, IncompSolver,
@@ -419,7 +419,7 @@ fn run_channel(
         total_p_iters += stats.pressure.iterations;
         max_div = max_div.max(stats.max_divergence);
 
-        if solver.time >= t_avg_start && solver.step_count % 5 == 0 {
+        if solver.time >= t_avg_start && solver.step_count.is_multiple_of(5) {
             let plane_n = (nx * nz) as f64;
             for j in 0..ny {
                 let mut su = 0.0;

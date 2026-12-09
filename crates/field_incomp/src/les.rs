@@ -8,9 +8,10 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// Subgrid-scale turbulence model selection.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub enum LesModel {
     /// Laminar / DNS mode (`nu_t = 0`).
+    #[default]
     None,
     /// Classical Smagorinsky model: `nu_t = (C_s * Delta)^2 * |S|`.
     Smagorinsky {
@@ -23,12 +24,6 @@ pub enum LesModel {
         /// WALE model constant `C_w` (standard value `0.325`).
         cw: f64,
     },
-}
-
-impl Default for LesModel {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 impl LesModel {

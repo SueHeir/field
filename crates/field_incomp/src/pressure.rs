@@ -105,9 +105,9 @@ struct MgLevel {
 impl MgLevel {
     fn new(nx: usize, ny: usize, nz: usize, dx: f64, dy: f64, dz: f64, bcs: [PressureBcKind; 6]) -> Self {
         let n = nx * ny * nz;
-        let odd_periodic_x = bcs[0] == PressureBcKind::Periodic && nx > 1 && nx % 2 != 0;
-        let odd_periodic_y = bcs[2] == PressureBcKind::Periodic && ny > 1 && ny % 2 != 0;
-        let odd_periodic_z = bcs[4] == PressureBcKind::Periodic && nz > 1 && nz % 2 != 0;
+        let odd_periodic_x = bcs[0] == PressureBcKind::Periodic && nx > 1 && !nx.is_multiple_of(2);
+        let odd_periodic_y = bcs[2] == PressureBcKind::Periodic && ny > 1 && !ny.is_multiple_of(2);
+        let odd_periodic_z = bcs[4] == PressureBcKind::Periodic && nz > 1 && !nz.is_multiple_of(2);
         let use_rbgs = !(odd_periodic_x || odd_periodic_y || odd_periodic_z);
         Self {
             nx,
@@ -606,7 +606,7 @@ impl GmgPcgSolver {
             levels.push(MgLevel::new(cnx, cny, cnz, cdx, cdy, cdz, bcs));
         }
 
-        let singular = !bcs.iter().any(|&b| b == PressureBcKind::DirichletZero);
+        let singular = !bcs.contains(&PressureBcKind::DirichletZero);
         let n = grid.num_cells();
 
         Self {

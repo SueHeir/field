@@ -12,18 +12,13 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 /// Time-integration scheme for the momentum predictor.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TimeScheme {
     /// First-order explicit Forward Euler predictor + projection.
     ForwardEuler,
     /// Second-order Adams-Bashforth predictor (Euler on step 0) + projection.
+    #[default]
     AdamsBashforth2,
-}
-
-impl Default for TimeScheme {
-    fn default() -> Self {
-        Self::AdamsBashforth2
-    }
 }
 
 /// Configuration for [`IncompSolver`].

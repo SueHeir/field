@@ -84,7 +84,7 @@ mod tests {
             let mut x = pseudo_rand(42, n);
             let mut y = pseudo_rand(99, n);
             // Project out constant if singular
-            if !bcs.iter().any(|&b| b == PressureBcKind::DirichletZero) {
+            if !bcs.contains(&PressureBcKind::DirichletZero) {
                 let mx = x.iter().sum::<f64>() / n as f64;
                 let my = y.iter().sum::<f64>() / n as f64;
                 for v in &mut x {
