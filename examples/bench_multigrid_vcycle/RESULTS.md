@@ -106,6 +106,15 @@ cases the goal names are the `l4` / `l5` rows: `rho_asym` 1.59 → 0.43 and
 2.16 → 0.43 on the uniform ladder at V(1,1), 2.63 → 0.70 and 3.14 → 0.70 on the
 stretched one, where the L2 error goes from `4.8e+18` to `4.4e-05`.
 
+Same branch, also verified: `cargo test --release` over field's default
+members on `mini-2` via `mac-run` — **256 passed, 0 failed, 9 ignored**, including
+the four new `multilinear_prolongation_*` tests — and `cargo clippy --release -p
+field_core -p bench_multigrid_vcycle --all-targets -- -D warnings`,
+`TEST_EXIT=0 CLIPPY_EXIT=0`, mac-run exit 0; `dev_field_efvm` `origin/main`
+`5a0d015` built against this worktree (`BUILD_EXIT=0`, queue job 11298) and
+`examples/ci_validation.py smoke` → `ALL VALIDATIONS PASSED (mode=smoke)`,
+`SMOKE_EXIT=0` (job 11299).
+
 This does **not** turn the Table 4.2 verdicts green: the multilinear arm's
 `rho_table` misses the ω = 2/3 band exactly as it did before (same numbers, see
 §2), and meets it at ω = 4/5 on the uniform ladder exactly as before (§2b). The
