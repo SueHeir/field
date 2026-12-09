@@ -1,0 +1,15 @@
+[package]
+name = "bench_precice_coupling"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Verification benchmark for preCICE-parity partitioned coupling (IQN-ILS, Aitken) and mismatched-grid interface mapping (RBF, Nearest-Projection) in field_transfer."
+
+[[bin]]
+name = "bench_precice_coupling"
+path = "main.rs"
+
+[dependencies]
+field_transfer = { path = "../../crates/field_transfer", version = "0.1.0" }

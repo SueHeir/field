@@ -126,6 +126,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_precice_coupling"
+version = "0.1.0"
+dependencies = [
+ "field_transfer",
+]
+
+[[package]]
 name = "bench_stretched_ghost_geometry"
 version = "0.1.0"
 dependencies = [

@@ -47,17 +47,44 @@
 //! self-checks. Same motivation as the particle side: every AMR tier otherwise
 //! re-rolls the same four checks and gets the ghost bookkeeping subtly wrong.
 //!
+//! ## Partitioned multiphysics coupling & mismatched-grid mapping
+//!
+//! [`coupling`] and [`mapping`] provide preCICE-parity primitives for
+//! partitioned multiphysics coupling across mismatched grids (shared by
+//! `dev_field_efvm` for CFD, `dev_field_fem` for structural/solid mechanics,
+//! conduction solvers, and hybrid particle-mesh tiers):
+//!
+//! - [`coupling`]: implicit fixed-point accelerators — [`IqnIlsAccelerator`]
+//!   (Interface Quasi-Newton with Inverse Least Squares, QR2 filtering, and
+//!   time-window reuse), [`AitkenAccelerator`] (dynamic under-relaxation), and
+//!   [`ConstantRelaxation`].
+//! - [`mapping`]: conservative and consistent mismatched-grid interface mapping
+//!   — [`RbfMapper`] (Thin-Plate Spline, Wendland C2/C0, Gaussian, Volume
+//!   Spline with rank-safe integrated polynomial augmentation) and
+//!   [`NearestProjectionMapper`] (orthogonal barycentric projection onto 1D
+//!   edges or 2D triangles).
+//!
 //! `scatter` and `gather` are also a matched **adjoint pair** (same weights both
 //! ways): `⟨scatter(q), f⟩_cells == ⟨q, gather(f)⟩_particles`. Using the same
 //! kernel in both directions is what keeps hybrid schemes stable.
 #![warn(missing_docs)]
 
+pub mod coupling;
 pub mod identity;
+pub mod mapping;
 
+pub use coupling::{
+    relative_residual_l2, residual_l2, AitkenAccelerator, AitkenConfig, ConstantRelaxation,
+    CouplingAccelerator, IqnIlsAccelerator, IqnIlsConfig,
+};
 pub use identity::{
     recover_leaf_parents, verify_leaf_parent_map, verify_leaf_parent_map_reduced, CommReduction,
     IdentityReduction, LeafParentMap, LeafParentMapError, Level, ParentGrid, SerialReduction,
     TransferIdentities, TransferIdentityCheck,
+};
+pub use mapping::{
+    InterfaceElement, InterfaceMesh, MappingError, NearestProjectionMapper, PolynomialMode,
+    RbfConfig, RbfKernel, RbfMapper,
 };
 
 use field_core::{FvMesh, StructuredMesh};

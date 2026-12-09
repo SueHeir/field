@@ -14,7 +14,14 @@ at the Lagrangian/Eulerian boundary, implemented once so no hybrid re-rolls them
   mesh (momentum onto a PIC grid, void fraction / drag reaction onto CFD-DEM
   cells, mass onto an MPM grid);
 - [`gather`] — sample a cell field back at the particle positions (grid velocity
-  in PIC/MPM, fluid velocity for a drag law in CFD-DEM, image-point value in IBM).
+  in PIC/MPM, fluid velocity for a drag law in CFD-DEM, image-point value in IBM);
+- [`coupling`] — partitioned multiphysics fixed-point accelerators
+  ([`IqnIlsAccelerator`] with QR2 filtering and time-window reuse,
+  [`AitkenAccelerator`] dynamic under-relaxation, [`ConstantRelaxation`]);
+- [`mapping`] — consistent and conservative mismatched-grid interface mapping
+  ([`RbfMapper`] with integrated rank-safe linear polynomial augmentation and
+  [`NearestProjectionMapper`] onto 1D edges / 2D triangles), shared across CFD
+  (`dev_field_efvm`), FEM (`dev_field_fem`), and conduction/multiphysics tiers.
 
 Both use one shape function — cloud-in-cell (trilinear), the eight cells
 bracketing a point — exposed as a fixed-capacity `Stencil` produced by the
