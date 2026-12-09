@@ -76,6 +76,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_gmg_poisson"
+version = "0.1.0"
+dependencies = [
+ "field_gmg",
+]
+
+[[package]]
 name = "bench_graded_x_axis"
 version = "0.1.0"
 dependencies = [
@@ -101,13 +108,6 @@ name = "bench_hierarchy_restrict"
 version = "0.1.0"
 dependencies = [
  "field_core",
-]
-
-[[package]]
-name = "bench_incomp_ns"
-version = "0.1.0"
-dependencies = [
- "field_incomp",
 ]
 
 [[package]]
@@ -348,7 +348,7 @@ name = "field_geom"
 version = "0.1.0"
 
 [[package]]
-name = "field_incomp"
+name = "field_gmg"
 version = "0.1.0"
 dependencies = [
  "field_core",

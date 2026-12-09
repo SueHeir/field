@@ -1,12 +1,12 @@
-//! 3-D staggered Marker-And-Cell (MAC) grid geometry and field storage.
+//! Uniform 3-D Cartesian cell-centred grid with staggered (face-normal) storage.
 //!
 //! All fields use flat Structure-of-Arrays (SoA) `Vec<f64>` buffers with
 //! allocation-free hot loops so future device backends can map them directly.
 //!
-//! - Cell-centered scalars (`p`, `T`, `nu_t`, solid masks): `(nx, ny, nz)`
-//! - `u` velocity on x-faces: `(nx + 1, ny, nz)`
-//! - `v` velocity on y-faces: `(nx, ny + 1, nz)`
-//! - `w` velocity on z-faces: `(nx, ny, nz + 1)`
+//! - Cell-centred scalars (temperature, pore pressure, potential): `(nx, ny, nz)`
+//! - `u` normal component on x-faces: `(nx + 1, ny, nz)`
+//! - `v` normal component on y-faces: `(nx, ny + 1, nz)`
+//! - `w` normal component on z-faces: `(nx, ny, nz + 1)`
 //!
 //! Two-dimensional problems are represented natively by setting `nz = 1` with
 //! periodic z boundaries (`w = 0`).
@@ -222,19 +222,20 @@ impl MacGrid {
     }
 }
 
-/// Staggered MAC velocity field `(u, v, w)` stored as three contiguous SoA buffers.
+/// Face-normal vector field `(u, v, w)` (a velocity, a Darcy flux, a heat flux)
+/// stored as three contiguous SoA buffers on the staggered faces.
 #[derive(Clone, Debug)]
-pub struct VelocityField {
-    /// x-velocity on `(nx + 1) x ny x nz` faces.
+pub struct FaceField {
+    /// x-normal component on `(nx + 1) x ny x nz` faces.
     pub u: Vec<f64>,
-    /// y-velocity on `nx x (ny + 1) x nz` faces.
+    /// y-normal component on `nx x (ny + 1) x nz` faces.
     pub v: Vec<f64>,
-    /// z-velocity on `nx x ny x (nz + 1)` faces.
+    /// z-normal component on `nx x ny x (nz + 1)` faces.
     pub w: Vec<f64>,
 }
 
-impl VelocityField {
-    /// Allocate a zero-initialized staggered velocity field for `grid`.
+impl FaceField {
+    /// Allocate a zero-initialized face field for `grid`.
     pub fn zeros(grid: &MacGrid) -> Self {
         Self {
             u: vec![0.0; grid.num_u()],
@@ -243,7 +244,7 @@ impl VelocityField {
         }
     }
 
-    /// Fill all three velocity components with zero.
+    /// Fill all three components with zero.
     pub fn clear(&mut self) {
         self.u.fill(0.0);
         self.v.fill(0.0);
@@ -257,7 +258,7 @@ impl VelocityField {
         self.w.copy_from_slice(&other.w);
     }
 
-    /// Initialize velocity components from a closure `f(x, y, z) -> [u, v, w]`.
+    /// Initialize the face components from a closure `f(x, y, z) -> [u, v, w]`.
     pub fn init_with<F>(&mut self, grid: &MacGrid, mut f: F)
     where
         F: FnMut([f64; 3]) -> [f64; 3],
@@ -288,7 +289,7 @@ impl VelocityField {
         }
     }
 
-    /// Maximum component-wise absolute velocity `(max|u|, max|v|, max|w|)`.
+    /// Maximum component-wise absolute value `(max|u|, max|v|, max|w|)`.
     pub fn max_abs_components(&self) -> [f64; 3] {
         let mu = self.u.iter().fold(0.0_f64, |a, &x| a.max(x.abs()));
         let mv = self.v.iter().fold(0.0_f64, |a, &x| a.max(x.abs()));
@@ -296,9 +297,9 @@ impl VelocityField {
         [mu, mv, mw]
     }
 
-    /// Cell-centered velocity `[u_c, v_c, w_c]` obtained by averaging opposing faces.
+    /// Cell-centred vector `[u_c, v_c, w_c]` obtained by averaging opposing faces.
     #[inline]
-    pub fn cell_velocity(&self, grid: &MacGrid, i: usize, j: usize, k: usize) -> [f64; 3] {
+    pub fn cell_vector(&self, grid: &MacGrid, i: usize, j: usize, k: usize) -> [f64; 3] {
         let uc = 0.5 * (self.u[grid.u_idx(i, j, k)] + self.u[grid.u_idx(i + 1, j, k)]);
         let vc = 0.5 * (self.v[grid.v_idx(i, j, k)] + self.v[grid.v_idx(i, j + 1, k)]);
         let wc = 0.5 * (self.w[grid.w_idx(i, j, k)] + self.w[grid.w_idx(i, j, k + 1)]);
@@ -349,7 +350,7 @@ impl VelocityField {
     }
 }
 
-/// Cell-centered scalar field (pressure, temperature, eddy viscosity, etc.).
+/// Cell-centered scalar field (temperature, pore pressure, potential, ...).
 #[derive(Clone, Debug)]
 pub struct ScalarField {
     /// Contiguous cell values indexed by [`MacGrid::c_idx`].

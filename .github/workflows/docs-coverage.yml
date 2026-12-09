@@ -67,4 +67,4 @@ jobs:
           RUSTFLAGS: -D warnings
         run: |
           cargo build -p field_core -p field_amr -p field_geom -p field_mesh_derive \
-                      -p field_transfer -p field_incomp -p field_p4est -p field_vtk --lib
+                      -p field_transfer -p field_gmg -p field_p4est -p field_vtk --lib

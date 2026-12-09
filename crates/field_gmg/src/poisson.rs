@@ -1,5 +1,7 @@
 //! Symmetric 3-level Geometric Multigrid Preconditioned Conjugate Gradient
-//! (GMG-PCG) solver for the MAC pressure Poisson equation.
+//! (GMG-PCG) solver for the cell-centred Poisson equation `-lap(phi) = f`
+//! (steady conduction, Darcy pore pressure, electrostatic potential, a
+//! projection pressure) on a uniform Cartesian [`MacGrid`].
 //!
 //! ## Symmetry guarantee for PCG
 //!
@@ -23,7 +25,7 @@
 //! level with fewer than [`PARALLEL_CELL_THRESHOLD`] (`65_536`) cells executes
 //! purely serially without dispatching to Rayon.
 
-use crate::bc::PressureBcKind;
+use crate::bc::PoissonBc;
 use crate::grid::MacGrid;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -32,7 +34,7 @@ use serde::{Deserialize, Serialize};
 /// serially to avoid Rayon fork-join barrier overhead on coarse grids.
 pub const PARALLEL_CELL_THRESHOLD: usize = 65_536;
 
-/// Configuration for the symmetric 3-level GMG-PCG pressure solver.
+/// Configuration for the symmetric 3-level GMG-PCG Poisson solver.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct GmgPcgConfig {
     /// Maximum number of multigrid levels (default `3`, clamped to `>= 1`).
@@ -67,7 +69,7 @@ impl Default for GmgPcgConfig {
 
 /// Convergence diagnostics returned by [`GmgPcgSolver::solve`].
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub struct PressureSolveStats {
+pub struct SolveStats {
     /// Number of PCG iterations performed.
     pub iterations: usize,
     /// Initial Euclidean residual norm `||r_0||_2`.
@@ -89,7 +91,7 @@ struct MgLevel {
     inv_dx2: f64,
     inv_dy2: f64,
     inv_dz2: f64,
-    bcs: [PressureBcKind; 6],
+    bcs: [PoissonBc; 6],
     /// Whether Red-Black Gauss-Seidel is valid and symmetric at this level.
     use_rbgs: bool,
     /// Coarsening factor from this level to the next coarser level (1 or 2 per axis).
@@ -103,11 +105,11 @@ struct MgLevel {
 }
 
 impl MgLevel {
-    fn new(nx: usize, ny: usize, nz: usize, dx: f64, dy: f64, dz: f64, bcs: [PressureBcKind; 6]) -> Self {
+    fn new(nx: usize, ny: usize, nz: usize, dx: f64, dy: f64, dz: f64, bcs: [PoissonBc; 6]) -> Self {
         let n = nx * ny * nz;
-        let odd_periodic_x = bcs[0] == PressureBcKind::Periodic && nx > 1 && !nx.is_multiple_of(2);
-        let odd_periodic_y = bcs[2] == PressureBcKind::Periodic && ny > 1 && !ny.is_multiple_of(2);
-        let odd_periodic_z = bcs[4] == PressureBcKind::Periodic && nz > 1 && !nz.is_multiple_of(2);
+        let odd_periodic_x = bcs[0] == PoissonBc::Periodic && nx > 1 && !nx.is_multiple_of(2);
+        let odd_periodic_y = bcs[2] == PoissonBc::Periodic && ny > 1 && !ny.is_multiple_of(2);
+        let odd_periodic_z = bcs[4] == PoissonBc::Periodic && nz > 1 && !nz.is_multiple_of(2);
         let use_rbgs = !(odd_periodic_x || odd_periodic_y || odd_periodic_z);
         Self {
             nx,
@@ -154,14 +156,14 @@ impl MgLevel {
             nb += self.inv_dx2 * x[self.idx(i - 1, j, k)];
         } else {
             match self.bcs[0] {
-                PressureBcKind::Periodic if nx > 1 => {
+                PoissonBc::Periodic if nx > 1 => {
                     diag += self.inv_dx2;
                     nb += self.inv_dx2 * x[self.idx(nx - 1, j, k)];
                 }
-                PressureBcKind::DirichletZero => {
+                PoissonBc::DirichletZero => {
                     diag += 2.0 * self.inv_dx2;
                 }
-                PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
             }
         }
 
@@ -171,14 +173,14 @@ impl MgLevel {
             nb += self.inv_dx2 * x[self.idx(i + 1, j, k)];
         } else {
             match self.bcs[1] {
-                PressureBcKind::Periodic if nx > 1 => {
+                PoissonBc::Periodic if nx > 1 => {
                     diag += self.inv_dx2;
                     nb += self.inv_dx2 * x[self.idx(0, j, k)];
                 }
-                PressureBcKind::DirichletZero => {
+                PoissonBc::DirichletZero => {
                     diag += 2.0 * self.inv_dx2;
                 }
-                PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
             }
         }
 
@@ -188,14 +190,14 @@ impl MgLevel {
             nb += self.inv_dy2 * x[self.idx(i, j - 1, k)];
         } else {
             match self.bcs[2] {
-                PressureBcKind::Periodic if ny > 1 => {
+                PoissonBc::Periodic if ny > 1 => {
                     diag += self.inv_dy2;
                     nb += self.inv_dy2 * x[self.idx(i, ny - 1, k)];
                 }
-                PressureBcKind::DirichletZero => {
+                PoissonBc::DirichletZero => {
                     diag += 2.0 * self.inv_dy2;
                 }
-                PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
             }
         }
 
@@ -205,14 +207,14 @@ impl MgLevel {
             nb += self.inv_dy2 * x[self.idx(i, j + 1, k)];
         } else {
             match self.bcs[3] {
-                PressureBcKind::Periodic if ny > 1 => {
+                PoissonBc::Periodic if ny > 1 => {
                     diag += self.inv_dy2;
                     nb += self.inv_dy2 * x[self.idx(i, 0, k)];
                 }
-                PressureBcKind::DirichletZero => {
+                PoissonBc::DirichletZero => {
                     diag += 2.0 * self.inv_dy2;
                 }
-                PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+                PoissonBc::NeumannZero | PoissonBc::Periodic => {}
             }
         }
 
@@ -223,14 +225,14 @@ impl MgLevel {
                 nb += self.inv_dz2 * x[self.idx(i, j, k - 1)];
             } else {
                 match self.bcs[4] {
-                    PressureBcKind::Periodic => {
+                    PoissonBc::Periodic => {
                         diag += self.inv_dz2;
                         nb += self.inv_dz2 * x[self.idx(i, j, nz - 1)];
                     }
-                    PressureBcKind::DirichletZero => {
+                    PoissonBc::DirichletZero => {
                         diag += 2.0 * self.inv_dz2;
                     }
-                    PressureBcKind::NeumannZero => {}
+                    PoissonBc::NeumannZero => {}
                 }
             }
             if k + 1 < nz {
@@ -238,14 +240,14 @@ impl MgLevel {
                 nb += self.inv_dz2 * x[self.idx(i, j, k + 1)];
             } else {
                 match self.bcs[5] {
-                    PressureBcKind::Periodic => {
+                    PoissonBc::Periodic => {
                         diag += self.inv_dz2;
                         nb += self.inv_dz2 * x[self.idx(i, j, 0)];
                     }
-                    PressureBcKind::DirichletZero => {
+                    PoissonBc::DirichletZero => {
                         diag += 2.0 * self.inv_dz2;
                     }
-                    PressureBcKind::NeumannZero => {}
+                    PoissonBc::NeumannZero => {}
                 }
             }
         }
@@ -468,7 +470,7 @@ fn stencil_raw(
     inv_dx2: f64,
     inv_dy2: f64,
     inv_dz2: f64,
-    bcs: [PressureBcKind; 6],
+    bcs: [PoissonBc; 6],
     x: &[f64],
     i: usize,
     j: usize,
@@ -483,12 +485,12 @@ fn stencil_raw(
         nb += inv_dx2 * x[idx(i - 1, j, k)];
     } else {
         match bcs[0] {
-            PressureBcKind::Periodic if nx > 1 => {
+            PoissonBc::Periodic if nx > 1 => {
                 diag += inv_dx2;
                 nb += inv_dx2 * x[idx(nx - 1, j, k)];
             }
-            PressureBcKind::DirichletZero => diag += 2.0 * inv_dx2,
-            PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+            PoissonBc::DirichletZero => diag += 2.0 * inv_dx2,
+            PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
@@ -497,12 +499,12 @@ fn stencil_raw(
         nb += inv_dx2 * x[idx(i + 1, j, k)];
     } else {
         match bcs[1] {
-            PressureBcKind::Periodic if nx > 1 => {
+            PoissonBc::Periodic if nx > 1 => {
                 diag += inv_dx2;
                 nb += inv_dx2 * x[idx(0, j, k)];
             }
-            PressureBcKind::DirichletZero => diag += 2.0 * inv_dx2,
-            PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+            PoissonBc::DirichletZero => diag += 2.0 * inv_dx2,
+            PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
@@ -511,12 +513,12 @@ fn stencil_raw(
         nb += inv_dy2 * x[idx(i, j - 1, k)];
     } else {
         match bcs[2] {
-            PressureBcKind::Periodic if ny > 1 => {
+            PoissonBc::Periodic if ny > 1 => {
                 diag += inv_dy2;
                 nb += inv_dy2 * x[idx(i, ny - 1, k)];
             }
-            PressureBcKind::DirichletZero => diag += 2.0 * inv_dy2,
-            PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+            PoissonBc::DirichletZero => diag += 2.0 * inv_dy2,
+            PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
@@ -525,12 +527,12 @@ fn stencil_raw(
         nb += inv_dy2 * x[idx(i, j + 1, k)];
     } else {
         match bcs[3] {
-            PressureBcKind::Periodic if ny > 1 => {
+            PoissonBc::Periodic if ny > 1 => {
                 diag += inv_dy2;
                 nb += inv_dy2 * x[idx(i, 0, k)];
             }
-            PressureBcKind::DirichletZero => diag += 2.0 * inv_dy2,
-            PressureBcKind::NeumannZero | PressureBcKind::Periodic => {}
+            PoissonBc::DirichletZero => diag += 2.0 * inv_dy2,
+            PoissonBc::NeumannZero | PoissonBc::Periodic => {}
         }
     }
 
@@ -540,12 +542,12 @@ fn stencil_raw(
             nb += inv_dz2 * x[idx(i, j, k - 1)];
         } else {
             match bcs[4] {
-                PressureBcKind::Periodic => {
+                PoissonBc::Periodic => {
                     diag += inv_dz2;
                     nb += inv_dz2 * x[idx(i, j, nz - 1)];
                 }
-                PressureBcKind::DirichletZero => diag += 2.0 * inv_dz2,
-                PressureBcKind::NeumannZero => {}
+                PoissonBc::DirichletZero => diag += 2.0 * inv_dz2,
+                PoissonBc::NeumannZero => {}
             }
         }
         if k + 1 < nz {
@@ -553,12 +555,12 @@ fn stencil_raw(
             nb += inv_dz2 * x[idx(i, j, k + 1)];
         } else {
             match bcs[5] {
-                PressureBcKind::Periodic => {
+                PoissonBc::Periodic => {
                     diag += inv_dz2;
                     nb += inv_dz2 * x[idx(i, j, 0)];
                 }
-                PressureBcKind::DirichletZero => diag += 2.0 * inv_dz2,
-                PressureBcKind::NeumannZero => {}
+                PoissonBc::DirichletZero => diag += 2.0 * inv_dz2,
+                PoissonBc::NeumannZero => {}
             }
         }
     }
@@ -566,7 +568,7 @@ fn stencil_raw(
     (diag, nb)
 }
 
-/// Symmetric 3-level GMG-PCG pressure Poisson solver with pre-allocated buffers.
+/// Symmetric 3-level GMG-PCG Poisson solver with pre-allocated buffers.
 #[derive(Clone, Debug)]
 pub struct GmgPcgSolver {
     config: GmgPcgConfig,
@@ -580,8 +582,9 @@ pub struct GmgPcgSolver {
 }
 
 impl GmgPcgSolver {
-    /// Build a symmetric GMG-PCG solver hierarchy for `grid` and pressure boundary conditions `bcs`.
-    pub fn new(grid: &MacGrid, bcs: [PressureBcKind; 6], config: GmgPcgConfig) -> Self {
+    /// Build a symmetric GMG-PCG solver hierarchy for `grid` and operator boundary types `bcs`
+    /// (order `[XMin, XMax, YMin, YMax, ZMin, ZMax]`).
+    pub fn new(grid: &MacGrid, bcs: [PoissonBc; 6], config: GmgPcgConfig) -> Self {
         let max_levels = config.max_levels.max(1);
         let mut levels = Vec::with_capacity(max_levels);
         levels.push(MgLevel::new(
@@ -606,7 +609,7 @@ impl GmgPcgSolver {
             levels.push(MgLevel::new(cnx, cny, cnz, cdx, cdy, cdz, bcs));
         }
 
-        let singular = !bcs.contains(&PressureBcKind::DirichletZero);
+        let singular = !bcs.contains(&PoissonBc::DirichletZero);
         let n = grid.num_cells();
 
         Self {
@@ -698,7 +701,7 @@ impl GmgPcgSolver {
     ///
     /// For singular (all-Neumann / all-Periodic) systems, the constant nullspace
     /// is projected out of `rhs` and `x` so PCG converges cleanly.
-    pub fn solve(&mut self, rhs: &[f64], x: &mut [f64]) -> PressureSolveStats {
+    pub fn solve(&mut self, rhs: &[f64], x: &mut [f64]) -> SolveStats {
         let n = self.levels[0].num_cells();
         debug_assert_eq!(rhs.len(), n);
         debug_assert_eq!(x.len(), n);
@@ -730,7 +733,7 @@ impl GmgPcgSolver {
             if self.singular {
                 subtract_mean(x);
             }
-            return PressureSolveStats {
+            return SolveStats {
                 iterations: 0,
                 initial_residual,
                 final_residual: initial_residual,
@@ -802,7 +805,7 @@ impl GmgPcgSolver {
             subtract_mean(x);
         }
 
-        PressureSolveStats {
+        SolveStats {
             iterations: iters,
             initial_residual,
             final_residual,
