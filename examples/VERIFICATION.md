@@ -8666,3 +8666,39 @@ and the oracle are exactly those pre-registered in the bench README, and the
 fact that the artefacts did not move only shows the bench's output was stable
 while its gate was broken, not that anything new is checked. The other gates
 were not rerun here, since only this sweep changed.
+
+### GMG-PCG Poisson solve for conduction and Darcy pressure (`bench_gmg_poisson`)
+
+**Crate under test:** `crates/field_gmg`: `MacGrid`, `ScalarField`, `FaceField`,
+`GmgPcgSolver` (symmetric up-to-3-level V-cycle inside PCG, coarse levels below
+`PARALLEL_CELL_THRESHOLD = 65_536` cells kept off Rayon), `PoissonBc`,
+`add_dirichlet_lift`, `add_neumann_lift`. It owns no physics and no physical
+boundary condition: only face *types* and the standard ghost-cell lifts that move
+a consumer's own data into the right-hand side.
+
+**Second consumer (FIELD rule).** CFD would use it as the projection-pressure
+solve (in `dev_field_efvm`, not here). The non-CFD consumer is conduction /
+porous flow: `examples/bench_gmg_poisson` is a separate crate that solves steady
+conduction and Darcy pore pressure through the public API only and is the gate.
+
+**Evidence tier:** verification (MMS, exact polynomial reproduction, discrete
+conservation, algebraic symmetry, a falsification).
+
+**Gate:** `python3 examples/bench_gmg_poisson/sweep.py`. **Result: PASS** on
+`elizabeth-hpc` (x86_64, `qsub`) and `mini-1` (Apple M6, `mac-run`), identical
+iteration counts and orders on both.
+
+| check | band | measured |
+|---|---|---|
+| MMS L2 order, 3-D, four boundary-type sets, `n = 8..128` | each in `[1.9, 2.1]` | 1.983 – 2.038 |
+| MMS L2 order, 2-D mixed, `n = 16..512` | each in `[1.9, 2.1]` | 2.000 – 2.001 |
+| linear field with non-homogeneous Dirichlet + Neumann lifts | rel. max err `<= 1e-10` | `1.8e-13` |
+| Darcy face flux `q = -K grad p`: per-cell / global mass balance | `<= 1e-9` / `<= 1e-10` | `2.7e-12` / `4.3e-14` |
+| `M^-1` and `L` symmetry, five grids incl. odd-periodic and Rayon level | `<= 1e-12` | `3.5e-14` / `8.6e-15` |
+| falsification: wrong Dirichlet lift (`1/h^2`) | must fail the order band | orders `~0.00`: rejected |
+| Rayon flag per level | parallel iff `cells >= 65_536`, `nz > 1` | all runs match |
+
+**Where this check is weak.** Fixed 3-level hierarchy, so PCG iterations grow
+with `n` (8 → 23 in 3-D, 8 → 55 in 2-D), reported and not gated; 2-D never uses
+Rayon; uniform spacing and constant coefficient only; smooth manufactured fields;
+single node. Full write-up: [`bench_gmg_poisson/README.md`](bench_gmg_poisson/README.md).

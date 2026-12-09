@@ -105,7 +105,15 @@ struct MgLevel {
 }
 
 impl MgLevel {
-    fn new(nx: usize, ny: usize, nz: usize, dx: f64, dy: f64, dz: f64, bcs: [PoissonBc; 6]) -> Self {
+    fn new(
+        nx: usize,
+        ny: usize,
+        nz: usize,
+        dx: f64,
+        dy: f64,
+        dz: f64,
+        bcs: [PoissonBc; 6],
+    ) -> Self {
         let n = nx * ny * nz;
         let odd_periodic_x = bcs[0] == PoissonBc::Periodic && nx > 1 && !nx.is_multiple_of(2);
         let odd_periodic_y = bcs[2] == PoissonBc::Periodic && ny > 1 && !ny.is_multiple_of(2);
@@ -303,7 +311,8 @@ impl MgLevel {
                 for j in 0..ny {
                     let row = j * nx;
                     for i in 0..nx {
-                        let (diag, nb) = stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x, i, j, k);
+                        let (diag, nb) =
+                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x, i, j, k);
                         let c = k * slab + row + i;
                         r_k[row + i] = b[c] - (diag * x[c] - nb);
                     }
@@ -314,7 +323,8 @@ impl MgLevel {
                 for j in 0..ny {
                     let base = (k * ny + j) * nx;
                     for i in 0..nx {
-                        let (diag, nb) = stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x, i, j, k);
+                        let (diag, nb) =
+                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x, i, j, k);
                         let c = base + i;
                         r[c] = b[c] - (diag * x[c] - nb);
                     }
@@ -349,7 +359,8 @@ impl MgLevel {
                     let i_start = (color + j + k) & 1;
                     let mut i = i_start;
                     while i < nx {
-                        let (diag, nb) = stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
+                        let (diag, nb) =
+                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
                         if diag > 0.0 {
                             r_k[row + i] = (b_ref[k * slab + row + i] + nb) / diag;
                         }
@@ -358,17 +369,20 @@ impl MgLevel {
                 }
             });
             let r_ref: &[f64] = &self.r;
-            self.x.par_chunks_mut(slab).enumerate().for_each(|(k, x_k)| {
-                for j in 0..ny {
-                    let row = j * nx;
-                    let i_start = (color + j + k) & 1;
-                    let mut i = i_start;
-                    while i < nx {
-                        x_k[row + i] = r_ref[k * slab + row + i];
-                        i += 2;
+            self.x
+                .par_chunks_mut(slab)
+                .enumerate()
+                .for_each(|(k, x_k)| {
+                    for j in 0..ny {
+                        let row = j * nx;
+                        let i_start = (color + j + k) & 1;
+                        let mut i = i_start;
+                        while i < nx {
+                            x_k[row + i] = r_ref[k * slab + row + i];
+                            i += 2;
+                        }
                     }
-                }
-            });
+                });
         } else {
             for k in 0..nz {
                 for j in 0..ny {
@@ -376,7 +390,9 @@ impl MgLevel {
                     let i_start = (color + j + k) & 1;
                     let mut i = i_start;
                     while i < nx {
-                        let (diag, nb) = stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, &self.x, i, j, k);
+                        let (diag, nb) = stencil_raw(
+                            nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, &self.x, i, j, k,
+                        );
                         if diag > 0.0 {
                             self.x[base + i] = (self.b[base + i] + nb) / diag;
                         }
@@ -401,27 +417,34 @@ impl MgLevel {
         let b_ref = &self.b;
 
         if nx * ny * nz >= parallel_threshold && nz > 1 {
-            self.r.par_chunks_mut(slab).enumerate().for_each(|(k, r_k)| {
-                for j in 0..ny {
-                    let row = j * nx;
-                    for i in 0..nx {
-                        let c = k * slab + row + i;
-                        let (diag, nb) = stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
-                        if diag > 0.0 {
-                            r_k[row + i] = (1.0 - omega) * x_ref[c] + omega * (b_ref[c] + nb) / diag;
-                        } else {
-                            r_k[row + i] = x_ref[c];
+            self.r
+                .par_chunks_mut(slab)
+                .enumerate()
+                .for_each(|(k, r_k)| {
+                    for j in 0..ny {
+                        let row = j * nx;
+                        for i in 0..nx {
+                            let c = k * slab + row + i;
+                            let (diag, nb) = stencil_raw(
+                                nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k,
+                            );
+                            if diag > 0.0 {
+                                r_k[row + i] =
+                                    (1.0 - omega) * x_ref[c] + omega * (b_ref[c] + nb) / diag;
+                            } else {
+                                r_k[row + i] = x_ref[c];
+                            }
                         }
                     }
-                }
-            });
+                });
         } else {
             for k in 0..nz {
                 for j in 0..ny {
                     let base = (k * ny + j) * nx;
                     for i in 0..nx {
                         let c = base + i;
-                        let (diag, nb) = stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
+                        let (diag, nb) =
+                            stencil_raw(nx, ny, nz, inv_dx2, inv_dy2, inv_dz2, bcs, x_ref, i, j, k);
                         if diag > 0.0 {
                             self.r[c] = (1.0 - omega) * x_ref[c] + omega * (b_ref[c] + nb) / diag;
                         } else {
@@ -593,9 +616,21 @@ impl GmgPcgSolver {
 
         while levels.len() < max_levels {
             let prev = levels.last().unwrap();
-            let fx = if prev.nx >= 4 && prev.nx % 2 == 0 { 2 } else { 1 };
-            let fy = if prev.ny >= 4 && prev.ny % 2 == 0 { 2 } else { 1 };
-            let fz = if prev.nz >= 4 && prev.nz % 2 == 0 { 2 } else { 1 };
+            let fx = if prev.nx >= 4 && prev.nx % 2 == 0 {
+                2
+            } else {
+                1
+            };
+            let fy = if prev.ny >= 4 && prev.ny % 2 == 0 {
+                2
+            } else {
+                1
+            };
+            let fz = if prev.nz >= 4 && prev.nz % 2 == 0 {
+                2
+            } else {
+                1
+            };
             if fx == 1 && fy == 1 && fz == 1 {
                 break;
             }

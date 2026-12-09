@@ -3,13 +3,13 @@
 //! Darcy pore pressure, `-k lap(phi) = s`, with the consumer's own
 //! non-homogeneous Dirichlet / Neumann data lifted into the right-hand side.
 //!
-//! Usage: `bench_gmg_poisson [mms|mms2d|linear|darcy|symmetry|all]`
+//! Usage: `bench_gmg_poisson [mms|mms2d|linear|darcy|symmetry|falsify|all]`
 //! Every measurement is printed as one `RESULT key=value ...` line that
 //! `sweep.py` parses and gates.
 
 use field_gmg::{
-    add_dirichlet_lift, add_neumann_lift, for_each_boundary_cell, is_singular, FaceField,
-    FaceSide, GmgPcgConfig, GmgPcgSolver, MacGrid, PoissonBc, PARALLEL_CELL_THRESHOLD,
+    add_dirichlet_lift, add_neumann_lift, for_each_boundary_cell, is_singular, FaceField, FaceSide,
+    GmgPcgConfig, GmgPcgSolver, MacGrid, PoissonBc, PARALLEL_CELL_THRESHOLD,
 };
 use std::f64::consts::PI;
 use std::time::Instant;
@@ -97,7 +97,12 @@ fn assemble_rhs(grid: &MacGrid, mms: &Mms) -> Vec<f64> {
     rhs
 }
 
-fn cell_errors(grid: &MacGrid, num: &[f64], exact: impl Fn([f64; 3]) -> f64, singular: bool) -> (f64, f64) {
+fn cell_errors(
+    grid: &MacGrid,
+    num: &[f64],
+    exact: impl Fn([f64; 3]) -> f64,
+    singular: bool,
+) -> (f64, f64) {
     let n = grid.num_cells();
     let mut ex = vec![0.0; n];
     for k in 0..grid.nz {
@@ -170,11 +175,29 @@ fn mms_cases() -> Vec<Mms> {
         lin: [1.0, 0.5, -0.25, 2.0],
     };
     vec![
-        Mms { name: "dirichlet", bcs: [D, D, D, D, D, D], ..base },
-        Mms { name: "mixed", bcs: [D, D, N, N, N, N], ..base },
-        Mms { name: "neumann", bcs: [N, N, N, N, N, N], ..base },
+        Mms {
+            name: "dirichlet",
+            bcs: [D, D, D, D, D, D],
+            ..base
+        },
+        Mms {
+            name: "mixed",
+            bcs: [D, D, N, N, N, N],
+            ..base
+        },
+        Mms {
+            name: "neumann",
+            bcs: [N, N, N, N, N, N],
+            ..base
+        },
         // periodic in x: phi must be 1-periodic in x, so a = 2 pi and no x-linear part
-        Mms { name: "periodic", bcs: [P, P, D, D, N, N], a: 2.0 * PI, lin: [1.0, 0.0, -0.25, 2.0], ..base },
+        Mms {
+            name: "periodic",
+            bcs: [P, P, D, D, N, N],
+            a: 2.0 * PI,
+            lin: [1.0, 0.0, -0.25, 2.0],
+            ..base
+        },
     ]
 }
 
@@ -183,6 +206,36 @@ fn case_mms() {
         for n in [8, 16, 32, 64, 128] {
             run_mms(&mms, MacGrid::new(n, n, n, 1.0, 1.0, 1.0), "mms");
         }
+    }
+}
+
+/// Falsification: the same Dirichlet ladder with the lift weight halved (`1/h^2`
+/// instead of `2/h^2`, i.e. treating the wall as if it sat one full cell away).
+/// The order gate must reject it; if it did not, the gate could not see a wrong
+/// boundary closure.
+fn case_falsify() {
+    let mms = mms_cases()[0];
+    for n in [8, 16, 32, 64] {
+        let grid = MacGrid::new(n, n, n, 1.0, 1.0, 1.0);
+        let mut rhs = vec![0.0; grid.num_cells()];
+        for k in 0..n {
+            for j in 0..n {
+                for i in 0..n {
+                    rhs[grid.c_idx(i, j, k)] = mms.neg_lap(grid.cell_center(i, j, k));
+                }
+            }
+        }
+        for side in FaceSide::ALL {
+            add_dirichlet_lift(&grid, side, |x| 0.5 * mms.phi(x), &mut rhs);
+        }
+        let mut solver = GmgPcgSolver::new(&grid, mms.bcs, tight());
+        let mut x = vec![0.0; grid.num_cells()];
+        let st = solver.solve(&rhs, &mut x);
+        let (l2, linf) = cell_errors(&grid, &x, |p| mms.phi(p), false);
+        println!(
+            "RESULT case=falsify bc=wrong_lift n={n} converged={} l2={l2:.6e} linf={linf:.6e}",
+            st.converged
+        );
     }
 }
 
@@ -215,7 +268,10 @@ fn case_linear() {
     for (nx, ny, nz, lx, ly, lz) in [(32, 16, 8, 2.0, 1.0, 0.25), (64, 64, 64, 1.0, 3.0, 0.5)] {
         let grid = MacGrid::new(nx, ny, nz, lx, ly, lz);
         let rhs = assemble_rhs(&grid, &mms);
-        let cfg = GmgPcgConfig { rtol: 1e-14, ..tight() };
+        let cfg = GmgPcgConfig {
+            rtol: 1e-14,
+            ..tight()
+        };
         let mut solver = GmgPcgSolver::new(&grid, mms.bcs, cfg);
         let mut x = vec![0.0; grid.num_cells()];
         let st = solver.solve(&rhs, &mut x);
@@ -329,7 +385,9 @@ fn pseudo_rand(seed: u64, n: usize) -> Vec<f64> {
     let mut s = seed;
     (0..n)
         .map(|_| {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             ((s >> 11) as f64) / ((1u64 << 53) as f64) * 2.0 - 1.0
         })
         .collect()
@@ -343,11 +401,31 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 /// `<y, M^-1 x>` and `<x, L y>` against `<y, L x>`.
 fn case_symmetry() {
     let cases: Vec<(&str, MacGrid, [PoissonBc; 6])> = vec![
-        ("neumann2d", MacGrid::new_2d(32, 32, 1.0, 1.0), [N, N, N, N, P, P]),
-        ("mixed3d", MacGrid::new(32, 32, 32, 1.0, 1.0, 1.0), [D, D, N, N, N, N]),
-        ("periodic3d", MacGrid::new(32, 16, 16, 2.0, 1.0, 1.0), [P, P, N, N, P, P]),
-        ("oddperiodic", MacGrid::new(15, 16, 16, 1.0, 1.0, 1.0), [P, P, D, N, N, N]),
-        ("parallel3d", MacGrid::new(64, 64, 32, 2.0, 2.0, 1.0), [N, D, N, N, N, N]),
+        (
+            "neumann2d",
+            MacGrid::new_2d(32, 32, 1.0, 1.0),
+            [N, N, N, N, P, P],
+        ),
+        (
+            "mixed3d",
+            MacGrid::new(32, 32, 32, 1.0, 1.0, 1.0),
+            [D, D, N, N, N, N],
+        ),
+        (
+            "periodic3d",
+            MacGrid::new(32, 16, 16, 2.0, 1.0, 1.0),
+            [P, P, N, N, P, P],
+        ),
+        (
+            "oddperiodic",
+            MacGrid::new(15, 16, 16, 1.0, 1.0, 1.0),
+            [P, P, D, N, N, N],
+        ),
+        (
+            "parallel3d",
+            MacGrid::new(64, 64, 32, 2.0, 2.0, 1.0),
+            [N, D, N, N, N, N],
+        ),
     ];
     for (name, grid, bcs) in cases {
         let mut solver = GmgPcgSolver::new(&grid, bcs, GmgPcgConfig::default());
@@ -389,6 +467,9 @@ fn main() {
     }
     if all || which == "darcy" {
         case_darcy();
+    }
+    if all || which == "falsify" {
+        case_falsify();
     }
     if all || which == "mms2d" {
         case_mms2d();

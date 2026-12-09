@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="760" viewBox="0 0 900 760">
+<rect width="900" height="760" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">bench_gmg_poisson -- field_gmg as a conduction / Darcy solver</text>
+<text x="876" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">cell-centred -lap(phi)=f, GMG-PCG rtol 1e-12; host elizabeth-hpc-x86_64</text>
+<text x="24" y="76" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">MMS L2 error vs n (band: every successive order in [1.9, 2.1])</text>
+<rect x="80" y="90" width="600" height="290" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="80" y1="356.0" x2="680" y2="356.0" stroke="#e2e8f0"/>
+<text x="74" y="359.98333636002667" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="80" y1="299.8" x2="680" y2="299.8" stroke="#e2e8f0"/>
+<text x="74" y="303.8297000999591" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-5</text>
+<line x1="80" y1="243.7" x2="680" y2="243.7" stroke="#e2e8f0"/>
+<text x="74" y="247.67606383989153" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-4</text>
+<line x1="80" y1="187.5" x2="680" y2="187.5" stroke="#e2e8f0"/>
+<text x="74" y="191.52242757982395" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-3</text>
+<line x1="80" y1="131.4" x2="680" y2="131.4" stroke="#e2e8f0"/>
+<text x="74" y="135.36879131975635" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-2</text>
+<text x="98.75000000000001" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">8</text>
+<text x="192.50000000000003" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">16</text>
+<text x="286.25" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">32</text>
+<text x="380.00000000000006" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">64</text>
+<text x="473.75000000000006" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">128</text>
+<text x="567.5" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">256</text>
+<text x="661.2500000000001" y="394" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">512</text>
+<text x="380.0" y="408" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">cells per axis n</text>
+<polyline fill="none" stroke="#334155" stroke-dasharray="5,4" points="98.8,151.3 473.8,286.5"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="98.8,162.7 192.5,196.2 286.2,229.9 380.0,263.7 473.8,297.5"/>
+<circle cx="98.8" cy="162.7" r="3" fill="#2563eb"/>
+<circle cx="192.5" cy="196.2" r="3" fill="#2563eb"/>
+<circle cx="286.2" cy="229.9" r="3" fill="#2563eb"/>
+<circle cx="380.0" cy="263.7" r="3" fill="#2563eb"/>
+<circle cx="473.8" cy="297.5" r="3" fill="#2563eb"/>
+<text x="692" y="106" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">dirichlet  p = 1.98..2.00</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="2" points="98.8,147.8 192.5,181.7 286.2,215.5 380.0,249.3 473.8,283.1"/>
+<circle cx="98.8" cy="147.8" r="3" fill="#16a34a"/>
+<circle cx="192.5" cy="181.7" r="3" fill="#16a34a"/>
+<circle cx="286.2" cy="215.5" r="3" fill="#16a34a"/>
+<circle cx="380.0" cy="249.3" r="3" fill="#16a34a"/>
+<circle cx="473.8" cy="283.1" r="3" fill="#16a34a"/>
+<text x="692" y="122" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">mixed  p = 2.00..2.00</text>
+<polyline fill="none" stroke="#d97706" stroke-width="2" points="98.8,182.3 192.5,216.2 286.2,250.0 380.0,283.8 473.8,317.6"/>
+<circle cx="98.8" cy="182.3" r="3" fill="#d97706"/>
+<circle cx="192.5" cy="216.2" r="3" fill="#d97706"/>
+<circle cx="286.2" cy="250.0" r="3" fill="#d97706"/>
+<circle cx="380.0" cy="283.8" r="3" fill="#d97706"/>
+<circle cx="473.8" cy="317.6" r="3" fill="#d97706"/>
+<text x="692" y="138" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">neumann  p = 2.00..2.00</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="98.8,110.0 192.5,144.4 286.2,178.4 380.0,212.3 473.8,246.1"/>
+<circle cx="98.8" cy="110.0" r="3" fill="#7c3aed"/>
+<circle cx="192.5" cy="144.4" r="3" fill="#7c3aed"/>
+<circle cx="286.2" cy="178.4" r="3" fill="#7c3aed"/>
+<circle cx="380.0" cy="212.3" r="3" fill="#7c3aed"/>
+<circle cx="473.8" cy="246.1" r="3" fill="#7c3aed"/>
+<text x="692" y="154" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">periodic  p = 2.00..2.04</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="192.5,190.9 286.2,224.8 380.0,258.6 473.8,292.4 567.5,326.2 661.3,360.0"/>
+<circle cx="192.5" cy="190.9" r="3" fill="#dc2626"/>
+<circle cx="286.2" cy="224.8" r="3" fill="#dc2626"/>
+<circle cx="380.0" cy="258.6" r="3" fill="#dc2626"/>
+<circle cx="473.8" cy="292.4" r="3" fill="#dc2626"/>
+<circle cx="567.5" cy="326.2" r="3" fill="#dc2626"/>
+<circle cx="661.3" cy="360.0" r="3" fill="#dc2626"/>
+<text x="692" y="170" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">mixed2d  p = 2.00..2.00</text>
+<text x="692" y="186" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">- - slope 2 (h^2)</text>
+<text x="24" y="426" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">PCG iterations to rtol 1e-12 (reported, not gated)</text>
+<rect x="80" y="440" width="600" height="260" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="80" y1="672.5" x2="680" y2="672.5" stroke="#e2e8f0"/>
+<text x="74" y="676.5311812179017" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">10</text>
+<line x1="80" y1="624.8" x2="680" y2="624.8" stroke="#e2e8f0"/>
+<text x="74" y="628.8422597212032" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">20</text>
+<line x1="80" y1="577.2" x2="680" y2="577.2" stroke="#e2e8f0"/>
+<text x="74" y="581.1533382245048" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">30</text>
+<line x1="80" y1="529.5" x2="680" y2="529.5" stroke="#e2e8f0"/>
+<text x="74" y="533.4644167278063" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">40</text>
+<line x1="80" y1="481.8" x2="680" y2="481.8" stroke="#e2e8f0"/>
+<text x="74" y="485.7754952311078" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">50</text>
+<text x="98.75000000000001" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">8</text>
+<text x="192.50000000000003" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">16</text>
+<text x="286.25" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">32</text>
+<text x="380.00000000000006" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">64</text>
+<text x="473.75000000000006" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">128</text>
+<text x="567.5" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">256</text>
+<text x="661.2500000000001" y="714" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="middle" font-weight="normal">512</text>
+<text x="380.0" y="728" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">cells per axis n</text>
+<polyline fill="none" stroke="#2563eb" stroke-width="2" points="98.8,682.1 192.5,677.3 286.2,677.3 380.0,672.5 473.8,648.7"/>
+<circle cx="98.8" cy="682.1" r="3" fill="#2563eb"/>
+<circle cx="192.5" cy="677.3" r="3" fill="#2563eb"/>
+<circle cx="286.2" cy="677.3" r="3" fill="#2563eb"/>
+<circle cx="380.0" cy="672.5" r="3" fill="#2563eb"/>
+<circle cx="473.8" cy="648.7" r="3" fill="#2563eb"/>
+<text x="692" y="456" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">dirichlet</text>
+<polyline fill="none" stroke="#16a34a" stroke-width="2" points="98.8,682.1 192.5,677.3 286.2,672.5 380.0,658.2 473.8,620.1"/>
+<circle cx="98.8" cy="682.1" r="3" fill="#16a34a"/>
+<circle cx="192.5" cy="677.3" r="3" fill="#16a34a"/>
+<circle cx="286.2" cy="672.5" r="3" fill="#16a34a"/>
+<circle cx="380.0" cy="658.2" r="3" fill="#16a34a"/>
+<circle cx="473.8" cy="620.1" r="3" fill="#16a34a"/>
+<text x="692" y="472" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">mixed</text>
+<polyline fill="none" stroke="#d97706" stroke-width="2" points="98.8,682.1 192.5,677.3 286.2,677.3 380.0,658.2 473.8,610.5"/>
+<circle cx="98.8" cy="682.1" r="3" fill="#d97706"/>
+<circle cx="192.5" cy="677.3" r="3" fill="#d97706"/>
+<circle cx="286.2" cy="677.3" r="3" fill="#d97706"/>
+<circle cx="380.0" cy="658.2" r="3" fill="#d97706"/>
+<circle cx="473.8" cy="610.5" r="3" fill="#d97706"/>
+<text x="692" y="488" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">neumann</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="98.8,677.3 192.5,672.5 286.2,672.5 380.0,663.0 473.8,620.1"/>
+<circle cx="98.8" cy="677.3" r="3" fill="#7c3aed"/>
+<circle cx="192.5" cy="672.5" r="3" fill="#7c3aed"/>
+<circle cx="286.2" cy="672.5" r="3" fill="#7c3aed"/>
+<circle cx="380.0" cy="663.0" r="3" fill="#7c3aed"/>
+<circle cx="473.8" cy="620.1" r="3" fill="#7c3aed"/>
+<text x="692" y="504" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">periodic</text>
+<polyline fill="none" stroke="#dc2626" stroke-width="2" points="192.5,682.1 286.2,677.3 380.0,672.5 473.8,643.9 567.5,581.9 661.3,457.9"/>
+<circle cx="192.5" cy="682.1" r="3" fill="#dc2626"/>
+<circle cx="286.2" cy="677.3" r="3" fill="#dc2626"/>
+<circle cx="380.0" cy="672.5" r="3" fill="#dc2626"/>
+<circle cx="473.8" cy="643.9" r="3" fill="#dc2626"/>
+<circle cx="567.5" cy="581.9" r="3" fill="#dc2626"/>
+<circle cx="661.3" cy="457.9" r="3" fill="#dc2626"/>
+<text x="692" y="520" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">mixed2d</text>
+<text x="24" y="750" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">3-D ladders n = 8..128 (2.1M cells); 2-D mixed ladder n = 16..512. Regenerate: python3 examples/bench_gmg_poisson/sweep.py</text>
+</svg>

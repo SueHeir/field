@@ -33,7 +33,9 @@ pub mod bc;
 pub mod grid;
 pub mod poisson;
 
-pub use bc::{add_dirichlet_lift, add_neumann_lift, for_each_boundary_cell, is_singular, FaceSide, PoissonBc};
+pub use bc::{
+    add_dirichlet_lift, add_neumann_lift, for_each_boundary_cell, is_singular, FaceSide, PoissonBc,
+};
 pub use grid::{FaceField, MacGrid, ScalarField};
 pub use poisson::{GmgPcgConfig, GmgPcgSolver, SolveStats, PARALLEL_CELL_THRESHOLD};
 
@@ -45,7 +47,9 @@ mod tests {
         let mut s = seed;
         (0..n)
             .map(|_| {
-                s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                s = s
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 ((s >> 11) as f64) / ((1u64 << 53) as f64) * 2.0 - 1.0
             })
             .collect()
@@ -55,7 +59,11 @@ mod tests {
     #[allow(non_snake_case)]
     fn gmg_vcycle_preconditioner_is_symmetric_2d_and_3d() {
         // Singular (all-Neumann, periodic+Neumann) and non-singular (one Dirichlet face).
-        let (N, D, P) = (PoissonBc::NeumannZero, PoissonBc::DirichletZero, PoissonBc::Periodic);
+        let (N, D, P) = (
+            PoissonBc::NeumannZero,
+            PoissonBc::DirichletZero,
+            PoissonBc::Periodic,
+        );
         let cases = [
             (MacGrid::new_2d(16, 16, 1.0, 1.0), [N, N, N, N, P, P]),
             (MacGrid::new(16, 16, 16, 1.0, 1.0, 1.0), [N, D, N, N, N, N]),
@@ -116,12 +124,28 @@ mod tests {
     fn gmg_pcg_converges_and_respects_parallel_threshold() {
         // 64x32x32 = 65_536 cells on level 0 (parallel), 8_192 on level 1 (serial), 1_024 on level 2 (serial)
         let grid = MacGrid::new(64, 32, 32, 2.0, 1.0, 1.0);
-        let bcs = [PoissonBc::NeumannZero, PoissonBc::DirichletZero, PoissonBc::NeumannZero, PoissonBc::NeumannZero, PoissonBc::NeumannZero, PoissonBc::NeumannZero];
+        let bcs = [
+            PoissonBc::NeumannZero,
+            PoissonBc::DirichletZero,
+            PoissonBc::NeumannZero,
+            PoissonBc::NeumannZero,
+            PoissonBc::NeumannZero,
+            PoissonBc::NeumannZero,
+        ];
         let mut solver = GmgPcgSolver::new(&grid, bcs, GmgPcgConfig::default());
         assert_eq!(solver.num_levels(), 3);
-        assert!(solver.level_is_parallel(0), "level 0 (65536 cells) should use rayon");
-        assert!(!solver.level_is_parallel(1), "level 1 (8192 cells) must avoid rayon");
-        assert!(!solver.level_is_parallel(2), "level 2 (1024 cells) must avoid rayon");
+        assert!(
+            solver.level_is_parallel(0),
+            "level 0 (65536 cells) should use rayon"
+        );
+        assert!(
+            !solver.level_is_parallel(1),
+            "level 1 (8192 cells) must avoid rayon"
+        );
+        assert!(
+            !solver.level_is_parallel(2),
+            "level 2 (1024 cells) must avoid rayon"
+        );
 
         let rhs = pseudo_rand(7, grid.num_cells());
         let mut x = vec![0.0; grid.num_cells()];
@@ -145,7 +169,11 @@ mod tests {
         let mut rhs = vec![0.0; grid.num_cells()];
         add_dirichlet_lift(&grid, FaceSide::XMin, |_| 1.0, &mut rhs);
         add_neumann_lift(&grid, FaceSide::XMax, |_| -1.0, &mut rhs);
-        let cfg = GmgPcgConfig { rtol: 1e-14, atol: 1e-15, ..GmgPcgConfig::default() };
+        let cfg = GmgPcgConfig {
+            rtol: 1e-14,
+            atol: 1e-15,
+            ..GmgPcgConfig::default()
+        };
         let mut solver = GmgPcgSolver::new(&grid, bcs, cfg);
         let mut x = vec![0.0; grid.num_cells()];
         let st = solver.solve(&rhs, &mut x);

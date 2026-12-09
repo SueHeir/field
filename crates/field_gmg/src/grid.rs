@@ -55,7 +55,10 @@ impl MacGrid {
         lz: f64,
         origin: [f64; 3],
     ) -> Self {
-        assert!(nx > 0 && ny > 0 && nz > 0, "grid dimensions must be positive");
+        assert!(
+            nx > 0 && ny > 0 && nz > 0,
+            "grid dimensions must be positive"
+        );
         assert!(
             lx > 0.0 && ly > 0.0 && lz > 0.0,
             "domain extents must be positive"
