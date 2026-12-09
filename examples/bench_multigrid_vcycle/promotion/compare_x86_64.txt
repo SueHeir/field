@@ -1,0 +1,127 @@
+OLD (0a022ff) vs NEW (working tree) -- results/, 96 committed cases
+======================================================================================================================
+case                                                       rho_table old         new  rho_asym old         new  L2 err old         new  same?
+factor-stretched-n64-l3-V1_1-jacobi-bilinear-r1                 0.503752    0.503752      0.695737    0.695737   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l3-V1_1-jacobi-injection-r1                0.920845    0.920845       1.63313     1.63313   9.997e+06   9.997e+06  yes
+factor-stretched-n64-l3-V1_1-rbgs-bilinear-r1                   0.267406    0.267406      0.331551    0.331551   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l3-V1_1-rbgs-injection-r1                  0.520603    0.520603      0.855623    0.855623   9.258e-05   9.258e-05  yes
+factor-stretched-n64-l3-V2_1-jacobi-bilinear-r1                 0.436305    0.436305      0.588971    0.588971   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l3-V2_1-jacobi-injection-r1                0.739849    0.739849       1.28913     1.28913   6.082e+02   6.082e+02  yes
+factor-stretched-n64-l3-V2_1-rbgs-bilinear-r1                   0.170078    0.170078      0.194401    0.194401   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l3-V2_1-rbgs-injection-r1                   0.27843     0.27843      0.453386    0.453386   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l4-V1_1-jacobi-bilinear-r1                 0.504655    0.504655      0.695562    0.695562   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l4-V1_1-jacobi-injection-r1                 1.45337     1.45337       2.62907     2.62907   2.334e+15   2.334e+15  yes
+factor-stretched-n64-l4-V1_1-rbgs-bilinear-r1                   0.267689    0.267689      0.331724    0.331724   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l4-V1_1-rbgs-injection-r1                  0.702069    0.702069       1.13956     1.13956   1.354e+01   1.354e+01  yes
+factor-stretched-n64-l4-V2_1-jacobi-bilinear-r1                 0.436924    0.436924      0.588869    0.588869   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l4-V2_1-jacobi-injection-r1                  1.0702      1.0702        1.9019      1.9019   4.457e+09   4.457e+09  yes
+factor-stretched-n64-l4-V2_1-rbgs-bilinear-r1                   0.170177    0.170177      0.194544    0.194544   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l4-V2_1-rbgs-injection-r1                  0.339241    0.339241       0.55203     0.55203   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l5-V1_1-jacobi-bilinear-r1                 0.504668    0.504668      0.695565    0.695565   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l5-V1_1-jacobi-injection-r1                 1.85067     1.85067       3.14433     3.14433   4.823e+18   4.823e+18  yes
+factor-stretched-n64-l5-V1_1-rbgs-bilinear-r1                   0.267697    0.267697      0.331729    0.331729   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l5-V1_1-rbgs-injection-r1                  0.785545    0.785545       1.25897     1.25897   8.982e+02   8.982e+02  yes
+factor-stretched-n64-l5-V2_1-jacobi-bilinear-r1                 0.436926    0.436926       0.58887     0.58887   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l5-V2_1-jacobi-injection-r1                 1.28324     1.28324       2.17938     2.17938   1.467e+12   1.467e+12  yes
+factor-stretched-n64-l5-V2_1-rbgs-bilinear-r1                   0.170178    0.170178      0.194546    0.194546   4.417e-05   4.417e-05  yes
+factor-stretched-n64-l5-V2_1-rbgs-injection-r1                   0.36037     0.36037      0.585052    0.585052   4.417e-05   4.417e-05  yes
+factor-uniform-n64-l3-V1_1-jacobi-bilinear-r1                   0.359041    0.359041      0.426893    0.426893   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l3-V1_1-jacobi-injection-r1                  0.692904    0.692904       1.02086     1.02086   1.538e-01   1.538e-01  yes
+factor-uniform-n64-l3-V1_1-rbgs-bilinear-r1                    0.0896407   0.0896407      0.142751    0.142751   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l3-V1_1-rbgs-injection-r1                    0.203957    0.203957      0.283947    0.283947   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l3-V2_1-jacobi-bilinear-r1                   0.247045    0.247045      0.282524    0.282524   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l3-V2_1-jacobi-injection-r1                  0.440129    0.440129      0.646781    0.646781   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l3-V2_1-rbgs-bilinear-r1                    0.0654552   0.0654552     0.0960465   0.0960465   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l3-V2_1-rbgs-injection-r1                   0.0797866   0.0797866      0.111973    0.111973   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l4-V1_1-jacobi-bilinear-r1                   0.359706    0.359706      0.427249    0.427249   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l4-V1_1-jacobi-injection-r1                   1.06126     1.06126       1.58833     1.58833   7.799e+06   7.799e+06  yes
+factor-uniform-n64-l4-V1_1-rbgs-bilinear-r1                    0.0906523   0.0906523      0.147074    0.147074   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l4-V1_1-rbgs-injection-r1                    0.253503    0.253503      0.360282    0.360282   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l4-V2_1-jacobi-bilinear-r1                   0.247405    0.247405      0.283597    0.283597   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l4-V2_1-jacobi-injection-r1                  0.598978    0.598978      0.906079    0.906079   9.108e-04   9.108e-04  yes
+factor-uniform-n64-l4-V2_1-rbgs-bilinear-r1                    0.0662729   0.0662729      0.100124    0.100124   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l4-V2_1-rbgs-injection-r1                   0.0941031   0.0941031      0.135789    0.135789   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l5-V1_1-jacobi-bilinear-r1                   0.359747    0.359747        0.4275      0.4275   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l5-V1_1-jacobi-injection-r1                   1.41498     1.41498       2.15823     2.15823   1.400e+12   1.400e+12  yes
+factor-uniform-n64-l5-V1_1-rbgs-bilinear-r1                    0.0906679   0.0906679      0.147056    0.147056   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l5-V1_1-rbgs-injection-r1                    0.280595    0.280595      0.408106    0.408106   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l5-V2_1-jacobi-bilinear-r1                   0.247422    0.247422      0.284821    0.284821   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l5-V2_1-jacobi-injection-r1                   0.71353     0.71353       1.11158     1.11158   2.896e+00   2.896e+00  yes
+factor-uniform-n64-l5-V2_1-rbgs-bilinear-r1                    0.0662765   0.0662765      0.100145    0.100145   2.565e-05   2.565e-05  yes
+factor-uniform-n64-l5-V2_1-rbgs-injection-r1                    0.101236    0.101236      0.148253    0.148253   2.565e-05   2.565e-05  yes
+omega-stretched-n64-l3-V1_1-jacobi-bilinear-r1-w4_5             0.412738    0.412738       0.64692     0.64692   4.417e-05   4.417e-05  yes
+omega-stretched-n64-l3-V1_1-jacobi-injection-r1-w4_5            0.739162    0.739162       1.46744     1.46744   1.289e+05   1.289e+05  yes
+omega-stretched-n64-l3-V2_1-jacobi-bilinear-r1-w4_5             0.349163    0.349163      0.527204    0.527204   4.417e-05   4.417e-05  yes
+omega-stretched-n64-l3-V2_1-jacobi-injection-r1-w4_5            0.577043    0.577043        1.0973      1.0973   1.047e+00   1.047e+00  yes
+omega-stretched-n64-l4-V1_1-jacobi-bilinear-r1-w4_5             0.413451    0.413451      0.646772    0.646772   4.417e-05   4.417e-05  yes
+omega-stretched-n64-l4-V1_1-jacobi-injection-r1-w4_5             1.12868     1.12868       2.25068     2.25068   4.940e+12   4.940e+12  yes
+omega-stretched-n64-l4-V2_1-jacobi-bilinear-r1-w4_5              0.34952     0.34952      0.527138    0.527138   4.417e-05   4.417e-05  yes
+omega-stretched-n64-l4-V2_1-jacobi-injection-r1-w4_5            0.786019    0.786019       1.54775     1.54775   1.144e+06   1.144e+06  yes
+omega-stretched-n64-l5-V1_1-jacobi-bilinear-r1-w4_5             0.413456    0.413456      0.646774    0.646774   4.417e-05   4.417e-05  yes
+omega-stretched-n64-l5-V1_1-jacobi-injection-r1-w4_5             1.38745     1.38745        2.6153      2.6153   3.293e+15   3.293e+15  yes
+omega-stretched-n64-l5-V2_1-jacobi-bilinear-r1-w4_5              0.34952     0.34952      0.527139    0.527139   4.417e-05   4.417e-05  yes
+omega-stretched-n64-l5-V2_1-jacobi-injection-r1-w4_5            0.911134    0.911134       1.74353     1.74353   1.764e+08   1.764e+08  yes
+omega-uniform-n64-l3-V1_1-jacobi-bilinear-r1-w4_5                0.30868     0.30868       0.34494     0.34494   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l3-V1_1-jacobi-injection-r1-w4_5              0.465316    0.465316      0.783999    0.783999   2.224e-05   2.224e-05  yes
+omega-uniform-n64-l3-V2_1-jacobi-bilinear-r1-w4_5               0.184382    0.184382      0.205447    0.205447   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l3-V2_1-jacobi-injection-r1-w4_5              0.277498    0.277498      0.455383    0.455383   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l4-V1_1-jacobi-bilinear-r1-w4_5               0.308807    0.308807      0.345017    0.345017   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l4-V1_1-jacobi-injection-r1-w4_5              0.663164    0.663164       1.13742     1.13742   1.268e+01   1.268e+01  yes
+omega-uniform-n64-l4-V2_1-jacobi-bilinear-r1-w4_5               0.184441    0.184441      0.207029    0.207029   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l4-V2_1-jacobi-injection-r1-w4_5              0.352148    0.352148      0.597404    0.597404   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l5-V1_1-jacobi-bilinear-r1-w4_5               0.308816    0.308816      0.345063    0.345063   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l5-V1_1-jacobi-injection-r1-w4_5              0.819852    0.819852       1.44573     1.44573   1.621e+05   1.621e+05  yes
+omega-uniform-n64-l5-V2_1-jacobi-bilinear-r1-w4_5               0.184443    0.184443       0.20716     0.20716   2.565e-05   2.565e-05  yes
+omega-uniform-n64-l5-V2_1-jacobi-injection-r1-w4_5              0.396653    0.396653      0.696433    0.696433   2.564e-05   2.564e-05  yes
+rank-stretched-n64-l4-V1_1-jacobi-bilinear-r1                   0.504655    0.504655      0.695562    0.695562   4.417e-05   4.417e-05  yes
+rank-stretched-n64-l4-V1_1-jacobi-bilinear-r2                   0.504655    0.504655      0.695562    0.695562   4.417e-05   4.417e-05  yes
+rank-stretched-n64-l4-V1_1-jacobi-bilinear-r4                   0.504655    0.504655      0.695562    0.695562   4.417e-05   4.417e-05  yes
+rank-stretched-n64-l4-V1_1-jacobi-injection-r1                   1.45337     1.45337       2.62907     2.62907   2.334e+15   2.334e+15  yes
+rank-stretched-n64-l4-V1_1-jacobi-injection-r2                   1.45337     1.45337       2.62907     2.62907   2.334e+15   2.334e+15  yes
+rank-stretched-n64-l4-V1_1-jacobi-injection-r4                   1.45337     1.45337       2.62907     2.62907   2.334e+15   2.334e+15  yes
+rank-stretched-n64-l4-V1_1-rbgs-bilinear-r1                     0.267689    0.267689      0.331724    0.331724   4.417e-05   4.417e-05  yes
+rank-stretched-n64-l4-V1_1-rbgs-bilinear-r2                     0.267689    0.267689      0.331724    0.331724   4.417e-05   4.417e-05  yes
+rank-stretched-n64-l4-V1_1-rbgs-bilinear-r4                     0.267689    0.267689      0.331724    0.331724   4.417e-05   4.417e-05  yes
+rank-stretched-n64-l4-V1_1-rbgs-injection-r1                    0.702069    0.702069       1.13956     1.13956   1.354e+01   1.354e+01  yes
+rank-stretched-n64-l4-V1_1-rbgs-injection-r2                    0.702069    0.702069       1.13956     1.13956   1.354e+01   1.354e+01  yes
+rank-stretched-n64-l4-V1_1-rbgs-injection-r4                    0.702069    0.702069       1.13956     1.13956   1.354e+01   1.354e+01  yes
+rank-uniform-n64-l4-V1_1-jacobi-bilinear-r1                     0.359706    0.359706      0.427249    0.427249   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-jacobi-bilinear-r2                     0.359706    0.359706      0.427249    0.427249   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-jacobi-bilinear-r4                     0.359706    0.359706      0.427249    0.427249   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-jacobi-injection-r1                     1.06126     1.06126       1.58833     1.58833   7.799e+06   7.799e+06  yes
+rank-uniform-n64-l4-V1_1-jacobi-injection-r2                     1.06126     1.06126       1.58833     1.58833   7.799e+06   7.799e+06  yes
+rank-uniform-n64-l4-V1_1-jacobi-injection-r4                     1.06126     1.06126       1.58833     1.58833   7.799e+06   7.799e+06  yes
+rank-uniform-n64-l4-V1_1-rbgs-bilinear-r1                      0.0906523   0.0906523      0.147074    0.147074   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-rbgs-bilinear-r2                      0.0906523   0.0906523      0.147074    0.147074   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-rbgs-bilinear-r4                      0.0906523   0.0906523      0.147074    0.147074   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-rbgs-injection-r1                      0.253503    0.253503      0.360282    0.360282   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-rbgs-injection-r2                      0.253503    0.253503      0.360282    0.360282   2.565e-05   2.565e-05  yes
+rank-uniform-n64-l4-V1_1-rbgs-injection-r4                      0.253503    0.253503      0.360282    0.360282   2.565e-05   2.565e-05  yes
+======================================================================================================================
+96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
+
+DIVERGED WITH MeshHierarchy::prolong  vs  SAME CASE WITH MeshHierarchy::prolong_multilinear (new run)
+======================================================================================================================
+case (jacobi)                                 prolong rho_asym      L2 err   multilinear rho_asym      L2 err converges?
+factor-stretched-n64-l3-V1_1-r1                         1.6331   9.997e+06                 0.6957   4.417e-05  yes
+factor-stretched-n64-l3-V2_1-r1                         1.2891   6.082e+02                 0.5890   4.417e-05  yes
+factor-stretched-n64-l4-V1_1-r1                         2.6291   2.334e+15                 0.6956   4.417e-05  yes
+factor-stretched-n64-l4-V2_1-r1                         1.9019   4.457e+09                 0.5889   4.417e-05  yes
+factor-stretched-n64-l5-V1_1-r1                         3.1443   4.823e+18                 0.6956   4.417e-05  yes
+factor-stretched-n64-l5-V2_1-r1                         2.1794   1.467e+12                 0.5889   4.417e-05  yes
+factor-uniform-n64-l3-V1_1-r1                           1.0209   1.538e-01                 0.4269   2.565e-05  yes
+factor-uniform-n64-l4-V1_1-r1                           1.5883   7.799e+06                 0.4272   2.565e-05  yes
+factor-uniform-n64-l5-V1_1-r1                           2.1582   1.400e+12                 0.4275   2.565e-05  yes
+factor-uniform-n64-l5-V2_1-r1                           1.1116   2.896e+00                 0.2848   2.565e-05  yes
+omega-stretched-n64-l3-V1_1-r1-w4_5                     1.4674   1.289e+05                 0.6469   4.417e-05  yes
+omega-stretched-n64-l3-V2_1-r1-w4_5                     1.0973   1.047e+00                 0.5272   4.417e-05  yes
+omega-stretched-n64-l4-V1_1-r1-w4_5                     2.2507   4.940e+12                 0.6468   4.417e-05  yes
+omega-stretched-n64-l4-V2_1-r1-w4_5                     1.5478   1.144e+06                 0.5271   4.417e-05  yes
+omega-stretched-n64-l5-V1_1-r1-w4_5                     2.6153   3.293e+15                 0.6468   4.417e-05  yes
+omega-stretched-n64-l5-V2_1-r1-w4_5                     1.7435   1.764e+08                 0.5271   4.417e-05  yes
+omega-uniform-n64-l4-V1_1-r1-w4_5                       1.1374   1.268e+01                 0.3450   2.565e-05  yes
+omega-uniform-n64-l5-V1_1-r1-w4_5                       1.4457   1.621e+05                 0.3451   2.565e-05  yes
+rank-stretched-n64-l4-V1_1-r1                           2.6291   2.334e+15                 0.6956   4.417e-05  yes
+rank-uniform-n64-l4-V1_1-r1                             1.5883   7.799e+06                 0.4272   2.565e-05  yes
+======================================================================================================================
+20 single-rank damped-Jacobi cases diverge (rho_asym > 1) with prolong; 20 of them converge with prolong_multilinear

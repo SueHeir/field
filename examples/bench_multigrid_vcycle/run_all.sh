@@ -20,6 +20,9 @@ cargo build --release -p bench_multigrid_vcycle -p matrixfree_laplacian
 echo
 echo "=== 2/3  unit tests (band transcription, window picker, transfer exactness) ==="
 cargo test --release -p bench_multigrid_vcycle -p matrixfree_laplacian -- --nocapture
+# The multilinear prolongation's exactness/boundedness/conservation tests live
+# in field_core beside MeshHierarchy::prolong since it was promoted there.
+cargo test --release -p field_core --lib multilinear_prolongation -- --nocapture
 
 echo
 echo "=== 3/3  the level/schedule/rank matrix ==="

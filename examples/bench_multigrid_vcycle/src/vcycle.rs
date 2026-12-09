@@ -2,8 +2,10 @@
 //! substrate seams.
 //!
 //! Everything grid-shaped comes from `field_core`:
-//! [`MeshHierarchy`](field_core::MeshHierarchy) supplies the levels and the two
-//! transfer operators, each level's [`HaloPlan`](field_core::HaloPlan) supplies
+//! [`MeshHierarchy`](field_core::MeshHierarchy) supplies the levels, the
+//! restriction and both prolongations (`prolong`, the piecewise-constant
+//! conservative transfer under test, and `prolong_multilinear`, the
+//! solver-grade one), each level's [`HaloPlan`](field_core::HaloPlan) supplies
 //! the ghost exchange the smoother rides on, and
 //! `matrixfree_laplacian::FvNegativeLaplacian` supplies `A`. This module adds
 //! only the cycle and the two relaxation schemes.
@@ -95,8 +97,11 @@ pub enum Prolongation {
     /// `MeshHierarchy::prolong`: every fine child copies its coarse parent.
     /// The substrate operator, and the thing under test.
     Injection,
-    /// Cell-centred multilinear interpolation (3/4, 1/4 per refined axis),
-    /// implemented *here*, in the example, as a control. Needs the coarse
+    /// Cell-centred multilinear interpolation (3/4, 1/4 per refined axis):
+    /// `MeshHierarchy::prolong_multilinear`, the substrate's solver-grade
+    /// operator. It began life here, in the example, as the control this
+    /// benchmark compared `prolong` against, and was promoted into `field_core`
+    /// once the comparison showed `prolong` diverging. Needs the coarse
     /// correction's ghost band: a rank seam supplies it by halo exchange, a
     /// physical Dirichlet face by the mirror `u_ghost = -u_interior` (the error
     /// is zero on the boundary).
@@ -339,9 +344,8 @@ impl<'h> VCycle<'h> {
                         .prolong(l, coarse[0].u.as_slice(), &mut fine[l].scratch);
                 }
                 Prolongation::Bilinear => {
-                    prolong_multilinear(
-                        self.hierarchy.level(l),
-                        self.hierarchy.level(l + 1),
+                    self.hierarchy.prolong_multilinear(
+                        l,
                         coarse[0].u.as_slice(),
                         &mut fine[l].scratch,
                     );
@@ -516,176 +520,4 @@ fn build_cells(
         }
     }
     cells
-}
-
-/// Cell-centred multilinear prolongation: each fine child is the `3/4 : 1/4`
-/// blend, per refined axis, of its own coarse parent and the coarse neighbour it
-/// lies toward. In 2D that is the familiar `9/16, 3/16, 3/16, 1/16` bilinear
-/// stencil; on a singleton axis the weight collapses to `1`.
-///
-/// This is the **control** operator, not a substrate one: it lives in the example
-/// because the question the benchmark answers is what `MeshHierarchy::prolong`
-/// costs, and that question needs a better prolongation to compare against.
-///
-/// `coarse` must already have its ghost band filled (halo + boundary mirror);
-/// only interior `fine` cells are written.
-pub fn prolong_multilinear(
-    fine_mesh: &field_core::UniformMesh,
-    coarse_mesh: &field_core::UniformMesh,
-    coarse: &[f64],
-    fine: &mut [f64],
-) {
-    let fd = fine_mesh.dims();
-    let cd = coarse_mesh.dims();
-    let ng = coarse_mesh.n_ghost();
-    assert!(
-        ng >= 1,
-        "multilinear prolongation needs at least one ghost layer"
-    );
-    let mut r = [1usize; 3];
-    for a in 0..3 {
-        r[a] = fd[a] / cd[a];
-        assert!(r[a] == 1 || r[a] == 2, "axis {a} is not 1:1 or 2:1");
-    }
-    // Per-axis: (parent coarse index, signed offset of the far neighbour, near
-    // weight). A 1:1 axis has no far neighbour and weight 1.
-    for i in 0..fd[0] {
-        for j in 0..fd[1] {
-            for k in 0..fd[2] {
-                let f = [i, j, k];
-                let mut parent = [0usize; 3];
-                let mut far = [0isize; 3];
-                let mut w_near = [1.0f64; 3];
-                for a in 0..3 {
-                    if r[a] == 1 {
-                        parent[a] = f[a];
-                        far[a] = 0;
-                        w_near[a] = 1.0;
-                    } else {
-                        parent[a] = f[a] / 2;
-                        far[a] = if f[a] % 2 == 1 { 1 } else { -1 };
-                        w_near[a] = 0.75;
-                    }
-                }
-                let mut acc = 0.0;
-                for da in 0..2 {
-                    for db in 0..2 {
-                        for dc in 0..2 {
-                            let pick = [da, db, dc];
-                            let mut w = 1.0;
-                            let mut raw = [0usize; 3];
-                            let mut skip = false;
-                            for a in 0..3 {
-                                if pick[a] == 0 {
-                                    w *= w_near[a];
-                                    raw[a] = parent[a] + ng;
-                                } else {
-                                    if far[a] == 0 {
-                                        skip = true;
-                                        break;
-                                    }
-                                    w *= 1.0 - w_near[a];
-                                    raw[a] = (parent[a] as isize + far[a] + ng as isize) as usize;
-                                }
-                            }
-                            if skip {
-                                continue;
-                            }
-                            acc += w * coarse[coarse_mesh.idx_raw(raw[0], raw[1], raw[2])];
-                        }
-                    }
-                }
-                fine[fine_mesh.idx(i, j, k)] = acc;
-            }
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use field_core::{MeshHierarchy, UniformMeshConfig};
-
-    fn ladder(n: usize) -> MeshHierarchy {
-        MeshHierarchy::from_base(
-            &UniformMeshConfig {
-                nx: n,
-                ny: n,
-                nz: 1,
-                ng: 1,
-                bounds_lo: [0.0; 3],
-                bounds_hi: [1.0, 1.0, 1.0],
-                ..Default::default()
-            },
-            2,
-        )
-    }
-
-    #[test]
-    fn multilinear_prolongation_reproduces_a_constant_exactly() {
-        // Order-1 exactness: a constant coarse field (with a matching ghost band)
-        // must come back as the same constant, or the operator is not even
-        // consistent. The weights 9/16+3/16+3/16+1/16 = 1 is what this checks.
-        let h = ladder(8);
-        let (fine, coarse) = (h.level(0), h.level(1));
-        let c = vec![2.5; coarse.n_cells_total()];
-        let mut f = vec![0.0; fine.n_cells_total()];
-        prolong_multilinear(fine, coarse, &c, &mut f);
-        let d = fine.dims();
-        for i in 0..d[0] {
-            for j in 0..d[1] {
-                let got = f[fine.idx(i, j, 0)];
-                assert!((got - 2.5).abs() < 1e-15, "({i},{j}) = {got}");
-            }
-        }
-    }
-
-    #[test]
-    fn multilinear_prolongation_reproduces_a_linear_field_exactly() {
-        // Order-2 exactness in the interior: this is what injection cannot do, and
-        // the whole reason the control operator exists. Checked away from the
-        // boundary, where the ghost band is extrapolated rather than sampled.
-        use field_core::FvMesh;
-        let h = ladder(8);
-        let (fine, coarse) = (h.level(0), h.level(1));
-        let lin = |p: [f64; 3]| 0.3 + 1.7 * p[0] - 0.9 * p[1];
-        let mut c = vec![0.0; coarse.n_cells_total()];
-        let ct = coarse.total_dims();
-        for ir in 0..ct[0] {
-            for jr in 0..ct[1] {
-                for kr in 0..ct[2] {
-                    let idx = coarse.idx_raw(ir, jr, kr);
-                    c[idx] = lin(coarse.cell_centroid(idx));
-                }
-            }
-        }
-        let mut f = vec![0.0; fine.n_cells_total()];
-        prolong_multilinear(fine, coarse, &c, &mut f);
-        let d = fine.dims();
-        let mut worst = 0.0f64;
-        for i in 2..d[0] - 2 {
-            for j in 2..d[1] - 2 {
-                let idx = fine.idx(i, j, 0);
-                worst = worst.max((f[idx] - lin(fine.cell_centroid(idx))).abs());
-            }
-        }
-        assert!(worst < 1e-14, "linear field reproduced only to {worst:e}");
-
-        // The same field under MeshHierarchy::prolong (injection) is off by a
-        // quarter cell's worth of gradient -- the deficit this benchmark measures.
-        let mut inj = vec![0.0; fine.n_cells_total()];
-        h.prolong(0, &c, &mut inj);
-        let mut inj_worst = 0.0f64;
-        for i in 2..d[0] - 2 {
-            for j in 2..d[1] - 2 {
-                let idx = fine.idx(i, j, 0);
-                inj_worst = inj_worst.max((inj[idx] - lin(fine.cell_centroid(idx))).abs());
-            }
-        }
-        assert!(
-            inj_worst > 1e-3,
-            "injection should NOT reproduce a linear field; off by only {inj_worst:e}"
-        );
-        println!("PROLONG multilinear_err={worst:e} injection_err={inj_worst:e}");
-    }
 }

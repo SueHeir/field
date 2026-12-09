@@ -28,6 +28,15 @@
 //! - **Prolongation** `P` (coarse → fine): each fine child copies its coarse
 //!   parent's value (piecewise-constant injection).
 //!
+//! A third operator, [`MeshHierarchy::prolong_multilinear`], is the
+//! **solver-grade** prolongation: cell-centred `3/4 : 1/4` multilinear
+//! interpolation, exact for linear fields. `P` above is the *conservative*
+//! transfer and the identities below are its contract; they do **not** make it
+//! fit to carry a multigrid coarse-grid correction — with it a damped-Jacobi
+//! V-cycle diverges at 4 and 5 levels (`examples/bench_multigrid_vcycle`).
+//! Use `P` to move a conserved quantity between levels and
+//! `prolong_multilinear` inside a multigrid cycle.
+//!
 //! The pair satisfies three identities, which together are the correctness
 //! contract a conservative multigrid transfer must meet, and which
 //! [`crate::hierarchy`]'s tests check on manufactured fields:
@@ -317,6 +326,35 @@ impl MeshHierarchy {
     /// `coarse` must be sized to `self.level(fine_level + 1).n_cells_total()` and
     /// `fine` to `self.level(fine_level).n_cells_total()`; only interior fine cells
     /// are written.
+    ///
+    /// # Warning: this is the *conservative-transfer* operator, not a solver's
+    ///
+    /// Piecewise-constant injection is the right operator for moving a
+    /// **conserved** quantity onto a finer grid: it satisfies `R(P(x)) = x`,
+    /// keeps every coarse cell's integral in its own children, and is the
+    /// adjoint of [`restrict`](Self::restrict) (the three identities in the
+    /// module docs). Those identities are what this crate's transfer gates
+    /// check, and they are **green** for this operator.
+    ///
+    /// They say nothing about whether it is fit to carry a multigrid
+    /// coarse-grid **correction**, and it is not. It is first order (it cannot
+    /// reproduce a linear field: every child is off by a quarter cell's worth
+    /// of gradient), so the coarse correction it delivers is a staircase whose
+    /// jumps re-inject exactly the high-frequency error the smoother just
+    /// removed. Measured in `examples/bench_multigrid_vcycle` on the 64 × 64
+    /// cell-centred Poisson model problem: a damped-Jacobi V(1,1) cycle using
+    /// this prolongation **diverges** at 4 and 5 levels (`rho_asym` 1.59 and
+    /// 2.16 on a uniform ladder, 2.63 and 3.14 on a stretched one), with the
+    /// model-problem L2 error reaching `4.8e+18` after 40 cycles. Red-black
+    /// Gauss–Seidel survives it on the uniform ladder, with a factor that
+    /// degrades with every level added (0.28, 0.36, 0.41 at 3/4/5 levels), and
+    /// diverges asymptotically on the stretched one at 4 and 5 levels
+    /// (`rho_asym` 1.14, 1.26).
+    ///
+    /// **A geometric-multigrid solver should use
+    /// [`prolong_multilinear`](Self::prolong_multilinear)**, which with the
+    /// same cycle, smoother and ladder converges at every level count (uniform
+    /// V(1,1) Jacobi `rho_asym` ≈ 0.43, flat in the number of levels).
     pub fn prolong(&self, fine_level: usize, coarse: &[f64], fine: &mut [f64]) {
         let r = self.ratio(fine_level);
         let fmesh = &self.levels[fine_level];
@@ -345,6 +383,138 @@ impl MeshHierarchy {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// **Multilinear prolongation** — the cell-centred, second-order
+    /// coarse → fine interpolation a geometric-multigrid **solver** should use
+    /// to carry a coarse-grid correction, mapping a field on coarse level
+    /// `fine_level + 1` up onto fine level `fine_level`.
+    ///
+    /// Each fine child is the `3/4 : 1/4` blend, per refined axis, of its own
+    /// coarse parent and the coarse neighbour it lies toward; the per-axis
+    /// weights multiply (a tensor product). In 2-D that is the familiar
+    /// `9/16, 3/16, 3/16, 1/16` bilinear stencil, in 3-D the 8-point trilinear
+    /// one, and on a singleton (1:1) axis the weight collapses to `1`. All
+    /// weights are non-negative and sum to one, so:
+    ///
+    /// - a **constant** is reproduced exactly, and on a uniform ladder so is
+    ///   any **linear** field (this is what [`prolong`](Self::prolong) cannot
+    ///   do, and why it is unfit to carry a correction);
+    /// - every fine value is a convex combination of at most `2^d` coarse
+    ///   values, so the result is **bounded** by the coarse neighbourhood's
+    ///   min and max — no overshoot at a step;
+    /// - the **global** cell integral `Σ V u` is conserved on a uniform ladder
+    ///   when the coarse ghost band is a zero-gradient copy of the interior
+    ///   (or periodic): the `1/4` weight each child sends across a face is
+    ///   returned by the neighbour's child. It is **not** conservative per
+    ///   coarse cell — `R(P(x)) ≠ x` in general — so for moving a conserved
+    ///   quantity between levels (AMR regrid, conservative remap) keep using
+    ///   [`prolong`](Self::prolong).
+    ///
+    /// # The ghost band is the caller's job
+    ///
+    /// Unlike [`prolong`](Self::prolong), this reads coarse **neighbours**,
+    /// including ghosts (and, in 2-D/3-D, diagonal ghosts at corners). The
+    /// caller must fill the coarse ghost band first: a halo exchange across a
+    /// rank seam (with a [`HaloTopology::Full26`] plan, since corners are
+    /// read), and a boundary rule on a physical face — e.g. the mirror
+    /// `u_ghost = -u_interior` for a homogeneous-Dirichlet error equation, or
+    /// a zero-gradient copy for a Neumann one. Requires at least one ghost
+    /// layer.
+    ///
+    /// # Graded ladders
+    ///
+    /// The weights are the fixed **index-space** `3/4 : 1/4`. On a stretched
+    /// axis (`x_edges` / `y_edges` / `z_edges`) they are not the geometric
+    /// interpolation weights, so linear exactness degrades to the axis'
+    /// local stretch; the operator remains bounded and consistent (constants
+    /// exact), and it is still the one that converges in
+    /// `examples/bench_multigrid_vcycle` on its stretched ladder.
+    ///
+    /// `coarse` must be sized to `self.level(fine_level + 1).n_cells_total()` and
+    /// `fine` to `self.level(fine_level).n_cells_total()`; only interior fine
+    /// cells are written.
+    ///
+    /// # Panics
+    ///
+    /// If the slice sizes are wrong, the coarse level has no ghost layer, or
+    /// the two levels are not related 2:1 or 1:1 on every axis.
+    pub fn prolong_multilinear(&self, fine_level: usize, coarse: &[f64], fine: &mut [f64]) {
+        let r = self.ratio(fine_level);
+        let fine_mesh = &self.levels[fine_level];
+        let coarse_mesh = &self.levels[fine_level + 1];
+        assert_eq!(
+            coarse.len(),
+            coarse_mesh.n_cells_total(),
+            "coarse slice size mismatch"
+        );
+        assert_eq!(
+            fine.len(),
+            fine_mesh.n_cells_total(),
+            "fine slice size mismatch"
+        );
+        let fd = fine_mesh.dims();
+        let ng = coarse_mesh.n_ghost();
+        assert!(
+            ng >= 1,
+            "multilinear prolongation needs at least one ghost layer"
+        );
+        for (a, &ra) in r.iter().enumerate() {
+            assert!(ra == 1 || ra == 2, "axis {a} is not 1:1 or 2:1");
+        }
+        // Per axis: (parent coarse index, signed offset of the far neighbour,
+        // near weight). A 1:1 axis has no far neighbour and weight 1.
+        for i in 0..fd[0] {
+            for j in 0..fd[1] {
+                for k in 0..fd[2] {
+                    let f = [i, j, k];
+                    let mut parent = [0usize; 3];
+                    let mut far = [0isize; 3];
+                    let mut w_near = [1.0f64; 3];
+                    for a in 0..3 {
+                        if r[a] == 1 {
+                            parent[a] = f[a];
+                            far[a] = 0;
+                            w_near[a] = 1.0;
+                        } else {
+                            parent[a] = f[a] / 2;
+                            far[a] = if f[a] % 2 == 1 { 1 } else { -1 };
+                            w_near[a] = 0.75;
+                        }
+                    }
+                    let mut acc = 0.0;
+                    for da in 0..2 {
+                        for db in 0..2 {
+                            for dc in 0..2 {
+                                let pick = [da, db, dc];
+                                let mut w = 1.0;
+                                let mut raw = [0usize; 3];
+                                let mut skip = false;
+                                for a in 0..3 {
+                                    if pick[a] == 0 {
+                                        w *= w_near[a];
+                                        raw[a] = parent[a] + ng;
+                                    } else {
+                                        if far[a] == 0 {
+                                            skip = true;
+                                            break;
+                                        }
+                                        w *= 1.0 - w_near[a];
+                                        raw[a] =
+                                            (parent[a] as isize + far[a] + ng as isize) as usize;
+                                    }
+                                }
+                                if skip {
+                                    continue;
+                                }
+                                acc += w * coarse[coarse_mesh.idx_raw(raw[0], raw[1], raw[2])];
+                            }
+                        }
+                    }
+                    fine[fine_mesh.idx(i, j, k)] = acc;
                 }
             }
         }
@@ -990,5 +1160,185 @@ mod tests {
              adjointness error {new_adj:e} (unweighted, same ladder: \
              {old_int:e} and {old_adj:e})"
         );
+    }
+
+    // ───────────── prolong_multilinear: the solver-grade prolongation ─────────────
+
+    /// Fill every ghost cell of `m` by a zero-gradient copy of the nearest
+    /// interior cell (each raw index clamped into the interior), corners and
+    /// edges included — the Neumann ghost rule.
+    fn fill_ghosts_zero_gradient(m: &UniformMesh, u: &mut [f64]) {
+        let (t, d, ng) = (m.total_dims(), m.dims(), m.n_ghost());
+        let clamp = |r: usize, a: usize| r.clamp(ng, ng + d[a] - 1);
+        for ir in 0..t[0] {
+            for jr in 0..t[1] {
+                for kr in 0..t[2] {
+                    let src = m.idx_raw(clamp(ir, 0), clamp(jr, 1), clamp(kr, 2));
+                    u[m.idx_raw(ir, jr, kr)] = u[src];
+                }
+            }
+        }
+    }
+
+    /// Sample `f` at every cell centroid of `m`, ghosts included.
+    fn sample_all(m: &UniformMesh, f: impl Fn([f64; 3]) -> f64) -> Vec<f64> {
+        let t = m.total_dims();
+        let mut u = vec![0.0; m.n_cells_total()];
+        for ir in 0..t[0] {
+            for jr in 0..t[1] {
+                for kr in 0..t[2] {
+                    let c = m.idx_raw(ir, jr, kr);
+                    u[c] = f(m.cell_centroid(c));
+                }
+            }
+        }
+        u
+    }
+
+    fn interior_max_err(m: &UniformMesh, u: &[f64], f: impl Fn([f64; 3]) -> f64) -> f64 {
+        let d = m.dims();
+        let mut worst = 0.0f64;
+        for i in 0..d[0] {
+            for j in 0..d[1] {
+                for k in 0..d[2] {
+                    let c = m.idx(i, j, k);
+                    worst = worst.max((u[c] - f(m.cell_centroid(c))).abs());
+                }
+            }
+        }
+        worst
+    }
+
+    #[test]
+    fn multilinear_prolongation_reproduces_a_constant_exactly() {
+        // Consistency: the weights sum to one in 2-D (9/16+3/16+3/16+1/16) and
+        // 3-D (the 8-point product), so a constant with a matching ghost band
+        // comes back unchanged.
+        for (nx, ny, nz) in [(8, 8, 1), (8, 8, 8)] {
+            let h = MeshHierarchy::from_base(&base(nx, ny, nz), 2);
+            let c = vec![2.5; h.level(1).n_cells_total()];
+            let mut f = vec![0.0; h.level(0).n_cells_total()];
+            h.prolong_multilinear(0, &c, &mut f);
+            let err = interior_max_err(h.level(0), &f, |_| 2.5);
+            assert!(
+                err < 1e-15,
+                "{nx}x{ny}x{nz}: constant reproduced only to {err:e}"
+            );
+        }
+    }
+
+    #[test]
+    fn multilinear_prolongation_reproduces_a_linear_field_exactly() {
+        // Second-order exactness on a uniform ladder, on every interior fine
+        // cell including the boundary row, once the coarse ghost band holds the
+        // linear field (as a halo exchange + linear boundary rule would give).
+        // This is what `prolong` (injection) cannot do, and the reason the
+        // operator exists: the same field under injection is off by a quarter
+        // coarse cell's worth of gradient.
+        let lin = |p: [f64; 3]| 0.3 + 1.7 * p[0] - 0.9 * p[1] + 0.6 * p[2];
+        for (nx, ny, nz) in [(8, 8, 1), (8, 8, 8), (16, 8, 4)] {
+            let h = MeshHierarchy::from_base(&base(nx, ny, nz), 3);
+            for l in 0..2 {
+                let c = sample_all(h.level(l + 1), lin);
+                let mut f = vec![0.0; h.level(l).n_cells_total()];
+                h.prolong_multilinear(l, &c, &mut f);
+                let ml = interior_max_err(h.level(l), &f, lin);
+                assert!(
+                    ml < 1e-14,
+                    "{nx}x{ny}x{nz} l{l}: linear reproduced only to {ml:e}"
+                );
+
+                let mut inj = vec![0.0; h.level(l).n_cells_total()];
+                h.prolong(l, &c, &mut inj);
+                let ie = interior_max_err(h.level(l), &inj, lin);
+                assert!(
+                    ie > 1e-3,
+                    "injection should NOT reproduce a linear field: {ie:e}"
+                );
+                println!("PROLONG {nx}x{ny}x{nz} l{l} multilinear_err={ml:e} injection_err={ie:e}");
+            }
+        }
+    }
+
+    #[test]
+    fn multilinear_prolongation_is_bounded_on_a_step() {
+        // A unit step in x on the coarse level (ghosts zero-gradient). Every fine
+        // value is a convex combination, so it must lie in [0, 1] — no overshoot
+        // or undershoot of the kind a higher-order interpolant would produce —
+        // it must be monotone non-decreasing across the jump, and away from the
+        // jump (more than one coarse cell) it must be exactly 0 or 1.
+        let h = MeshHierarchy::from_base(&base(16, 8, 4), 2);
+        let (fm, cm) = (h.level(0), h.level(1));
+        let x_jump = 0.5;
+        let step = |p: [f64; 3]| if p[0] < x_jump { 0.0 } else { 1.0 };
+        let mut c = sample_all(cm, step);
+        fill_ghosts_zero_gradient(cm, &mut c);
+        let mut f = vec![f64::NAN; fm.n_cells_total()];
+        h.prolong_multilinear(0, &c, &mut f);
+        let d = fm.dims();
+        let hc = 1.0 / cm.dims()[0] as f64;
+        let mut saw_intermediate = false;
+        for j in 0..d[1] {
+            for k in 0..d[2] {
+                let mut prev = f64::NEG_INFINITY;
+                for i in 0..d[0] {
+                    let n = fm.idx(i, j, k);
+                    let v = f[n];
+                    assert!(
+                        (0.0..=1.0).contains(&v),
+                        "({i},{j},{k}) = {v} escapes [0,1]"
+                    );
+                    assert!(v >= prev, "not monotone at ({i},{j},{k}): {prev} -> {v}");
+                    prev = v;
+                    let x = fm.cell_centroid(n)[0];
+                    if (x - x_jump).abs() > hc {
+                        assert_eq!(v, step(fm.cell_centroid(n)), "far from the jump at x = {x}");
+                    } else if v > 0.0 && v < 1.0 {
+                        saw_intermediate = true;
+                    }
+                }
+            }
+        }
+        // Guard: the step really was interpolated (else the test is vacuous).
+        assert!(saw_intermediate, "no fine cell blended the step");
+    }
+
+    #[test]
+    fn multilinear_prolongation_conserves_the_global_total_but_not_per_cell() {
+        // Where it should: on a uniform ladder with a zero-gradient coarse ghost
+        // band, the 1/4 each fine child draws across a coarse face is exactly
+        // returned by the neighbour's child, so the global integral Σ V u is
+        // preserved to round-off for an arbitrary field.
+        //
+        // Where it should not, and does not: per coarse cell. R(P_ml(x)) ≠ x
+        // for a field with curvature — that is the property `prolong` keeps and
+        // why `prolong` stays the conservative-transfer operator.
+        for (nx, ny, nz) in [(16, 8, 1), (8, 8, 8)] {
+            let h = MeshHierarchy::from_base(&base(nx, ny, nz), 2);
+            let (fm, cm) = (h.level(0), h.level(1));
+            let mut c = sample_all(cm, |p| manufactured(p, 0.4));
+            fill_ghosts_zero_gradient(cm, &mut c);
+            let mut f = vec![0.0; fm.n_cells_total()];
+            h.prolong_multilinear(0, &c, &mut f);
+            let (ic, ifn) = (volume_integral(cm, &c), volume_integral(fm, &f));
+            let rel = ((ifn - ic) / ic).abs();
+            println!("PROLONG_ML_CONSERVE {nx}x{ny}x{nz} coarse={ic:e} fine={ifn:e} rel={rel:e}");
+            assert!(rel < 1e-13, "{nx}x{ny}x{nz}: global total moved by {rel:e}");
+
+            let mut back = vec![0.0; cm.n_cells_total()];
+            h.restrict(0, &f, &mut back);
+            let diff: Vec<f64> = back.iter().zip(&c).map(|(b, x)| b - x).collect();
+            let per_cell = interior_max_abs(cm, &diff);
+            assert!(
+                per_cell > 1e-6,
+                "{nx}x{ny}x{nz}: R(P_ml(x)) = x to {per_cell:e} — unexpectedly per-cell conservative"
+            );
+
+            // And the conservative operator keeps both, on the same field.
+            let mut fi = vec![0.0; fm.n_cells_total()];
+            h.prolong(0, &c, &mut fi);
+            let rel_i = ((volume_integral(fm, &fi) - ic) / ic).abs();
+            assert!(rel_i < 1e-13, "injection lost the total: {rel_i:e}");
+        }
     }
 }
