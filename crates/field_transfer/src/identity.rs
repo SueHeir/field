@@ -984,6 +984,8 @@ mod tests {
     struct TinyLeafMesh {
         centroids: Vec<[f64; 3]>,
         volumes: Vec<f64>,
+        /// Immutable once built, so taken once in `tiny_mesh` and never bumped.
+        geom_rev: field_core::GeometryRevisionCounter,
     }
 
     impl field_core::FvMesh for TinyLeafMesh {
@@ -1005,6 +1007,9 @@ mod tests {
         fn for_each_face(&self, _f: &mut dyn FnMut(&field_core::Face)) {}
         fn halo_plan(&self) -> &field_core::HaloPlan {
             unimplemented!("TinyLeafMesh is geometry only")
+        }
+        fn geometry_revision(&self) -> field_core::GeometryRevision {
+            self.geom_rev.get()
         }
     }
 
@@ -1044,7 +1049,11 @@ mod tests {
                 }
             }
         }
-        TinyLeafMesh { centroids, volumes }
+        TinyLeafMesh {
+            centroids,
+            volumes,
+            geom_rev: field_core::GeometryRevisionCounter::new(),
+        }
     }
 
     #[test]
@@ -1108,6 +1117,7 @@ mod tests {
         let mesh = TinyLeafMesh {
             centroids: vec![[100.0, 0.0, 0.0]],
             volumes: vec![1.0],
+            geom_rev: field_core::GeometryRevisionCounter::new(),
         };
         let _ = recover_leaf_parents(&mesh, &grid);
     }

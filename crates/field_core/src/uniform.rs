@@ -36,6 +36,7 @@
 //! rank's local interior extent on an axis it has a neighbour across. See
 //! [`crate::halo`] for both.
 
+use crate::geometry::{GeometryRevision, GeometryRevisionCounter};
 use crate::halo::{HaloLink, HaloLocalCopy, HaloPeriodicity, HaloPlan, HaloPlanError, HaloTopology};
 use crate::mesh::{BoundarySide, CartesianMesh, Face, FvMesh, StructuredMesh, Vec3};
 use std::fmt;
@@ -475,6 +476,16 @@ pub struct UniformMesh {
     /// cells (interior cell or BC-filled boundary ghost). Non-local cells are
     /// never queried (the trait method returns an empty slice for them).
     axis_nbr: Vec<usize>,
+    /// This mesh's geometry generation, for [`FvMesh::geometry_revision`].
+    ///
+    /// `UniformMesh` is **immutable after construction** — it has no `&mut self`
+    /// method at all — so this is set once and never bumped. Every construction
+    /// takes a fresh process-unique token, which is what makes the two paths
+    /// that *replace* a mesh (`plugin::decompose_mesh` assigning a freshly
+    /// decomposed mesh over the serial one, and any caller rebuilding from a
+    /// changed config) invalidate every derived-geometry cache, including when
+    /// the new mesh is numerically identical to the old one.
+    geom_rev: GeometryRevisionCounter,
 }
 
 impl UniformMesh {
@@ -813,6 +824,7 @@ impl UniformMesh {
             periodicity,
             halo: HaloPlan::empty(),
             axis_nbr: Vec::new(),
+            geom_rev: GeometryRevisionCounter::new(),
         };
         mesh.halo = mesh.try_build_halo_plan()?;
         mesh.axis_nbr = mesh.build_axis_nbr();
@@ -1299,6 +1311,10 @@ impl FvMesh for UniformMesh {
 
     fn halo_plan(&self) -> &HaloPlan {
         &self.halo
+    }
+
+    fn geometry_revision(&self) -> GeometryRevision {
+        self.geom_rev.get()
     }
 }
 

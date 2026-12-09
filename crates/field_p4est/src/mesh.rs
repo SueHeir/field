@@ -18,8 +18,8 @@
 
 use crate::forest::{Face, ForestGrid, NeighborSet};
 use field_core::{
-    AdaptiveMesh, CartesianMesh, CoarseFineFace, Face as MeshFace, FvMesh, HaloLink, HaloPlan,
-    HaloTopology, Vec3,
+    AdaptiveMesh, CartesianMesh, CoarseFineFace, Face as MeshFace, FvMesh, GeometryRevision,
+    GeometryRevisionCounter, HaloLink, HaloPlan, HaloTopology, Vec3,
 };
 
 #[derive(Clone, Copy)]
@@ -63,6 +63,18 @@ pub struct ForestMesh {
     /// `Face` order XLo,XHi,YLo,YHi,ZLo,ZHi). Backs [`CartesianMesh`].
     axis_nbr: Vec<[DirNeighbors; 6]>,
     halo: HaloPlan,
+    /// This mesh's geometry generation, for [`FvMesh::geometry_revision`].
+    ///
+    /// This is the one mesh in FIELD with *in-place* geometry mutation, so this
+    /// is where a missed bump would actually produce a stale read. Every
+    /// geometry-mutating path on this type funnels through
+    /// [`ForestMesh::rebuild`], which is therefore the single bump site:
+    /// `refine` and `coarsen` both end in `rebuild`, and `rebuild` is what
+    /// replaces the cell list, the face list, the coarse/fine pairs, the axis
+    /// neighbours, the ghost block and the halo plan. `new` takes the first
+    /// token. `tests/geometry_revision.rs` enumerates the mutators and fails if
+    /// a new one appears that does not reach a bump.
+    geom_rev: GeometryRevisionCounter,
 }
 
 fn make_face(
@@ -250,7 +262,16 @@ impl ForestMesh {
     /// `mesh` available — `ForestGrid::refine`/`coarsen` must have run once.
     pub fn new(grid: ForestGrid) -> Self {
         let (cells, n_local, faces, coarse_fine, axis_nbr, halo) = build_topology(&grid);
-        ForestMesh { grid, cells, n_local, faces, coarse_fine, axis_nbr, halo }
+        ForestMesh {
+            grid,
+            cells,
+            n_local,
+            faces,
+            coarse_fine,
+            axis_nbr,
+            halo,
+            geom_rev: GeometryRevisionCounter::new(),
+        }
     }
 
     /// Refine the underlying forest (then 2:1-balance) and rebuild the FV
@@ -276,6 +297,11 @@ impl ForestMesh {
         self.coarse_fine = coarse_fine;
         self.axis_nbr = axis_nbr;
         self.halo = halo;
+        // Unconditional, and after the state is in place: a rebuild that
+        // happens to reproduce the previous topology is still a new geometry
+        // generation, and no cache may survive it. Over-invalidating costs one
+        // recompute; under-invalidating is a wrong answer.
+        self.geom_rev.bump();
     }
 
     /// The underlying forest (for VTK output, level queries, …).
@@ -408,6 +434,9 @@ impl FvMesh for ForestMesh {
     }
     fn halo_plan(&self) -> &HaloPlan {
         &self.halo
+    }
+    fn geometry_revision(&self) -> GeometryRevision {
+        self.geom_rev.get()
     }
 }
 
