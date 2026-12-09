@@ -57,6 +57,8 @@ jobs:
           sudo apt-get install -y libopenmpi-dev openmpi-bin libp4est-dev
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2
 
@@ -79,6 +81,34 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
+      # Cold-cache clippy gate over every library crate in FIELD.
+      #
+      # Why a fresh CARGO_TARGET_DIR instead of the cached `target/`:
+      # `cargo clippy -- -D warnings` only emits lints for units it actually
+      # recompiles, so running clippy against a warm `target/` restored by
+      # `Swatinem/rust-cache` (or warmed by the build step above) silently
+      # skips already-compiled crates and can report "clippy clean" while a
+      # library crate carries a warning (such as the pre-existing
+      # `manual_slice_fill` in `crates/field_core/src/operator.rs`, fixed in
+      # commit 3bbed52). Using an empty `CARGO_TARGET_DIR` outside the cached
+      # `target/` guarantees every library crate is recompiled and linted on
+      # every CI run, without invalidating the build cache for later steps.
+      #
+      # Scope: all five FIELD library crates (`field_core`, `field_amr`,
+      # `field_transfer`, `field_mesh_derive`, `field_p4est`), which are the
+      # crates inherited by downstream consumers (`dev_field_fem`,
+      # `dev_field_mr`, `dev_field_efvm`). Two pre-existing example crates
+      # (`bench_conduction_transient`, `bench_amr_conservation`) still have
+      # clippy diagnostics; once cleaned up, widen this to `--workspace`.
+      - name: Cold-cache library clippy (--no-deps, -D warnings)
+        env:
+          P4EST_PREFIX: /usr
+          CARGO_TARGET_DIR: ${{ runner.temp }}/clippy-target
+        run: |
+          rm -rf "$CARGO_TARGET_DIR"
+          cargo clippy -p field_core -p field_amr -p field_transfer -p field_mesh_derive -p field_p4est --all-targets --no-deps -- -D warnings
+          rm -rf "$CARGO_TARGET_DIR"
+
       # The registry gate reads its fragments with `tomllib` where the
       # interpreter has it (3.11+) and with `tools/minitoml.py` where it does
       # not. The fleet's Mac minis are the "does not": Apple's
@@ -93,6 +123,9 @@ jobs:
       # skip by design.
       - name: TOML fallback reader agrees with tomllib (tools/minitoml.py)
         run: python3 tools/test_minitoml.py
+
+      - name: Registry crosscheck citation unit tests (tools/test_registry.py)
+        run: python3 tools/test_registry.py
 
       # Registry invariants + generated-index freshness. Runs before the gates
       # because a stale `examples/INDEX.md` or a benchmark that forgot its
