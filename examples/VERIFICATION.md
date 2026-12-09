@@ -8391,8 +8391,14 @@ registry.py check / crosscheck                               OK / OK
 ```
 
 The base-vs-branch gate comparison below was made on `67b8701` and was not
-repeated on `0a022ff`; the Mac re-run on `0a022ff` was still waiting for a slot
-(both minis 4/4 busy) when this was written and is not claimed.
+repeated on `0a022ff`. On mini-1 (`aarch64-apple-darwin`, `mac-run`), same base:
+`cargo test --release --workspace` 282 passed / 0 failed / 10 ignored over 51
+targets (`TEST_EXIT=0`); `cargo clippy --release -p field_core -p field_amr
+-p field_transfer -p bench_geometry_revision --all-targets -- -D warnings`
+(`CLIPPY_EXIT=0`); `bench_geometry_revision/sweep.py --local` 6/6 PASS
+(`SWEEP_EXIT=0`; worst cost ratio 0.0503 at `adapting_n32`, least
+`recompute/face` 0.0849 at `stretched_n64`, 9 identical rebuilds → 10 sweeps).
+The committed figure is still the earlier `67b8701` mini-1 run.
 
 **The enumeration gate caught a real miss after the rebase.** The first
 post-rebase workspace run on mini-2 failed exactly one test,
