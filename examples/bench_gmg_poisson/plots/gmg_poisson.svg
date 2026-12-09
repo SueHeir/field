@@ -3,7 +3,7 @@
 <text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">bench_gmg_poisson -- field_gmg as a conduction / Darcy solver</text>
 <text x="876" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
 <text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">cell-centred -lap(phi)=f, GMG-PCG rtol 1e-12; host elizabeth-hpc-x86_64</text>
-<text x="24" y="76" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">MMS L2 error vs n (band: every successive order in [1.9, 2.1])</text>
+<text x="24" y="76" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">MMS L2 error vs n (band: every successive order in [1.9, 2.1]); var: = variable k(x)</text>
 <rect x="80" y="90" width="600" height="290" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="80" y1="356.0" x2="680" y2="356.0" stroke="#e2e8f0"/>
 <text x="74" y="359.98333636002667" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
@@ -60,7 +60,21 @@
 <circle cx="567.5" cy="326.2" r="3" fill="#dc2626"/>
 <circle cx="661.3" cy="360.0" r="3" fill="#dc2626"/>
 <text x="692" y="170" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">mixed2d  p = 2.00..2.00</text>
-<text x="692" y="186" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">- - slope 2 (h^2)</text>
+<polyline fill="none" stroke="#334155" stroke-width="2" points="98.8,145.5 192.5,179.3 286.2,213.1 380.0,246.9 473.8,280.8"/>
+<circle cx="98.8" cy="145.5" r="3" fill="#334155"/>
+<circle cx="192.5" cy="179.3" r="3" fill="#334155"/>
+<circle cx="286.2" cy="213.1" r="3" fill="#334155"/>
+<circle cx="380.0" cy="246.9" r="3" fill="#334155"/>
+<circle cx="473.8" cy="280.8" r="3" fill="#334155"/>
+<text x="692" y="186" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">var:mixed_k  p = 2.00..2.00</text>
+<polyline fill="none" stroke="#64748b" stroke-width="2" points="98.8,194.8 192.5,228.5 286.2,262.3 380.0,296.1 473.8,329.9"/>
+<circle cx="98.8" cy="194.8" r="3" fill="#64748b"/>
+<circle cx="192.5" cy="228.5" r="3" fill="#64748b"/>
+<circle cx="286.2" cy="262.3" r="3" fill="#64748b"/>
+<circle cx="380.0" cy="296.1" r="3" fill="#64748b"/>
+<circle cx="473.8" cy="329.9" r="3" fill="#64748b"/>
+<text x="692" y="202" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">var:neumann_sigma  p = 1.99..2.00</text>
+<text x="692" y="218" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">- - slope 2 (h^2)</text>
 <text x="24" y="426" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">PCG iterations to rtol 1e-12 (reported, not gated)</text>
 <rect x="80" y="440" width="600" height="260" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="80" y1="672.5" x2="680" y2="672.5" stroke="#e2e8f0"/>
@@ -117,5 +131,19 @@
 <circle cx="567.5" cy="581.9" r="3" fill="#dc2626"/>
 <circle cx="661.3" cy="457.9" r="3" fill="#dc2626"/>
 <text x="692" y="520" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">mixed2d</text>
+<polyline fill="none" stroke="#334155" stroke-width="2" points="98.8,677.3 192.5,677.3 286.2,672.5 380.0,653.5 473.8,605.8"/>
+<circle cx="98.8" cy="677.3" r="3" fill="#334155"/>
+<circle cx="192.5" cy="677.3" r="3" fill="#334155"/>
+<circle cx="286.2" cy="672.5" r="3" fill="#334155"/>
+<circle cx="380.0" cy="653.5" r="3" fill="#334155"/>
+<circle cx="473.8" cy="605.8" r="3" fill="#334155"/>
+<text x="692" y="536" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">var:mixed_k</text>
+<polyline fill="none" stroke="#64748b" stroke-width="2" points="98.8,682.1 192.5,682.1 286.2,677.3 380.0,663.0 473.8,605.8"/>
+<circle cx="98.8" cy="682.1" r="3" fill="#64748b"/>
+<circle cx="192.5" cy="682.1" r="3" fill="#64748b"/>
+<circle cx="286.2" cy="677.3" r="3" fill="#64748b"/>
+<circle cx="380.0" cy="663.0" r="3" fill="#64748b"/>
+<circle cx="473.8" cy="605.8" r="3" fill="#64748b"/>
+<text x="692" y="552" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">var:neumann_sigma</text>
 <text x="24" y="750" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">3-D ladders n = 8..128 (2.1M cells); 2-D mixed ladder n = 16..512. Regenerate: python3 examples/bench_gmg_poisson/sweep.py</text>
 </svg>

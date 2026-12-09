@@ -3,7 +3,7 @@
 
 [bench]
 name    = "bench_gmg_poisson"
-summary = "crates/field_gmg driven as a non-CFD consumer (steady conduction, Darcy pore pressure): MMS second order on four 3-D boundary-type ladders and a 2-D ladder, exact linear-field recovery with non-homogeneous Dirichlet/Neumann lifts, cell-wise Darcy face-flux mass balance, GMG preconditioner and operator symmetry, and coarse-level Rayon avoidance."
+summary = "crates/field_gmg driven as a non-CFD consumer (steady and implicit conduction, Darcy pore pressure): MMS second order on four 3-D boundary-type ladders, a 2-D ladder and two variable-k(x) ladders, exact linear-field and three-layer series-conduction recovery (contrast 1e3), cell-wise Darcy face-flux mass balance, GMG preconditioner and operator symmetry with rough coefficients, two falsifications, and coarse-level Rayon avoidance."
 # Pure Rust (field_gmg -> field_core), no p4est.
 default_member = true
 
@@ -13,7 +13,7 @@ heading = "### GMG-PCG Poisson solve for conduction and Darcy pressure (`bench_g
 
 [gate]
 script = "sweep.py"
-# Five processes; the largest solve is 2.1M cells and the whole run is ~10 s of
+# Nine processes; the largest solve is 2.1M cells and the whole run is ~10 s of
 # arithmetic after the release build.
 timeout_minutes = 15
 needs_p4est = false

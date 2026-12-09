@@ -3,7 +3,12 @@
 //! Generic mesh-substrate machinery for any solver that needs a fast elliptic
 //! solve `-lap(phi) = f` on a uniform Cartesian box: steady heat conduction,
 //! Darcy pore pressure in a porous medium, an electrostatic potential, or the
-//! pressure projection of an incompressible flow solver. It owns no physics and
+//! pressure projection of an incompressible flow solver. The same solver takes
+//! the variable-coefficient / implicit-step operator
+//! `sigma phi - div(beta grad phi) = f` ([`GmgPcgSolver::with_coefficients`]):
+//! a conductivity or mobility per face (harmonic means across a material jump
+//! are the consumer's choice) and a non-negative cell diagonal such as
+//! `rho c_p / dt`. It owns no physics and
 //! no physical boundary condition: only the *type* of each domain face
 //! ([`PoissonBc`]) and the standard ghost-cell lifts that move a consumer's
 //! own Dirichlet / Neumann data into the right-hand side ([`add_dirichlet_lift`],
@@ -23,8 +28,9 @@
 //!
 //! Verified, through the public API only, by `examples/bench_gmg_poisson`
 //! (manufactured-solution order of accuracy for steady conduction / Darcy
-//! pressure, exact recovery of a linear conduction profile with non-homogeneous
-//! data, discrete mass balance of the reconstructed Darcy face flux, mesh-bounded
+//! pressure with constant and variable `k(x)`, exact three-layer series
+//! conduction at a `1e3` conductivity contrast, exact recovery of a linear conduction profile with non-homogeneous
+//! data, discrete mass balance of the reconstructed Darcy face flux, recorded
 //! PCG iteration counts, and preconditioner symmetry).
 
 #![warn(missing_docs)]

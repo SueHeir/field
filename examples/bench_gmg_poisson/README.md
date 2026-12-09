@@ -3,10 +3,15 @@
 **What it is.** The verification gate for [`crates/field_gmg`](../../crates/field_gmg/):
 a uniform Cartesian cell-centred grid with staggered face fields, and a symmetric
 3-level geometric-multigrid-preconditioned conjugate-gradient (GMG-PCG) solve of
-`-lap(phi) = f`. This example is a separate crate that uses only `field_gmg`'s
-public API, the way a non-CFD consumer would: it solves **steady heat conduction**
-and **Darcy pore pressure**, lifts its own non-homogeneous Dirichlet and Neumann
-boundary data into the right-hand side, and reconstructs a Darcy face flux.
+`-lap(phi) = f` and of the variable-coefficient / implicit-step operator
+`sigma phi - div(beta grad phi) = f` (`GmgPcgSolver::with_coefficients`: a
+positive coefficient per face, a non-negative diagonal per cell). This example is
+a separate crate that uses only `field_gmg`'s public API, the way a non-CFD
+consumer would: it solves **steady heat conduction** with constant and with
+spatially varying `k(x)`, **series conduction through layers** with a `1e3`
+conductivity contrast, an **implicit conduction step** (`sigma = rho c_p / dt`),
+and **Darcy pore pressure**; it lifts its own non-homogeneous Dirichlet and
+Neumann data into the right-hand side and reconstructs a Darcy face flux.
 
 **Evidence tier.** Verification: method of manufactured solutions (MMS), exact
 polynomial reproduction, discrete conservation identities and algebraic
@@ -23,16 +28,36 @@ physics, and FIELD owns none. Those modules are **removed** from this branch
 
 What stayed is mesh-substrate machinery that two different tiers need unchanged:
 
-| piece | CFD consumer (future `dev_field_efvm` projection solver) | non-CFD consumer (conduction / porous flow, demonstrated here) |
+| piece | material-response consumer (conduction / Darcy, `dev_field_mr`) | CFD consumer (a future projection solver in `dev_field_efvm`) |
 |---|---|---|
-| `MacGrid`, `ScalarField` | pressure on cell centres | temperature, pore pressure on cell centres |
-| `FaceField` + `compute_divergence` | staggered velocity, `div u` | Darcy flux `q = -K grad p`, heat flux, `div q = s` |
-| `GmgPcgSolver` | pressure-projection Poisson solve | steady conduction `-k lap T = q'''`, Darcy `-K lap p = s` |
-| `PoissonBc`, `add_dirichlet_lift`, `add_neumann_lift` | outflow `p = 0`, wall `dp/dn = 0` | fixed-temperature / fixed-pressure faces, prescribed heat or mass inflow |
+| `MacGrid`, `ScalarField` | temperature, pore pressure on cell centres | pressure on cell centres |
+| `FaceField` + `compute_divergence` | heat flux, Darcy flux `q = -K grad p`, `div q = s` | staggered velocity, `div u` |
+| `GmgPcgSolver::new` | steady conduction / Darcy with constant `k`, `K` | pressure-projection Poisson solve |
+| `GmgPcgSolver::with_coefficients`, `set_coefficients` | `k(x)` / `K(x)/mu` with jumps (harmonic face mean), implicit step `rho c_p/dt + K`, re-frozen per Picard iteration | variable-density projection `div((1/rho) grad p)`, implicit viscous step |
+| `PoissonBc`, `add_dirichlet_lift`, `add_neumann_lift` | fixed-temperature / fixed-pressure faces, prescribed heat or mass inflow | outflow `p = 0`, wall `dp/dn = 0` |
 
-The second consumer the FIELD rule asks for is the conduction / Darcy
-material-response tier (the same consumer `bench_conduction_transient` names);
-this example *is* that consumer, outside the crate, gated.
+**The named second consumer** is the material-response tier `dev_field_mr`. Its
+cell-centred finite-volume conduction step solves `(rho c_p V / dt + K) T = b`,
+where `K` is assembled from distance-weighted harmonic face conductances and a
+Dirichlet wall adds a half-cell conductance to the diagonal; on a uniform box
+that is `sigma phi - div(beta grad phi)` with `sigma = rho c_p / dt` and
+`beta` the face conductance, which is what the `varmms` and `layered` cases
+below exercise. Today it solves that system with Jacobi-preconditioned CG; this
+crate is the multigrid-preconditioned replacement on Cartesian reference meshes
+(the local mesh reference solutions that a peridynamic model must converge to).
+An out-of-tree cross-check against that consumer's own frozen operator (same
+mesh, layered and laterally varying `k`, three time steps) was run for this
+change. The repository is private, so its code and numbers are not committed
+here. The variable-coefficient operator was added on this branch for that consumer:
+with constant `k` only, the crate could not represent a layered or charring
+material at all.
+
+**Downstream build gate.** [`downstream_gates.sh`](downstream_gates.sh) stages
+`dev_field_efvm` next to a FIELD tree, redirects every `field_*` git dependency
+onto it with a `[patch]` table (checked with `cargo tree -i field_core`), and
+runs FIELD's tests, `dev_field_efvm`'s release build and its full test suite. It
+was run for the base and for this branch; see
+[`gates/SUMMARY.md`](gates/SUMMARY.md). The results are identical.
 
 ## Cases and bands
 
@@ -47,8 +72,16 @@ All bands were fixed from the method before the first run; none was fitted.
 | `symmetry` | `<x, M^-1 y>` vs `<y, M^-1 x>` and `<x, L y>` vs `<y, L x>` on five grids: 2-D Neumann, 3-D mixed, 3-D periodic, odd periodic (damped-Jacobi path), and `64x64x32` (Rayon level 0) | both `<= 1e-12` relative, `<x, M^-1 x> > 0` |
 | `falsify` | the Dirichlet ladder with the lift weight deliberately wrong (`1/h^2` instead of `2/h^2`) | must **fail** the MMS order band; the gate passes only if it does |
 | threshold | on every run, the per-level Rayon flag | level parallel iff `cells >= 65_536` and `nz > 1` |
+| `varmms` | `sigma phi - div(k grad phi) = f`, smooth `k = exp(0.6 sin(2x+0.3) + 0.3 cos 3y + 0.4 z)` (contrast ~7) evaluated at face centres, same `phi`. Ladder `mixed_k`: mixed D/N with all data non-homogeneous, `sigma = 0`. Ladder `neumann_sigma`: all-Neumann with `sigma = 50 (1 + 0.5 sin(pi x) cos(pi y))`, which the solver must report as non-singular. `n = 8 .. 128`. The consumer passes `beta_face * g` to both lifts. | each order in `[1.9, 2.1]`; converged to `<= 1e-12` |
+| `layered` | three equal layers, `k = 0.05 / 50 / 0.5 W/m/K` (contrast `1e3`), `T = 1500 K / 300 K` on the two faces normal to the layers, adiabatic sides; interfaces on cell faces, face `k` = harmonic mean of the two cells. Layers normal to x (`48x8x8`, `96x32x32`) and to z (`16x16x96`). Exact solution: piecewise linear, flux `q = dT / sum(L_i/k_i)`, which the harmonic two-point stencil reproduces exactly. | max `|T - T_exact| / dT <= 1e-10` (rtol `1e-14` x conditioning `1e4`); every interior face flux within `1e-9` of `q` |
+| `layered_falsify` | the `48x8x8` layered case with an **arithmetic** face mean, which is wrong at a jump | must **fail** the layered temperature band |
+| `varsym` | `<x, M^-1 y>` vs `<y, M^-1 x>` and `<x, L y>` vs `<y, L x>` with white-noise face `beta = 10^U(-3,3)` (contrast `1e6`), with and without random `sigma in [0, 10]`, on six grids (2-D, 3-D, periodic, odd periodic, Rayon level 0); then a PCG solve | both `<= 1e-12`, `<x, M^-1 x> > 0`, solve converges (iterations reported, not gated) |
 
 PCG iteration counts are recorded and plotted but **not gated** (see weaknesses).
+
+The variable-coefficient bands follow the same derivations as the
+constant-coefficient ones above. Unlike those, they were written after a first
+exploratory run of the new cases on `mini-1`. No band was moved after it.
 
 ## Result: PASS
 
@@ -73,6 +106,13 @@ number, L2 errors by `<= 1.2e-7` relative), as expected from FMA contraction.
 | falsification (wrong lift) orders | `-0.004, -0.001, -0.000` — rejected, as required |
 | PCG iterations, 3-D, `n = 8 → 128` | 8 → 15 (Dirichlet), 8 → 21 (mixed), 8 → 23 (Neumann), 9 → 21 (periodic) |
 | PCG iterations, 2-D, `n = 16 → 512` | 8 → 55 |
+| variable `k(x)` MMS orders, `mixed_k` | 2.002, 2.001, 2.000, 2.000 |
+| variable `k(x)` MMS orders, `neumann_sigma` (non-singular via `sigma`) | 1.994, 1.998, 2.000, 2.000 |
+| layered series conduction, contrast `1e3`: rel. temperature / flux error | `4.2e-14 / 5.1e-12` (`48x8x8`), `5.8e-14 / 1.7e-11` (z, `16x16x96`), `1.7e-13 / 1.4e-11` (`96x32x32`) |
+| layered with an arithmetic face mean (falsification) | rel. temperature error `2.8e-2`, rejected as required |
+| rough-coefficient symmetry, worst of six grids: `M^-1` / `L` | `4.4e-14` / `9.5e-15`; PCG converges in 123 – 290 iterations |
+| PCG iterations, variable `k`, `n = 8 → 128` | 9 → 24 (`mixed_k`), 8 → 24 (`neumann_sigma`); layered 15 – 46 |
+| constant-coefficient rows before vs after adding variable coefficients | bitwise identical on both hosts (all 38 `RESULT` rows except wall time) |
 
 ![convergence and iterations](plots/gmg_poisson.svg)
 
@@ -86,11 +126,22 @@ number, L2 errors by `<= 1.2e-7` relative), as expected from FMA contraction.
   gated. A consumer solving `n >> 128` per axis should raise `max_levels`.
 - **2-D never uses Rayon.** `level_is_parallel` requires `nz > 1`, so a 2-D
   problem runs serially at every size (the `mms2d` row at 262 k cells shows `000`).
-- **Uniform spacing and constant coefficient only.** `-lap` with one `dx, dy, dz`;
-  a conduction problem with variable `k(x)` or a stretched mesh is outside this
-  crate. Variable coefficients would be the natural next generic addition.
-- **MMS is smooth.** The manufactured fields are `C^inf`; no case has a coefficient
-  jump, a corner singularity or a source concentrated below the grid scale.
+- **Uniform spacing only.** One `dx, dy, dz`; a stretched or graded mesh is
+  outside this crate.
+- **Coefficient-blind coarsening.** A coarse face's `beta` is the arithmetic mean
+  of the fine faces that lie on it. That is cheap and keeps every level
+  symmetric, but it does not see the coefficient structure. For smooth `k` and
+  for layered `1e3` jumps PCG needs 9 – 46 iterations; white-noise `1e6`-contrast
+  coefficients need 123 – 290. A consumer with rough, very high-contrast media
+  (fibre-scale conductivity maps) would want operator-dependent (Galerkin)
+  coarsening or AMG. Iteration counts are reported, not gated.
+- **Face values are the consumer's job.** The crate takes `beta` per face and
+  does not average cell properties itself. The `layered_falsify` case shows why
+  the consumer must choose harmonic means at jumps.
+- **MMS is smooth.** The manufactured fields are `C^inf`. Coefficient jumps are
+  covered only by the 1-D-structured `layered` case and the `varsym` algebra, not
+  by a convergence ladder. No case has a corner singularity or a source
+  concentrated below the grid scale.
 - **Single node.** No MPI decomposition; the Rayon slab parallelism only.
 - **No timing claim.** The `secs=` field in `RESULT` lines is recorded for
   context only; nothing about speed is gated or claimed.
