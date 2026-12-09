@@ -117,10 +117,10 @@ jobs:
           rm -rf "$CARGO_TARGET_DIR"
 
       # The registry gate reads its fragments with `tomllib` where the
-      # interpreter has it (3.11+) and with `tools/minitoml.py` where it does
+      # interpreter has it (3.11+) and with `.github/scripts/minitoml.py` where it does
       # not. The fleet's Mac minis are the "does not": Apple's
       # `/usr/bin/python3` is 3.9.6 and there is no Homebrew python, so until
-      # 2026-12-05 `mac-run -- python3 tools/registry.py check` died at
+      # 2026-12-05 `mac-run -- python3 .github/scripts/registry.py check` died at
       # `import tomllib` and the registry gate had never run on a Mac at all.
       #
       # This runs first because it is the cheapest thing in the job and because
@@ -128,24 +128,24 @@ jobs:
       # twice. The differential assertions inside it need both readers, so this
       # runner (3.12) is where they actually execute -- on a Mac half of them
       # skip by design.
-      - name: TOML fallback reader agrees with tomllib (tools/minitoml.py)
-        run: python3 tools/test_minitoml.py
+      - name: TOML fallback reader agrees with tomllib (.github/scripts/minitoml.py)
+        run: python3 .github/scripts/test_minitoml.py
 
-      - name: Registry crosscheck citation unit tests (tools/test_registry.py)
-        run: python3 tools/test_registry.py
+      - name: Registry crosscheck citation unit tests (.github/scripts/test_registry.py)
+        run: python3 .github/scripts/test_registry.py
 
       # Registry invariants + generated-index freshness. Runs before the gates
       # because a stale `examples/INDEX.md` or a benchmark that forgot its
       # `bench.toml` is a one-second failure, not a ten-minute one. This is the
       # freshness check that lets `examples/INDEX.md` be generated rather than
-      # hand-maintained; see tools/registry.py for why that matters.
+      # hand-maintained; see .github/scripts/registry.py for why that matters.
       #
       # It needs p4est only because it shells out to `cargo metadata`, which
       # must resolve `field_p4est`; `--no-deps` metadata does not build it.
       - name: Example registry check (fragments, globs, INDEX.md freshness)
         env:
           P4EST_PREFIX: /usr
-        run: python3 tools/registry.py check
+        run: python3 .github/scripts/registry.py check
 
       # The same check again, with the fragments read by the 3.9 fallback
       # instead of `tomllib`. One line, and it is the only thing that keeps the
@@ -156,7 +156,7 @@ jobs:
         env:
           P4EST_PREFIX: /usr
           FIELD_TOML_BACKEND: fallback
-        run: python3 tools/registry.py check
+        run: python3 .github/scripts/registry.py check
 
       # Every committed `sweep.py` gate runs here, discovered from the
       # `[gate]` block of each `examples/*/bench.toml` rather than listed in
@@ -213,4 +213,4 @@ jobs:
         timeout-minutes: 30
         env:
           P4EST_PREFIX: /usr
-        run: python3 tools/registry.py gates
+        run: python3 .github/scripts/registry.py gates

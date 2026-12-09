@@ -1,4 +1,4 @@
-# `tools/check_efvm_downstream.sh`
+# `.github/scripts/check_efvm_downstream.sh`
 
 Stages isolated scratch copies of FIELD, GRASS, a downstream consumer, and any
 explicitly supplied sibling dependencies, unifies their Cargo dependencies to
@@ -12,17 +12,17 @@ Legacy EFVM invocations continue to default to `--features mpi_backend`:
 
 ```sh
 # Positional arguments: <field_path> <efvm_path> <grass_path>
-tools/check_efvm_downstream.sh /path/to/field /path/to/dev_field_efvm /path/to/grass
+.github/scripts/check_efvm_downstream.sh /path/to/field /path/to/dev_field_efvm /path/to/grass
 
 # Named flags
-tools/check_efvm_downstream.sh \
+.github/scripts/check_efvm_downstream.sh \
   --field /path/to/field \
   --efvm /path/to/dev_field_efvm \
   --grass /path/to/grass
 
 # Environment variable fallbacks
 FIELD_DIR=/path/to/field EFVM_DIR=/path/to/dev_field_efvm GRASS_DIR=/path/to/grass \
-  tools/check_efvm_downstream.sh
+  .github/scripts/check_efvm_downstream.sh
 ```
 
 Pass `--no-features` or explicit `--features <list>` to override the default
@@ -38,7 +38,7 @@ repeatable `--dep <path>` (or `--sibling <path>`) flags. Unlike `--efvm`,
 ### DEM-CFD example
 
 ```sh
-tools/check_efvm_downstream.sh \
+.github/scripts/check_efvm_downstream.sh \
   --field /path/to/field \
   --grass /path/to/grass \
   --consumer /path/to/dem-cfd \
@@ -50,7 +50,7 @@ tools/check_efvm_downstream.sh \
 ### SPH-CFD example
 
 ```sh
-tools/check_efvm_downstream.sh \
+.github/scripts/check_efvm_downstream.sh \
   --field /path/to/field \
   --grass /path/to/grass \
   --consumer /path/to/sph-cfd \

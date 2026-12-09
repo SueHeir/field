@@ -181,11 +181,11 @@ write-up in [`examples/VALIDATION.md`](examples/VALIDATION.md) or
 Adding one touches only its own `examples/<name>/` directory — the workspace
 member lists are globs, CI discovers the gates, and the index is generated.
 [`examples/ADDING-AN-EXAMPLE.md`](examples/ADDING-AN-EXAMPLE.md) is the
-procedure; `tools/registry.py` is the tool:
+procedure; `.github/scripts/registry.py` is the tool:
 
 ```sh
-python3 tools/registry.py gates    # run every committed gate, as CI does
-python3 tools/registry.py check    # registry invariants + index freshness
+python3 .github/scripts/registry.py gates    # run every committed gate, as CI does
+python3 .github/scripts/registry.py check    # registry invariants + index freshness
 ```
 
 ## What a FIELD App looks like

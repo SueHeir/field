@@ -21,7 +21,7 @@ examples/bench_<name>/
     bench.toml        # the registry fragment — see below
     README.md         # the problem, the reference, the band, the weaknesses
     sweep.py          # the gate: runs it, parses its own output, PASS/FAIL
-                      #   -- import the scaffolding from tools/sweeplib.py
+                      #   -- import the scaffolding from .github/scripts/sweeplib.py
     plots/            # committed figures that sweep.py regenerates
     .gitignore        # this example's own scratch output (sweep/, out/, __pycache__/)
 ```
@@ -57,27 +57,27 @@ OMPI_MCA_mpi_yield_when_idle = "1"
 `examples/bench_halo_partition/bench.toml` is the worked example, with every
 field commented.
 
-Keep a fragment to that shape. `tools/registry.py` reads it with `tomllib`
-where the interpreter has it (Python 3.11+) and with `tools/minitoml.py` where
+Keep a fragment to that shape. `.github/scripts/registry.py` reads it with `tomllib`
+where the interpreter has it (Python 3.11+) and with `.github/scripts/minitoml.py` where
 it does not — the fleet's Mac minis have only Apple's `/usr/bin/python3` 3.9.6
 — and `minitoml` covers tables, arrays of tables, strings, numbers, booleans
 and arrays, and *refuses* the rest of TOML rather than guess at it. So an
 inline table (`a = { b = 1 }`), a triple-quoted string or a date in a fragment
 will pass CI and fail on a Mac, with a message saying so. If you genuinely need
-one, extend `tools/minitoml.py` and `tools/test_minitoml.py` together; the test
+one, extend `.github/scripts/minitoml.py` and `.github/scripts/test_minitoml.py` together; the test
 parses every committed fragment with both readers and asserts they agree.
 
 ## Then run the generator, and nothing else
 
 ```sh
-python3 tools/registry.py index     # regenerates examples/INDEX.md
-python3 tools/registry.py check     # the same invariants CI checks
-python3 tools/registry.py gates --only bench_<name>
+python3 .github/scripts/registry.py index     # regenerates examples/INDEX.md
+python3 .github/scripts/registry.py check     # the same invariants CI checks
+python3 .github/scripts/registry.py gates --only bench_<name>
 ```
 
 `examples/INDEX.md` is **generated**. Do not edit it by hand, and if you hit a
 merge conflict in it, do not resolve the conflict by hand either: take either
-side and re-run `tools/registry.py index`. Its rows are sorted by example name,
+side and re-run `.github/scripts/registry.py index`. Its rows are sorted by example name,
 so two agents adding unrelated benchmarks usually produce non-overlapping hunks
 that git merges without help.
 
@@ -87,7 +87,7 @@ that git merges without help.
 |---|---|---|
 | root `Cargo.toml` `members` | one line per example | `examples/*` glob — no edit |
 | root `Cargo.toml` `default-members` | one line per example | `examples/bench_[!p]*` + `examples/bench_p[!4]*` globs — no edit, including for a p4est benchmark named `bench_p4est_<thing>` |
-| `.github/workflows/ci.yml` | one step per `sweep.py` | one step: `tools/registry.py gates`, which discovers them |
+| `.github/workflows/ci.yml` | one step per `sweep.py` | one step: `.github/scripts/registry.py gates`, which discovers them |
 | root `.gitignore` | would collect every example's scratch dirs | each example ignores its own |
 | `examples/INDEX.md` | did not exist | generated from the fragments, freshness-checked in CI |
 
@@ -103,13 +103,13 @@ Be honest about these; they are the remaining conflict surface.
    hand. Keep your edit to **your own entry**, append it at the end of its
    section rather than reordering anything, and fetch and rebase on
    `origin/main` immediately before pushing. Your `[[entry]]` heading then makes
-   `INDEX.md` link to it, and `tools/registry.py check` fails if the heading
+   `INDEX.md` link to it, and `.github/scripts/registry.py check` fails if the heading
    stops matching — a renamed section can no longer leave a dead anchor.
 
 2. **A benchmark that links a hand-provisioned C library.** Today that means
    p4est. `default-members` is exactly "everything that builds in a fresh clone
    with no C library beyond OpenMPI", so such a benchmark must stay out of it.
-   Set `default_member = false` in your fragment; `tools/registry.py check`
+   Set `default_member = false` in your fragment; `.github/scripts/registry.py check`
    fails if a default member depends on `field_p4est`, so the trap is loud
    instead of surfacing as a red "bare clone" CI step whose cause is unobvious.
 
@@ -141,12 +141,12 @@ Cargo's member globs skip plain files (so `examples/VALIDATION.md` is fine) but
 directly under `examples/` must be a cargo package. Shared helper code does not
 go in `examples/shared/`; it goes in a crate, or — if it is generic mesh
 machinery a second mesh tier would also use — gets promoted into `field` itself.
-`tools/registry.py check` asserts this with a readable message rather than
+`.github/scripts/registry.py check` asserts this with a readable message rather than
 leaving a bare cargo manifest error.
 
 ## Do not copy the sweep scaffolding — import it
 
-`tools/sweeplib.py` (stdlib only, like `tools/registry.py`, because the CI job
+`.github/scripts/sweeplib.py` (stdlib only, like `.github/scripts/registry.py`, because the CI job
 installs no python packages) holds the parts of a `sweep.py` that are not about
 your benchmark:
 
@@ -160,17 +160,17 @@ your benchmark:
 | `document`, `panel_box`, `panel`, `footer`, `write_svg` | the multi-panel page layout the bench figures share |
 | `sx`, `sy`, `polyline_points` | linear data→pixel mapping for a single-axes figure |
 
-It lives in `tools/` and **not** under `examples/` for the reason in the
+It lives in `.github/scripts/` and **not** under `examples/` for the reason in the
 section above: a helper directory there would be matched by the `examples/*`
 member glob and break `cargo metadata` for the whole workspace.
 
-Import it by putting the repo's `tools/` on `sys.path`, which every sweep can
+Import it by putting the repo's `.github/scripts/` on `sys.path`, which every sweep can
 do from its own location:
 
 ```python
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 from sweeplib import build_release, mpirun, kv, txt, document, panel, write_svg
 ```
 

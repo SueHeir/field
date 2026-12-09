@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/registry.py's crosscheck citation gate.
+"""Unit tests for .github/scripts/registry.py's crosscheck citation gate.
 
 Exercises the three required failure/pass modes against isolated temp trees:
   1. Fresh quote passes (README and VALIDATION.md/VERIFICATION.md rows stamped

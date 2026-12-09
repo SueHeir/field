@@ -35,11 +35,11 @@ defect this module retires — see `launch_complaint()`.
 
 Where it lives, and why not `examples/`
 ---------------------------------------
-`tools/`, not `examples/shared/`. The root `Cargo.toml` declares workspace
+`.github/scripts/`, not `examples/shared/`. The root `Cargo.toml` declares workspace
 members with an `examples/*` glob, and cargo's member globs *error* on a
 matched directory that has no `Cargo.toml` — so a non-package helper directory
 under `examples/` breaks `cargo metadata` for the whole workspace, which in
-turn breaks `tools/registry.py check`, which shells out to it.
+turn breaks `.github/scripts/registry.py check`, which shells out to it.
 `examples/ADDING-AN-EXAMPLE.md` states the rule; this module is where the
 shared python it points at actually goes.
 
@@ -50,7 +50,7 @@ Using it from a sweep
     import os, sys
     SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
     REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-    sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+    sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
     import sweeplib
     from sweeplib import GREEN, RED, esc, txt
 
@@ -66,7 +66,7 @@ import shutil
 import subprocess
 import sys
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 # ────────────────────────── running things ──────────────────────────

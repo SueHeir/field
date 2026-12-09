@@ -11,13 +11,13 @@ import zlib
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 
-# The build scaffolding is shared, not copied: see tools/sweeplib.py for why
+# The build scaffolding is shared, not copied: see .github/scripts/sweeplib.py for why
 # (the hand-written copies of `sh()` and `build()` had begun to drift). The
 # `mpirun -np 2` in `run()` below is deliberately left as it is: sweeplib's
 # `mpirun()` adds an over-subscribe retry ladder, which is a behaviour change
 # rather than a move, and this gate's launcher flags come from its
 # `bench.toml` `[gate.env]` block instead.
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 from sweeplib import build_release  # noqa: E402  (after the sys.path fix-up)
 
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")

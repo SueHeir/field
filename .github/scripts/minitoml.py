@@ -3,13 +3,13 @@
 
 Why this exists
 ---------------
-`tools/registry.py` is the gate that keeps `examples/INDEX.md` fresh and the
+`.github/scripts/registry.py` is the gate that keeps `examples/INDEX.md` fresh and the
 root `Cargo.toml` globs honest. It read its `bench.toml` fragments with
 `tomllib`, which is **Python 3.11+**. The fleet's two Mac minis have exactly
 one interpreter -- `/usr/bin/python3`, Apple's 3.9.6, with no Homebrew python
 -- so on a Mac the gate died at import:
 
-    $ mac-run -- python3 tools/registry.py check
+    $ mac-run -- python3 .github/scripts/registry.py check
     ModuleNotFoundError: No module named 'tomllib'
 
 It never ran there once. This module is the fallback that makes it run, and
@@ -30,7 +30,7 @@ not chosen for two reasons, both about what the repo then owns:
     and the repo has no vendoring convention, no `third_party/`, and no
     process for noticing that the copy has gone stale against upstream.
   * The thing that actually protects the gate is not the parser's pedigree,
-    it is `tools/test_minitoml.py`: it parses every committed fragment with
+    it is `.github/scripts/test_minitoml.py`: it parses every committed fragment with
     *both* readers and asserts they agree, on every CI run. That test is what
     a vendored copy would also have needed, and with it in place the reader
     can be small enough to read in one sitting.
@@ -170,10 +170,10 @@ class _Reader:
     def unsupported(self, construct: str, at: int | None = None) -> "TOMLDecodeError":
         return self.fail(
             f"{construct} is valid TOML but is not part of FIELD's registry "
-            f"fragment grammar, so tools/minitoml.py (the Python 3.9 fallback "
+            f"fragment grammar, so .github/scripts/minitoml.py (the Python 3.9 fallback "
             f"for tomllib) refuses it rather than risk parsing it differently "
             f"from CI. Either express the fragment without it, or extend "
-            f"tools/minitoml.py and tools/test_minitoml.py together",
+            f".github/scripts/minitoml.py and .github/scripts/test_minitoml.py together",
             at,
         )
 

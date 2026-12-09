@@ -15,7 +15,7 @@ matplotlib; if it is missing, the plot step is skipped with a clear message and
 the checks still run.
 
 The ``mpirun`` over-subscribe retry ladder the rank ladder launches through is
-shared with the other sweeps in ``tools/sweeplib.py``; it used to be a third
+shared with the other sweeps in ``.github/scripts/sweeplib.py``; it used to be a third
 copy of it here, with a third different idea of which launcher complaint means
 "retry with the next spelling".
 """
@@ -31,7 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(REPO / ".github" / "scripts"))
 
 import sweeplib  # noqa: E402  (REPO must be on sys.path first)
 

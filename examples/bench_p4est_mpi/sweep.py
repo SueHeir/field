@@ -6,7 +6,7 @@ What this replaces, and why it moved
 This is `crates/field_p4est/tests/mpi_two_rank_gate.py`, moved into an
 `examples/bench_<name>/` directory. The old file worked and was run by nothing:
 CI discovers gates from the `[gate]` block of each `examples/*/bench.toml`
-(`tools/registry.py gates`, one step in `.github/workflows/ci.yml`), and a
+(`.github/scripts/registry.py gates`, one step in `.github/workflows/ci.yml`), and a
 python script sitting next to a crate test has no fragment to be discovered
 from. A worker reported that hole twice. A gate nobody runs cannot stop the
 defect it was written for from coming back, so the gate is now an example.
@@ -66,14 +66,14 @@ What is gated
      accumulation must equal its own value plus one contribution per link that
      mirrors it.
 
-Stdlib only, like every other gate in this repo (`tools/sweeplib.py`). Run it
+Stdlib only, like every other gate in this repo (`.github/scripts/sweeplib.py`). Run it
 from anywhere:
 
     python3 examples/bench_p4est_mpi/sweep.py
 
 or exactly as CI does:
 
-    python3 tools/registry.py gates --only bench_p4est_mpi
+    python3 .github/scripts/registry.py gates --only bench_p4est_mpi
 
 It needs a p4est install the build script can find; `bench.toml` declares
 `needs_p4est = true`, so the runner refuses rather than silently skipping
@@ -91,7 +91,7 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 import sweeplib  # noqa: E402  (after the sys.path fix-up)
 from sweeplib import (  # noqa: E402
     AMBER,

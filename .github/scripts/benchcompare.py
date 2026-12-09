@@ -51,7 +51,7 @@ Four defects the harvested copies carried, fixed here
 
 Where it lives, and why not `examples/_harness/`
 ------------------------------------------------
-`tools/`, beside `sweeplib.py`, for the reason `examples/ADDING-AN-EXAMPLE.md`
+`.github/scripts/`, beside `sweeplib.py`, for the reason `examples/ADDING-AN-EXAMPLE.md`
 states: the root `Cargo.toml` declares workspace members with an `examples/*`
 glob, and cargo's member globs *error* on a matched directory with no
 `Cargo.toml`. An `examples/_harness/` directory breaks `cargo metadata` for the
@@ -66,7 +66,7 @@ Using it from a sweep
     import os, sys
     SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
     REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-    sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+    sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
     import benchcompare
 
     cur = benchcompare.load_records("results")

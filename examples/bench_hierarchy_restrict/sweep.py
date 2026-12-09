@@ -52,7 +52,7 @@ The gates:
 No third-party Python (no numpy, no matplotlib): the figure is hand-built SVG
 so it regenerates byte-identically. The scaffolding -- the release build, the
 `k=v` parser, and the SVG page/panel primitives -- is shared with the other
-sweeps in `tools/sweeplib.py`.
+sweeps in `.github/scripts/sweeplib.py`.
 """
 
 import math
@@ -62,7 +62,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
     AMBER,

@@ -1,6 +1,6 @@
 # FIELD examples — generated index
 
-<!-- GENERATED FILE. Do not edit by hand: run `python3 tools/registry.py index`.
+<!-- GENERATED FILE. Do not edit by hand: run `python3 .github/scripts/registry.py index`.
      Source of truth is one `bench.toml` per example directory. -->
 
 One row per directory under `examples/`, generated from each example's
@@ -37,12 +37,12 @@ the one that was measured.
 | [`mpm_elastic_bar`](mpm_elastic_bar/) | yes | [`sweep.py`](mpm_elastic_bar/sweep.py) | [Verification](VERIFICATION.md#particlemesh-transfer-conservation-mpm_elastic_bar) | MPM elastic bar exercising FIELD's particle->mesh transfer: mass, momentum, density-integral and affine-gather conservation. |
 | [`p4est_crossrank_halo`](p4est_crossrank_halo/) | **no** | [`sweep.py`](p4est_crossrank_halo/sweep.py) (needs p4est) | [Verification](VERIFICATION.md#cross-rank-p4est-ghost-exchange-p4est_crossrank_halo) | Cross-rank forward ghost exchange on a `field_p4est` forest mesh across an AMR seam, at np = 2. |
 
-**17** example directories, **16** with an executable gate.
+**18** example directories, **17** with an executable gate.
 
 Run every gate exactly as CI does:
 
 ```sh
-python3 tools/registry.py gates            # all of them, in this order
-python3 tools/registry.py gates --only fem_poisson
-python3 tools/registry.py check            # invariants + this file's freshness
+python3 .github/scripts/registry.py gates            # all of them, in this order
+python3 .github/scripts/registry.py gates --only fem_poisson
+python3 .github/scripts/registry.py check            # invariants + this file's freshness
 ```

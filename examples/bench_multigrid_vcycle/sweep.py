@@ -39,7 +39,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 import sweeplib  # noqa: E402
 from sweeplib import GREEN, MUTED, RED, BLUE, AMBER, PURPLE, INK, GRID, txt  # noqa: E402
