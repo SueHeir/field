@@ -8666,3 +8666,63 @@ and the oracle are exactly those pre-registered in the bench README, and the
 fact that the artefacts did not move only shows the bench's output was stable
 while its gate was broken, not that anything new is checked. The other gates
 were not rerun here, since only this sweep changed.
+
+### GMG-PCG Poisson solve for conduction and Darcy pressure (`bench_gmg_poisson`)
+
+**Crate under test:** `crates/field_gmg`: `MacGrid`, `ScalarField`, `FaceField`,
+`GmgPcgSolver` (symmetric up-to-3-level V-cycle inside PCG, coarse levels below
+`PARALLEL_CELL_THRESHOLD = 65_536` cells kept off Rayon) for `-lap(phi) = f` and,
+through `GmgPcgSolver::with_coefficients`, for
+`sigma phi - div(beta grad phi) = f` with a positive face coefficient and a
+non-negative cell diagonal, `PoissonBc`,
+`add_dirichlet_lift`, `add_neumann_lift`. It owns no physics and no physical
+boundary condition: only face *types* and the standard ghost-cell lifts that move
+a consumer's own data into the right-hand side.
+
+**Second consumer (FIELD rule).** The named downstream consumer is the
+material-response tier `dev_field_mr`: its cell-centred finite-volume conduction
+step solves `(rho c_p V/dt + K) T = b` with `K` built from distance-weighted
+harmonic face conductances, which is exactly `sigma phi - div(beta grad phi)`
+on a uniform box, and its Darcy pore-pressure solve has the same form. CFD is
+the other user (the projection-pressure solve of a future incompressible solver
+in `dev_field_efvm`, not in FIELD). `examples/bench_gmg_poisson` drives the crate
+through its public API only, the way that consumer does. Downstream gate:
+`dev_field_efvm` (`ac0886d`) built and tested against this FIELD tree with every
+`field_*` dependency redirected to it, base `a83887d` vs candidate, on both
+architectures: FIELD 276 → 281 tests passed (+5 `field_gmg`), efvm build green,
+efvm tests identical to base (aarch64/mini: 499 passed, 1 pre-existing failure
+in `test_cfd`; x86_64/elizabeth-hpc: the same 1 pre-existing failure in
+`field_efvm_noneq` stops cargo after 239 passed, at base and candidate alike);
+logs and table in `bench_gmg_poisson/gates/SUMMARY.md`.
+
+**Evidence tier:** verification (MMS, exact polynomial reproduction, discrete
+conservation, algebraic symmetry, a falsification).
+
+**Gate:** `python3 examples/bench_gmg_poisson/sweep.py`. **Result: PASS** on
+`elizabeth-hpc` (x86_64, `qsub`) and `mini-1` (Apple M6, `mac-run`), identical
+iteration counts and orders on both. Re-run at the landing commit on
+`elizabeth-hpc` and `mini-2`: every gated value bitwise identical.
+
+| check | band | measured |
+|---|---|---|
+| MMS L2 order, 3-D, four boundary-type sets, `n = 8..128` | each in `[1.9, 2.1]` | 1.983 – 2.038 |
+| MMS L2 order, 2-D mixed, `n = 16..512` | each in `[1.9, 2.1]` | 2.000 – 2.001 |
+| linear field with non-homogeneous Dirichlet + Neumann lifts | rel. max err `<= 1e-10` | `1.8e-13` |
+| Darcy face flux `q = -K grad p`: per-cell / global mass balance | `<= 1e-9` / `<= 1e-10` | `2.7e-12` / `4.3e-14` |
+| `M^-1` and `L` symmetry, five grids incl. odd-periodic and Rayon level | `<= 1e-12` | `3.5e-14` / `8.6e-15` |
+| falsification: wrong Dirichlet lift (`1/h^2`) | must fail the order band | orders `~0.00`: rejected |
+| Rayon flag per level | parallel iff `cells >= 65_536`, `nz > 1` | all runs match |
+| variable `k(x)` MMS (contrast ~7), mixed D/N, `sigma = 0`, `n = 8..128` | each order in `[1.9, 2.1]` | 2.000 – 2.002 |
+| variable `k(x)` MMS, all-Neumann with `sigma > 0`, `n = 8..128` | each order in `[1.9, 2.1]`, reported non-singular | 1.994 – 2.000 |
+| three-layer series conduction, contrast `1e3`, harmonic faces, normal to x and z | rel. temperature err `<= 1e-10`, face flux vs `dT / sum(L/k)` `<= 1e-9` | `1.7e-13` / `1.7e-11` |
+| falsification: same with an arithmetic face mean | must fail the layered band | `2.8e-2`: rejected |
+| `M^-1` and `L` symmetry, white-noise face `beta` in `[1e-3, 1e3]` ± random `sigma`, six grids | `<= 1e-12`, PCG converges | `4.4e-14` / `9.5e-15`, 123 – 290 iterations |
+| constant-coefficient rows before vs after the variable-coefficient change | — | bitwise identical (both hosts) |
+
+**Where this check is weak.** Fixed 3-level hierarchy, so PCG iterations grow
+with `n` (8 → 23 in 3-D, 8 → 55 in 2-D), reported and not gated; 2-D never uses
+Rayon; smooth manufactured fields;
+single node. Coarse-level `beta` is the arithmetic mean of the coincident fine
+faces, blind to the coefficient structure: white-noise `1e6` contrast needs
+123 – 290 PCG iterations (reported, not gated), against 15 – 46 for the
+layered `1e3` case. Uniform spacing only. Full write-up: [`bench_gmg_poisson/README.md`](bench_gmg_poisson/README.md).

@@ -1,0 +1,368 @@
+warning: patch `field_gmg v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/field/crates/field_gmg)` was not used in the crate graph
+warning: patch `field_transfer v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/field/crates/field_vtk)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.2
+   Compiling field_efvm_solver v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_solver)
+   Compiling field_efvm_steady v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_steady)
+   Compiling field_efvm_turbulence v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_turbulence)
+   Compiling dev_field_efvm v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm)
+   Compiling test_cfd v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/test_cfd)
+   Compiling field_efvm_ibm v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_ibm)
+   Compiling field_efvm_output v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_output)
+   Compiling field_efvm_erosion v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_erosion)
+   Compiling field_efvm_diag v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_diag)
+   Compiling field_efvm_surface v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_surface)
+   Compiling field_efvm_axisym v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_axisym)
+   Compiling field_efvm_boundary v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_boundary)
+   Compiling field_efvm_riemann v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_riemann)
+   Compiling field_efvm_noneq v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_noneq)
+   Compiling field_efvm_eos v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_eos)
+   Compiling field_efvm_state v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_state)
+   Compiling field_efvm_verify v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/field_efvm_verify)
+   Compiling cfd_test_harness v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/dev_field_efvm/crates/cfd_test_harness)
+    Finished `release` profile [optimized] target(s) in 1m 13s
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/cfd_test_harness-2f11aca811bdee24)
+
+running 3 tests
+test tests::control_flag_is_recognised_and_defaults_to_on ... ok
+test tests::panic_does_not_poison_the_gate ... ok
+test tests::gate_is_exclusive_and_released_on_drop ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_axisym-83d4581f85e807cd)
+
+running 12 tests
+test tests::axis_bc_reflects_radial_and_azimuthal_momentum ... ok
+test tests::cell_volume_is_the_exact_annulus ... ok
+test tests::face_areas_are_exact_and_the_axis_face_is_identically_zero ... ok
+test tests::oriented_slip_wall_zeroes_the_interpolated_normal_velocity ... ok
+test tests::rejects_a_negative_radial_bound - should panic ... ok
+test tests::rotated_flux_agrees_with_the_directional_scheme_on_grid_axes ... ok
+test tests::rotated_flux_is_rotationally_invariant ... ok
+test tests::rejects_a_three_dimensional_logical_grid - should panic ... ok
+test tests::rotated_flux_of_a_uniform_state_is_the_exact_physical_flux ... ok
+test tests::sheared_cell_volume_and_face_closure_match_hand_geometry ... ok
+test tests::stretched_radial_y_edges_preserves_freestream_to_roundoff ... ok
+test tests::uniform_state_has_zero_residual_including_the_axis_row ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_boundary-fb80c15697dbacff)
+
+running 24 tests
+test tests::a_decomposed_mesh_whose_halo_wraps_the_periodic_axis_is_accepted ... ok
+test tests::a_periodic_axis_the_halo_plan_does_not_wrap_is_rejected_on_a_decomposed_mesh ... ok
+test tests::a_single_rank_mesh_built_with_the_wrap_is_accepted_though_its_plan_is_not_serial ... ok
+test tests::isothermal_wall_clamps_ghost_temperature_positive_for_hot_interior ... ok
+test tests::isothermal_wall_matches_noslip_when_t_equals_t_wall ... ok
+test tests::isothermal_wall_stationary_reflects_temperature_and_velocity ... ok
+test tests::isothermal_wall_moving_sets_wall_velocity_and_temperature ... ok
+test tests::an_undecomposed_unwrapped_mesh_is_still_accepted ... ok
+test tests::functional_bc_receives_face_centroid_and_boundary_time ... ok
+test tests::no_periodic_bc_means_no_constraint ... ok
+test tests::outflow_copies_interior ... ok
+test tests::periodic_is_a_registry_marker ... ok
+test tests::periodic_wrap_copies_opposite_owned_slab_through_registry ... ok
+test tests::periodic_wrap_still_rejects_an_unwrapped_decomposed_mesh ... ok
+test tests::periodic_xhi_without_xlo_is_rejected ... ok
+test tests::periodic_xlo_without_xhi_is_rejected ... ok
+test tests::radiative_eq_wall_enforces_exact_convection_radiation_balance ... ok
+test tests::radiative_eq_wall_zero_emissivity_matches_noslip_adiabatic ... ok
+test tests::registry_dispatches_per_side ... ok
+test tests::radiative_eq_wall_boundary_system_wires_mesh_dn_and_transport ... ok
+test tests::slip_wall_reflects_only_normal_momentum ... ok
+test tests::radiative_eq_wall_boundary_system_supports_transport_model_and_thermally_perfect_eos ... ok
+test tests::supersonic_inflow_is_prescribed ... ok
+test tests::structured_plugin_rejects_xlo_only_before_stepping - should panic ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_diag-b23c2332004b7fea)
+
+running 2 tests
+test vortex::tests::far_field_approaches_unit_freestream_and_core_is_isentropic ... ok
+test vortex::tests::vortex_translates_at_mean_velocity ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/convergence.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/convergence-3cae8b5977ac5a5c)
+
+running 28 tests
+test a_clean_ladder_keeps_every_rung ... ok
+test a_nonpositive_difference_reads_as_the_floor ... ok
+test a_nan_difference_says_so_rather_than_claiming_the_floor ... ok
+test a_ladder_that_stalls_above_the_floor_must_fail_and_is_not_discarded ... ok
+test a_saturated_ladder_discards_the_floor_rungs_and_every_finer_one ... ok
+test fitted_order_is_minus_the_slope_against_n ... ok
+test fitted_order_recovers_a_planted_order_on_a_refinement_ladder ... ok
+test fitted_order_reports_a_negative_order_for_a_diverging_ladder ... ok
+test frac_error_is_l1_over_the_domain_length ... ok
+test l1_error_is_the_domain_integral_of_the_absolute_difference ... ok
+test log_log_slope_recovers_a_planted_exponent ... ok
+test error_norms_refuse_mismatched_grids - should panic ... ok
+test reproduces_bench_blast_waves_committed_orders ... ok
+test log_log_slope_refuses_a_zero_error - should panic ... ok
+test log_log_slope_refuses_a_one_point_ladder - should panic ... ok
+test reproduces_bench_low_machs_committed_exponents ... ok
+test reproduces_bench_shu_oshers_committed_orders ... ok
+test reproduces_bench_stokes_firsts_committed_gate_2 ... ok
+test restrict_block_averages_in_exact_blocks ... ok
+test restrict_of_an_exactly_representable_linear_field_is_exact ... ok
+test restrict_refuses_an_indivisible_ladder ... ok
+test restrict_panics_rather_than_guessing - should panic ... ok
+test the_declared_defaults_are_bench_stokes_firsts ... ok
+test the_floor_is_tested_before_the_ratio ... ok
+test the_screen_cannot_manufacture_a_pass ... ok
+test restrict_is_conservative ... ok
+test the_thresholds_are_overridable_per_benchmark ... ok
+test too_few_surviving_rungs_is_withheld_not_failed ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/locators.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/locators-b7b8005dce863f60)
+
+running 29 tests
+test a_nan_peak_is_no_front_not_a_nan_position ... ok
+test a_solid_mask_stops_the_half_jump_scan ... ok
+test detect_features_finds_three_known_discontinuities ... ok
+test detect_features_finds_nothing_on_a_smooth_field ... ok
+test detect_features_is_resolution_independent ... ok
+test fit_even_parabola_degenerates_to_a_flat_front ... ok
+test gradient_max_on_an_exact_step_is_cell_level ... ok
+test gradient_max_reports_no_front_on_a_smooth_field ... ok
+test front_noise_floor_at_the_billig_m6_r20_geometry ... ok
+test fit_even_parabola_recovers_an_exact_parabola ... ok
+test half_jump_crossing_respects_the_trigger ... ok
+test median_handles_both_parities_and_the_empty_slice ... ok
+test half_jump_crossing_reports_no_front_on_a_smooth_field ... ok
+test half_jump_crossing_is_cell_quantised ... ok
+test nose_protrusion_is_infinite_with_no_nose_front ... ok
+test nose_protrusion_is_zero_on_a_smooth_parabolic_front ... ok
+test nose_protrusion_measures_a_planted_carbuncle ... ok
+test gradient_max_subcell_accuracy_on_narrow_ramp ... ok
+test gradient_max_subcell_accuracy_on_tanh ... ok
+test roughness_and_asymmetry_are_zero_on_a_straight_symmetric_front ... ok
+test roughness_sees_a_single_displaced_row ... ok
+test scan_front_keeps_the_holes ... ok
+test gradient_max_on_a_wide_ramp_errs_by_half_the_plateau ... ok
+test the_window_excludes_the_downstream_front ... ok
+test the_window_tracks_the_body_shadow ... ok
+test the_first_order_roughness_floor_is_most_of_the_billig_band ... ok
+test the_analytic_bound_bounds_the_measured_excess ... ok
+test gradient_max_error_falls_with_front_width_once_resolved ... ok
+test refinement_buys_the_geometric_roughness_and_not_the_locator_noise ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/wall_flux.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/wall_flux-f6b43804ce6a47c8)
+
+running 11 tests
+test conduction_stretched_mesh_exact_heat_flux ... ok
+test ibm_face_flux_adiabatic_and_isothermal ... ok
+test all_six_boundary_sides_signs_and_magnitudes ... ok
+test conduction_uniform_channel_exact_heat_flux_and_zero_shear ... ok
+test ibm_face_flux_cold_wall_sutherland_matches_assemble_viscous_pr_thermal ... ok
+test normal_column_matches_assemble_viscous_pr ... ok
+test ibm_face_flux_eos_ideal_gas_exact ... ok
+test couette_viscous_heating_shear_and_heat_flux ... ok
+test ibm_face_flux_and_eos_stretched_cartesian_matches_solver_and_exact ... ok
+test ibm_face_flux_eos_stretched_cartesian_variable_cp ... ok
+test ibm_face_flux_eos_variable_cp_high_temperature_wall ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_eos-fbe7435d995ba690)
+
+running 42 tests
+test equilibrium_air::tests::density_boundary_interpolation_is_continuous ... ok
+test equilibrium_air::tests::cons_prim_roundtrip_across_regimes ... ok
+test equilibrium_air::tests::low_pressure_normal_shock_and_wake_expansion ... ok
+test equilibrium_air::tests::positivity_tripwire_semantics_preserved ... ok
+test equilibrium_air::tests::matches_nasa_rp1181_juncture_tables_10_11_12 ... ok
+test equilibrium_air::tests::normal_shock_mach_4_to_15_dissociation_physics ... ok
+test gasdynamics::tests::downstream_mach_is_consistent_with_the_static_ratios ... ok
+test gasdynamics::tests::moving_shock_is_the_normal_shock_in_the_lab_frame ... ok
+test gasdynamics::tests::naca1135_table_ii_row_m1_equals_2 ... ok
+test equilibrium_air::tests::ultra_low_density_sound_speed_thermodynamic_consistency_and_continuity ... ok
+test gasdynamics::tests::pitot_equals_total_pressure_loss_times_isentropic_rise ... ok
+test gasdynamics::tests::quirk_duct_scaling_gives_unit_sound_speed ... ok
+test gasdynamics::tests::sonic_point_is_the_isentropic_limit ... ok
+test gasdynamics::tests::strong_shock_limits ... ok
+test gasdynamics::tests::temperature_ratio_is_the_pressure_over_density_ratio ... ok
+test tests::cons_prim_roundtrip ... ok
+test tests::radiative_eq_adiabatic_limit_recovers_t_fluid ... ok
+test tests::radiative_eq_ambient_equilibrium_recovers_t_fluid ... ok
+test tests::radiative_eq_damping_recovers_from_poor_initial_guesses ... ok
+test tests::radiative_eq_exact_flux_balance_across_biot_regimes ... ok
+test tests::radiative_eq_finite_ambient_heating_and_cooling ... ok
+test tests::sound_speed_air ... ok
+test thermally_perfect::tests::bench_cons_to_prim_throughput ... ignored
+test tests::sutherland_and_conductivity ... ok
+test thermally_perfect::tests::calorically_perfect_limit_matches_ideal_gas ... ok
+test thermally_perfect::tests::cons_prim_roundtrip_wide_temperature_range ... ok
+test thermally_perfect::tests::knot_continuity_at_1000k_and_bounds ... ok
+test thermally_perfect::tests::nasa9_air_tabulated_values_tp_2002_211556 ... ok
+test thermally_perfect::tests::normal_shock_tp_conservation_and_high_mach_trend ... ok
+test thermally_perfect::tests::positivity_negative_energy_and_density ... ok
+test transport::tests::eval_soa_matches_scalar_bitwise_for_sutherland_and_constant ... ok
+test thermally_perfect::tests::thermodynamic_consistency_derivatives ... ok
+test transport::tests::sutherland_air_matches_legacy_bitwise ... ok
+test transport::tests::sutherland_air_white_reference_values ... ok
+test transport::tests::sutherland_dmu_dt_matches_central_difference ... ok
+test thermally_perfect::tests::t_inversion_overflow_intervals_accuracy ... ok
+test transport::tests::sutherland_temperature_floor_prevents_nan ... ok
+test transport::tests::transport_model_derivatives_match_scalar_and_finite_difference ... ok
+test thermally_perfect::tests::exact_riemann_tp_wave_relations ... ok
+test equilibrium_air::tests::property_low_pressure_random_samples_and_monotonicity ... ok
+test equilibrium_air::tests::low_pressure_wake_grid_p_1e_3_to_10_pa_t_50_to_20000_k ... ok
+test thermally_perfect::tests::t_inversion_accuracy_le_1e12_across_full_nasa9_range ... ok
+
+test result: ok. 41 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_erosion-3176c197a36b6ac6)
+
+running 10 tests
+test field::tests::crater_depth_integrates_rate_times_time_and_conserves_mass ... ok
+test field::tests::remeshed_wall_resets_rather_than_mis_pairing ... ok
+test law::tests::power_law_exponent_is_honoured ... ok
+test law::tests::below_threshold_is_exactly_zero_both_forms ... ok
+test law::tests::rate_factor_scales_flux_but_not_threshold ... ok
+test law::tests::roberts_is_the_power_law_with_n_one_and_c_two_over_alpha_u ... ok
+test field::tests::zero_bulk_density_gives_zero_regression_not_infinity ... ok
+test field::tests::total_mass_rate_is_the_area_weighted_sum_and_skips_sub_threshold ... ok
+test law::tests::roberts_matches_its_source_equation ... ok
+test law::tests::zero_gas_speed_erodes_nothing_instead_of_dividing_by_zero ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_ibm-db59b80ec6dec67d)
+
+running 62 tests
+test coupling::tests::schiller_naumann_and_cgw_agree_within_a_few_percent ... ok
+test coupling::tests::schiller_naumann_reduces_to_stokes_at_low_re ... ok
+test coupling::tests::terminal_velocity_matches_stokes_in_the_stokes_limit ... ok
+test coupling::tests::wen_yu_recovers_single_sphere_drag_as_eps_to_one ... ok
+test mesh_body::tests::mesh_body_rejects_open_and_inside_out_meshes ... ok
+test moving_nozzle::tests::nozzle_velocity_galilean_composition ... ok
+test moving_nozzle::tests::isentropic_total_conditions_sonic_and_supersonic ... ok
+test moving_nozzle::tests::nozzle_contains_ghost_cell_follows_body_pose ... ok
+test moving_nozzle::tests::slit_2d_and_axisym_area_conservation_across_offsets ... ok
+test moving_nozzle::tests::tilted_nozzle_face_area_fraction_bounded_and_rejects_side_faces ... ok
+test sphere::tests::sphere_geometry_and_wall_velocity ... ok
+test surface_sampler::tests::curved_body_sdf_cylinder_sphere_and_custom_ellipsoid ... ok
+test surface_sampler::tests::collect_cylinder_staircase_faces_computes_flux_and_filters_by_angle ... ok
+test surface_sampler::tests::trilinear_sampler_recovers_linear_field_and_skips_solid_cells ... ok
+test moving_nozzle::tests::circle_rect_intersection_exact_circular_area_across_resolutions_and_offsets ... ok
+test mesh_body::tests::ghost_cell_parity_box_exact ... ok
+test sphere::tests::fibonacci_markers_sum_to_sphere_area_and_lie_on_surface ... ok
+test tests::spatially_varying_wall_temperature_field_heat_flux_accuracy ... ok
+test tests::isothermal_ibm_mirrors_temperature_and_computes_exact_linear_heat_flux ... ok
+test surface_sampler::tests::cylinder_single_angle_probe_matches_azimuthal_profile_and_rejects_invalid ... ok
+test surface_sampler::tests::cylinder_analytical_azimuthal_pressure_and_heat_flux_profile ... ok
+test mesh_body::tests::box_mesh_sdf_matches_axis_box_to_roundoff ... ok
+test surface_sampler::tests::sphere_analytical_meridional_pressure_and_heat_flux_profile ... ok
+test mesh_body::tests::stl_round_trip_gives_identical_sdf ... ok
+test mesh_body::tests::cylinder_mesh_sdf_parity_with_analytic_cylinder ... ok
+test mesh_body::tests::icosphere_sdf_parity_with_analytic_sphere ... ok
+test mesh_body::tests::cutcell_metrics_parity_cylinder ... ok
+test moving_body::tests::axisymmetric_moving_body_and_nozzle_budget_closure ... ok
+test moving_body::tests::moving_body_wall_thermal_field_and_radiative_eq ... ok
+test moving_body::tests::moving_body_with_nozzle_closes_discrete_budget_to_machine_precision ... ok
+test moving_body::tests::rigid_pose_rotation_and_wall_velocity ... ok
+test moving_body::tests::rounded_box_sdf_and_markers ... ok
+test moving_body::tests::subcell_circular_nozzle_eliminates_coarse_18_24_30_staircasing_and_conserves_fluxes ... ok
+test plane_box::tests::axis_box_signed_distance_and_normal_every_region ... ok
+test plane_box::tests::box_ibm_masks_cells_and_builds_ghosts ... ok
+test plane_box::tests::plane_and_box_work_with_cutcell_metrics ... ok
+test plane_box::tests::plane_ibm_slip_wall_reflects_only_normal_velocity ... ok
+test plane_box::tests::plane_signed_distance_and_normal ... ok
+test tests::cold_wall_hypersonic_ibm_preserves_inviscid_impermeability ... ok
+test tests::radiative_eq_ibm_enforces_exact_surface_balance_and_heat_flux ... ok
+test tests::radiative_eq_ibm_zero_emissivity_recovers_adiabatic ... ok
+test tests::stretched_cartesian_adiabatic_ghost_plugin_and_surface_sampler ... ok
+test mesh_body::tests::cutcell_metrics_parity_sphere ... ok
+test mesh_body::tests::ghost_cell_parity_cylinder ... ok
+test tests::quasi_steady_two_way_thermal_feedback_with_spatially_varying_wall ... ok
+test mesh_body::tests::ghost_cell_parity_sphere ... ok
+test tests::stretched_cartesian_ibm_trilinear_image_projection_and_wall_flux_consistency ... ok
+test thermal_blowing::tests::axisymmetric_blowing_surface_cells_and_plugin_conservation ... ok
+test thermal_blowing::tests::blowing_surface_cells_3d_box_exact_area ... ok
+test thermal_blowing::tests::blowing_surface_cells_gauss_area_on_cylinder_patches ... ok
+test tests::field_thermal_uniform_matches_isothermal_bit_for_bit ... ok
+test thermal_blowing::tests::compute_cfd_mass_balance_uniform_flow_and_symmetry ... ok
+test thermal_blowing::tests::field_valued_blowing_plugin_syncs_field_mirror_and_source ... ok
+test thermal_blowing::tests::field_valued_blowing_plugin_unifies_radiative_equilibrium_wall ... ok
+test thermal_blowing::tests::multi_patch_field_and_solid_wall_thermal_sync ... ok
+test thermal_blowing::tests::polyline_2d_and_axisym_profile_patches ... ok
+test thermal_blowing::tests::surface_patch_triangle_mesh_and_idw_sampling ... ok
+test wall_flux::tests::correct_solid_wall_inviscid_flux_cancels_isothermal_mass_leak_first_and_second_order ... ok
+test wall_flux::tests::correct_solid_wall_inviscid_flux_preserves_positivity_in_strong_expansion ... ok
+test wall_flux::tests::exact_wall_pressure_positivity_preservation ... ok
+test wall_flux::tests::exact_wall_pressure_rest_compression_and_rarefaction ... ok
+test wall_flux::tests::impermeable_wall_inviscid_flux_zero_mass_and_energy_flux ... ok
+
+test result: ok. 62 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.75s
+
+     Running tests/blowing_wall_conservation.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/blowing_wall_conservation-74146039d5391025)
+
+running 3 tests
+test blowing_wall_closed_cavity_transient_mass_and_energy_conservation ... ok
+test blowing_wall_radiative_equilibrium_coupled_solve ... ok
+test blowing_wall_supersonic_channel_steady_mass_and_energy_balance ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/blowing_wall_mpi_invariance.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/blowing_wall_mpi_invariance-c5f9dae960f9d6e2)
+
+running 1 test
+test blowing_wall_3d_mpi_rank_invariance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/moving_nozzle_subcell_mpi_invariance.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/moving_nozzle_subcell_mpi_invariance-914655965d2e3df6)
+
+running 1 test
+test moving_nozzle_subcell_3d_mpi_rank_invariance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_cand_x86/target/release/deps/field_efvm_noneq-5cb6fa59c83811cc)
+
+running 13 tests
+test tests::axisym_sphere_mesh_exact_gcl_and_flux_consistency ... ok
+test tests::equilibrium_constants_gibbs_vs_park2001_agreement ... ok
+test tests::electronic_ve_thermodynamic_consistency_and_derivatives ... ok
+test tests::frozen_gamma_exact_across_high_enthalpy_temperatures ... ok
+test tests::fused_ve_and_trace_species_skipping_exact ... ok
+test tests::isothermal_landau_teller_ros2_second_order ... ok
+test tests::millikan_white_and_park_high_t_sanity ... ok
+test tests::nasa9_continuity_and_positive_cv_tr ... ok
+test tests::stoichiometric_conservation_of_source_rates ... ok
+test tests::newton_temperature_inversion_roundtrip ... ok
+test tests::independent_gibbs_minimization_satisfies_law_of_mass_action ... ok
+test tests::axisym_sphere_freestream_and_short_shock_positivity ... FAILED
+test tests::reacting_air_0d_bath_converges_to_gibbs_equilibrium_and_soa_matches ... ok
+
+failures:
+
+---- tests::axisym_sphere_freestream_and_short_shock_positivity stdout ----
+
+thread 'tests::axisym_sphere_freestream_and_short_shock_positivity' (694177) panicked at crates/field_efvm_noneq/src/lib.rs:628:9:
+src N drift: 0.0000000000010374307629240959
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::axisym_sphere_freestream_and_short_shock_positivity
+
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+
+error: test failed, to rerun pass `-p field_efvm_noneq --lib`

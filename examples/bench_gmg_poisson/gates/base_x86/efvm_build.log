@@ -1,0 +1,28 @@
+warning: patch `field_transfer v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_vtk)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling field_mesh_derive v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_mesh_derive)
+   Compiling field_geom v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_geom)
+   Compiling field_efvm_verify v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_verify)
+   Compiling cfd_test_harness v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/cfd_test_harness)
+   Compiling field_core v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_core)
+   Compiling field_efvm_state v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_state)
+   Compiling field_amr v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_amr)
+   Compiling field_efvm_eos v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_eos)
+   Compiling field_efvm_riemann v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_riemann)
+   Compiling field_efvm_solver v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_solver)
+   Compiling field_efvm_boundary v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_boundary)
+   Compiling field_efvm_noneq v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_noneq)
+   Compiling field_efvm_ibm v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_ibm)
+   Compiling field_efvm_output v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_output)
+   Compiling field_efvm_surface v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_surface)
+   Compiling field_efvm_steady v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_steady)
+   Compiling field_efvm_turbulence v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_turbulence)
+   Compiling field_efvm_erosion v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_erosion)
+   Compiling test_cfd v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/test_cfd)
+   Compiling field_efvm_diag v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_diag)
+   Compiling field_efvm_axisym v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_axisym)
+    Finished `release` profile [optimized] target(s) in 5.88s

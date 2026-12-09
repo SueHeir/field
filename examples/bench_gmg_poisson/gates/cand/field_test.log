@@ -1,0 +1,695 @@
+[1m[33mwarning[0m[1m: unused workspace dependency `field_geom`[0m
+   [1m[94m--> [0mCargo.toml:126:1
+    [1m[94m|[0m
+[1m[94m126[0m [1m[94m|[0m field_geom = { path = "crates/field_geom", version = "0.1.0" }
+    [1m[94m|[0m [1m[33m^^^^^^^^^^[0m
+    [1m[94m|[0m
+    [1m[94m= [0m[1mnote[0m: `cargo::unused_workspace_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the workspace dependency `field_geom`
+[1m[33mwarning[0m: workspace (manifest) generated 1 warning
+[1m[92m   Compiling[0m proc-macro2 v1.0.106
+[1m[92m   Compiling[0m quote v1.0.46
+[1m[92m   Compiling[0m unicode-ident v1.0.24
+[1m[92m   Compiling[0m autocfg v1.5.1
+[1m[92m   Compiling[0m shlex v2.0.1
+[1m[92m   Compiling[0m find-msvc-tools v0.1.9
+[1m[92m   Compiling[0m glob v0.3.3
+[1m[92m   Compiling[0m cc v1.2.65
+[1m[92m   Compiling[0m libc v0.2.186
+[1m[92m   Compiling[0m serde_core v1.0.228
+[1m[92m   Compiling[0m clang-sys v1.8.1
+[1m[92m   Compiling[0m regex-syntax v0.8.11
+[1m[92m   Compiling[0m cfg-if v1.0.4
+[1m[92m   Compiling[0m minimal-lexical v0.2.1
+[1m[92m   Compiling[0m memchr v2.8.2
+[1m[92m   Compiling[0m serde v1.0.228
+[1m[92m   Compiling[0m nom v7.1.3
+[1m[92m   Compiling[0m libloading v0.8.9
+[1m[92m   Compiling[0m regex-automata v0.4.14
+[1m[92m   Compiling[0m either v1.16.0
+[1m[92m   Compiling[0m bindgen v0.69.5
+[1m[92m   Compiling[0m shell-words v1.1.1
+[1m[92m   Compiling[0m pkg-config v0.3.33
+[1m[92m   Compiling[0m regex v1.12.4
+[1m[92m   Compiling[0m syn v2.0.118
+[1m[92m   Compiling[0m itertools v0.12.1
+[1m[92m   Compiling[0m build-probe-mpi v0.1.5
+[1m[92m   Compiling[0m cexpr v0.6.0
+[1m[92m   Compiling[0m rustc-hash v1.1.0
+[1m[92m   Compiling[0m lazycell v1.3.0
+[1m[92m   Compiling[0m lazy_static v1.5.0
+[1m[92m   Compiling[0m bitflags v2.13.0
+[1m[92m   Compiling[0m shlex v1.3.0
+[1m[92m   Compiling[0m libffi-sys v2.3.0
+[1m[92m   Compiling[0m serde_derive v1.0.228
+[1m[92m   Compiling[0m heck v0.5.0
+[1m[92m   Compiling[0m grass_derive v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
+[1m[92m   Compiling[0m memoffset v0.9.1
+[1m[92m   Compiling[0m thiserror v1.0.69
+[1m[92m   Compiling[0m grass_scheduler v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
+[1m[92m   Compiling[0m thiserror-impl v1.0.69
+[1m[92m   Compiling[0m mpi v0.8.0
+[1m[92m   Compiling[0m custom_derive v0.1.7
+[1m[92m   Compiling[0m downcast-rs v1.2.1
+[1m[92m   Compiling[0m grass_app v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
+[1m[92m   Compiling[0m conv v0.3.3
+[1m[92m   Compiling[0m libffi v3.2.0
+[1m[92m   Compiling[0m mpi-derive v0.1.3
+[1m[92m   Compiling[0m smallvec v1.15.2
+[1m[92m   Compiling[0m once_cell v1.21.4
+[1m[92m   Compiling[0m field_mesh_derive v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_mesh_derive)
+[1m[92m   Compiling[0m hashbrown v0.17.1
+[1m[92m   Compiling[0m equivalent v1.0.2
+[1m[92m   Compiling[0m indexmap v2.14.0
+[1m[92m   Compiling[0m num-traits v0.2.19
+[1m[92m   Compiling[0m toml_write v0.1.2
+[1m[92m   Compiling[0m crossbeam-utils v0.8.23
+[1m[92m   Compiling[0m winnow v0.7.15
+[1m[92m   Compiling[0m crossbeam-epoch v0.9.21
+[1m[92m   Compiling[0m crossbeam-deque v0.8.8
+[1m[92m   Compiling[0m toml_datetime v0.6.11
+[1m[92m   Compiling[0m serde_spanned v0.6.9
+[1m[92m   Compiling[0m toml_edit v0.22.27
+[1m[92m   Compiling[0m rayon-core v1.13.0
+[1m[92m   Compiling[0m paste v1.0.15
+[1m[92m   Compiling[0m bytemuck v1.25.0
+[1m[92m   Compiling[0m safe_arch v0.7.4
+[1m[92m   Compiling[0m matrixmultiply v0.3.10
+[1m[92m   Compiling[0m wide v0.7.33
+[1m[92m   Compiling[0m rayon v1.12.0
+[1m[92m   Compiling[0m num-complex v0.4.6
+[1m[92m   Compiling[0m approx v0.5.1
+[1m[92m   Compiling[0m num-integer v0.1.46
+[1m[92m   Compiling[0m rawpointer v0.2.1
+[1m[92m   Compiling[0m nalgebra-macros v0.2.2
+[1m[92m   Compiling[0m simba v0.9.1
+[1m[92m   Compiling[0m num-rational v0.4.2
+[1m[92m   Compiling[0m field_vtk v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_vtk)
+[1m[92m   Compiling[0m typenum v1.20.1
+[1m[92m   Compiling[0m field_geom v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_geom)
+[1m[92m   Compiling[0m mpi-sys v0.2.3
+[1m[92m   Compiling[0m toml v0.8.23
+[1m[92m   Compiling[0m nalgebra v0.33.3
+[1m[92m   Compiling[0m nalgebra-sparse v0.10.0
+[1m[92m   Compiling[0m grass_multi v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
+[1m[92m   Compiling[0m grass_io v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
+[1m[92m   Compiling[0m grass_mpi v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
+[1m[92m   Compiling[0m field_core v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_core)
+[1m[92m   Compiling[0m field_transfer v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_transfer)
+[1m[92m   Compiling[0m field_amr v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_amr)
+[1m[92m   Compiling[0m matrixfree_laplacian v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/matrixfree_laplacian)
+[1m[92m   Compiling[0m field_gmg v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_gmg)
+[1m[92m   Compiling[0m fem_poisson v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/fem_poisson)
+[1m[92m   Compiling[0m lbm_poiseuille v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/lbm_poiseuille)
+[1m[92m   Compiling[0m bench_gmg_poisson v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_gmg_poisson)
+[1m[92m   Compiling[0m bench_halo_partition v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_halo_partition)
+[1m[92m   Compiling[0m bench_conduction_transient v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_conduction_transient)
+[1m[92m   Compiling[0m bench_precice_coupling v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_precice_coupling)
+[1m[92m   Compiling[0m bench_coupling_mpi v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_coupling_mpi)
+[1m[92m   Compiling[0m mpm_elastic_bar v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/mpm_elastic_bar)
+[1m[92m   Compiling[0m bench_stretched_ghost_geometry v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_stretched_ghost_geometry)
+[1m[92m   Compiling[0m bench_periodic_halo v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_periodic_halo)
+[1m[92m   Compiling[0m bench_mesh_identities v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_mesh_identities)
+[1m[92m   Compiling[0m bench_ghost_band_bc_order v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_ghost_band_bc_order)
+[1m[92m   Compiling[0m bench_forest_multilevel_faces v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_forest_multilevel_faces)
+[1m[92m   Compiling[0m bench_amr_conservation v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_amr_conservation)
+[1m[92m   Compiling[0m bench_graded_x_axis v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_graded_x_axis)
+[1m[92m   Compiling[0m bench_multigrid_vcycle v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_multigrid_vcycle)
+[1m[92m   Compiling[0m bench_mesh_operators v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_mesh_operators)
+[1m[92m   Compiling[0m bench_hierarchy_restrict v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_hierarchy_restrict)
+[1m[92m   Compiling[0m bench_geometry_revision v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/examples/bench_geometry_revision)
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 11.78s
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_amr_conservation/91eb9e113f1f4091/out/bench_amr_conservation-91eb9e113f1f4091)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_conduction_transient/ff5ea582002a1c4c/out/bench_conduction_transient-ff5ea582002a1c4c)
+
+running 9 tests
+test analytic::tests::finite_slab_satisfies_its_dirichlet_ends ... ok
+test analytic::tests::series_tail_bound_is_an_upper_bound ... ok
+test specfun::tests::antiderivative_differentiates_back_to_erfc ... ok
+test analytic::tests::cell_averages_tend_to_point_values ... ok
+test analytic::tests::semi_infinite_and_finite_slab_agree_early ... ok
+test specfun::tests::erfc_matches_mpmath_table ... ok
+test analytic::tests::finite_slab_reconstructs_its_initial_constant ... ok
+test specfun::tests::erf_and_erfc_are_complementary ... ok
+test specfun::tests::erfc_is_odd_about_one ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_coupling_mpi/505f2ea33eabc706/out/bench_coupling_mpi-505f2ea33eabc706)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_forest_multilevel_faces/ecf5fec68bbf06d3/out/bench_forest_multilevel_faces-ecf5fec68bbf06d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_geometry_revision/c145fb5b52cdc69e/out/bench_geometry_revision-c145fb5b52cdc69e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_ghost_band_bc_order/dfbed14d429bd2c5/out/bench_ghost_band_bc_order-dfbed14d429bd2c5)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_gmg_poisson/fccdb02ad1fbc6d3/out/bench_gmg_poisson-fccdb02ad1fbc6d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_graded_x_axis/5c46d95653bf65be/out/bench_graded_x_axis-5c46d95653bf65be)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_halo_partition/88bd0c5dcc2f8cfb/out/bench_halo_partition-88bd0c5dcc2f8cfb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_hierarchy_restrict/875ec7efaf77f650/out/bench_hierarchy_restrict-875ec7efaf77f650)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_mesh_identities/d8501ced0cd036cf/out/bench_mesh_identities-d8501ced0cd036cf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_mesh_operators/a2bd5fa291983b49/out/bench_mesh_operators-a2bd5fa291983b49)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_multigrid_vcycle/0f3fb440d7838e16/out/bench_multigrid_vcycle-0f3fb440d7838e16)
+
+running 9 tests
+test tests::both_jacobi_weights_are_the_texts_own_rationals ... ok
+test tests::briggs_table_4_1_reproduces_his_own_quoted_asymptotic_factor ... ok
+test tests::a_history_that_never_settles_is_reported_as_unsettled ... ok
+test tests::the_band_table_is_the_text_not_an_average ... ok
+test tests::machine_precision_ratios_are_excluded_from_the_window ... ok
+test tests::the_asymptotic_ceiling_is_the_texts_own_ratio_of_its_own_two_numbers ... ok
+test tests::the_stretched_ladder_keeps_its_total_stretch_across_resolutions ... ok
+test tests::the_table_average_is_over_the_last_five_cycles_only ... ok
+test tests::the_window_is_the_last_settled_run_not_the_first_cycles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_periodic_halo/b5bbece423850c69/out/bench_periodic_halo-b5bbece423850c69)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_precice_coupling/9cdf465029908a64/out/bench_precice_coupling-9cdf465029908a64)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/bench_stretched_ghost_geometry/e41564265fb90484/out/bench_stretched_ghost_geometry-e41564265fb90484)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/fem_poisson/6baf0c9647033ccb/out/fem_poisson-6baf0c9647033ccb)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_amr/eddc89282011b9c2/out/field_amr-eddc89282011b9c2)
+
+running 21 tests
+test tests::coarse_fine_faces_detected ... ok
+test tests::every_boundary_ghost_serves_exactly_one_owner ... ok
+test tests::every_face_is_emitted_exactly_once ... ok
+test tests::face_centroid_is_the_face_centre_not_the_centre_midpoint ... ok
+test tests::face_centroid_is_the_subface_centroid ... ok
+test tests::divergence_theorem_volume_from_stored_face_metrics ... ok
+test tests::faces_are_area_conservative_per_cell ... ok
+test tests::flux_scatter_is_conservative ... ok
+test tests::leaf_counts_and_volumes ... ok
+test tests::deep_refinement_of_a_large_base_grid_is_refused - should panic ... ok
+test tests::multilevel_level_histogram ... ok
+test tests::multilevel_flux_scatter_is_conservative ... ok
+test tests::multilevel_divergence_theorem_volume_from_stored_face_metrics ... ok
+test tests::prolong_restrict_of_smooth_amr_field_is_near_identity ... ok
+test tests::restriction_of_prolongation_is_identity_on_base_level ... ok
+test tests::multilevel_coarse_fine_faces_are_antisymmetric_and_telescope ... ok
+test tests::two_level_path_is_unchanged_by_the_generalisation ... ok
+test tests::multilevel_faces_close_every_control_volume ... ok
+test tests::multilevel_restriction_of_prolongation_is_identity ... ok
+test tests::multilevel_leaf_geometry_matches_the_analytic_boxes ... ok
+test tests::every_physical_face_is_emitted_exactly_once_on_a_multilevel_mesh ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/a9106313bbcbb631/out/field_core-a9106313bbcbb631)
+
+running 107 tests
+test component::tests::array_round_trip ... ok
+test field_data::tests::error_display_is_descriptive ... ok
+test component::tests::scalar_round_trip ... ok
+test field_data::tests::forward_pack_unpack_round_trip ... ok
+test field_data::tests::try_register_rejects_duplicate_without_panicking ... ok
+test field_data::tests::zero_resets_only_accumulators ... ok
+test halo::tests::a_periodic_single_rank_plan_is_not_serial ... ok
+test component::tests::bool_round_trip ... ok
+test halo::tests::face_only_plan_with_links_does_not_cover_diagonals ... ok
+test halo::tests::full26_plan_covers_diagonals ... ok
+test halo::tests::periodicity_accessors ... ok
+test field_data::tests::register_and_borrow ... ok
+test halo::tests::plan_error_names_the_axis_extent_and_neighbour ... ok
+test halo::tests::require_periodic_coverage_accepts_more_wrap_than_asked_for ... ok
+test halo::tests::serial_plan_satisfies_every_topology ... ok
+test hierarchy::tests::a_coarse_cell_is_the_volume_weighted_mean_of_unequal_children ... ok
+test hierarchy::tests::a_uniform_ladder_still_restricts_to_the_plain_mean ... ok
+test halo::tests::require_diagonal_coverage_refuses_a_face_only_plan - should panic ... ok
+test halo::tests::require_periodic_coverage_refuses_a_non_wrapping_plan - should panic ... ok
+test hierarchy::tests::child_volume_spread_is_exactly_one_on_a_uniform_ladder ... ok
+test hierarchy::tests::ladder_dims_halve_each_level ... ok
+test hierarchy::tests::coarsening_decimates_x_edges_so_coarse_x_faces_are_a_subset_of_fine_ones ... ok
+test hierarchy::tests::multilinear_prolongation_is_bounded_on_a_step ... ok
+test hierarchy::tests::multilinear_prolongation_reproduces_a_constant_exactly ... ok
+test hierarchy::tests::multilinear_prolongation_conserves_the_global_total_but_not_per_cell ... ok
+test hierarchy::tests::child_volume_spread_reports_the_grading_it_accumulates_down_the_ladder ... ok
+test hierarchy::tests::multilinear_prolongation_reproduces_a_linear_field_exactly ... ok
+test hierarchy::tests::prolongation_fills_every_child_with_its_parent ... ok
+test hierarchy::tests::odd_axis_is_rejected - should panic ... ok
+test hierarchy::tests::restriction_of_prolongation_is_identity_on_a_manufactured_field ... ok
+test hierarchy::tests::the_transfer_pair_is_conservative_and_adjoint_on_an_x_graded_ladder ... ok
+test invariance::tests::digest_is_order_sensitive ... ok
+test invariance::tests::a_gather_that_does_not_tile_the_domain_is_a_hard_failure - should panic ... ok
+test invariance::tests::digest_is_the_fnv1a_offset_basis_on_an_empty_field ... ok
+test invariance::tests::digest_separates_values_a_tolerance_would_not ... ok
+test invariance::tests::serial_gather_is_the_interior_in_global_index_order ... ok
+test invariance::tests::summary_reductions_match_the_gathered_array ... ok
+test operator::tests::axpy_scale_copy_fill ... ok
+test operator::tests::reductions_run_over_owned_cells_only ... ok
+test partition::tests::finite_support_can_overlap_both_owners ... ok
+test partition::tests::point_owner_uses_half_open_internal_boundary ... ok
+test partition::tests::uneven_cell_counts_produce_exact_partition_edges ... ok
+test hierarchy::tests::restriction_conserves_the_cell_integral_and_is_the_adjoint_of_prolongation ... ok
+test uniform::tests::a_decomp_finer_than_the_cell_count_is_a_named_error_not_a_panic ... ok
+test uniform::tests::a_graded_x_cells_volume_and_centroid_come_from_the_edge_array ... ok
+test uniform::tests::a_ghost_band_wider_than_the_interior_is_refused_not_mis_packed ... ok
+test uniform::tests::a_graded_x_axis_reproduces_the_closed_form_grading_law ... ok
+test uniform::tests::a_graded_x_mesh_closes_the_two_face_identities_cell_by_cell ... ok
+test uniform::tests::a_ratio_one_x_grading_matches_the_uniform_axis_to_round_off ... ok
+test hierarchy::tests::the_unweighted_mean_is_what_volume_weighting_replaced ... ok
+test uniform::tests::a_wrapped_ghost_on_a_uniform_axis_keeps_its_owners_width_to_round_off ... ok
+test uniform::tests::a_zero_cell_config_axis_is_a_named_error_not_a_panic ... ok
+test uniform::tests::a_uniform_ghost_band_is_exact_and_a_serial_mesh_is_bit_for_bit_unchanged ... ok
+test uniform::tests::axis_neighbors_boundary_cell_returns_ghost_and_ghosts_return_empty ... ok
+test uniform::tests::axis_neighbors_step_one_cell_each_direction ... ok
+test uniform::tests::a_wrapped_ghost_on_a_graded_axis_is_the_image_of_its_owner_not_an_extrapolation ... ok
+test uniform::tests::cell_counts ... ok
+test uniform::tests::decomposed_halo_links_match_interface_size ... ok
+test hierarchy::tests::a_four_level_ladder_stretched_on_two_axes_matches_the_closed_form ... ok
+test uniform::tests::decomposition_factors_balance_and_multiply ... ok
+test uniform::tests::decomposition_rejects_over_subscribed_ranks_without_panicking ... ok
+test uniform::tests::face_only_is_the_default_and_builds_six_links_in_the_interior ... ok
+test uniform::tests::every_interior_cell_owns_faces ... ok
+test uniform::tests::full26_emits_one_link_per_direction_with_the_right_rank_and_block_volume ... ok
+test uniform::tests::full26_builds_twenty_six_links_and_the_first_six_are_the_face_only_plan ... ok
+test uniform::tests::full26_link_blocks_have_the_right_shapes_and_cover_every_owned_ghost ... ok
+test uniform::tests::geometric_edges_are_strictly_monotone_with_the_requested_ratio ... ok
+test uniform::tests::geometric_edges_span_the_requested_extent_exactly ... ok
+test uniform::tests::a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed ... ok
+test uniform::tests::idx_and_centroid ... ok
+test uniform::tests::idx_raw_addresses_ghosts_and_matches_interior ... ok
+test uniform::tests::geometric_edges_at_ratio_one_is_bitwise_the_uniform_axis ... ok
+test uniform::tests::an_x_graded_ghost_band_is_bitwise_the_owners_geometry ... ok
+test uniform::tests::locate_brackets_a_graded_x_axis ... ok
+test uniform::tests::locate_brackets_a_point ... ok
+test uniform::tests::local_cell_predicate_counts_interior ... ok
+test uniform::tests::rank_position_inverts_neighbor_ordering ... ok
+test uniform::tests::serial_has_no_halo ... ok
+test uniform::tests::snapping_follows_a_stretched_axis_and_the_interior_form_keeps_a_cell_each_side ... ok
+test uniform::tests::snapping_puts_a_feature_on_the_nearest_face_and_reports_the_offset ... ok
+test uniform::tests::a_stretched_ghost_centroid_is_bitwise_what_its_owner_computes ... ok
+test uniform::tests::the_full26_direction_list_is_six_faces_twelve_edges_eight_corners_matched_in_pairs ... ok
+test uniform::tests::full26_links_partition_the_remotely_owned_ghost_region_at_every_process_position ... ok
+test uniform::tests::the_infallible_entry_point_panics_rather_than_corrupting - should panic ... ok
+test uniform::tests::the_per_axis_graders_use_the_configs_own_counts_and_bounds ... ok
+test uniform::tests::the_refusal_also_applies_to_the_diagonal_plan ... ok
+test uniform::tests::the_out_of_domain_ghost_band_extrapolates_from_the_global_end_spacing ... ok
+test uniform::tests::mirrored_links_agree_cell_for_cell_in_every_direction ... ok
+test uniform::tests::the_x_grader_uses_the_configs_own_count_and_bounds ... ok
+test uniform::tests::mirrored_links_agree_on_the_global_cell_index_in_both_directions ... ok
+test uniform::tests::the_non_periodic_out_of_domain_band_is_untouched_by_the_wrap_fix ... ok
+test uniform::tests::uniform_cell_volume ... ok
+test verify::tests::analytic_field_has_no_symmetry_a_transpose_could_hide_behind ... ok
+test verify::tests::ghost_classes_count_the_axes_a_cell_is_outside_on ... ok
+test verify::tests::a_rank_claiming_cells_the_global_grid_lacks_is_a_hard_failure - should panic ... ok
+test verify::tests::an_interior_only_slice_is_rejected_rather_than_misindexed - should panic ... ok
+test verify::tests::interior_spacing_deviation_checks_a_graded_x_axis ... ok
+test verify::tests::prefill_splits_interior_from_ghost_exactly_as_the_mesh_does ... ok
+test verify::tests::serial_ghosts_all_lie_outside_the_global_domain ... ok
+test verify::tests::the_closed_form_box_integral_is_the_mesh_free_half_of_the_reference ... ok
+test verify::tests::tally_counts_an_untouched_face_only_plan_as_unfilled_not_exact ... ok
+test verify::tests::oracle_centre_is_bitwise_equal_to_the_owner_centroid ... ok
+test uniform::tests::the_extrapolated_ghost_band_is_what_slicing_replaced ... ok
+test verify::tests::the_multilinear_field_integrates_to_its_closed_form_on_every_edge_array ... ok
+test verify::tests::volume_dot_is_symmetric_and_agrees_with_a_hand_summed_reference ... ok
+test verify::tests::a_poisoned_ghost_cannot_change_an_interior_only_reduction ... ok
+test verify::tests::a_field_that_is_not_multilinear_misses_the_closed_form_visibly ... ok
+
+test result: ok. 107 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+[1m[92m     Running[0m tests/derive.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/75ead325d926b7d3/out/derive-75ead325d926b7d3)
+
+running 6 tests
+test forward_is_overwrite ... ok
+test resize_and_len_cover_all_columns ... ok
+test reverse_accumulates ... ok
+test round_trips_through_the_registry ... ok
+test sizes_count_only_tagged_columns ... ok
+test zero_resets_only_zero_tagged_columns ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/face_accumulation_order.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/86536fb6604d223b/out/face_accumulation_order-86536fb6604d223b)
+
+running 6 tests
+test the_reordering_changed_no_face_count_and_no_patch_tag ... ok
+test the_quantity_is_order_sensitive_at_all ... ok
+test the_legacy_cell_major_order_really_did_depend_on_the_partition ... ok
+test the_declared_per_cell_face_order_holds_on_every_rank ... ok
+test face_geometry_is_bitwise_partition_independent ... ok
+test cell_sums_are_bitwise_identical_at_1_2_4_and_8_ranks ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+[1m[92m     Running[0m tests/geometry_cache_alloc.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/e9b5ffd05362bf39/out/geometry_cache_alloc-e9b5ffd05362bf39)
+
+running 3 tests
+test a_reserved_cache_does_not_allocate_even_on_the_first_fill ... ok
+test a_shrinking_mesh_reuses_the_allocation ... ok
+test the_warm_path_allocates_nothing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/geometry_revision.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/f6bc1d5b9bc6145d/out/geometry_revision-f6bc1d5b9bc6145d)
+
+running 16 tests
+test a_clone_shares_the_generation_and_diverges_on_mutation ... ok
+test a_counter_reads_back_stably_and_moves_only_on_bump ... ok
+test a_cell_with_no_face_on_an_axis_reports_an_infinite_size ... ok
+test a_stale_cache_is_never_read ... ok
+test an_untracked_mesh_recomputes_every_time_and_is_never_readable_stale ... ok
+test a_mesh_rebuilt_identically_invalidates_rather_than_matching ... ok
+test a_decomposed_partition_is_a_new_generation ... ok
+test changing_the_ghost_band_invalidates ... ok
+test axis_cell_sizes_reproduce_structured_spacing_on_a_stretched_grid ... ok
+test explicit_invalidation_forces_a_recompute_without_losing_the_allocation ... ok
+test the_columns_are_soa_and_flat_in_column_major_order ... ok
+test the_flat_block_is_trimmed_after_a_refill_onto_a_smaller_mesh ... ok
+test two_identically_configured_meshes_have_different_revisions ... ok
+test the_dispenser_is_monotonic_and_never_repeats ... ok
+test a_panic_inside_the_fill_leaves_the_cache_invalid ... ok
+test mutating_paths_are_all_covered ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/operators_closed_form.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/c4d88042188fbd7a/out/operators_closed_form-c4d88042188fbd7a)
+
+running 19 tests
+test face_divergence_is_exact_for_a_quadratic_flux_across_a_two_to_one_interface ... ok
+test face_divergence_is_exact_for_a_quadratic_flux_on_a_uniform_mesh ... ok
+test face_divergence_pair_keeps_two_genuinely_different_fluxes_apart ... ok
+test face_divergence_pair_is_bit_identical_when_the_two_fluxes_are_the_same_value ... ok
+test face_divergence_is_exact_for_a_quadratic_flux_on_a_stretched_mesh ... ok
+test non_orthogonality_matches_a_hand_computed_value_on_a_skewed_pair ... ok
+test the_operators_need_nothing_beyond_the_fv_mesh_trait_object ... ok
+test non_orthogonality_is_sqrt2_over_3_on_a_two_to_one_refinement_face ... ok
+test the_two_level_fixture_is_a_closed_two_to_one_mesh ... ok
+test two_point_laplacian_is_exactly_two_for_u_equals_x_squared ... ok
+test two_point_laplacian_is_exactly_zero_for_a_linear_field ... ok
+test fixed_per_cell_ratio_is_not_a_second_order_sequence ... ok
+test two_point_laplacian_matches_the_hand_evaluated_stencil_at_a_two_to_one_interface ... ok
+test non_orthogonality_is_exactly_zero_on_an_orthogonal_mesh ... ok
+test two_point_laplacian_rejects_a_field_that_does_not_cover_the_ghosts - should panic ... ok
+test two_point_laplacian_is_second_order_on_a_uniform_mesh ... ok
+test face_divergence_is_second_order_on_both_structured_families ... ok
+test two_point_laplacian_is_second_order_in_the_interior_of_a_stretched_mesh ... ok
+test non_orthogonality_is_zero_to_round_off_on_any_box_mesh ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m tests/periodic_halo_ladder.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/7c75218eb41eaa6a/out/periodic_halo_ladder-7c75218eb41eaa6a)
+
+running 9 tests
+test a_periodic_axis_is_not_a_physical_boundary ... ok
+test a_periodic_wrap_is_refused_when_the_ghost_band_is_wider_than_the_interior ... ok
+test an_unsplit_periodic_axis_wraps_onto_this_rank_as_a_local_copy ... ok
+test without_the_wrap_those_same_ghosts_have_no_owner ... ok
+test the_invariance_gate_is_not_vacuous ... ok
+test an_x_graded_periodic_run_is_bitwise_partition_invariant ... ok
+test an_x_graded_ghost_equals_its_owner_bitwise_at_one_and_two_ranks ... ok
+test a_periodic_run_is_bitwise_partition_invariant_at_every_rung ... ok
+test a_periodic_ghost_equals_its_owner_bitwise_at_every_rung ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+[1m[92m     Running[0m tests/solve_primitives.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_core/593566bac3f8765d/out/solve_primitives-593566bac3f8765d)
+
+running 1 test
+test laplacian_apply_matches_hand_computed_case ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_geom/5588675dd117fcb0/out/field_geom-5588675dd117fcb0)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/sdf_verification.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_geom/707d083df3cc2c22/out/sdf_verification-707d083df3cc2c22)
+
+running 15 tests
+test analytical_sdf_accuracy_box_exact ... ok
+test analytical_sdf_accuracy_conical_hopper_pointed_cone ... ok
+test stl_ascii_case_insensitive_crlf_and_scientific ... ok
+test stl_binary_and_ascii_round_trip ... ok
+test stl_binary_starting_with_solid_header_is_detected_as_binary ... ok
+test batch_queries_match_single_queries_bit_for_bit ... ok
+test stl_error_handling ... ok
+test topology_detects_open_and_flipped_meshes ... ok
+test vertex_welding_heals_small_jitter ... ok
+test cylinder_and_hopper_surface_area_converge ... ok
+test winding_number_sign_mode_matches_pseudonormal_on_watertight_mesh ... ok
+test analytical_sdf_accuracy_and_convergence_cylinder ... ok
+test analytical_sdf_accuracy_and_convergence_conical_hopper_frustum ... ok
+test analytical_sdf_accuracy_and_convergence_sphere ... ok
+test bvh_matches_brute_force_on_all_four_shapes ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_gmg/d55ab6db6164f638/out/field_gmg-d55ab6db6164f638)
+
+running 5 tests
+test tests::variable_coefficient_vcycle_is_symmetric ... ok
+test tests::dirichlet_and_neumann_lifts_recover_a_linear_profile_exactly ... ok
+test tests::gmg_vcycle_preconditioner_is_symmetric_2d_and_3d ... ok
+test tests::constant_beta_matches_scaled_laplacian_and_sigma_removes_nullspace ... ok
+test tests::gmg_pcg_converges_and_respects_parallel_threshold ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_mesh_derive/39f1fa3567a19860/out/field_mesh_derive-39f1fa3567a19860)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_transfer/4d0363169482fa76/out/field_transfer-4d0363169482fa76)
+
+running 21 tests
+test identity::tests::a_non_adjoint_pair_is_caught_only_by_identity_four ... ok
+test identity::tests::a_transposed_child_ordering_fails_rpx_and_adjointness ... ok
+test identity::tests::a_correct_pair_satisfies_all_four_identities_to_roundoff ... ok
+test identity::tests::a_map_that_disagrees_with_the_operator_is_rejected ... ok
+test identity::tests::a_recovery_rejected_on_another_rank_is_rejected_here_too ... ok
+test identity::tests::a_sound_operator_passes_on_both_ranks_and_reduced ... ok
+test identity::tests::an_unweighted_average_over_unequal_children_fails_conservation ... ok
+test identity::tests::integral_filters_exclude_ghosts_from_the_conservation_sums ... ok
+test identity::tests::serial_reduction_is_bit_identical_to_a_one_rank_all_reduce ... ok
+test identity::tests::recovery_finds_the_parent_of_every_leaf_and_the_volumes_tile ... ok
+test identity::tests::two_rank_reduction_rejects_what_rank_zero_calls_exact ... ok
+test identity::tests::volume_where_excludes_the_ghost_ring_the_neighbour_also_carries ... ok
+test tests::out_of_domain_particles_are_handled ... ok
+test tests::gather_preserves_constant ... ok
+test tests::gather_is_linearly_exact ... ok
+test tests::scatter_conserves_mass ... ok
+test identity::tests::a_leaf_outside_the_parent_grid_is_a_hard_failure - should panic ... ok
+test tests::scatter_gather_are_adjoint ... ok
+test tests::stencil_partitions_unity ... ok
+test tests::scatter_unit_deposit_counts_particles ... ok
+test tests::scatter_density_conserves_volume_integral ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/coupling_reduction.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_transfer/9389bac1d7329e58/out/coupling_reduction-9389bac1d7329e58)
+
+running 5 tests
+test default_hook_refuses_multi_rank - should panic ... ok
+test unreduced_accelerators_diverge_from_serial_on_two_ranks ... ok
+test aitken_partitioned_matches_serial_at_1_to_4_ranks ... ok
+test iqn_ils_effective_rank_is_rank_independent ... ok
+test iqn_ils_partitioned_matches_serial_at_1_to_4_ranks ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+[1m[92m     Running[0m tests/precice_coupling.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_transfer/a5ad318190be86bb/out/precice_coupling-a5ad318190be86bb)
+
+running 6 tests
+test iqn_ils_qr2_filter_drops_collinear_columns ... ok
+test nearest_projection_1d_and_2d_exactness_conservation_and_adjointness ... ok
+test stiff_added_mass_fsi_explicit_diverges_while_aitken_and_iqn_ils_converge ... ok
+test multi_dof_stiff_fsi_across_mismatched_meshes_with_iqn_ils ... ok
+test rbf_kernels_consistent_linear_exactness_conservation_and_adjointness ... ok
+test two_domain_coupled_cht_conservation_mismatched_grids ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_vtk/eee7bdd204ef5853/out/field_vtk-eee7bdd204ef5853)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m tests/mpi_multirank.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_vtk/9597a14eaab5f0f6/out/mpi_multirank-9597a14eaab5f0f6)
+field_vtk MPI multi-rank test PASSED (1 rank(s), 192 cells, 3 particles)
+[1m[92m     Running[0m tests/roundtrip_and_diagnostics.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/field_vtk/207fd46f359f9191/out/roundtrip_and_diagnostics-207fd46f359f9191)
+
+running 8 tests
+test base64_roundtrip_all_remainders ... ok
+test error_validation_catches_bad_inputs ... ok
+test particle_cloud_probes_constant_reproduction ... ok
+test structured_probes_exact_on_trilinear_field_and_mpi_merge ... ok
+test vti_roundtrip_raw_and_base64_all_types ... ok
+test vtp_particle_cloud_empty_and_lines_roundtrip ... ok
+test function_objects_diagnostics_and_merges ... ok
+test simulated_multirank_vti_and_vtp_collections_roundtrip ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/lbm_poiseuille/9b25e3b57cfd6f47/out/lbm_poiseuille-9b25e3b57cfd6f47)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/matrixfree_laplacian/53be78d21b8bb95e/out/matrixfree_laplacian-53be78d21b8bb95e)
+
+running 4 tests
+test tests::homogeneous_dirichlet_is_the_half_cell_boundary_flux ... ok
+test tests::the_fv_form_reproduces_the_hand_computed_uniform_case_bitwise ... ok
+test tests::axis_metrics_gaps_are_the_half_sum_of_neighbouring_widths ... ok
+test tests::the_stretched_operator_is_consistent_where_the_two_point_form_is_not ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/matrixfree_laplacian/6b393bbe05235de7/out/matrixfree_laplacian-6b393bbe05235de7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/target/release/build/mpm_elastic_bar/beeb91e6b98bf6c7/out/mpm_elastic_bar-beeb91e6b98bf6c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m field_amr
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m field_core
+
+running 19 tests
+test crates/field_core/src/component.rs - component (line 10) ... ignored
+test crates/field_core/src/field_data.rs - field_data::register_field_data (line 347) ... ignored
+test crates/field_core/src/field_data.rs - field_data::try_register_field_data (line 320) ... ignored
+test crates/field_core/src/halo.rs - halo (line 42) ... ignored
+test crates/field_core/src/halo.rs - halo (line 99) ... ignored
+test crates/field_core/src/plugin.rs - plugin (line 11) ... ignored
+test crates/field_core/src/plugin.rs - plugin::UniformMeshPlugin::with_halo_periodicity (line 109) ... ignored
+test crates/field_core/src/plugin.rs - plugin::UniformMeshPlugin::with_halo_topology (line 89) ... ignored
+test crates/field_core/src/uniform.rs - uniform::extent_offset (line 1654) ... ok
+test crates/field_core/src/invariance.rs - invariance::digest_f64 (line 96) ... ok
+test crates/field_core/src/uniform.rs - uniform::UniformMeshConfig::snap_to_face (line 309) ... ok
+test crates/field_core/src/verify.rs - verify::non_orthogonality (line 1020) ... ok
+test crates/field_core/src/uniform.rs - uniform::UniformMeshConfig::geometric_y_edges (line 221) ... ok
+test crates/field_core/src/uniform.rs - uniform::UniformMeshConfig::geometric_edges (line 141) ... ok
+test crates/field_core/src/geometry.rs - geometry (line 65) ... ok
+test crates/field_core/src/uniform.rs - uniform::UniformMeshConfig::geometric_x_edges (line 197) ... ok
+test crates/field_core/src/halo.rs - halo::HaloPeriodicity (line 326) ... ok
+test crates/field_core/src/operators.rs - operators::face_divergence (line 168) ... ok
+test crates/field_core/src/operators.rs - operators::two_point_laplacian (line 354) ... ok
+
+test result: ok. 11 passed; 0 failed; 8 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+[1m[92m   Doc-tests[0m field_geom
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m field_gmg
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m field_mesh_derive
+
+running 1 test
+test crates/field_mesh_derive/src/lib.rs - (line 23) ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m field_transfer
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m field_vtk
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+[1m[92m   Doc-tests[0m matrixfree_laplacian
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
