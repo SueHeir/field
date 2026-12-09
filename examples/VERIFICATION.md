@@ -8630,3 +8630,39 @@ write-up, bands and weaknesses in
 > agents are landing benchmarks the same day; `examples/ADDING-AN-EXAMPLE.md`
 > says to keep the edit to one's own appended block. This section is
 > self-contained and the generated [`INDEX.md`](INDEX.md) row points at it.
+
+### `bench_forest_multilevel_faces` gate restored: stale `sweeplib` import (2026-12-09)
+
+**What was wrong.** `sweeplib.py` moved from `tools/` to `.github/scripts/`, but
+`examples/bench_forest_multilevel_faces/sweep.py` still put `REPO_ROOT/tools` on
+`sys.path`. The gate therefore died with `ModuleNotFoundError` before running a
+single case, and `registry.py gates` recorded it as **FAIL (exit 1)** on main
+(see the base-vs-branch table in the `bench_geometry_revision` entry above, where
+it was the one red on both sides).
+
+**Fix.** One line: the sweep now inserts `REPO_ROOT/.github/scripts`, exactly as
+every sibling bench does. No band, case, oracle or plot code changed.
+
+**Other sweeps checked.** `grep` over every `examples/*/sweep.py` (and every other
+`examples/*/*.py`) for `tools` on `sys.path`: this was the only stale import.
+All other sweeps already use `.github/scripts`.
+
+**Result: PASS.** `python3 .github/scripts/registry.py gates --only bench_forest_multilevel_faces`:
+
+| host | result | rows |
+|---|---|---|
+| `mini-1` (Apple M6, macOS, via `mac-run`) | **PASS** (exit 0) | 294/294 green across 6 meshes (`two_level`, `three_level`, `four_level`, `jump41`, `jump41_pair`, `jump81`, 49 each) |
+| `elizabeth-hpc` (x86_64 Linux, `qsub`, clean `git archive` export) | **PASS** (exit 0) | 294/294 green |
+| `mini-2` (Apple M6, macOS, via `mac-run`) | **PASS** (exit 0) | 294/294 green; regenerated artefacts hash to the same sha256 as the committed ones |
+
+The committed `plots/forest_multilevel_faces.svg` and `results/serial.txt` were
+regenerated on mini-1 and pulled back (and hashed on mini-2); they are **byte-identical** to the
+previously committed files (sha256 `8ffe16dc…` and `59171b72…`), so the plot and
+transcript in the tree were already the correct output and are unchanged in this
+diff. The Linux regeneration is byte-identical too.
+
+**Honest weakness.** This restores a gate; it does not strengthen it. The bands
+and the oracle are exactly those pre-registered in the bench README, and the
+fact that the artefacts did not move only shows the bench's output was stable
+while its gate was broken, not that anything new is checked. The other gates
+were not rerun here, since only this sweep changed.
