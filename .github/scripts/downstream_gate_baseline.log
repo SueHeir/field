@@ -1,0 +1,465 @@
+================================================================================
+FIELD Downstream Consumer Build Gate Matrix
+================================================================================
+Date (UTC):   2026-12-09T05:42:07Z
+Host:         Elizabeths-Mac-Mini
+Arch:         Darwin arm64
+rustc:        rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo:        cargo 1.100.1 (3acc79c0c 2026-11-05)
+Arms:         efvm fem dem_cfd sph_cfd mr
+FIELD source: worktree (rev from --field-rev/FIELD_REV)
+FIELD rev:    385036427ab548872075613d5e056d1cb75e8749
+
+==> Resolving input repositories
+==> Cloning grass (main) from https://github.com/SueHeir/grass.git
+==> Cloning soil (main) from https://github.com/SueHeir/soil.git
+==> Cloning dev_field_efvm (main) from https://github.com/SueHeir/dev_field_efvm.git
+==> Cloning dev_field_fem (main) from https://github.com/SueHeir/dev_field_fem.git
+    HTTPS clone failed for dev_field_fem; trying SSH (git@github.com:SueHeir/dev_field_fem.git)
+    error: unable to clone dev_field_fem via HTTPS or SSH
+==> Cloning dev_soil_sph (main) from https://github.com/SueHeir/dev_soil_sph.git
+==> Cloning dev_couple_peri_cfd (main) from https://github.com/SueHeir/dev_couple_peri_cfd.git
+==> Cloning dev_couple_dem_cfd (main) from https://github.com/SueHeir/dev_couple_dem_cfd.git
+==> Cloning dev_couple_sph_cfd (main) from https://github.com/SueHeir/dev_couple_sph_cfd.git
+
+Input revisions:
+  field:                 385036427ab548872075613d5e056d1cb75e8749
+  grass:                 7eab1a6fba9e029e031ccebb324a19b23ab39b71
+  soil:                  7316cc8bd9f1ad3573a7ac89b972689e46bd0bc0
+  dev_field_efvm:        5a0d015508938525adbb3b83981644dd7baddd37
+  dev_field_fem:         UNAVAILABLE (unable to clone dev_field_fem via HTTPS or SSH)
+  dev_soil_sph:          ec462758ca5ead1b1373b8892662b0cdfb8f8187
+  dev_couple_peri_cfd:   8690a09d3859942ffe4a66ed8baac69e0a58cd07
+  dev_couple_dem_cfd:    6b35fc4430648a6d72d498d0c53be8f790d81324
+  dev_couple_sph_cfd:    099cce31408d92587d1f819d6167309a4e28501a
+  dev_field_mr:          WITHHELD (private repo)
+
+--------------------------------------------------------------------------------
+==> ARM: efvm (dev_field_efvm) — --workspace --features mpi_backend
+--------------------------------------------------------------------------------
+==> Validating scratch root and input repository layouts
+==> Staging isolated scratch copies in /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8
+==> Verifying staged trees and unifying dependencies to staged candidates
+==> Resolving dev_field_efvm dependency graph (--features mpi_backend)
+warning: patch `field_geom v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_geom)` was not used in the crate graph
+warning: patch `field_transfer v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_vtk)` was not used in the crate graph
+warning: patch `grass-examples v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass)` was not used in the crate graph
+warning: patch `oscillator_demo v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/oscillator_demo)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+     Locking 10 packages to highest compatible versions
+      Adding field_amr v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_amr)
+      Adding field_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_core)
+      Adding field_mesh_derive v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_mesh_derive)
+      Adding field_p4est v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_p4est)
+      Adding grass_app v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_app)
+      Adding grass_derive v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_derive)
+      Adding grass_io v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_io)
+      Adding grass_mpi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_mpi)
+      Adding grass_multi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_multi)
+      Adding grass_scheduler v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_scheduler)
+==> Asserting resolved dependencies point to staged candidates
+  [ok] FIELD field_amr -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_amr/Cargo.toml
+  [ok] FIELD field_core -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_core/Cargo.toml
+  [ok] FIELD field_mesh_derive -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_mesh_derive/Cargo.toml
+  [ok] FIELD field_p4est -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_p4est/Cargo.toml
+  [ok] GRASS grass_app -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_app/Cargo.toml
+  [ok] GRASS grass_derive -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_derive/Cargo.toml
+  [ok] GRASS grass_io -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_io/Cargo.toml
+  [ok] GRASS grass_mpi -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_mpi/Cargo.toml
+  [ok] GRASS grass_multi -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_multi/Cargo.toml
+  [ok] GRASS grass_scheduler -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_scheduler/Cargo.toml
+==> Building dev_field_efvm (--workspace --features mpi_backend) against staged candidates
+warning: patch `field_geom v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_geom)` was not used in the crate graph
+warning: patch `field_transfer v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_vtk)` was not used in the crate graph
+warning: patch `grass-examples v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass)` was not used in the crate graph
+warning: patch `oscillator_demo v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/oscillator_demo)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.46
+   Compiling unicode-ident v1.0.24
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.9
+   Compiling glob v0.3.3
+   Compiling pkg-config v0.3.33
+   Compiling libc v0.2.186
+   Compiling cc v1.2.65
+   Compiling clang-sys v1.8.1
+   Compiling minimal-lexical v0.2.1
+   Compiling memchr v2.8.2
+   Compiling regex-syntax v0.8.11
+   Compiling cfg-if v1.0.4
+   Compiling nom v7.1.3
+   Compiling libloading v0.8.9
+   Compiling bindgen v0.69.5
+   Compiling regex-automata v0.4.14
+   Compiling shell-words v1.1.1
+   Compiling either v1.16.0
+   Compiling build-probe-mpi v0.1.5
+   Compiling regex v1.12.4
+   Compiling itertools v0.12.1
+   Compiling cexpr v0.6.0
+   Compiling bitflags v2.13.0
+   Compiling lazycell v1.3.0
+   Compiling lazy_static v1.5.0
+   Compiling shlex v1.3.0
+   Compiling rustc-hash v1.1.0
+   Compiling libffi-sys v2.3.0
+   Compiling autocfg v1.5.1
+   Compiling syn v2.0.118
+   Compiling serde_core v1.0.228
+   Compiling memoffset v0.9.1
+   Compiling thiserror v1.0.69
+   Compiling thiserror-impl v1.0.69
+   Compiling mpi v0.8.0
+   Compiling serde v1.0.228
+   Compiling custom_derive v0.1.7
+   Compiling heck v0.5.0
+   Compiling conv v0.3.3
+   Compiling libffi v3.2.0
+   Compiling grass_derive v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_derive)
+   Compiling mpi-derive v0.1.3
+   Compiling serde_derive v1.0.228
+   Compiling smallvec v1.15.2
+   Compiling once_cell v1.21.4
+   Compiling grass_scheduler v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_scheduler)
+   Compiling downcast-rs v1.2.1
+   Compiling field_mesh_derive v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_mesh_derive)
+   Compiling field_p4est v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_p4est)
+   Compiling cfd_test_harness v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/cfd_test_harness)
+   Compiling field_efvm_verify v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_verify)
+   Compiling grass_app v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_app)
+warning: field_p4est@0.1.0: field_p4est: MPI from $MPI_HOME/bin/mpicc (/Users/suehr/compute/opt/openmpi/bin/mpicc) --showme:incdirs/--showme:libdirs (include: /Users/suehr/compute/opt/openmpi-5.0.11/include, lib: /Users/suehr/compute/opt/openmpi-5.0.11/lib)
+warning: field_p4est@0.1.0: field_p4est: p4est from P4EST_PREFIX=/Users/suehr/compute/opt/p4est (libs: static=p4est, static=sc)
+   Compiling mpi-sys v0.2.3
+   Compiling grass_mpi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_mpi)
+   Compiling field_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_core)
+   Compiling field_efvm_state v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_state)
+   Compiling field_amr v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_amr)
+   Compiling field_efvm_eos v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_eos)
+   Compiling field_efvm_riemann v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_riemann)
+   Compiling field_efvm_boundary v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_boundary)
+   Compiling field_efvm_noneq v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_noneq)
+   Compiling field_efvm_solver v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_solver)
+   Compiling field_efvm_ibm v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_ibm)
+   Compiling field_efvm_steady v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_steady)
+   Compiling field_efvm_output v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_output)
+   Compiling field_efvm_diag v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_diag)
+   Compiling field_efvm_axisym v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_axisym)
+   Compiling field_efvm_turbulence v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_turbulence)
+   Compiling field_efvm_surface v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_surface)
+   Compiling test_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/test_cfd)
+   Compiling field_efvm_erosion v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_erosion)
+warning: unused dependency `field_amr`
+  --> crates/test_cfd/Cargo.toml:21:1
+   |
+21 | field_amr.workspace = true
+   | ^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `field_amr`
+warning: unused dependency `field_p4est`
+  --> crates/test_cfd/Cargo.toml:24:1
+   |
+24 | field_p4est = { workspace = true, optional = true }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the dependency on `field_p4est`
+warning: `test_cfd` (manifest) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.40s
+==> Downstream dev_field_efvm check passed.
+==> ARM efvm: PASS (exit 0, 7s)
+
+--------------------------------------------------------------------------------
+==> ARM: fem (dev_field_fem) — WITHHELD (unavailable on host)
+--------------------------------------------------------------------------------
+WITHHELD: unable to clone dev_field_fem via HTTPS or SSH
+Supply a local checkout via --fem <path> on a host with access.
+
+--------------------------------------------------------------------------------
+==> ARM: dem_cfd (dev_couple_dem_cfd) — --workspace
+--------------------------------------------------------------------------------
+==> Validating scratch root and input repository layouts
+==> Staging isolated scratch copies in /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.3X1Mtn
+==> Verifying staged trees and unifying dependencies to staged candidates
+==> Resolving dev_couple_dem_cfd dependency graph
+    Updating git repository `https://github.com/SueHeir/dev_field_efvm.git`
+    Updating git repository `https://github.com/SueHeir/field.git`
+    Updating git repository `https://github.com/SueHeir/grass.git`
+    Updating crates.io index
+    Updating git repository `https://github.com/SueHeir/soil.git`
+    Updating git repository `https://github.com/SueHeir/dirt.git`
+error: no matching package named `cfd_boundary` found
+location searched: Git repository https://github.com/SueHeir/dev_field_efvm.git?branch=main
+required by package `dem_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.3X1Mtn/consumer/crates/dem_cfd)`
+==> ARM dem_cfd: FAIL (exit 101, 4s)
+
+--------------------------------------------------------------------------------
+==> ARM: sph_cfd (dev_couple_sph_cfd) — --workspace
+--------------------------------------------------------------------------------
+==> Validating scratch root and input repository layouts
+==> Staging isolated scratch copies in /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4
+==> Verifying staged trees and unifying dependencies to staged candidates
+==> Resolving dev_couple_sph_cfd dependency graph
+warning: patch `field_amr v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_amr)` was not used in the crate graph
+warning: patch `field_geom v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_geom)` was not used in the crate graph
+warning: patch `field_p4est v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_p4est)` was not used in the crate graph
+warning: patch `field_transfer v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_vtk)` was not used in the crate graph
+warning: patch `dev_couple_peri_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/3_dev_couple_peri_cfd)` was not used in the crate graph
+warning: patch `soil-bin v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil)` was not used in the crate graph
+warning: patch `soil_deform v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_deform)` was not used in the crate graph
+warning: patch `soil_fixes v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_fixes)` was not used in the crate graph
+warning: patch `cfd_test_harness v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/cfd_test_harness)` was not used in the crate graph
+warning: patch `dev_field_efvm v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm)` was not used in the crate graph
+warning: patch `field_efvm_axisym v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_axisym)` was not used in the crate graph
+warning: patch `field_efvm_diag v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_diag)` was not used in the crate graph
+warning: patch `field_efvm_erosion v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_erosion)` was not used in the crate graph
+warning: patch `field_efvm_noneq v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_noneq)` was not used in the crate graph
+warning: patch `field_efvm_output v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_output)` was not used in the crate graph
+warning: patch `field_efvm_surface v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_surface)` was not used in the crate graph
+warning: patch `field_efvm_verify v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_verify)` was not used in the crate graph
+warning: patch `test_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/test_cfd)` was not used in the crate graph
+warning: patch `grass-examples v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass)` was not used in the crate graph
+warning: patch `oscillator_demo v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/oscillator_demo)` was not used in the crate graph
+warning: patch `sph-bin v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+     Locking 26 packages to highest compatible versions
+      Adding field_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_core)
+      Adding field_efvm_boundary v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_boundary)
+      Adding field_efvm_eos v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_eos)
+      Adding field_efvm_ibm v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_ibm)
+      Adding field_efvm_riemann v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_riemann)
+      Adding field_efvm_solver v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_solver)
+      Adding field_efvm_state v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_state)
+      Adding field_efvm_steady v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_steady)
+      Adding field_efvm_turbulence v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_turbulence)
+      Adding field_mesh_derive v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_mesh_derive)
+      Adding grass_app v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_app)
+      Adding grass_derive v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_derive)
+      Adding grass_io v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_io)
+      Adding grass_mpi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_mpi)
+      Adding grass_multi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_multi)
+      Adding grass_scheduler v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_scheduler)
+      Adding peri_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/3_dev_couple_peri_cfd/crates/peri_cfd)
+      Adding soil_core v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_core)
+      Adding soil_derive v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_derive)
+      Adding soil_print v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_print)
+      Adding soil_sph_atom v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_atom)
+      Adding soil_sph_constitutive v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_constitutive)
+      Adding soil_sph_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_core)
+      Adding soil_sph_kernel v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_kernel)
+      Adding soil_sph_physics v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_physics)
+      Adding soil_verlet v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_verlet)
+==> Asserting resolved dependencies point to staged candidates
+  [ok] FIELD field_core -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_core/Cargo.toml
+  [ok] FIELD field_mesh_derive -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_mesh_derive/Cargo.toml
+  [ok] GRASS grass_app -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_app/Cargo.toml
+  [ok] GRASS grass_derive -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_derive/Cargo.toml
+  [ok] GRASS grass_io -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_io/Cargo.toml
+  [ok] GRASS grass_mpi -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_mpi/Cargo.toml
+  [ok] GRASS grass_multi -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_multi/Cargo.toml
+  [ok] GRASS grass_scheduler -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_scheduler/Cargo.toml
+  [ok] soil soil_core -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_core/Cargo.toml
+  [ok] soil soil_derive -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_derive/Cargo.toml
+  [ok] soil soil_print -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_print/Cargo.toml
+  [ok] soil soil_verlet -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_verlet/Cargo.toml
+  [ok] dev_soil_sph soil_sph_atom -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_atom/Cargo.toml
+  [ok] dev_soil_sph soil_sph_constitutive -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_constitutive/Cargo.toml
+  [ok] dev_soil_sph soil_sph_core -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_core/Cargo.toml
+  [ok] dev_soil_sph soil_sph_kernel -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_kernel/Cargo.toml
+  [ok] dev_soil_sph soil_sph_physics -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_physics/Cargo.toml
+  [ok] dev_field_efvm field_efvm_boundary -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_boundary/Cargo.toml
+  [ok] dev_field_efvm field_efvm_eos -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_eos/Cargo.toml
+  [ok] dev_field_efvm field_efvm_ibm -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_ibm/Cargo.toml
+  [ok] dev_field_efvm field_efvm_riemann -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_riemann/Cargo.toml
+  [ok] dev_field_efvm field_efvm_solver -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_solver/Cargo.toml
+  [ok] dev_field_efvm field_efvm_state -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_state/Cargo.toml
+  [ok] dev_field_efvm field_efvm_steady -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_steady/Cargo.toml
+  [ok] dev_field_efvm field_efvm_turbulence -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_turbulence/Cargo.toml
+  [ok] dev_couple_peri_cfd peri_cfd -> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/3_dev_couple_peri_cfd/crates/peri_cfd/Cargo.toml
+==> Building dev_couple_sph_cfd (--workspace) against staged candidates
+warning: patch `field_amr v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_amr)` was not used in the crate graph
+warning: patch `field_geom v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_geom)` was not used in the crate graph
+warning: patch `field_p4est v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_p4est)` was not used in the crate graph
+warning: patch `field_transfer v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_vtk)` was not used in the crate graph
+warning: patch `dev_couple_peri_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/3_dev_couple_peri_cfd)` was not used in the crate graph
+warning: patch `soil-bin v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil)` was not used in the crate graph
+warning: patch `soil_deform v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_deform)` was not used in the crate graph
+warning: patch `soil_fixes v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_fixes)` was not used in the crate graph
+warning: patch `cfd_test_harness v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/cfd_test_harness)` was not used in the crate graph
+warning: patch `dev_field_efvm v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm)` was not used in the crate graph
+warning: patch `field_efvm_axisym v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_axisym)` was not used in the crate graph
+warning: patch `field_efvm_diag v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_diag)` was not used in the crate graph
+warning: patch `field_efvm_erosion v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_erosion)` was not used in the crate graph
+warning: patch `field_efvm_noneq v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_noneq)` was not used in the crate graph
+warning: patch `field_efvm_output v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_output)` was not used in the crate graph
+warning: patch `field_efvm_surface v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_surface)` was not used in the crate graph
+warning: patch `field_efvm_verify v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_verify)` was not used in the crate graph
+warning: patch `test_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/test_cfd)` was not used in the crate graph
+warning: patch `grass-examples v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass)` was not used in the crate graph
+warning: patch `oscillator_demo v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/oscillator_demo)` was not used in the crate graph
+warning: patch `sph-bin v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph)` was not used in the crate graph
+help: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling find-msvc-tools v0.1.17
+   Compiling glob v0.3.4
+   Compiling shlex v2.0.1
+   Compiling libc v0.2.191
+   Compiling clang-sys v1.9.1
+   Compiling cc v1.13.0
+   Compiling memchr v2.8.4
+   Compiling serde v1.0.229
+   Compiling minimal-lexical v0.2.1
+   Compiling regex-syntax v0.8.12
+   Compiling regex-automata v0.4.19
+   Compiling nom v7.1.3
+   Compiling libloading v0.8.9
+   Compiling bindgen v0.72.1
+   Compiling syn v2.0.119
+   Compiling syn v3.0.10
+   Compiling shell-words v1.1.1
+   Compiling pkg-config v0.3.34
+   Compiling either v1.19.0
+   Compiling serde_derive v1.0.229
+   Compiling build-probe-mpi v0.1.6
+   Compiling itertools v0.13.0
+   Compiling cexpr v0.6.0
+   Compiling regex v1.13.2
+   Compiling shlex v1.3.0
+   Compiling rustc-hash v2.1.4
+   Compiling bitflags v2.13.2
+   Compiling libffi-sys v2.3.0
+   Compiling autocfg v1.5.1
+   Compiling heck v0.5.0
+   Compiling memoffset v0.9.1
+   Compiling grass_derive v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_derive)
+   Compiling thiserror v1.0.69
+   Compiling grass_scheduler v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_scheduler)
+   Compiling mpi v0.8.0
+   Compiling thiserror-impl v1.0.69
+   Compiling custom_derive v0.1.7
+   Compiling downcast-rs v1.2.1
+   Compiling conv v0.3.3
+   Compiling libffi v3.2.0
+   Compiling mpi-derive v0.1.4
+   Compiling smallvec v1.16.6
+   Compiling grass_app v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_app)
+   Compiling once_cell v1.21.4
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.2
+   Compiling zerocopy v0.8.66
+   Compiling getrandom v0.3.4
+   Compiling indexmap v2.14.2
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling toml_write v0.1.2
+   Compiling winnow v0.7.15
+   Compiling field_mesh_derive v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_mesh_derive)
+   Compiling toml_edit v0.22.27
+   Compiling soil_derive v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_derive)
+   Compiling rand_core v0.9.5
+   Compiling zmij v1.0.23
+   Compiling serde_json v1.0.157
+   Compiling soil_sph_constitutive v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_constitutive)
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.5
+   Compiling itoa v1.0.19
+   Compiling bincode v1.3.3
+   Compiling mpi-sys v0.2.4
+   Compiling soil_sph_kernel v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_kernel)
+   Compiling toml v0.8.23
+   Compiling grass_multi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_multi)
+   Compiling grass_io v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_io)
+   Compiling grass_mpi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/grass/crates/grass_mpi)
+   Compiling soil_core v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_core)
+   Compiling field_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/field/crates/field_core)
+   Compiling field_efvm_state v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_state)
+   Compiling field_efvm_eos v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_eos)
+   Compiling soil_peri_atom v0.1.0 (https://github.com/SueHeir/dev_soil_peri.git?branch=main#5e9609dd)
+   Compiling soil_sph_atom v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_atom)
+   Compiling soil_verlet v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_verlet)
+   Compiling soil_print v0.1.5 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_print)
+   Compiling field_efvm_riemann v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_riemann)
+   Compiling field_efvm_boundary v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_boundary)
+warning: function `exchange_same_neighbor` is never used
+    --> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_core/src/comm.rs:1686:4
+     |
+1686 | fn exchange_same_neighbor(
+     |    ^^^^^^^^^^^^^^^^^^^^^^
+     |
+     = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: fields `name`, `steps`, `dt`, `skip`, and `save_at_end` are never read
+  --> /private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/0_soil/crates/soil_core/src/startup.rs:10:5
+   |
+ 8 | struct RunStage {
+   |        -------- fields in this struct
+ 9 |     #[serde(default)]
+10 |     name: Option<String>,
+   |     ^^^^
+11 |     #[serde(default)]
+12 |     steps: Option<u32>,
+   |     ^^^^^
+13 |     #[serde(default)]
+14 |     dt: Option<f64>,
+   |     ^^
+15 |     #[serde(default)]
+16 |     skip: Option<bool>,
+   |     ^^^^
+17 |     #[serde(default)]
+18 |     save_at_end: Option<bool>,
+   |     ^^^^^^^^^^^
+
+warning: `soil_core` (lib) generated 2 warnings
+   Compiling field_efvm_solver v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_solver)
+   Compiling soil_peri_bond v0.1.0 (https://github.com/SueHeir/dev_soil_peri.git?branch=main#5e9609dd)
+   Compiling soil_peri_state v0.1.0 (https://github.com/SueHeir/dev_soil_peri.git?branch=main#5e9609dd)
+   Compiling soil_sph_physics v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_physics)
+   Compiling soil_peri_thermal v0.1.0 (https://github.com/SueHeir/dev_soil_peri.git?branch=main#5e9609dd)
+   Compiling soil_sph_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/1_dev_soil_sph/crates/soil_sph_core)
+   Compiling field_efvm_steady v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_steady)
+   Compiling field_efvm_ibm v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_ibm)
+   Compiling field_efvm_turbulence v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/2_dev_field_efvm/crates/field_efvm_turbulence)
+   Compiling peri_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/deps/3_dev_couple_peri_cfd/crates/peri_cfd)
+   Compiling sph_cfd v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.PVqzU4/consumer/crates/sph_cfd)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.23s
+==> Downstream dev_couple_sph_cfd check passed.
+==> ARM sph_cfd: PASS (exit 0, 12s)
+
+--------------------------------------------------------------------------------
+==> ARM: mr (dev_field_mr) — WITHHELD
+--------------------------------------------------------------------------------
+WITHHELD: dev_field_mr is a private repository; public FIELD downstream gate
+does not fetch, build, or publish private material-response code or logs.
+
+================================================================================
+Summary
+================================================================================
+ARM        CONSUMER               STATUS     EXIT   WALL_S   NOTES
+---        --------               ------     ----   ------   -----
+efvm       dev_field_efvm         PASS       0      7        --workspace --features mpi_backend
+fem        dev_field_fem          WITHHELD   -      0        unable to clone dev_field_fem via HTTPS or SSH
+dem_cfd    dev_couple_dem_cfd     FAIL       101    4        --workspace
+sph_cfd    dev_couple_sph_cfd     PASS       0      12       --workspace
+mr         dev_field_mr           WITHHELD   -      0        private repo
+================================================================================
