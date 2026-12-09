@@ -8156,6 +8156,46 @@ Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
 migration applied in a scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits
 **0** (`Downstream EFVM check passed`).
 
+### Re-earned on the fifth base (`67b8701`), with the red base measured
+
+Rebased onto `origin/main` `67b8701` (2026-12-09, after
+`cfd-field-stale-evidence-and-cold-cache-clippy-gate`,
+`cfd-field-deterministic-cell-accumulation-order` and
+`cfd-field-downstream-consumer-build-gate` landed; the CI edits of the first
+rebased cleanly under this branch's two new steps). Three pristine trees, run
+concurrently via `mac-run`, `aarch64-apple-darwin`, `cargo 1.100.1`,
+`P4EST_PREFIX=$HOME/compute/opt/p4est` except where stated:
+
+| check | RED (`3f42048`, mini-1) | BEFORE (`67b8701`, mini-2) | AFTER (this branch, mini-2) |
+|---|---|---|---|
+| `cargo check --workspace --all-targets` | **101** | **0** | **0** |
+| `cargo test -p field_core --no-run` | **101** | — | — |
+| `cargo test --release` (default members, no `P4EST_PREFIX`) | **101** | **0** | **0** |
+| `cargo test --release --workspace` | — | **0** — 253 passed, 0 failed, 10 ignored, 45 suites | **0** — **254** passed, 0 failed, 10 ignored, 45 suites |
+| `field_core` lib test names (`--list`) | — | 161 | **162** (the one new test) |
+
+The RED column is the state the goal was written against, read directly: the
+`E0063 missing field x_edges` errors cargo reports before stopping are at
+`crates/field_core/src/hierarchy.rs:844`, `crates/field_core/src/verify.rs:1117`
+and `examples/bench_ghost_band_bc_order/src/main.rs:175` -- three of the goal's
+four sites; the fourth (`bench_amr_conservation`) is not reached because cargo
+stops at the first failing crates. BEFORE is green because `8c22281` fixed those
+four lines first (see the honest weaknesses below).
+
+**Downstream, without the patch.** `dev_field_efvm` `main` is now **`5a0d015`**,
+which has landed its own `x_edges: None,` migration. A pristine `git archive`
+of it against this branch -- `crates/field_core/DOWNSTREAM-x_edges.patch`
+deleted, nothing applied -- through
+`.github/scripts/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`
+(GRASS `3e00781` = this tree's `Cargo.lock` pin,
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, `elizabeth-hpc`, queue job
+**11244**) exits **0**: `Downstream EFVM check passed`. This supersedes the
+"red against field main" statements in the sections above, which were true of
+`da60f9e`. Its literals are still exhaustive, so they will break on the next
+field; moving them to `..Default::default()` is that repo's FOLLOWUP.
+`dev_field_mr` is private and was not grafted here (WITHHELD, as in the
+downstream matrix baseline).
+
 ### Honest weaknesses
 
 - **The four literals in the goal were already fixed.** This branch did not

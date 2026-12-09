@@ -117,6 +117,16 @@ reported (`crates/cfd_output/src/lib.rs:169`, `crates/cfd_solver/src/tests.rs:14
 and `:263`) before cargo stopped. With the `..Default::default()` migration above
 applied to all 14 sites and nothing else changed, the same command exits **0**.
 
+**Update 2026-12-09.** `dev_field_efvm` `main` (`5a0d015`) has since landed
+its own migration, in the per-axis `x_edges: None,` form. Measured on
+`elizabeth-hpc` (queue job **11244**, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
+GRASS `3e00781`): a pristine `git archive` of `dev_field_efvm` `5a0d015` against
+this tree, with `DOWNSTREAM-x_edges.patch` absent, through
+`.github/scripts/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`,
+exits **0** (`Downstream EFVM check passed`). So it builds today with no patch;
+its literals are still exhaustive, so the *next* field will break them again
+until they move to `..Default::default()` (FOLLOWUP in that repo).
+
 That migration is a `dev_field_efvm` pull request, not this repo's: `field`
 carrying a diff against another repository's source was the workaround, and it
 is what `DOWNSTREAM-x_edges.patch` was. The recipe above replaces it.
