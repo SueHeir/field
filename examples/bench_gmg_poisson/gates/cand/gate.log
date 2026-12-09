@@ -1,0 +1,33 @@
+[mac-run] host=mini-2 slot=1/4 dir=~/compute/work/field-fleet-cfd-field-gmg-poisson-substrate
+[mac-run] synced worktree in 0s
+=== downstream runtime gate: field=/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate host=Elizabeths-Mac-Mini-2 arch=Darwin arm64
+=== rustc 1.100.1 (20ddd0171 2026-11-25) / cargo 1.100.1 (3acc79c0c 2026-11-05)
+field: local tree /Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate (field_amr field_core field_geom field_gmg field_mesh_derive field_p4est field_transfer field_vtk )
+dev_field_efvm: rev ac0886da75f1da4bec269ddcc1a25451b0b478bf
+[patch."https://github.com/SueHeir/field.git"]
+field_amr = { path = "../field/crates/field_amr" }
+field_core = { path = "../field/crates/field_core" }
+field_geom = { path = "../field/crates/field_geom" }
+field_gmg = { path = "../field/crates/field_gmg" }
+field_mesh_derive = { path = "../field/crates/field_mesh_derive" }
+field_p4est = { path = "../field/crates/field_p4est" }
+field_transfer = { path = "../field/crates/field_transfer" }
+field_vtk = { path = "../field/crates/field_vtk" }
+field cargo test --release (default-members): exit 0 (18 s)
+  field test totals: passed=281 failed=0
+efvm cargo update (field_*): 5 FIELD crates in efvm's graph: field_amr field_core field_geom field_mesh_derive field_p4est 
+  efvm resolves field_core as: field_core v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate/_gate_cand/field/crates/field_core)
+  grass_mpi copies in efvm graph: 1
+efvm cargo build --workspace --release: exit 0 (4 s)
+efvm cargo test --workspace --release: exit 101 (56 s)
+  efvm test totals: passed=499 failed=1
+--- field_test failures (if any):
+--- efvm_build failures (if any):
+--- efvm_test failures (if any):
+test tests::cylinder_in_flow_is_stable_with_stagnation ... FAILED
+thread 'tests::cylinder_in_flow_is_stable_with_stagnation' (20138932) panicked at crates/test_cfd/src/lib.rs:432:9:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+=== SUMMARY field=/Users/suehr/compute/work/field-fleet-cfd-field-gmg-poisson-substrate: field_test=0 efvm_build=0 efvm_test=101
+[mac-run] exit=1 host=mini-2 wall=82s
+[mac-run] pulled _gate_cand/
+rc=1

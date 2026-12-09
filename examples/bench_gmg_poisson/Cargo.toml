@@ -1,0 +1,15 @@
+[package]
+name = "bench_gmg_poisson"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Verification of field_gmg as a non-CFD consumer uses it: steady conduction / Darcy pressure MMS order, exact linear recovery with non-homogeneous lifts, Darcy face-flux mass balance, and GMG preconditioner symmetry."
+publish = false
+
+[[bin]]
+name = "bench_gmg_poisson"
+path = "main.rs"
+
+[dependencies]
+field_gmg = { path = "../../crates/field_gmg" }

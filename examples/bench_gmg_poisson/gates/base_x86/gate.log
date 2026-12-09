@@ -1,0 +1,29 @@
+=== downstream runtime gate: field=a83887d host=elizabeth-hpc arch=Linux x86_64
+=== rustc 1.96.1 (31fca3adb 2026-06-26) / cargo 1.96.1 (356927216 2026-06-26)
+field: rev a83887dd60eee4be5c1fd12dcbcab79dbed85d1e
+dev_field_efvm: rev ac0886da75f1da4bec269ddcc1a25451b0b478bf
+[patch."https://github.com/SueHeir/field.git"]
+field_amr = { path = "../field/crates/field_amr" }
+field_core = { path = "../field/crates/field_core" }
+field_geom = { path = "../field/crates/field_geom" }
+field_mesh_derive = { path = "../field/crates/field_mesh_derive" }
+field_p4est = { path = "../field/crates/field_p4est" }
+field_transfer = { path = "../field/crates/field_transfer" }
+field_vtk = { path = "../field/crates/field_vtk" }
+field cargo test --release (default-members): exit 0 (30 s)
+  field test totals: passed=276 failed=0
+efvm cargo update (field_*): 5 FIELD crates in efvm's graph: field_amr field_core field_geom field_mesh_derive field_p4est 
+  efvm resolves field_core as: field_core v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_core)
+  grass_mpi copies in efvm graph: 1
+efvm cargo build --workspace --release: exit 0 (5 s)
+efvm cargo test --workspace --release: exit 101 (76 s)
+  efvm test totals: passed=239 failed=1
+--- field_test failures (if any):
+--- efvm_build failures (if any):
+--- efvm_test failures (if any):
+test tests::axisym_sphere_freestream_and_short_shock_positivity ... FAILED
+thread 'tests::axisym_sphere_freestream_and_short_shock_positivity' (705475) panicked at crates/field_efvm_noneq/src/lib.rs:628:9:
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+error: test failed, to rerun pass `-p field_efvm_noneq --lib`
+=== SUMMARY field=a83887d: field_test=0 efvm_build=0 efvm_test=101
+rc=1
