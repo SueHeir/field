@@ -8726,3 +8726,67 @@ single node. Coarse-level `beta` is the arithmetic mean of the coincident fine
 faces, blind to the coefficient structure: white-noise `1e6` contrast needs
 123 – 290 PCG iterations (reported, not gated), against 15 – 46 for the
 layered `1e3` case. Uniform spacing only. Full write-up: [`bench_gmg_poisson/README.md`](bench_gmg_poisson/README.md).
+## Edge arrays are validated at construction (`EdgeArrayError`), and no gate moved
+
+Goal `cfd-field-edge-array-monotonicity-retry`, built from the predecessor
+branch `auto/cfd-field-edge-array-monotonicity-guard` (its one own commit,
+`3396e9a`, cherry-picked onto `origin/main` `0a022ff`; the two test-module
+conflicts resolved to main's `..Default::default()`). The predecessor timed out
+before any verification ran; everything below was measured on this branch.
+
+### What was wrong
+
+`UniformMesh`, `PartitionDirectory` and `CellOracle` checked only the *length*
+of an explicit `x_edges` / `y_edges` / `z_edges`. A decreasing array, a
+repeated edge (zero-width cell) or a `NaN`/`inf` built a mesh with
+non-positive or non-finite widths, volumes and face areas and raised nothing.
+`bench_graded_x_axis` only ever builds through `geometric_x_edges`, so no gate
+could see it.
+
+### What changed
+
+`UniformMeshConfig::validate_axis_edges` / `validate_edges` (length, then
+finiteness, then strict increase) return a typed `EdgeArrayError` naming the
+axis, the index and the edge values; every fallible `UniformMesh` constructor
+returns it as `DecompositionError::EdgeArray`, and `axis_edges` gained a
+`try_axis_edges` form. It is a pre-flight check on the config: no geometry
+expression was edited. FIELD-rule second consumers: `dev_field_fem` (graded
+element Jacobians divide by cell volume) and `dev_field_mr` (through-thickness
+mesh graded from hand-entered layer thicknesses).
+
+### Acceptance: every gate re-prints the same verdict and the same numbers
+
+Both trees were run with the same script on the same host (mini-2, `mac-run`,
+exit codes read directly): `cargo test --release` (default members), then
+every `examples/*/sweep.py` except the two p4est ones (no p4est on the Macs).
+
+| | base `origin/main` `0a022ff` | this branch |
+|---|---|---|
+| `cargo test --release` | exit 0, 254 passed, 0 failed, 9 ignored | exit 0, 263 passed, 0 failed, 9 ignored |
+| test names | -- | base set + exactly the 9 new (8 `uniform::tests::*` + 1 doctest) |
+| sweeps exiting 0 | 16 of 17 | the same 16 |
+| sweeps exiting non-0 | `bench_forest_multilevel_faces` (rc 1) | the same, same cause |
+| records (`out/`, `results*/` JSON) | -- | 108 files differ in bytes; the **only** differing keys are `wall_seconds` / `wall_secs` (the other key the walk flagged, `jacobi_omega`, is `NaN` on both sides) |
+| PASS/FAIL/CHECKS lines in sweep stdout | -- | identical in all 17 logs |
+
+No digit of any gate quantity moved, so there is nothing to re-baseline.
+
+The branch's `cargo test --release` was also run on elizabeth-hpc (x86_64,
+`qsub` job 11285): exit 0.
+
+### Honest weaknesses
+
+- **`bench_forest_multilevel_faces` is red on `main` and was not verified by
+  this run.** Its `sweep.py` puts `REPO_ROOT/tools` on `sys.path`, but
+  `sweeplib.py` moved to `.github/scripts/`, so it fails at import, before any
+  case runs. Its committed numbers were therefore not regenerated on either
+  side. Reported as a followup, not fixed here.
+- **The two p4est gates were not run** (`bench_p4est_mpi`,
+  `p4est_crossrank_halo`): there is no p4est on the Macs. They go through
+  the same `UniformMeshConfig` path, but nobody ran them.
+- **"Strictly increasing" is the non-degeneracy test.** A positive but tiny
+  width (say `1e-300`) is accepted. A relative floor would have to be a
+  chosen number with no reference behind it, so none was added.
+- **`bounds_lo/bounds_hi` are not reconciled with an explicit edge array**,
+  and an inverted bounding box on a *uniform* axis is still not refused.
+  Both are separate defects and were deliberately left alone.
