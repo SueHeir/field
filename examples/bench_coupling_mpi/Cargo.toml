@@ -1,0 +1,16 @@
+[package]
+name = "bench_coupling_mpi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+description = "Multi-rank MPI parity gate for field_transfer's reduced coupling accelerators (Aitken, IQN-ILS) on a partitioned interface."
+
+[[bin]]
+name = "bench_coupling_mpi"
+path = "main.rs"
+
+[dependencies]
+field_transfer = { path = "../../crates/field_transfer", version = "0.1.0" }
+grass_mpi.workspace = true

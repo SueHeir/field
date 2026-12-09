@@ -45,6 +45,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_coupling_mpi"
+version = "0.1.0"
+dependencies = [
+ "field_transfer",
+ "grass_mpi",
+]
+
+[[package]]
 name = "bench_forest_multilevel_faces"
 version = "0.1.0"
 dependencies = [

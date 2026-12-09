@@ -1,0 +1,18 @@
+# Per-example registry fragment -- see examples/ADDING-AN-EXAMPLE.md.
+
+[bench]
+name    = "bench_coupling_mpi"
+summary = "Multi-rank parity of the MPI-reduced Aitken and IQN-ILS coupling accelerators on a partitioned interface (1/2/3/4 ranks vs serial and vs closed form), with the unreduced accelerator as negative control."
+default_member = true
+
+[[entry]]
+doc     = "VERIFICATION.md"
+heading = "### Partitioned-interface coupling accelerators under MPI (`bench_coupling_mpi`)"
+
+[gate]
+script = "sweep.py"
+timeout_minutes = 10
+needs_p4est = false
+
+[gate.env]
+OMPI_MCA_mpi_yield_when_idle = "1"
