@@ -1,0 +1,23 @@
+[package]
+name = "field_vtk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure-Rust zero-dependency binary XML VTK writer (.vti, .vtp, .pvti, .pvtp, .pvd), round-trip reader, and OpenFOAM-style probe & function-object diagnostics reusable across mesh and particle solvers."
+keywords = ["vtk", "paraview", "cfd", "probes", "diagnostics"]
+categories = ["simulation", "science", "encoding"]
+
+# Intentionally zero runtime dependencies so mesh (field, dev_field_efvm,
+# dev_field_fem, dev_field_lbm) and particle (dirt, dev_soil_sph,
+# dev_soil_peri) solvers can depend on `field_vtk` without pulling in any
+# transitive crates or C libraries.
+[dependencies]
+
+[dev-dependencies]
+field_core = { path = "../field_core", version = "0.1.0" }
+grass_mpi.workspace = true
+
+[[test]]
+name = "mpi_multirank"
+harness = false
