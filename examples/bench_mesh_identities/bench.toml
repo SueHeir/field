@@ -15,6 +15,7 @@ summary = "Exact geometric-metric identities (closed-surface closure, divergence
 # Pure Rust: field_core + field_amr + grass_mpi, no p4est, so a bare
 # `cargo build` in a fresh clone includes it.
 default_member = true
+crosscheck = "crosscheck.json"
 
 # The write-up already exists -- the `### Mesh metrics against closed form`
 # section of examples/VERIFICATION.md (line 446 on `main` at d2dfa15; it was

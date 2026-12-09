@@ -4,6 +4,7 @@
 name    = "bench_stretched_ghost_geometry"
 summary = "Exact geometric identity gate for the ghost band on a stretched mesh: every ghost centre and volume against the closed form of the continued stretching law, a per-cell face-area closure, and an in-domain ghost bitwise equal to its owner, serial and at 2 and 4 ranks."
 default_member = true
+crosscheck = "crosscheck.json"
 
 [[entry]]
 doc     = "VERIFICATION.md"

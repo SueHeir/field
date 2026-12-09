@@ -265,6 +265,290 @@ def report(errors: list[str]) -> int:
     return 1
 
 
+# --------------------------------------------------------------------------
+# crosscheck citation verification
+# --------------------------------------------------------------------------
+
+_RUN_ID_RE = re.compile(r"\b[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[0-9a-fA-F]{7,40}\b")
+_EXPLICIT_RUN_ID_RE = re.compile(
+    r"(?:run_id\s*[:=]\s*|citable\s+as\s+of\s+run\s+)`?([^\s`|,;:()]+)`?",
+    re.IGNORECASE,
+)
+_SUMMARY_CLAIM_RE = re.compile(
+    r"(?:identical to the recorded baseline(?: over \d+ cases,\s*\d+ fields)?|"
+    r"worst difference \S+ at .+ over \d+ cases)",
+    re.IGNORECASE,
+)
+_MD_SEP_RE = re.compile(r"^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$")
+
+
+def _load_benchcompare():
+    if TOOLS not in sys.path:
+        sys.path.insert(0, TOOLS)
+    import benchcompare
+    return benchcompare
+
+
+def _split_md_row(line: str) -> list[str]:
+    s = line.strip()
+    if s.startswith("|"):
+        s = s[1:]
+    if s.endswith("|"):
+        s = s[:-1]
+    return [c.strip() for c in s.split("|")]
+
+
+def _strip_md_cell(cell: str) -> str:
+    s = cell.strip()
+    while len(s) >= 2 and (
+        (s[0] == "`" and s[-1] == "`")
+        or (s[:2] == "**" and s[-2:] == "**")
+        or (s[0] == "*" and s[-1] == "*")
+    ):
+        if s[:2] == "**" and s[-2:] == "**":
+            s = s[2:-2].strip()
+        else:
+            s = s[1:-1].strip()
+    return s
+
+
+def _parse_int_cell(cell: str) -> int | None:
+    s = _strip_md_cell(cell).replace(" ", "").replace(",", "").replace("_", "")
+    if re.fullmatch(r"\d+", s):
+        return int(s)
+    return None
+
+
+def _extract_run_id_from_row(
+    line: str, cells: list[str], headers: list[str]
+) -> str | None:
+    for idx, h in enumerate(headers):
+        if idx < len(cells) and h in ("run_id", "run id", "crosscheck run_id", "crosscheck_run_id"):
+            val = _strip_md_cell(cells[idx])
+            if val and val not in ("-", "—", "–", "none", "n/a", "missing"):
+                return val
+            return None
+    m = _EXPLICIT_RUN_ID_RE.search(line)
+    if m:
+        return m.group(1).strip("`*")
+    m = _RUN_ID_RE.search(line)
+    if m:
+        return m.group(0)
+    return None
+
+
+def _is_crosscheck_table_row(line: str, headers: list[str]) -> bool:
+    for h in headers:
+        if any(
+            tok in h
+            for tok in ("run_id", "run id", "crosscheck", "recorded baseline", "committed baseline")
+        ):
+            return True
+    if _SUMMARY_CLAIM_RE.search(line):
+        return True
+    if _EXPLICIT_RUN_ID_RE.search(line):
+        return True
+    if _RUN_ID_RE.search(line):
+        return True
+    return False
+
+
+def _row_mentions_bench(line: str, bench_name: str) -> bool:
+    return bool(
+        re.search(r"(?<![A-Za-z0-9_])" + re.escape(bench_name) + r"(?![A-Za-z0-9_])", line)
+    )
+
+
+def _crosscheck_decl(frag: dict) -> str | None:
+    cc = frag.get("bench", {}).get("crosscheck")
+    if cc:
+        return cc
+    ev = frag.get("evidence")
+    if isinstance(ev, dict) and ev.get("crosscheck"):
+        return ev["crosscheck"]
+    return None
+
+
+def check_crosscheck_citations(
+    frags: list[dict],
+    examples_dir: str = EXAMPLES,
+    repo_root: str = REPO,
+) -> tuple[list[str], int, int]:
+    """Re-read every declared crosscheck.json and verify README / VALIDATION.md /
+    VERIFICATION.md rows that quote its summary carry the record's own run_id.
+
+    Returns `(errors, n_declared_benches, n_quotes_checked)`.
+    """
+    bc = _load_benchcompare()
+    errors: list[str] = []
+    n_declared = 0
+    n_quotes = 0
+
+    for f in frags:
+        cc_rel = _crosscheck_decl(f)
+        if not cc_rel:
+            continue
+        n_declared += 1
+        name = f["bench"]["name"]
+        bdir = f["_dir"]
+        cc_path = os.path.join(examples_dir, bdir, cc_rel)
+        rel_cc = os.path.relpath(cc_path, repo_root)
+
+        if not os.path.exists(cc_path):
+            errors.append(
+                f"{os.path.relpath(f['_path'], repo_root)}: bench `{name}` declares "
+                f"crosscheck = {cc_rel!r}, but {rel_cc} is missing (not skipped)."
+            )
+            continue
+
+        try:
+            with open(cc_path) as fh:
+                rec = json.load(fh)
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"{rel_cc}: failed to read crosscheck JSON for `{name}`: {exc}")
+            continue
+
+        record_run_id = (rec or {}).get("run_id")
+        if not record_run_id:
+            try:
+                bc.cite_comparison(cc_path, "", what=f"{name} crosscheck")
+            except bc.StaleRecord as exc:
+                errors.append(f"{rel_cc}: {exc}")
+            continue
+
+        record_summary = (rec or {}).get("summary", "")
+        record_fields = (rec or {}).get("fields")
+        record_cases = len(rec["cases"]) if isinstance((rec or {}).get("cases"), list) else None
+
+        docs: list[tuple[str, bool]] = [
+            (os.path.join(examples_dir, bdir, "README.md"), True),
+        ]
+        for doc in INDEX_DOCS:
+            docs.append((os.path.join(examples_dir, doc), False))
+
+        for doc_path, is_own_readme in docs:
+            if not os.path.exists(doc_path):
+                continue
+            rel_doc = os.path.relpath(doc_path, repo_root)
+            with open(doc_path) as fh:
+                lines = fh.readlines()
+
+            in_fence = False
+            table_headers: list[str] | None = None
+            i = 0
+            while i < len(lines):
+                raw = lines[i].rstrip("\r\n")
+                stripped = raw.strip()
+                lineno = i + 1
+
+                if stripped.startswith("```"):
+                    in_fence = not in_fence
+                    table_headers = None
+                    i += 1
+                    continue
+                if in_fence:
+                    i += 1
+                    continue
+
+                # Detect start of a markdown table: header line + separator line.
+                if (
+                    stripped.startswith("|")
+                    and i + 1 < len(lines)
+                    and _MD_SEP_RE.match(lines[i + 1])
+                ):
+                    table_headers = [
+                        _strip_md_cell(h).lower() for h in _split_md_row(raw)
+                    ]
+                    i += 2
+                    continue
+
+                if table_headers is not None:
+                    if not stripped.startswith("|"):
+                        table_headers = None
+                    else:
+                        if (is_own_readme or _row_mentions_bench(raw, name)) and _is_crosscheck_table_row(raw, table_headers):
+                            n_quotes += 1
+                            cells = _split_md_row(raw)
+                            quoted_run_id = _extract_run_id_from_row(raw, cells, table_headers)
+                            if quoted_run_id is None:
+                                errors.append(
+                                    f"{rel_doc}:{lineno}: row for `{name}` quotes a crosscheck "
+                                    f"summary without a run_id (quoted run_id=<none>, "
+                                    f"record run_id={record_run_id!r}): {stripped}"
+                                )
+                            else:
+                                try:
+                                    expected = bc.cite_comparison(
+                                        cc_path, quoted_run_id, what=f"{name} crosscheck"
+                                    )
+                                except bc.StaleRecord:
+                                    errors.append(
+                                        f"{rel_doc}:{lineno}: stale crosscheck quote for `{name}`: "
+                                        f"row quotes run_id={quoted_run_id!r}, but {rel_cc} has "
+                                        f"run_id={record_run_id!r} (summary: {record_summary!r}): "
+                                        f"{stripped}"
+                                    )
+                                else:
+                                    # run_id matches; also verify quoted counts/summary match the record.
+                                    for idx, h in enumerate(table_headers):
+                                        if idx >= len(cells):
+                                            continue
+                                        if h == "cases" and record_cases is not None:
+                                            val = _parse_int_cell(cells[idx])
+                                            if val is not None and val != record_cases:
+                                                errors.append(
+                                                    f"{rel_doc}:{lineno}: `{name}` row quotes "
+                                                    f"cases={val}, but {rel_cc} has cases={record_cases}: "
+                                                    f"{stripped}"
+                                                )
+                                        if h in ("fields", "fields compared") and record_fields is not None:
+                                            val = _parse_int_cell(cells[idx])
+                                            if val is not None and val != record_fields:
+                                                errors.append(
+                                                    f"{rel_doc}:{lineno}: `{name}` row quotes "
+                                                    f"fields={val}, but {rel_cc} has fields={record_fields}: "
+                                                    f"{stripped}"
+                                                )
+                                    m_sum = _SUMMARY_CLAIM_RE.search(raw)
+                                    if m_sum and "over " in m_sum.group(0).lower():
+                                        if m_sum.group(0).strip().lower() != expected.strip().lower():
+                                            errors.append(
+                                                f"{rel_doc}:{lineno}: `{name}` row quotes summary "
+                                                f"{m_sum.group(0)!r}, but {rel_cc} has "
+                                                f"{expected!r}: {stripped}"
+                                            )
+                        i += 1
+                        continue
+
+                # Non-table explicit citation lines (e.g. `citable as of run <id>: <summary>`).
+                if (is_own_readme or _row_mentions_bench(raw, name)) and _EXPLICIT_RUN_ID_RE.search(raw):
+                    n_quotes += 1
+                    quoted_run_id = _EXPLICIT_RUN_ID_RE.search(raw).group(1).strip("`*")
+                    try:
+                        bc.cite_comparison(cc_path, quoted_run_id, what=f"{name} crosscheck")
+                    except bc.StaleRecord:
+                        errors.append(
+                            f"{rel_doc}:{lineno}: stale crosscheck quote for `{name}`: "
+                            f"line quotes run_id={quoted_run_id!r}, but {rel_cc} has "
+                            f"run_id={record_run_id!r} (summary: {record_summary!r}): {stripped}"
+                        )
+                i += 1
+
+    return errors, n_declared, n_quotes
+
+
+def cmd_crosscheck(args) -> int:
+    frags = load_fragments()
+    errors, n_declared, n_quotes = check_crosscheck_citations(frags)
+    if errors:
+        return report(errors)
+    print(
+        f"crosscheck citations OK: {n_declared} bench(es) declaring crosscheck.json, "
+        f"{n_quotes} quote(s) verified"
+    )
+    return 0
+
+
 def cmd_check(args) -> int:
     errors: list[str] = []
     frags = load_fragments()
@@ -395,12 +679,18 @@ def cmd_check(args) -> int:
             "hand -- take either side and re-run the generator.)"
         )
 
+    # 8. Crosscheck citations: every bench declaring a crosscheck.json must
+    #    have that file present, and every README / VALIDATION.md /
+    #    VERIFICATION.md row quoting its summary must match its run_id.
+    cc_errors, n_cc_benches, n_cc_quotes = check_crosscheck_citations(frags)
+    errors.extend(cc_errors)
+
     if errors:
         return report(errors)
     gated = sum(1 for f in frags if f.get("gate"))
     print(
         f"registry check OK: {len(dirs)} example directories, {len(frags)} fragments, "
-        f"{gated} gates, INDEX.md fresh"
+        f"{gated} gates, {n_cc_benches} crosschecks ({n_cc_quotes} citations), INDEX.md fresh"
     )
     # Which reader parsed the fragments is part of the result, not trivia: the
     # whole point of the fallback is that this line can say `minitoml` on a Mac.
@@ -494,6 +784,10 @@ def main() -> int:
                    help="write the rendered index to stdout instead of the file")
     i.set_defaults(fn=cmd_index)
     sub.add_parser("check", help="assert registry invariants and INDEX.md freshness").set_defaults(fn=cmd_check)
+    sub.add_parser(
+        "crosscheck",
+        help="verify README / VALIDATION.md / VERIFICATION.md quotes against declared crosscheck.json records",
+    ).set_defaults(fn=cmd_crosscheck)
 
     g = sub.add_parser("gates", help="run every declared example gate")
     g.add_argument("--only", action="append", default=[], metavar="NAME")
