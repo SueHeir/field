@@ -8730,9 +8730,11 @@ layered `1e3` case. Uniform spacing only. Full write-up: [`bench_gmg_poisson/REA
 
 Goal `cfd-field-edge-array-monotonicity-retry`, built from the predecessor
 branch `auto/cfd-field-edge-array-monotonicity-guard` (its one own commit,
-`3396e9a`, cherry-picked onto `origin/main` `0a022ff`; the two test-module
-conflicts resolved to main's `..Default::default()`). The predecessor timed out
-before any verification ran; everything below was measured on this branch.
+`3396e9a`, cherry-picked and then rebased onto `origin/main` `a83887d`; the
+conflicts were the test module's `..Default::default()` and the `prelude`
+import list, which gained `AxisCellSizes` / `CachedGeometry` /
+`GeometryRevision*` on main). The predecessor timed out before any
+verification ran; everything below was measured on the rebased branch.
 
 ### What was wrong
 
@@ -8749,55 +8751,86 @@ could see it.
 finiteness, then strict increase) return a typed `EdgeArrayError` naming the
 axis, the index and the edge values; every fallible `UniformMesh` constructor
 returns it as `DecompositionError::EdgeArray`, and `axis_edges` gained a
-`try_axis_edges` form. It is a pre-flight check on the config: no geometry
-expression was edited. FIELD-rule second consumers: `dev_field_fem` (graded
-element Jacobians divide by cell volume) and `dev_field_mr` (through-thickness
-mesh graded from hand-entered layer thicknesses).
+`try_axis_edges` form. `PartitionDirectory::new` and `CellOracle::new` now
+take their edges from that one validated `axis_edges` instead of restating
+the uniform-split expression (the expression is token-for-token the same, so
+the arrays are bitwise unchanged). It is a pre-flight check on the config: no
+geometry expression was edited. FIELD-rule second consumers: `dev_field_fem`
+(graded element Jacobians divide by cell volume) and `dev_field_mr`
+(through-thickness mesh graded from hand-entered layer thicknesses).
+
+New tests (`crates/field_core/src/uniform.rs`): a decreasing array, a
+duplicated edge, a `NaN` edge, each refused on every axis with the axis and
+index named; a wrong length is the same typed error, not a panic; a zero-cell
+axis still reports `ZeroCellAxis` first; every rank refuses a bad array
+identically; the uniform mesh, `geometric_x_edges` / `_y_` / `_z_` (alone and
+combined) and a hand-written non-smooth array are all accepted, serial and
+decomposed, with every cell width `==` (no tolerance) the expression that axis
+has always used; the partition directory still agrees with the mesh; plus
+the `validate_axis_edges` doctest. That the *pre-existing* outputs are
+unchanged is shown by the gate comparison below, not by these tests.
 
 ### Acceptance: every gate re-prints the same verdict and the same numbers
 
-Both trees were run with the same script on the same host (mini-2, `mac-run`,
-exit codes read directly): `cargo test --release` (default members), then
-every `examples/*/sweep.py` except the two p4est ones (no p4est on the Macs).
+Both trees were run with one script (`cargo test --release` on the default
+members, then every `examples/*/sweep.py` except the two p4est ones) through
+`mac-run`, concurrently: base on mini-1, branch on mini-2, exit codes read
+directly (`mac-run` exit 0 on both).
 
-| | base `origin/main` `0a022ff` | this branch |
+| | base `origin/main` `a83887d` (mini-1) | this branch (mini-2) |
 |---|---|---|
-| `cargo test --release` | exit 0, 254 passed, 0 failed, 9 ignored | exit 0, 263 passed, 0 failed, 9 ignored |
-| test names | -- | base set + exactly the 9 new (8 `uniform::tests::*` + 1 doctest) |
-| sweeps exiting 0 | 16 of 17 | the same 16 |
-| sweeps exiting non-0 | `bench_forest_multilevel_faces` (rc 1) | the same, same cause |
-| records (`out/`, `results*/` JSON) | -- | 108 files differ in bytes; the **only** differing keys are `wall_seconds` / `wall_secs` (the other key the walk flagged, `jacobi_omega`, is `NaN` on both sides) |
-| PASS/FAIL/CHECKS lines in sweep stdout | -- | identical in all 17 logs |
+| `cargo test --release` | exit 0, 276 passed, 0 failed, 9 ignored | exit 0, 285 passed, 0 failed, 9 ignored |
+| test names | -- | base set + exactly the 9 new (8 `uniform::tests::*` + 1 doctest); the other doctests differ only in their line number |
+| sweeps (19, p4est skipped) | all 19 exit 0 | all 19 exit 0 |
+| records (`out/`, `results*/` JSON) | -- | 117 files differ in bytes; the **only** differing keys are `host` (mini-1 vs mini-2), `wall_seconds` / `wall_secs`, and `jacobi_omega`, which is `NaN` on both sides (`NaN != NaN`) |
+| PASS/FAIL/CASE lines in sweep stdout | -- | identical in 17 of 19 logs; `bench_multigrid_vcycle` identical once the absolute output path (which embeds the remote worktree name) is stripped; `bench_geometry_revision` identical in every digest, bit pattern and verdict once its nanosecond timings are stripped |
 
-No digit of any gate quantity moved, so there is nothing to re-baseline.
+No digit of any geometry, solution or verdict quantity moved, so there is
+nothing to re-baseline. The digits that did move are all wall-clock:
+`bench_geometry_revision`'s `g_all_cost` (0.0445 base, 0.0615 branch) and
+`g_all_nonvacuous` (0.1065 base, 0.0656 branch) are ratios of timed
+nanoseconds on two different Macs; both PASS on both sides. The
+`bench_multigrid_vcycle` FAIL rows are pre-existing measured records that are
+the same on both sides.
 
-The branch's `cargo test --release` was also run on elizabeth-hpc (x86_64,
-`qsub` job 11285): exit 0.
+`bench_forest_multilevel_faces`, which was red on main at the predecessor's
+base, is fixed on `a83887d` and exits 0 on both sides with identical
+records.
 
-Downstream builds, `.github/scripts/check_downstream_matrix.sh` against this
-branch on mini-1 (`mac-run` exit 0): `dev_field_efvm` (`--workspace --features
-mpi_backend`) PASS, `dev_couple_dem_cfd` PASS, `dev_couple_sph_cfd` PASS;
-`dev_field_fem` WITHHELD (could not be cloned from the Mac); `dev_field_mr`
-WITHHELD (private, by design). No downstream repo references
-`DecompositionError`, so losing `Eq` and gaining a variant breaks none of them.
+### Downstream (the two named second consumers)
+
+Both were built and tested on elizabeth-hpc (`qsub`, x86_64) against base and
+branch with the same override, so any difference would be this change.
+
+- **`dev_field_mr`** (private, so only the outcome is recorded here), with a scratch
+  `[patch]` of `field_core` to the tree under test and of grass to field's
+  pin `3e00781` (its own lock pins an older grass, which otherwise gives two
+  `grass_mpi` in the graph — true on base too): `cargo test --release
+  --workspace` exits 0 on base and on branch, with an identical per-test
+  outcome list.
+- **`dev_field_fem`** (local clone at `32bb780`), through
+  `.github/scripts/check_downstream_matrix.sh --arm fem`: **FAIL on base and
+  branch alike** (exit 101 in dependency resolution, before compiling: it asks
+  for `grass_linalg`, which grass `main` does not have). Not caused or
+  affected by this change. Its only use of the touched API is
+  `y_edges: None, z_edges: None` in a struct literal, which compiles
+  unchanged.
 
 ### Honest weaknesses
 
-- **`bench_forest_multilevel_faces` is red on `main` and was not verified by
-  this run.** Its `sweep.py` puts `REPO_ROOT/tools` on `sys.path`, but
-  `sweeplib.py` moved to `.github/scripts/`, so it fails at import, before any
-  case runs. Its committed numbers were therefore not regenerated on either
-  side. Reported as a followup, not fixed here.
 - **The two p4est gates were not run** (`bench_p4est_mpi`,
   `p4est_crossrank_halo`): there is no p4est on the Macs. They go through
   the same `UniformMeshConfig` path, but nobody ran them.
+- **Base and branch ran on different Macs** (to use both at once), so the
+  timing-derived numbers are not comparable at all; only the non-timing
+  digits are claimed equal.
 - **"Strictly increasing" is the non-degeneracy test.** A positive but tiny
   width (say `1e-300`) is accepted. A relative floor would have to be a
   chosen number with no reference behind it, so none was added.
-- **Downstream was built, not gated.** The matrix compiles `dev_field_efvm`
-  and the couplers against this branch; it does not run their validation
-  gates. A downstream case that today hand-builds an invalid edge array would
-  now be refused at run time, and only running its gates would show that.
+- **Downstream was tested, not gated.** A downstream case that today
+  hand-builds an invalid edge array would now be refused at run time; only
+  its own sweeps would show that, and they were not run. `dev_field_fem`
+  could not be built at all (above).
 - **`bounds_lo/bounds_hi` are not reconciled with an explicit edge array**,
   and an inverted bounding box on a *uniform* axis is still not refused.
   Both are separate defects and were deliberately left alone.
