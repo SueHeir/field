@@ -20,9 +20,9 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
-import sweeplib  # noqa: E402
+import sweeplib  # noqa: E402  (REPO_ROOT/.github/scripts must be on sys.path first)
 from sweeplib import GREEN, MUTED, RED, txt  # noqa: E402
 
 PKG = "bench_forest_multilevel_faces"
