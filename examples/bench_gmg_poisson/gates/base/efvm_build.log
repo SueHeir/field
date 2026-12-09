@@ -1,0 +1,37 @@
+[1m[33mwarning[0m: patch `field_transfer v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_transfer)` was not used in the crate graph
+[1m[33mwarning[0m: patch `field_vtk v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_vtk)` was not used in the crate graph
+[1m[96mhelp[0m: Check that the patched package version and available features are compatible
+      with the dependency requirements. If the patch has a different version from
+      what is locked in the Cargo.lock file, run `cargo update` to use the new
+      version. This may also occur with an optional dependency that is not enabled.
+[1m[92m   Compiling[0m field_mesh_derive v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_mesh_derive)
+[1m[92m   Compiling[0m field_geom v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_geom)
+[1m[92m   Compiling[0m cfd_test_harness v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/cfd_test_harness)
+[1m[92m   Compiling[0m field_efvm_verify v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_verify)
+[1m[92m   Compiling[0m field_core v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_core)
+[1m[92m   Compiling[0m field_efvm_state v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_state)
+[1m[92m   Compiling[0m field_amr v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_amr)
+[1m[92m   Compiling[0m field_efvm_eos v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_eos)
+[1m[92m   Compiling[0m field_efvm_riemann v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_riemann)
+[1m[92m   Compiling[0m field_efvm_boundary v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_boundary)
+[1m[92m   Compiling[0m field_efvm_noneq v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_noneq)
+[1m[92m   Compiling[0m field_efvm_solver v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_solver)
+[1m[92m   Compiling[0m field_efvm_ibm v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_ibm)
+[1m[92m   Compiling[0m field_efvm_output v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_output)
+[1m[92m   Compiling[0m field_efvm_steady v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_steady)
+[1m[92m   Compiling[0m field_efvm_diag v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_diag)
+[1m[92m   Compiling[0m field_efvm_turbulence v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_turbulence)
+[1m[92m   Compiling[0m field_efvm_axisym v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_axisym)
+[1m[92m   Compiling[0m field_efvm_surface v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_surface)
+[1m[92m   Compiling[0m test_cfd v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/test_cfd)
+[1m[92m   Compiling[0m field_efvm_erosion v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_erosion)
+[1m[33mwarning[0m[1m: unused dependency `field_amr`[0m
+  [1m[94m--> [0mcrates/test_cfd/Cargo.toml:21:1
+   [1m[94m|[0m
+[1m[94m21[0m [1m[94m|[0m field_amr.workspace = true
+   [1m[94m|[0m [1m[33m^^^^^^^^^[0m
+   [1m[94m|[0m
+   [1m[94m= [0m[1mnote[0m: `cargo::unused_dependencies` is set to `warn` by default
+[1m[96mhelp[0m: consider removing the dependency on `field_amr`
+[1m[33mwarning[0m: `test_cfd` (manifest) generated 1 warning
+[1m[92m    Finished[0m `release` profile [optimized] target(s) in 2.20s

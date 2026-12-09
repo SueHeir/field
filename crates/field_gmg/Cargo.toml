@@ -1,0 +1,14 @@
+[package]
+name = "field_gmg"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Uniform cell-centred Cartesian grid with staggered face fields and a symmetric 3-level GMG-PCG Poisson solver (steady conduction, Darcy pressure, projection) that keeps small multigrid levels off Rayon."
+keywords = ["multigrid", "poisson", "conjugate-gradient", "mesh", "elliptic"]
+categories = ["simulation", "science"]
+
+[dependencies]
+field_core = { path = "../field_core", version = "0.1.0" }
+rayon = "1"
+serde.workspace = true
