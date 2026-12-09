@@ -74,7 +74,8 @@ pub mod identity;
 pub mod mapping;
 
 pub use coupling::{
-    relative_residual_l2, residual_l2, AitkenAccelerator, AitkenConfig, ConstantRelaxation,
+    relative_residual_l2, relative_residual_l2_reduced, residual_l2, residual_l2_reduced,
+    AitkenAccelerator, AitkenConfig, ConstantRelaxation,
     CouplingAccelerator, IqnIlsAccelerator, IqnIlsConfig,
 };
 pub use identity::{

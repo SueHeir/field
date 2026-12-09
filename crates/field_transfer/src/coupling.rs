@@ -29,8 +29,38 @@
 //! shared across CFD (`dev_field_efvm`), FEM (`dev_field_fem`), conduction,
 //! peridynamics, and any other partitioned multiphysics consumer without
 //! coupling to a specific mesh or physics crate.
+//!
+//! # Partitioned interfaces: every inner product is a reduction
+//!
+//! On a coupling interface that is itself distributed across MPI ranks (the
+//! interface DOFs of a partitioned fluid mesh, or of a peridynamic / SPH body
+//! decomposed by `soil`), each rank holds only its own slice of `x_k` and
+//! `x_tilde`. Aitken's `omega` and IQN-ILS's QR factorisation are built from
+//! inner products over the **whole** interface, so a rank that forms them from
+//! its own slice computes a different, rank-dependent `omega` / `alpha` — the
+//! ranks then step different fixed-point maps, the coupled iterate is no longer
+//! the serial one, and (worse) ranks can disagree on whether a column was
+//! filtered or the loop converged, which deadlocks the next collective.
+//!
+//! So [`CouplingAccelerator::accelerate_reduced`] takes an
+//! [`IdentityReduction`] — the same rank-local → global hook
+//! [`crate::identity`] uses for the transfer identities — and all-reduces every
+//! dot product and norm **before** it is used. [`SerialReduction`] is the
+//! single-rank path, and [`CouplingAccelerator::accelerate`] is exactly
+//! `accelerate_reduced(&SerialReduction, ..)`, bit for bit the previous
+//! behaviour. [`CommReduction`] is the `grass_mpi` all-reduce. The convergence
+//! test needs the same treatment: use [`residual_l2_reduced`] /
+//! [`relative_residual_l2_reduced`], or ranks disagree on when to stop.
+//!
+//! Every branch inside the reduced path is taken on **reduced** quantities
+//! (or on history counts that are identical on every rank), so every rank
+//! issues the same sequence of collectives. A rank may own zero interface DOFs.
+//!
+//! [`CommReduction`]: crate::identity::CommReduction
 
 use std::collections::VecDeque;
+
+use crate::identity::{IdentityReduction, SerialReduction};
 
 /// Common interface for partitioned fixed-point coupling accelerators.
 ///
@@ -43,6 +73,37 @@ pub trait CouplingAccelerator {
     /// # Panics
     /// Panics if `x_k`, `x_tilde`, and `x_next` do not all have the same length.
     fn accelerate(&mut self, x_k: &[f64], x_tilde: &[f64], x_next: &mut [f64]);
+
+    /// [`accelerate`](Self::accelerate) on an interface **partitioned across
+    /// ranks**: `x_k`, `x_tilde` and `x_next` are this rank's slice, and every
+    /// inner product the accelerator needs is formed as a rank-local partial
+    /// and globalised through `red` before use. Collective: every rank of
+    /// `red` must call it, once per coupling iteration, in the same order.
+    ///
+    /// The default implementation is only valid for an accelerator with no
+    /// global inner products; it refuses (panics) on more than one rank rather
+    /// than silently computing a rank-local answer. [`AitkenAccelerator`] and
+    /// [`IqnIlsAccelerator`] override it with the reduced algorithm, and
+    /// [`ConstantRelaxation`] (which is purely pointwise) with a local update.
+    ///
+    /// # Panics
+    /// Panics on length mismatch, and (default implementation only) if
+    /// `red.n_ranks() > 1`.
+    fn accelerate_reduced(
+        &mut self,
+        red: &dyn IdentityReduction,
+        x_k: &[f64],
+        x_tilde: &[f64],
+        x_next: &mut [f64],
+    ) {
+        assert!(
+            red.n_ranks() <= 1,
+            "this CouplingAccelerator has no distributed implementation; it would form \
+             rank-local inner products on a {}-rank interface",
+            red.n_ranks()
+        );
+        self.accelerate(x_k, x_tilde, x_next);
+    }
 
     /// Notify the accelerator that the current time step (coupling window) has
     /// converged and a new time step is starting.
@@ -73,20 +134,62 @@ pub fn residual_l2(x_k: &[f64], x_tilde: &[f64]) -> f64 {
 /// # Panics
 /// Panics if `x_k.len() != x_tilde.len()`.
 pub fn relative_residual_l2(x_k: &[f64], x_tilde: &[f64]) -> f64 {
+    relative_residual_l2_reduced(&SerialReduction, x_k, x_tilde)
+}
+
+/// [`residual_l2`] of an interface partitioned across the ranks of `red`:
+/// the squared norm is summed rank-locally, all-reduced, then square-rooted,
+/// so every rank gets the global norm. Collective.
+///
+/// # Panics
+/// Panics if `x_k.len() != x_tilde.len()`.
+pub fn residual_l2_reduced(red: &dyn IdentityReduction, x_k: &[f64], x_tilde: &[f64]) -> f64 {
     assert_eq!(x_k.len(), x_tilde.len(), "x_k and x_tilde must have equal length");
-    let num = residual_l2(x_k, x_tilde);
-    let den = l2_norm(x_tilde).max(1e-30);
+    let local: f64 = x_k
+        .iter()
+        .zip(x_tilde.iter())
+        .map(|(&a, &b)| {
+            let d = b - a;
+            d * d
+        })
+        .sum();
+    red.sum_f64(local).sqrt()
+}
+
+/// [`relative_residual_l2`] of an interface partitioned across the ranks of
+/// `red`. Both norms are global; the ratio is formed after the reductions.
+/// Collective — use this (not the serial one) as the convergence test of a
+/// multi-rank coupling loop, or ranks disagree on when to stop.
+///
+/// # Panics
+/// Panics if `x_k.len() != x_tilde.len()`.
+pub fn relative_residual_l2_reduced(
+    red: &dyn IdentityReduction,
+    x_k: &[f64],
+    x_tilde: &[f64],
+) -> f64 {
+    let num = residual_l2_reduced(red, x_k, x_tilde);
+    let den = l2_norm(red, x_tilde).max(1e-30);
     num / den
 }
 
+/// Rank-local partial inner product. Never use on its own on a partitioned
+/// interface: go through [`dot`].
 #[inline]
-fn dot(a: &[f64], b: &[f64]) -> f64 {
+fn dot_local(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b.iter()).map(|(&x, &y)| x * y).sum()
 }
 
+/// Global inner product: rank-local partial, then all-reduce.
 #[inline]
-fn l2_norm(v: &[f64]) -> f64 {
-    dot(v, v).sqrt()
+fn dot(red: &dyn IdentityReduction, a: &[f64], b: &[f64]) -> f64 {
+    red.sum_f64(dot_local(a, b))
+}
+
+/// Global Euclidean norm.
+#[inline]
+fn l2_norm(red: &dyn IdentityReduction, v: &[f64]) -> f64 {
+    dot(red, v, v).sqrt()
 }
 
 // ────────────────────────── Constant under-relaxation ─────────────────────────
@@ -124,6 +227,17 @@ impl CouplingAccelerator for ConstantRelaxation {
         for ((dst, &xk), &xt) in x_next.iter_mut().zip(x_k.iter()).zip(x_tilde.iter()) {
             *dst = xk + w * (xt - xk);
         }
+    }
+
+    /// Pointwise, so there is nothing to reduce: identical on any rank count.
+    fn accelerate_reduced(
+        &mut self,
+        _red: &dyn IdentityReduction,
+        x_k: &[f64],
+        x_tilde: &[f64],
+        x_next: &mut [f64],
+    ) {
+        self.accelerate(x_k, x_tilde, x_next);
     }
 
     fn advance_timestep(&mut self) {}
@@ -217,6 +331,20 @@ impl AitkenAccelerator {
 
 impl CouplingAccelerator for AitkenAccelerator {
     fn accelerate(&mut self, x_k: &[f64], x_tilde: &[f64], x_next: &mut [f64]) {
+        self.accelerate_reduced(&SerialReduction, x_k, x_tilde, x_next);
+    }
+
+    /// The secant numerator `r_{k-1}^T delta_r` and denominator
+    /// `delta_r^T delta_r` are accumulated rank-locally and all-reduced
+    /// (two collectives per iteration from `k = 1`), so every rank applies the
+    /// same global `omega_k`.
+    fn accelerate_reduced(
+        &mut self,
+        red: &dyn IdentityReduction,
+        x_k: &[f64],
+        x_tilde: &[f64],
+        x_next: &mut [f64],
+    ) {
         assert_eq!(x_k.len(), x_tilde.len(), "x_k and x_tilde must have equal length");
         assert_eq!(x_k.len(), x_next.len(), "x_k and x_next must have equal length");
         let n = x_k.len();
@@ -237,6 +365,8 @@ impl CouplingAccelerator for AitkenAccelerator {
                 den += dr * dr;
                 self.prev_r[i] = r_cur;
             }
+            let num = red.sum_f64(num);
+            let den = red.sum_f64(den);
             if den > self.config.zero_tol {
                 let raw = -self.omega * (num / den);
                 self.omega = raw.clamp(self.config.min_omega, self.config.max_omega);
@@ -379,9 +509,31 @@ impl IqnIlsAccelerator {
 
 impl CouplingAccelerator for IqnIlsAccelerator {
     fn accelerate(&mut self, x_k: &[f64], x_tilde: &[f64], x_next: &mut [f64]) {
+        self.accelerate_reduced(&SerialReduction, x_k, x_tilde, x_next);
+    }
+
+    /// Every inner product of the QR2-filtered modified Gram–Schmidt (each
+    /// projection coefficient, each column norm) and of the least-squares
+    /// right-hand side `Q^T r_k` is all-reduced before use, so `R`, the
+    /// filter decisions and `alpha` are the global ones on every rank. The
+    /// "at most `n` columns" cap uses the global interface size, and a reused
+    /// time window is skipped if its columns have the wrong length on **any**
+    /// rank. Cost: `O(m^2)` scalar all-reduces per iteration for `m` retained
+    /// columns (one per MGS coefficient, as in the serial algorithm).
+    fn accelerate_reduced(
+        &mut self,
+        red: &dyn IdentityReduction,
+        x_k: &[f64],
+        x_tilde: &[f64],
+        x_next: &mut [f64],
+    ) {
         assert_eq!(x_k.len(), x_tilde.len(), "x_k and x_tilde must have equal length");
         assert_eq!(x_k.len(), x_next.len(), "x_k and x_next must have equal length");
         let n = x_k.len();
+        // Global interface size: caps the QR rank identically on every rank.
+        // Computed in f64 (exact below 2^53) because that is what the hook
+        // reduces; a serial reduction returns `n` itself.
+        let n_global = red.sum_f64(n as f64) as usize;
 
         let r_k: Vec<f64> = x_tilde.iter().zip(x_k.iter()).map(|(&xt, &xk)| xt - xk).collect();
 
@@ -424,13 +576,18 @@ impl CouplingAccelerator for IqnIlsAccelerator {
             if candidates.len() >= self.config.max_used_iterations {
                 break;
             }
+            // All columns of one window share one length (asserted within a
+            // time step), so the length check is per window — and it is a
+            // collective decision: a window stale on one rank is stale on all.
+            let stale = win_v.iter().any(|v| v.len() != n);
+            if red.any(stale) {
+                continue;
+            }
             for (v, w) in win_v.iter().rev().zip(win_w.iter().rev()) {
                 if candidates.len() >= self.config.max_used_iterations {
                     break;
                 }
-                if v.len() == n {
-                    candidates.push((v.as_slice(), w.as_slice()));
-                }
+                candidates.push((v.as_slice(), w.as_slice()));
             }
         }
 
@@ -449,10 +606,10 @@ impl CouplingAccelerator for IqnIlsAccelerator {
         let mut kept_w: Vec<&[f64]> = Vec::with_capacity(candidates.len().min(n));
 
         for (v_col, w_col) in candidates {
-            if q_cols.len() >= n {
+            if q_cols.len() >= n_global {
                 break;
             }
-            let orig_norm = l2_norm(v_col);
+            let orig_norm = l2_norm(red, v_col);
             if orig_norm <= 1e-30 {
                 continue;
             }
@@ -464,7 +621,7 @@ impl CouplingAccelerator for IqnIlsAccelerator {
             // Two-pass modified Gram–Schmidt (DGKS) for machine-precision orthogonality.
             for _ in 0..2 {
                 for j in 0..m {
-                    let h = dot(&q_cols[j], &u);
+                    let h = dot(red, &q_cols[j], &u);
                     r_col[j] += h;
                     for (ui, &qji) in u.iter_mut().zip(q_cols[j].iter()) {
                         *ui -= h * qji;
@@ -472,7 +629,7 @@ impl CouplingAccelerator for IqnIlsAccelerator {
                 }
             }
 
-            let rem_norm = l2_norm(&u);
+            let rem_norm = l2_norm(red, &u);
             if rem_norm <= self.config.qr_filter_tol * orig_norm || rem_norm <= 1e-30 {
                 continue;
             }
@@ -500,7 +657,7 @@ impl CouplingAccelerator for IqnIlsAccelerator {
         }
 
         // Solve R * alpha = -Q^T * r_k via upper-triangular back-substitution.
-        let rhs: Vec<f64> = q_cols.iter().map(|q| -dot(q, &r_k)).collect();
+        let rhs: Vec<f64> = q_cols.iter().map(|q| -dot(red, q, &r_k)).collect();
         let mut alpha = vec![0.0; m];
         for j in (0..m).rev() {
             let mut sum = rhs[j];
