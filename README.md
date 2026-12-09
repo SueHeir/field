@@ -148,6 +148,44 @@ MPI needs nothing set either, for the same reason: `~/compute/env.sh` exports
 unset the `mpicc`-on-`PATH` probe reports the same two directories. That is
 exactly the case the old `pkg-config`-then-Cellar order got wrong.
 
+### Rust toolchain pin
+
+CI builds, tests and lints with an **explicit** Rust version, set once per
+workflow as `RUST_TOOLCHAIN` in `.github/workflows/ci.yml` and
+`.github/workflows/docs-coverage.yml` (currently **1.100.1**, clippy 0.1.100).
+It is not `@stable`, on purpose.
+
+Why: with a floating `@stable`, CI silently moved to clippy 0.1.100 while
+elizabeth-hpc still ran 1.96.1 / clippy 0.1.96. The newer clippy flags
+`needless_range_loop` on a loop in `crates/field_geom/src/bvh.rs` that 0.1.96
+does not, so the cold-cache `cargo clippy --workspace --all-targets -D warnings`
+step went red on `main` with every local gate green. A pinned version makes the
+lint set a reviewed change instead of something that drifts under you.
+
+Which version: the pin must **match or be newer than** every local gate's
+toolchain, so a lint that fires locally also fires in CI. As of 2026-12-09:
+
+| host | toolchain |
+|---|---|
+| elizabeth-hpc (x86_64 Linux) | rustc 1.96.1 / clippy 0.1.96 (default `stable`) |
+| mini-1, mini-2 (aarch64 macOS, via `mac-run`, `RUSTUP_TOOLCHAIN=stable`) | rustc 1.100.1 / clippy 0.1.100 |
+| CI (`ubuntu-24.04`) | **1.100.1**, pinned |
+
+1.100.1 is the version the Macs run, which is where `mac-run` sends the
+release builds and test suites, so CI and the Mac gates lint identically.
+elizabeth-hpc is older; code that is clippy-clean on 1.100.1 can still warn
+there only for lints removed or narrowed since, so run clippy for a merge gate
+on a Mac (or with `cargo +1.100.1 clippy`) rather than on elizabeth-hpc's
+default toolchain.
+
+To bump it: change `RUST_TOOLCHAIN` in both workflow files in one PR, run the
+cold-cache clippy command from `ci.yml` with the new version, and fix whatever
+new lints it reports in that same PR.
+
+The pin is CI-only. There is deliberately no `rust-toolchain.toml`: one would
+force every local build and every `mac-run` job (which honours a repo's own
+toolchain file) to download that exact version.
+
 ### Developing against a local GRASS checkout
 
 To build against a sibling `../grass` instead of the pinned commit, add a

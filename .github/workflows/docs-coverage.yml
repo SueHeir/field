@@ -23,6 +23,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Pinned Rust toolchain. See README.md "Rust toolchain pin" for why and how
+  # to bump it. Keep this identical in ci.yml and docs-coverage.yml.
+  RUST_TOOLCHAIN: "1.100.1"
 
 jobs:
   missing-docs:
@@ -49,7 +52,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libopenmpi-dev openmpi-bin libp4est-dev
 
-      - uses: dtolnay/rust-toolchain@stable
+      # Same pinned toolchain as ci.yml (see README.md "Rust toolchain pin").
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
 
       - uses: Swatinem/rust-cache@v2
 
