@@ -8378,6 +8378,22 @@ cargo clippy --release -p field_core -p field_amr -p field_transfer
                                         mini-1, aarch64-apple-darwin   EXIT=0
 ```
 
+**Final rebase onto `0a022ff`** (main moved again while the above ran; the
+rebase touched only `examples/INDEX.md` — regenerated with `registry.py index` —
+and this file, no Rust conflicts). Re-checked on that base on `elizabeth-hpc`:
+
+```
+cargo check --workspace --all-targets   P4EST_PREFIX set     CHECK_EXIT=0
+cargo test --release --workspace        P4EST_PREFIX set     282 passed / 0 failed / 10 ignored over 51 targets
+                                                             WS_TEST_EXIT=0
+cargo test --release -p field_p4est --test geometry_revision 3 passed  P4EST_EXIT=0
+registry.py check / crosscheck                               OK / OK
+```
+
+The base-vs-branch gate comparison below was made on `67b8701` and was not
+repeated on `0a022ff`; the Mac re-run on `0a022ff` was still waiting for a slot
+(both minis 4/4 busy) when this was written and is not claimed.
+
 **The enumeration gate caught a real miss after the rebase.** The first
 post-rebase workspace run on mini-2 failed exactly one test,
 `mutating_paths_are_all_covered`: `crates/field_core/tests/operators_closed_form.rs`
