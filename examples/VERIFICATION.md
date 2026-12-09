@@ -5683,7 +5683,12 @@ Briggs' own Table 4.1 n = 64 residual column (it must return 0.07, not 0.04 and
 not 0.01), the `AxisMetrics` face distance against the half-sum of neighbouring
 widths, and the multilinear control's exactness on constant and linear fields
 (with injection's *failure* on a linear field asserted, so the control cannot
-silently degrade into the thing it controls for).
+silently degrade into the thing it controls for). Since 2026-12-09 that control
+is `field_core`'s `MeshHierarchy::prolong_multilinear`, and its tests moved with
+it (four `hierarchy::tests::multilinear_prolongation_*`, also run by
+`run_all.sh`; the bench's own count is now nine). The full matrix re-run on the
+crate operator moved no committed number on either architecture — see the
+bench's `RESULTS.md`, *Promotion of the control into `field_core`*.
 
 #### Honest weaknesses
 
