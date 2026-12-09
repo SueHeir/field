@@ -346,8 +346,10 @@ impl MeshHierarchy {
     /// this prolongation **diverges** at 4 and 5 levels (`rho_asym` 1.59 and
     /// 2.16 on a uniform ladder, 2.63 and 3.14 on a stretched one), with the
     /// model-problem L2 error reaching `4.8e+18` after 40 cycles. Red-black
-    /// Gauss–Seidel converges with it, but its factor degrades with every
-    /// level added.
+    /// Gauss–Seidel survives it on the uniform ladder, with a factor that
+    /// degrades with every level added (0.28, 0.36, 0.41 at 3/4/5 levels), and
+    /// diverges asymptotically on the stretched one at 4 and 5 levels
+    /// (`rho_asym` 1.14, 1.26).
     ///
     /// **A geometric-multigrid solver should use
     /// [`prolong_multilinear`](Self::prolong_multilinear)**, which with the
