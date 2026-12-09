@@ -7833,3 +7833,39 @@ memory-bound flux loop three streams of the field is plausibly more traffic
 than one; against that, the old loop's `+axis` `other` index jumped a whole
 `nj_total · nk_total` stride on every x face. Which dominates is an open
 question and a FOLLOWUP, not something this entry asserts.
+
+### Partitioned-interface coupling accelerators under MPI (`bench_coupling_mpi`)
+
+**Evidence tier:** verification (parity with the serial algorithm, plus a
+closed-form fixed point). Added 2026-12-09, branch
+`auto/cfd-field-transfer-mpi-reduction-hook`.
+
+**Defect closed.** `AitkenAccelerator` and `IqnIlsAccelerator` formed every
+inner product (Aitken's secant ratio; IQN-ILS's Gram–Schmidt coefficients,
+column norms and `Q^T r`) from the calling rank's slice of the interface. On a
+partitioned interface each rank stepped a different fixed-point map.
+`CouplingAccelerator::accelerate_reduced(&dyn IdentityReduction, ..)` now
+all-reduces each one before use (the same hook `identity::TransferIdentityCheck`
+uses), together with `residual_l2_reduced` / `relative_residual_l2_reduced` for the convergence
+test. `accelerate` is `accelerate_reduced(&SerialReduction, ..)`, and the
+serial trajectory is bit-identical to `origin/main` `67b8701` (FNV hash of every
+iterate and residual over 4 windows × 40 iterations, both `a6c78d6a05938be6`).
+Second consumers: `dev_couple_peri_cfd` and `dev_couple_sph_cfd`, whose
+coupling interfaces are distributed by SOIL's domain decomposition.
+
+**Bands and results** (`mini-2`, arm64-Darwin, OpenMPI 5.0.11; `N = 4096`,
+uneven slices, 3 time windows, 1/2/3/4 ranks): iterate parity vs serial
+≤ 1e-12 (measured ≤ 3.4e-15 Aitken, ≤ 2.1e-13 IQN-ILS; exactly 0 at 1 rank);
+vs closed form ≤ 1e-8 (8.4e-11, 1.6e-11); iteration counts and IQN-ILS QR
+ranks equal to serial at every rank count; Aitken first-secant `omega` per
+window ≤ 1e-12 (≤ 2.9e-15). **Negative control:** the unreduced accelerator is
+caught at 2, 3 and 4 ranks (IQN-ILS hits the 200-iteration cap in 1–2 of 3
+windows; Aitken needs 1.3–9.4× the iterations with an O(1) wrong `omega`).
+Launcher-free 1–4 thread-rank parity (including a zero-DOF rank) is in
+`crates/field_transfer/tests/coupling_reduction.rs`.
+
+**Weak:** one synthetic linear map; the Aitken `omega` band was moved after
+the first run from whole-history (failed at 2.9e-5, an ill-conditioned quantity
+near convergence) to first-secant-per-window — iterate parity band unchanged;
+`O(m^2)` scalar all-reduces per IQN-ILS iteration, no timing claimed. Full
+detail: `examples/bench_coupling_mpi/README.md`.
