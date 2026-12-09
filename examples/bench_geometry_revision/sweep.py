@@ -28,7 +28,7 @@ this script adds on top:
   g_complete      no case stopped on its wall-clock cap. An INCOMPLETE case is
                   never a PASS.
 
-No third-party Python: the figure is hand-built SVG from `tools/sweeplib.py`, so
+No third-party Python: the figure is hand-built SVG from `.github/scripts/sweeplib.py`, so
 it regenerates byte-identically.
 """
 
@@ -40,7 +40,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 import sweeplib  # noqa: E402
 from sweeplib import (  # noqa: E402

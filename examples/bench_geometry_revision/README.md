@@ -99,10 +99,54 @@ disagreement rather than a silent one.
 
 ## Result — PASS, 6/6 cases
 
+### Current run (rebased onto `main` at `67b8701`)
+
+Run **2026-12-09** from this branch rebased onto `origin/main` at `67b8701`
+(which includes `UniformMesh`'s new axis-major face emission order), through
+`mac-run --host auto` on `Elizabeths-Mac-Mini` (mini-1, `aarch64-apple-darwin`,
+release build) with `sweep.py --local`. Exit code `0`, captured directly. This
+is the run the committed figure is from.
+
+```
+g_complete        6/6 cases complete                                          PASS
+g_all_bits        18 bit-level comparisons                                    PASS
+g_all_sweeps      12 sweep counts                                             PASS
+g_all_cost        worst cost ratio 0.0462 at adapting_n32 (band <= 0.25)      PASS
+g_all_nonvacuous  least recompute/face 0.1084 at stretched_n64 (floor >= 0.05) PASS
+g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)          PASS
+```
+
+| case | sizes, recompute | sizes, cached | cost ratio | recompute / face | face_ns_ratio | face sweeps | host |
+|---|---|---|---|---|---|---|---|
+| `uniform_n32` | 636,267 | 4,706 | 0.00740 | 0.1475 | 1.093 | 200 → 1 | mini-1 |
+| `stretched_n32` | 620,146 | 4,877 | 0.00786 | 0.1622 | 1.031 | 200 → 1 | mini-1 |
+| `stretched_n48` | 2,267,797 | 15,337 | 0.00676 | 0.1428 | 0.856 | 120 → 1 | mini-1 |
+| `stretched_n64` | 5,297,223 | 108,084 | 0.02040 | 0.1084 | 0.854 | 60 → 1 | mini-1 |
+| `forest_amr` | 26,272 | 270 | 0.01028 | 0.1278 | 1.388 | 120 → 1 | mini-1 |
+| `adapting_n32` | 546,597 | 25,272 | 0.04623 | 0.1439 | 0.969 | 200 → 10 | mini-1 |
+
+**Before / after on the fixed case.** `stretched_n32` is the quietest case of
+this sitting (`face_ns_ratio = 1.031`), per step on mini-1:
+
+| term | before (recompute every step) | after (cached against the revision) |
+|---|---|---|
+| obtaining `h_i` | 620,146 ns | 4,877 ns |
+| the CFL reduction that consumes it | 226,480 ns | 192,004 ns (unchanged code) |
+| one RK3-shaped face sweep (3 substages) | 3,824,394 ns | 3,942,696 ns (unchanged code) |
+| **`h_i` as a fraction of the face sweep** | **0.1622** | **0.00124** |
+
+127× less time on the term that changed; the face sweep itself moved 3.1%,
+which is this sitting's noise floor. The face-sweep times are higher than the
+earlier sitting's below because mini-1 was shared with other fleet jobs (all
+four slots busy when this run was admitted); the gated *ratios* are what is
+compared, and they sit in the same place.
+
+### Earlier sitting (base `5c26fda`, before the rebase)
+
 Run **2026-12-09** from this branch rebased onto `origin/main` at `5c26fda`,
 through `mac-run --host auto` on `Elizabeths-Mac-Mini-2` (mini-2,
-`aarch64-apple-darwin`, release build). `sweep.py` exited 0, and this is the
-run the committed figure is from.
+`aarch64-apple-darwin`, release build). `sweep.py` exited 0. Kept as a second
+independent sitting; the figure is no longer from this run.
 
 ```
 g_complete        6/6 cases complete                                        PASS
@@ -128,7 +172,7 @@ The same six cases, run on `elizabeth-hpc` (x86_64, Linux, release) via
 `sweep.py --local`, are 6/6 `verdict=PASS` as well (worst cost ratio 0.0538 at
 `adapting_n32`, least `recompute/face` 0.1830 at `stretched_n64`).
 
-### Before / after, in the terms the followup used
+#### Before / after, in the terms the followup used (earlier sitting)
 
 `stretched_n48` on mini-2 (`face_ns_ratio = 0.9932`, the quietest case of this
 sitting, so the numbers below are not being read through timing noise), per
@@ -171,8 +215,15 @@ and aarch64-macOS** on all six cases — `h_i = V/S_i` is one multiply and one
 divide per entry, with no reassociable sum long enough for FMA contraction to
 bite. The **rhs digest is not**: the face-flux accumulation differs in the last
 bits on aarch64 (`uniform_n32`: `0x850c97830ce2e371` on x86_64 vs
-`0x5e7353a345f10da5` on aarch64), which is the documented FMA-contraction
-difference and not a defect. The gate is the *within-run* comparison of the two
+`0x5e7353a345f10da5` on aarch64, both on base `5c26fda`), which is the
+documented FMA-contraction difference and not a defect. After the rebase onto
+`67b8701` the aarch64 `uniform_n32` rhs digest is `0xdc57daddf28d133d`: main's
+`UniformMesh` now emits faces axis-major, which changes the order this
+benchmark's face kernel accumulates in. That is main's change, not this one
+(the base-vs-branch comparison in `examples/VERIFICATION.md` is what attributes
+changes, not this digest), and the within-run gate is again exact. The earlier
+sitting's sizes digest was not recorded, so no claim is made here about whether
+it moved. The gate is the *within-run* comparison of the two
 modes, which is exact on both architectures, so this does not weaken it — but it
 does mean the rhs digest is not a cross-architecture reference and must not be
 quoted as one. The digest that *would* have indicted the substrate, the
