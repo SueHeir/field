@@ -8293,14 +8293,34 @@ directly and never touch the face list the cached path sweeps.
 
 #### Result — PASS
 
-Measured **2026-12-09** on this branch rebased onto `origin/main` at `5c26fda`
-(FIELD 0.1.0 release, `field_mesh_derive`, GRASS 0.1.2). All benchmarks, test
-suites, 15 existing gates, and downstream `dev_field_efvm` checks were re-run on
-that base after the rebase.
-Exit codes captured directly from each process, never through a pipe.
+**Current run: base `67b8701`.** The branch was rebased onto `origin/main` at
+`67b8701` (which carries `UniformMesh`'s axis-major face emission and the
+`tools/` → `.github/scripts/` move) and everything below the earlier sitting was
+re-run on that base. Exit codes captured directly, never through a pipe.
 
+Benchmark, `mac-run --host auto` on `Elizabeths-Mac-Mini` (mini-1,
+`aarch64-apple-darwin`, release), `sweep.py --local`, **exit 0**; the committed
+figure is from this run:
+
+```
+g_complete        6/6 cases complete                                          PASS
+g_all_bits        18 bit-level comparisons                                    PASS
+g_all_sweeps      12 sweep counts                                             PASS
+g_all_cost        worst cost ratio 0.0462 at adapting_n32 (band <= 0.25)      PASS
+g_all_nonvacuous  least recompute/face 0.1084 at stretched_n64 (floor >= 0.05) PASS
+g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)          PASS
+```
+
+Before/after on the fixed case `stretched_n32` (32³, geometric y/z grading, the
+quietest case of the sitting at `face_ns_ratio = 1.031`), per step on mini-1:
+obtaining `h_i` **620,146 ns → 4,877 ns** (127×); one RK3-shaped face sweep
+3,824,394 → 3,942,696 ns (unchanged code; +3.1% is the noise floor of a Mac
+whose four slots were all busy); `h_i` as a fraction of the face sweep
+**0.1622 → 0.00124**. Per-case table in the bench README.
+
+**Earlier sitting: base `5c26fda`** (kept as an independent second measurement).
 Benchmark, through `mac-run --host auto` on `Elizabeths-Mac-Mini-2` (mini-2,
-`aarch64-apple-darwin`, release). This is the run the committed figure is from:
+`aarch64-apple-darwin`, release):
 
 ```
 g_complete        6/6 cases complete                                        PASS
@@ -8329,46 +8349,55 @@ exits 0 (`6/6 PASS`, worst cost ratio 0.0538 at `adapting_n32`, least
 The **geometry-derived digest and the CFL bits are bit-identical on
 x86_64-Linux and aarch64-macOS** on all six cases. The rhs digest is not (FMA
 contraction in the face-flux accumulation: `uniform_n32` is
-`0x850c97830ce2e371` on x86_64 and `0x5e7353a345f10da5` on aarch64), which is
-the same architecture-local effect already recorded for `bench_graded_x_axis`'s
-`digest_u`. The digest that would have indicted the substrate is the geometry
+`0x850c97830ce2e371` on x86_64 and `0x5e7353a345f10da5` on aarch64, both on
+base `5c26fda`), which is the same architecture-local effect already recorded
+for `bench_graded_x_axis`'s `digest_u`. On base `67b8701` the aarch64 value is
+`0xdc57daddf28d133d`, because main's axis-major `UniformMesh` face emission
+changed the order the benchmark's face kernel sums in; the within-run gate is
+exact on both bases. The digest that would have indicted the substrate is the geometry
 one, and it agrees exactly.
 
 #### Test suites and lints
 
 Exit codes captured directly from each process (never through a pipe, which
 would report the pipe's status and has already produced one false green in this
-project):
+project). Current base `67b8701`:
 
 ```
-cargo test --release --workspace        elizabeth-hpc, x86_64, rustc 1.96.1, with p4est
-                                        209 passed / 0 failed / 10 ignored over 37 targets
+cargo test --release --workspace        mini-2, aarch64-apple-darwin (mac-run)
+                                        276 passed / 0 failed / 10 ignored over 49 targets
+                                        TEST_EXIT=0
+cargo test --release --workspace        elizabeth-hpc, x86_64, rustc 1.96.1 (qsub)
+                                        276 passed / 0 failed / 10 ignored over 49 targets
                                         WS_TEST_EXIT=0
-cargo clippy --release -p field_core -p field_amr -p field_p4est
-             -p field_transfer -p bench_geometry_revision
-             --all-targets -- -D warnings
-                                        CLIPPY_EXIT=0
-cargo test --release                    mini-2, aarch64-apple-darwin, rustc 1.100.1
-                                        (no p4est on the Macs, so default members only)
-                                        201 passed / 0 failed / 9 ignored over 31 targets
-                                        MAC_TEST_EXIT=0
+cargo test --release -p field_p4est --test geometry_revision
+                                        elizabeth-hpc, with p4est (not a default member)
+                                        3 passed / 0 failed            P4EST_EXIT=0
 cargo clippy --release -p field_core -p field_amr -p field_transfer
              -p bench_geometry_revision --all-targets -- -D warnings
-                                        mini-2, aarch64-apple-darwin, rustc 1.100.1
-                                        MAC_CLIPPY_EXIT=0
+                                        mini-1, aarch64-apple-darwin   EXIT=0
 ```
+
+**The enumeration gate caught a real miss after the rebase.** The first
+post-rebase workspace run on mini-2 failed exactly one test,
+`mutating_paths_are_all_covered`: `crates/field_core/tests/operators_closed_form.rs`
+(on main since `b73df0f`) defines two `FvMesh` fixtures, `TwoCellMesh` and
+`TwoLevelMesh`, that did not override `geometry_revision()`. That is the
+failure mode the gate exists for, so the fixtures now each take one token at
+construction (both are immutable, so neither ever bumps); none of that file's
+assertions changed. The green numbers above are after that fix.
 
 22 of those tests are new: 16 in `field_core/tests/geometry_revision.rs`, 3 in
 `field_core/tests/geometry_cache_alloc.rs`, 3 in
 `field_p4est/tests/geometry_revision.rs`.
 
 **One honest red, pre-existing and not touched.**
-`cargo clippy --release --workspace --all-targets -- -D warnings` exits 101, on
-four lints that are all in `examples/bench_conduction_transient/`
-(`too_many_arguments`, `excessive_precision`, `manual_is_multiple_of`,
-`needless_range_loop`) and none in any file this change touches. It is red on
-the merge base for the same reason. This is recorded rather than quietly
-narrowed to the crates that pass.
+`cargo clippy --release --workspace --all-targets -- -D warnings` exits 101 on
+mini-2 at `crates/field_geom/src/bvh.rs:568` (`needless_range_loop`), a file
+this change does not touch; clippy stops at that crate, so the touched crates
+were linted by name instead (above). On base `5c26fda` the same command was red
+on four lints in `examples/bench_conduction_transient/` instead. Recorded rather
+than quietly narrowed.
 
 #### Every existing gate's numbers, side by side
 
