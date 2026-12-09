@@ -148,6 +148,30 @@ fn oracle_leaves(spec: &ForestSpec) -> Vec<OracleLeaf> {
         let e = depth.entry([r[0] + 1, r[1] + 1, r[2] + 1]).or_insert(0);
         *e = (*e).max(d);
     }
+    // Mirror interior refinement into face-adjacent ghost base cells, matching
+    // ForestMesh's one-ghost-per-boundary-face contract.
+    let nct = [nc[0] + 2, nc[1] + 2, nc[2] + 2];
+    let mirrored: Vec<([usize; 3], u8)> = depth
+        .iter()
+        .filter(|&(_, &d)| d > 0)
+        .flat_map(|(&c, &d)| {
+            (0..3).flat_map(move |axis| {
+                [-1i64, 1].into_iter().filter_map(move |dir| {
+                    let v = c[axis] as i64 + dir;
+                    if v < 0 || v >= nct[axis] as i64 {
+                        return None;
+                    }
+                    let mut n = c;
+                    n[axis] = v as usize;
+                    ((0..3).any(|a| n[a] == 0 || n[a] == nc[a] + 1)).then_some((n, d))
+                })
+            })
+        })
+        .collect();
+    for (n, d) in mirrored {
+        let e = depth.entry(n).or_insert(0);
+        *e = (*e).max(d);
+    }
     let mut out = Vec::new();
     for ci in 0..nc[0] + 2 {
         for cj in 0..nc[1] + 2 {
@@ -213,8 +237,8 @@ fn oracle_faces(leaves: &[OracleLeaf]) -> Vec<OracleFace> {
             for axis in 0..3 {
                 let o1 = (axis + 1) % 3;
                 let o2 = (axis + 2) % 3;
-                let gap = (b.center[axis] - a.center[axis]).abs()
-                    - 0.5 * (a.size[axis] + b.size[axis]);
+                let gap =
+                    (b.center[axis] - a.center[axis]).abs() - 0.5 * (a.size[axis] + b.size[axis]);
                 if gap.abs() > tol * (a.size[axis] + b.size[axis]) {
                     continue;
                 }
@@ -318,10 +342,14 @@ fn shells(n: usize, max_depth: u8) -> Vec<([usize; 3], u8)> {
     for i in 0..n {
         for j in 0..n {
             for k in 0..n {
-                let r = [(i as i64 - c).abs(), (j as i64 - c).abs(), (k as i64 - c).abs()]
-                    .into_iter()
-                    .max()
-                    .unwrap();
+                let r = [
+                    (i as i64 - c).abs(),
+                    (j as i64 - c).abs(),
+                    (k as i64 - c).abs(),
+                ]
+                .into_iter()
+                .max()
+                .unwrap();
                 let d = max_depth as i64 - r;
                 if d > 0 {
                     out.push(([i, j, k], d as u8));
@@ -462,7 +490,10 @@ fn run(case: &Case) -> Report {
 
     let mut r = Report::default();
     r.count("cells_total", n);
-    r.count("cells_owned", (0..n).filter(|&c| m.is_local_cell(c)).count());
+    r.count(
+        "cells_owned",
+        (0..n).filter(|&c| m.is_local_cell(c)).count(),
+    );
     r.count("cells_oracle_delta", n.abs_diff(want_leaves.len()));
     let hist = m.leaves_per_level();
     r.count("levels", hist.iter().filter(|&&c| c > 0).count());
@@ -744,19 +775,23 @@ fn run(case: &Case) -> Report {
         let s = m.cell_size_at(c);
         2.0 * (s[0] * s[1] + s[1] * s[2] + s[2] * s[0])
     }));
-    r.max(
-        "area_balance",
-        rel(2.0 * a_tot - a_bnd - surface, surface),
-    );
+    r.max("area_balance", rel(2.0 * a_tot - a_bnd - surface, surface));
     // And the same from the oracle's side, which never reads the mesh at all.
     let surf_oracle = Kahan::of(want_leaves.iter().filter(|l| !l.ghost).map(|l| l.surface()));
-    r.max("area_balance_oracle", rel(surface - surf_oracle, surf_oracle));
+    r.max(
+        "area_balance_oracle",
+        rel(surface - surf_oracle, surf_oracle),
+    );
 
     // ── interior volume tiles the domain ──
     let dom: f64 = (0..3)
         .map(|d| spec.bounds_hi[d] - spec.bounds_lo[d])
         .product();
-    let got_v = Kahan::of((0..n).filter(|&c| m.is_local_cell(c)).map(|c| m.cell_volume(c)));
+    let got_v = Kahan::of(
+        (0..n)
+            .filter(|&c| m.is_local_cell(c))
+            .map(|c| m.cell_volume(c)),
+    );
     r.max("volume_tiling", rel(got_v - dom, dom));
 
     // ── I4, coarse/fine: antisymmetry, telescoping, sub-face count ──

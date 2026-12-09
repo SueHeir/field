@@ -222,7 +222,12 @@ extents rather than from either level.
 
 ## Result
 
-*(filled in from the run — see "Measured results" below.)*
+**PASS — 294/294 gated rows green across all 6 meshes** (49/49 per mesh), run on
+`Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`) via `sweep.py`. Raw transcript
+in [`results/serial.txt`](results/serial.txt), summary figure in
+[`plots/forest_multilevel_faces.svg`](plots/forest_multilevel_faces.svg).
+
+![Multi-level ForestMesh face identities](plots/forest_multilevel_faces.svg)
 
 ## Running it
 
@@ -305,4 +310,39 @@ substrate:
 
 ## Measured results
 
-*(filled in from the run.)*
+Measured on `Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`) by
+`python3 examples/bench_forest_multilevel_faces/sweep.py`, against FIELD `main`
+at `5c26fda` (with ghost-band refinement mirroring extended to arbitrary depth).
+
+### Structure and emit-once counts
+
+| case | `cells_total` | `cells_owned` | `levels` | `faces` | `faces_oracle` | `faces_boundary` | `emit_mismatch` | `cf_jump_faces` | `cf_jump_sides` | `cf_ratio_max` | `cf_subfaces` | status |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `two_level` | 192 | 44 | 2 | 180 | 180 | 72 | 0 | 32 | 8 | 2 | 4 | PASS (49/49) |
+| `three_level` | 588 | 370 | 3 | 1302 | 1302 | 150 | 0 | 312 | 78 | 2 | 4 | PASS (49/49) |
+| `four_level` | 3564 | 3178 | 4 | 10374 | 10374 | 294 | 0 | 1848 | 462 | 2 | 4 | PASS (49/49) |
+| `jump41` | 188 | 90 | 2 | 342 | 342 | 54 | 0 | 96 | 6 | 4 | 16 | PASS (49/49) |
+| `jump41_pair` | 378 | 206 | 2 | 749 | 749 | 112 | 0 | 160 | 10 | 4 | 16 | PASS (49/49) |
+| `jump81` | 636 | 538 | 2 | 1830 | 1830 | 54 | 0 | 384 | 6 | 8 | 64 | PASS (49/49) |
+
+On `jump41`, `faces = 342` and `faces_boundary = 54` match the closed-form hand
+derivation with `faces_closed_form_delta = 0` and
+`faces_boundary_closed_form_delta = 0`. On every mesh `pair_mult_max = 1`,
+`pair_reversed = 0`, `orientation_bad = 0`, `cf_reflux_missing = 0`, and
+`cf_reflux_extra = 0`.
+
+### Geometric and antisymmetry residuals
+
+| case | `i1_closure` (`< 1e-14`) | `i2_rel` (`< 1e-9`) | `i3_side_area` (`< 1e-14`) | `i3_side_cent_jump` (`< 1e-9`) | `cf_antisym_oracle` (`< 1e-14`) | `cf_telescope` (`< 1e-14`) | `area_balance` (`< 1e-14`) | `transfer_rp` (`< 1e-14`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `two_level` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `7.59e-17` |
+| `three_level` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `4.13e-16` |
+| `four_level` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `1.66e-15` |
+| `jump41` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` |
+| `jump41_pair` | `5.22e-17` | `2.96e-15` | `3.70e-16` | `3.05e-15` | `3.70e-16` | `3.70e-16` | `1.13e-16` | `7.10e-16` |
+| `jump81` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `0.00e+00` | `3.92e-15` |
+
+All five dyadic-bounds cases close to exact `0.0` on every geometric identity;
+`jump41_pair` (translated non-dyadic bounds `[0.37, -1.25, 2.5]–[1.87, 0.25, 4]`)
+stays below `3.1e-15` everywhere (well inside `ROUNDOFF = 1e-14` and
+`DEFECT = 1e-9`).

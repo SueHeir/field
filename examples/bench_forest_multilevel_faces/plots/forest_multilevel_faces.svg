@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="760" viewBox="0 0 1180 760">
+<rect width="1180" height="760" fill="#ffffff"/>
+<text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">field_amr::ForestMesh -- multi-level face list vs a geometric oracle</text>
+<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">emit-once, closed-cell closure, divergence-theorem volume, coarse/fine antisymmetry; bands pre-registered (EXACT 0, ROUNDOFF 1e-14, DEFECT 1e-9)</text>
+<text x="24" y="96" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">Residuals (log10), one column per mesh</text>
+<rect x="60" y="110" width="870" height="290" fill="#f8fafc" stroke="#e2e8f0"/>
+<line x1="60" y1="400.0" x2="930" y2="400.0" stroke="#e2e8f0"/>
+<text x="52" y="404.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-18</text>
+<line x1="60" y1="351.7" x2="930" y2="351.7" stroke="#e2e8f0"/>
+<text x="52" y="355.6666666666667" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-16</text>
+<line x1="60" y1="303.3" x2="930" y2="303.3" stroke="#e2e8f0"/>
+<text x="52" y="307.33333333333337" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-14</text>
+<line x1="60" y1="255.0" x2="930" y2="255.0" stroke="#e2e8f0"/>
+<text x="52" y="259.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-12</text>
+<line x1="60" y1="206.7" x2="930" y2="206.7" stroke="#e2e8f0"/>
+<text x="52" y="210.66666666666669" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-10</text>
+<line x1="60" y1="158.3" x2="930" y2="158.3" stroke="#e2e8f0"/>
+<text x="52" y="162.33333333333331" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-8</text>
+<line x1="60" y1="110.0" x2="930" y2="110.0" stroke="#e2e8f0"/>
+<text x="52" y="114.0" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="end" font-weight="normal">1e-6</text>
+<line x1="60" y1="303.3" x2="930" y2="303.3" stroke="#2563eb" stroke-dasharray="5 3"/>
+<text x="940" y="307.33333333333337" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">ROUNDOFF 1e-14</text>
+<line x1="60" y1="182.5" x2="930" y2="182.5" stroke="#d97706" stroke-dasharray="5 3"/>
+<text x="940" y="186.5" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">DEFECT 1e-9</text>
+<text x="132.5" y="418" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">two_level</text>
+<circle cx="78.1" cy="400.0" r="4" fill="#2563eb"/>
+<circle cx="96.2" cy="400.0" r="4" fill="#d97706"/>
+<circle cx="114.4" cy="400.0" r="4" fill="#16a34a"/>
+<circle cx="132.5" cy="400.0" r="4" fill="#7c3aed"/>
+<circle cx="150.6" cy="400.0" r="4" fill="#dc2626"/>
+<circle cx="168.8" cy="400.0" r="4" fill="#334155"/>
+<circle cx="186.9" cy="400.0" r="4" fill="#64748b"/>
+<text x="277.5" y="418" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">three_level</text>
+<circle cx="223.1" cy="400.0" r="4" fill="#2563eb"/>
+<circle cx="241.2" cy="400.0" r="4" fill="#d97706"/>
+<circle cx="259.4" cy="400.0" r="4" fill="#16a34a"/>
+<circle cx="277.5" cy="400.0" r="4" fill="#7c3aed"/>
+<circle cx="295.6" cy="400.0" r="4" fill="#dc2626"/>
+<circle cx="313.8" cy="400.0" r="4" fill="#334155"/>
+<circle cx="331.9" cy="400.0" r="4" fill="#64748b"/>
+<text x="422.5" y="418" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">four_level</text>
+<circle cx="368.1" cy="400.0" r="4" fill="#2563eb"/>
+<circle cx="386.2" cy="400.0" r="4" fill="#d97706"/>
+<circle cx="404.4" cy="400.0" r="4" fill="#16a34a"/>
+<circle cx="422.5" cy="400.0" r="4" fill="#7c3aed"/>
+<circle cx="440.6" cy="400.0" r="4" fill="#dc2626"/>
+<circle cx="458.8" cy="400.0" r="4" fill="#334155"/>
+<circle cx="476.9" cy="400.0" r="4" fill="#64748b"/>
+<text x="567.5" y="418" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">jump41</text>
+<circle cx="513.1" cy="400.0" r="4" fill="#2563eb"/>
+<circle cx="531.2" cy="400.0" r="4" fill="#d97706"/>
+<circle cx="549.4" cy="400.0" r="4" fill="#16a34a"/>
+<circle cx="567.5" cy="400.0" r="4" fill="#7c3aed"/>
+<circle cx="585.6" cy="400.0" r="4" fill="#dc2626"/>
+<circle cx="603.8" cy="400.0" r="4" fill="#334155"/>
+<circle cx="621.9" cy="400.0" r="4" fill="#64748b"/>
+<text x="712.5" y="418" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">jump41_pair</text>
+<circle cx="658.1" cy="358.5" r="4" fill="#2563eb"/>
+<circle cx="676.2" cy="316.1" r="4" fill="#d97706"/>
+<circle cx="694.4" cy="337.9" r="4" fill="#16a34a"/>
+<circle cx="712.5" cy="315.8" r="4" fill="#7c3aed"/>
+<circle cx="730.6" cy="337.9" r="4" fill="#dc2626"/>
+<circle cx="748.8" cy="337.9" r="4" fill="#334155"/>
+<circle cx="766.9" cy="350.4" r="4" fill="#64748b"/>
+<text x="857.5" y="418" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">jump81</text>
+<circle cx="803.1" cy="400.0" r="4" fill="#2563eb"/>
+<circle cx="821.2" cy="400.0" r="4" fill="#d97706"/>
+<circle cx="839.4" cy="400.0" r="4" fill="#16a34a"/>
+<circle cx="857.5" cy="400.0" r="4" fill="#7c3aed"/>
+<circle cx="875.6" cy="400.0" r="4" fill="#dc2626"/>
+<circle cx="893.8" cy="400.0" r="4" fill="#334155"/>
+<circle cx="911.9" cy="400.0" r="4" fill="#64748b"/>
+<circle cx="952" cy="130" r="4" fill="#2563eb"/>
+<text x="964" y="134" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#2563eb" text-anchor="start" font-weight="normal">i1_closure</text>
+<circle cx="952" cy="148" r="4" fill="#d97706"/>
+<text x="964" y="152" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#d97706" text-anchor="start" font-weight="normal">i2_rel</text>
+<circle cx="952" cy="166" r="4" fill="#16a34a"/>
+<text x="964" y="170" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">i3_side_area</text>
+<circle cx="952" cy="184" r="4" fill="#7c3aed"/>
+<text x="964" y="188" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#7c3aed" text-anchor="start" font-weight="normal">i3_side_cent_jump</text>
+<circle cx="952" cy="202" r="4" fill="#dc2626"/>
+<text x="964" y="206" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">cf_telescope</text>
+<circle cx="952" cy="220" r="4" fill="#334155"/>
+<text x="964" y="224" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">cf_antisym_oracle</text>
+<circle cx="952" cy="238" r="4" fill="#64748b"/>
+<text x="964" y="242" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#64748b" text-anchor="start" font-weight="normal">area_balance</text>
+<text x="66" y="126" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">a value at the floor is plotted at 1e-18</text>
+<text x="24" y="456" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">Structure: emitted faces vs the oracle, and the jump ladder</text>
+<rect x="60" y="470" width="870" height="230" fill="#f8fafc" stroke="#e2e8f0"/>
+<text x="68" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="bold">mesh</text>
+<text x="205.0" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">levels</text>
+<text x="301.6666666666667" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">faces</text>
+<text x="398.33333333333337" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">faces_oracle</text>
+<text x="495.0" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">emit_mismatch</text>
+<text x="591.6666666666667" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">pair_mult_max</text>
+<text x="688.3333333333334" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">cf_jump_sides</text>
+<text x="785.0" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">cf_ratio_max</text>
+<text x="881.6666666666667" y="490" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="bold">cf_subfaces_max</text>
+<text x="68" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">two_level</text>
+<text x="205.0" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="301.6666666666667" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">180</text>
+<text x="398.33333333333337" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">180</text>
+<text x="495.0" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">0</text>
+<text x="591.6666666666667" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1</text>
+<text x="688.3333333333334" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">8</text>
+<text x="785.0" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="881.6666666666667" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">4</text>
+<text x="944" y="514" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="bold">PASS</text>
+<text x="68" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">three_level</text>
+<text x="205.0" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">3</text>
+<text x="301.6666666666667" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1302</text>
+<text x="398.33333333333337" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1302</text>
+<text x="495.0" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">0</text>
+<text x="591.6666666666667" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1</text>
+<text x="688.3333333333334" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">78</text>
+<text x="785.0" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="881.6666666666667" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">4</text>
+<text x="944" y="540" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="bold">PASS</text>
+<text x="68" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">four_level</text>
+<text x="205.0" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">4</text>
+<text x="301.6666666666667" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">10374</text>
+<text x="398.33333333333337" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">10374</text>
+<text x="495.0" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">0</text>
+<text x="591.6666666666667" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1</text>
+<text x="688.3333333333334" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">462</text>
+<text x="785.0" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="881.6666666666667" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">4</text>
+<text x="944" y="566" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="bold">PASS</text>
+<text x="68" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">jump41</text>
+<text x="205.0" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="301.6666666666667" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">342</text>
+<text x="398.33333333333337" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">342</text>
+<text x="495.0" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">0</text>
+<text x="591.6666666666667" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1</text>
+<text x="688.3333333333334" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">6</text>
+<text x="785.0" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">4</text>
+<text x="881.6666666666667" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">16</text>
+<text x="944" y="592" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="bold">PASS</text>
+<text x="68" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">jump41_pair</text>
+<text x="205.0" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="301.6666666666667" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">749</text>
+<text x="398.33333333333337" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">749</text>
+<text x="495.0" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">0</text>
+<text x="591.6666666666667" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1</text>
+<text x="688.3333333333334" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">10</text>
+<text x="785.0" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">4</text>
+<text x="881.6666666666667" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">16</text>
+<text x="944" y="618" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="bold">PASS</text>
+<text x="68" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="start" font-weight="normal">jump81</text>
+<text x="205.0" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">2</text>
+<text x="301.6666666666667" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1830</text>
+<text x="398.33333333333337" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1830</text>
+<text x="495.0" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">0</text>
+<text x="591.6666666666667" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">1</text>
+<text x="688.3333333333334" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">6</text>
+<text x="785.0" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">8</text>
+<text x="881.6666666666667" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#334155" text-anchor="middle" font-weight="normal">64</text>
+<text x="944" y="644" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="bold">PASS</text>
+<text x="24" y="750" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">Oracle: leaf boxes re-derived from the ForestSpec, face list re-derived from those boxes by an O(N^2) geometric-adjacency pass; jump41 also against a closed-form hand count (342 records, 54 on the boundary). Regenerate with examples/bench_forest_multilevel_faces/sweep.py.</text>
+</svg>

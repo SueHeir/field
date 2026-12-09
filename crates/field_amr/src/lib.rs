@@ -185,7 +185,7 @@ struct Leaf {
     is_ghost: bool,
 }
 
-/// A two-level block-adaptive Cartesian mesh.
+/// A block-adaptive Cartesian mesh of arbitrary refinement depth.
 pub struct ForestMesh {
     leaves: Vec<Leaf>,
     base_dims: [usize; 3],
@@ -219,9 +219,8 @@ impl ForestMesh {
         let nct = [nc[0] + 2 * ng, nc[1] + 2 * ng, nc[2] + 2 * ng]; // coarse incl ghost
 
         // Refinement depth by raw (ghost-inclusive) coarse index. A cell given
-        // twice takes the largest depth; a ghost base cell is never refined, so
-        // the domain boundary stays at the base level and a boundary-adjacent
-        // refined cell presents its sub-faces to one coarse boundary ghost.
+        // twice takes the largest depth; face-adjacent ghost base cells mirror
+        // their interior neighbour's depth below.
         let mut depth_of: std::collections::HashMap<[usize; 3], u8> =
             std::collections::HashMap::new();
         for &(r, d) in &spec.depth {
@@ -233,7 +232,9 @@ impl ForestMesh {
                 d <= MAX_DEPTH,
                 "refinement depth {d} exceeds MAX_DEPTH {MAX_DEPTH}"
             );
-            let e = depth_of.entry([r[0] + ng, r[1] + ng, r[2] + ng]).or_insert(0);
+            let e = depth_of
+                .entry([r[0] + ng, r[1] + ng, r[2] + ng])
+                .or_insert(0);
             *e = (*e).max(d);
         }
         let lmax = depth_of.values().copied().max().unwrap_or(0);
@@ -285,15 +286,15 @@ impl ForestMesh {
         // emission -- held to 1.4e-16 throughout. The emission was never the
         // defect; the ghost band was. See that example's `out_prefix/`.
         //
-        // The split is always the full 2x2x2 so the leaf volumes keep tiling the
-        // base grid exactly — `restrict_to_base` / `prolong_from_base` and the
-        // leaf->parent recovery in `field_transfer` both depend on that. The four
-        // outer children of a mirrored ghost are never referenced by a face; they
-        // cost storage and nothing else.
-        let mirrored: Vec<[usize; 3]> = refined
+        // The split is always the full 2^d × 2^d × 2^d so the leaf volumes keep
+        // tiling the base grid exactly — `restrict_to_base` /
+        // `prolong_from_base` and the leaf->parent recovery in `field_transfer`
+        // both depend on that. The outer children of a mirrored ghost are never
+        // referenced by a face; they cost storage and nothing else.
+        let mirrored: Vec<([usize; 3], u8)> = depth_of
             .iter()
-            .flat_map(|c| {
-                let c = *c;
+            .filter(|&(_, &d)| d > 0)
+            .flat_map(|(&c, &d)| {
                 (0..3).flat_map(move |axis| {
                     [-1i64, 1].into_iter().filter_map(move |dir| {
                         let v = c[axis] as i64 + dir;
@@ -302,12 +303,15 @@ impl ForestMesh {
                         }
                         let mut n = c;
                         n[axis] = v as usize;
-                        is_ghost_coarse(n).then_some(n)
+                        is_ghost_coarse(n).then_some((n, d))
                     })
                 })
             })
             .collect();
-        refined.extend(mirrored);
+        for (n, d) in mirrored {
+            let e = depth_of.entry(n).or_insert(0);
+            *e = (*e).max(d);
+        }
 
         let mut leaves: Vec<Leaf> = Vec::new();
         // slot_to_leaf[fi*nf1*nf2 + fj*nf2 + fk] = leaf index
@@ -342,11 +346,8 @@ impl ForestMesh {
                                     is_ghost: ghost,
                                 });
                                 // This leaf's aligned block of finest slots.
-                                let b0 = [
-                                    ci * m + sx * span,
-                                    cj * m + sy * span,
-                                    ck * m + sz * span,
-                                ];
+                                let b0 =
+                                    [ci * m + sx * span, cj * m + sy * span, ck * m + sz * span];
                                 for ox in 0..span {
                                     for oy in 0..span {
                                         for oz in 0..span {
@@ -1092,10 +1093,33 @@ mod tests {
             (spec.bounds_hi[1] - spec.bounds_lo[1]) / nc[1] as f64,
             (spec.bounds_hi[2] - spec.bounds_lo[2]) / nc[2] as f64,
         ];
-        let mut depth: std::collections::HashMap<[usize; 3], u8> =
-            std::collections::HashMap::new();
+        let mut depth: std::collections::HashMap<[usize; 3], u8> = std::collections::HashMap::new();
         for &(r, d) in &spec.depth {
             let e = depth.entry([r[0] + 1, r[1] + 1, r[2] + 1]).or_insert(0);
+            *e = (*e).max(d);
+        }
+        // Mirror interior refinement into face-adjacent ghost base cells,
+        // matching the one-ghost-per-boundary-face contract.
+        let nct = [nc[0] + 2, nc[1] + 2, nc[2] + 2];
+        let mirrored: Vec<([usize; 3], u8)> = depth
+            .iter()
+            .filter(|&(_, &d)| d > 0)
+            .flat_map(|(&c, &d)| {
+                (0..3).flat_map(move |axis| {
+                    [-1i64, 1].into_iter().filter_map(move |dir| {
+                        let v = c[axis] as i64 + dir;
+                        if v < 0 || v >= nct[axis] as i64 {
+                            return None;
+                        }
+                        let mut n = c;
+                        n[axis] = v as usize;
+                        ((0..3).any(|a| n[a] == 0 || n[a] == nc[a] + 1)).then_some((n, d))
+                    })
+                })
+            })
+            .collect();
+        for (n, d) in mirrored {
+            let e = depth.entry(n).or_insert(0);
             *e = (*e).max(d);
         }
         let mut out = Vec::new();
@@ -1106,11 +1130,7 @@ mod tests {
                     let ghost = (0..3).any(|a| cc[a] == 0 || cc[a] == nc[a] + 1);
                     let d = depth.get(&cc).copied().unwrap_or(0);
                     let nk = 1usize << d;
-                    let h = [
-                        dc[0] / nk as f64,
-                        dc[1] / nk as f64,
-                        dc[2] / nk as f64,
-                    ];
+                    let h = [dc[0] / nk as f64, dc[1] / nk as f64, dc[2] / nk as f64];
                     let lo = [
                         spec.bounds_lo[0] + (ci as f64 - 1.0) * dc[0],
                         spec.bounds_lo[1] + (cj as f64 - 1.0) * dc[1],
@@ -1303,9 +1323,10 @@ mod tests {
             }
         }
         // And a depth-1 `ForestSpec` really is the two-level mesh: exactly two
-        // levels present, with the fine count the refinement list implies.
+        // levels present, with the fine count the refinement list plus its
+        // mirrored ghost z-neighbours imply (4 interior + 8 mirrored ghosts).
         assert_eq!(a.leaves_per_level().len(), 2);
-        assert_eq!(a.leaves_per_level()[1], 8 * c.refine.len());
+        assert_eq!(a.leaves_per_level()[1], (4 + 8) * 8);
     }
 
     /// Leaf geometry matches the analytic boxes derived from the spec: level,
@@ -1610,8 +1631,7 @@ mod tests {
             );
 
             // Each named mesh carries the jump ratio it was built for.
-            let ratios: std::collections::BTreeSet<usize> =
-                jump_ratios.keys().copied().collect();
+            let ratios: std::collections::BTreeSet<usize> = jump_ratios.keys().copied().collect();
             match name {
                 "three_level" => assert_eq!(
                     ratios,

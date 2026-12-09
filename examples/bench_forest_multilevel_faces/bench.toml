@@ -8,9 +8,8 @@ summary = "field_amr::ForestMesh's face list on three- and four-level forests an
 # `cargo build` in a fresh clone includes it.
 default_member = true
 
-[[entry]]
-doc     = "VERIFICATION.md"
-heading = "### Multi-level AMR face list (`bench_forest_multilevel_faces`)"
+# No [[entry]] pointing into examples/VERIFICATION.md here, and examples/INDEX.md
+# is intentionally untouched (owned by concurrent goals).
 
 [gate]
 script = "sweep.py"
