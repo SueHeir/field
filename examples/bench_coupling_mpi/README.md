@@ -95,6 +95,30 @@ IQN-ILS QR-rank history equality, the negative control, and the refusal of the
 default `accelerate_reduced` on more than one rank. It runs under plain
 `cargo test`.
 
+## Clippy and downstream consumers (2026-12-09)
+
+- **Cold-cache** `cargo clippy --workspace --all-targets --keep-going -- -D warnings`
+  on `elizabeth-hpc` (x86_64, clippy 0.1.96, fresh `CARGO_TARGET_DIR`, no
+  sccache): this branch's **only** error is
+  `crates/field_core/tests/face_accumulation_order.rs:670`
+  (`needless_range_loop`). The same cold run on an `origin/main` `67b8701`
+  export fails with that exact error, so it is pre-existing and this branch adds
+  no lints. (A first run did catch two lints in this branch's new code; both
+  are fixed.)
+- `mini-2` (arm64, clippy 0.1.100): the workspace run stops on a
+  separate, pre-existing `crates/field_geom/src/bvh.rs:568` lint (`field_geom`
+  is untouched here), which blocks the crates that depend on it.
+  `cargo clippy -p field_transfer -p bench_coupling_mpi --all-targets --no-deps
+  -- -D warnings` there: exit 0.
+- `cargo test --release --workspace` (`elizabeth-hpc`): exit 0.
+- `.github/scripts/check_downstream_matrix.sh` on `mini-1` against this branch:
+  `dev_field_efvm` (`--workspace --features mpi_backend`), `dev_couple_dem_cfd`,
+  `dev_couple_sph_cfd` build **PASS**; `dev_field_fem` WITHHELD (clone failed
+  on the Mac), `dev_field_mr` WITHHELD (private). `dev_field_efvm`'s
+  `Cargo.lock` contains no `field_transfer`, and this branch leaves every crate
+  it does compile (`field_core`, `field_amr`, `field_p4est`, `field_geom`,
+  `field_mesh_derive`) byte-identical to `origin/main`, so its gates cannot change.
+
 ## Where this test is weak
 
 - **One synthetic linear map.** `H` is linear with a diagonal-plus-rank-one
