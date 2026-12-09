@@ -8129,6 +8129,33 @@ x_edges`); with only the 14-site `..Default::default()` migration applied in a
 scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits **0**
 (`Downstream EFVM check passed`).
 
+### Re-earned on the fourth base (`351a632`)
+
+Rebased onto `origin/main` `351a632` (2026-12-09, after `cfd-field-stl-sdf-geometry-loader`,
+`cfd-field-clippy-manual-slice-fill`, and `cfd-field-p4est-mpi-gate-ci-rank-ladder`
+landed) and re-run from scratch on **mini-2** (`Elizabeths-Mac-Mini-2`,
+`aarch64-apple-darwin`, `cargo 1.100.1`, `clippy 0.1.100`,
+`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) via `mac-run`: BEFORE is a
+pristine `git archive origin/main 351a632` tree; AFTER is this rebased branch.
+
+| check | BEFORE (`351a632`, mini-2) | AFTER (this branch, mini-2) |
+|---|---|---|
+| `cargo check --workspace --all-targets` | **0** | **0** |
+| `cargo test --release --workspace` | **0** — 201 passed, 0 failed, 10 ignored, 37 suites | **0** — **202** passed, 0 failed, 10 ignored, 37 suites |
+| `cargo test --release` (default members, no `P4EST_PREFIX`) | **0** | **0** |
+| cold-cache `cargo clippy --workspace --all-targets --no-deps -- -D warnings` | **101** (`crates/field_geom/src/bvh.rs:568`, pre-existing `clippy::needless_range_loop`) | **101** (identical pre-existing `field_geom` error; 0 errors in branch diff) |
+| `python3 tools/registry.py check` | **0** — 17 dirs, 17 fragments, 16 gates, 3 crosschecks (6 citations), INDEX.md fresh | **0** — identical line |
+| `python3 tools/registry.py gates` | **0** — **16 passed, 0 failed, 0 skipped of 16** | **0** — **16 passed, 0 failed, 0 skipped of 16** |
+| sha256 over committed `plots/`, `results*/`, `*.json` under `examples/` before gates | `e327ac8e…` | **`e327ac8e…` — bit-identical** |
+
+Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
+`tools/check_efvm_downstream.sh --workspace --cargo-arg --all-targets` (with GRASS
+`3e00781` `v0.1.2` and `P4EST_PREFIX=$HOME/.local/p4est-validation`,
+`elizabeth-hpc`, queue job **11094**): unpatched `dev_field_efvm` exits **101**
+(`E0063: missing field x_edges`); with only the 14-site `..Default::default()`
+migration applied in a scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits
+**0** (`Downstream EFVM check passed`).
+
 ### Honest weaknesses
 
 - **The four literals in the goal were already fixed.** This branch did not
@@ -8167,6 +8194,7 @@ scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits **0**
   That is the right unit for a geometry check and it is *not* a halo exchange;
   the ranks never talk.
 - **`cargo fmt --check` is red before and after**, as the predecessor entry
-  records, and `cargo clippy` has never been a CI step in this repo. Neither was
-  added here; adding a fmt or clippy gate to a repo with 266 pre-existing fmt
-  hunks is its own goal.
+  records, and `origin/main` `351a632` currently fails the newly-added
+  cold-cache workspace clippy gate at `crates/field_geom/src/bvh.rs:568`
+  (`clippy::needless_range_loop`, pre-existing from `5057636`, outside this
+  branch's scope; reported as a followup).
