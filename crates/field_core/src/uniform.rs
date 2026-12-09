@@ -29,6 +29,16 @@
 //! decomposition. Only the band outside the physical domain, which has no owner,
 //! is extrapolated — and then from the *global* end spacing.
 //!
+//! An explicit edge array is **validated at construction** (2026-12-05): length
+//! `n + 1`, all-finite, strictly increasing, on all three axes, refused as a
+//! typed [`EdgeArrayError`] naming the axis, the index and the two edge values.
+//! Before that only the length was checked, anywhere, so a decreasing array, a
+//! repeated edge or a `NaN` built a mesh with non-positive or `NaN` cell widths
+//! and every volume, face area and divergence taken from it was wrong with
+//! nothing raised — a silent wrong answer, which is the one failure mode a
+//! substrate must not have. It was pre-existing for y/z and became reachable on
+//! x with the grading above. See [`UniformMeshConfig::validate_axis_edges`].
+//!
 //! The halo plan is face-only by default and corner-complete on request
 //! ([`UniformMesh::try_from_config_decomposed_with`], or
 //! [`crate::UniformMeshPlugin::with_halo_topology`] through the plugin stack); it
@@ -247,33 +257,170 @@ impl UniformMeshConfig {
         self
     }
 
+    /// The explicit edge array for `axis` (`0 = x`, `1 = y`, `2 = z`), if the
+    /// config carries one. `None` means that axis is the uniform split of the
+    /// bounding box; `None` for `axis > 2`.
+    #[must_use]
+    pub fn explicit_axis_edges(&self, axis: usize) -> Option<&Vec<f64>> {
+        match axis {
+            0 => self.x_edges.as_ref(),
+            1 => self.y_edges.as_ref(),
+            2 => self.z_edges.as_ref(),
+            _ => None,
+        }
+    }
+
+    /// Check that `axis`'s explicit edge array, if it has one, describes a real
+    /// mesh: the right length, all-finite, and **strictly increasing**.
+    ///
+    /// WHY THIS EXISTS. Until 2026-12-05 the only thing checked anywhere about
+    /// an explicit `x_edges` / `y_edges` / `z_edges` was its *length*. A
+    /// decreasing array, a repeated edge, or a `NaN` therefore built a mesh with
+    /// zero, negative or `NaN` cell widths and no error was raised anywhere:
+    /// every [`FvMesh::cell_volume`] and [`FvMesh::face_area`] derived from it
+    /// came out zero, negative or `NaN`, a divergence summed to garbage, and the
+    /// run finished and wrote results. That is the worst failure mode a
+    /// substrate has — a silent wrong answer — and it is *input* validation,
+    /// which is exactly the layer that owns the edge arrays.
+    ///
+    /// It is reachable from user TOML (`[grid] y_edges = [...]`) and from any
+    /// caller that computes a grading itself rather than through
+    /// [`geometric_edges`](Self::geometric_edges) — a table of measured layer
+    /// thicknesses, which is how a through-thickness material stack gets its
+    /// mesh, or a `linspace` written with its arguments the wrong way round.
+    ///
+    /// Two named second consumers divide by the quantities this guards:
+    /// `dev_field_fem`'s graded-element Jacobians divide by cell volume (a zero
+    /// width is a singular element matrix; an inverted one is a negative
+    /// Jacobian its assembly cannot detect), and `dev_field_mr`'s
+    /// through-thickness conduction mesh is graded by construction, from
+    /// hand-entered layer thicknesses.
+    ///
+    /// Checks run in a fixed order so the error is deterministic: length first,
+    /// then finiteness over the whole array (a `NaN` must be caught here because
+    /// every comparison against it is false, so a monotonicity test alone steps
+    /// straight over it), then strict increase pairwise from index 0.
+    ///
+    /// An axis with **no** explicit array is always `Ok`: the uniform split of
+    /// the bounding box is not this function's business (`bounds_hi <= bounds_lo`
+    /// is a separate defect, deliberately not changed here).
+    ///
+    /// # Errors
+    ///
+    /// [`EdgeArrayError`], naming the axis, the offending index and the two edge
+    /// values involved.
+    ///
+    /// ```
+    /// use field_core::{EdgeArrayError, UniformMeshConfig};
+    /// let cfg = UniformMeshConfig {
+    ///     ny: 3,
+    ///     y_edges: Some(vec![0.0, 0.5, 0.4, 1.0]),
+    ///     ..Default::default()
+    /// };
+    /// assert_eq!(
+    ///     cfg.validate_axis_edges(1),
+    ///     Err(EdgeArrayError::NotIncreasing { axis: 1, index: 1, lo: 0.5, hi: 0.4 }),
+    /// );
+    /// assert_eq!(cfg.validate_axis_edges(0), Ok(())); // x is uniform: nothing to check
+    /// ```
+    pub fn validate_axis_edges(&self, axis: usize) -> Result<(), EdgeArrayError> {
+        let Some(e) = self.explicit_axis_edges(axis) else {
+            return Ok(());
+        };
+        let cells = [self.nx, self.ny, self.nz][axis];
+        if e.len() != cells + 1 {
+            return Err(EdgeArrayError::WrongLength {
+                axis,
+                cells,
+                got: e.len(),
+            });
+        }
+        // Finiteness over the whole array first: `NaN` compares false against
+        // everything, so the `hi <= lo` test below would *not* fire on a pair
+        // containing one and the array would pass as monotone.
+        for (index, &value) in e.iter().enumerate() {
+            if !value.is_finite() {
+                return Err(EdgeArrayError::NonFinite { axis, index, value });
+            }
+        }
+        for index in 0..e.len() - 1 {
+            let (lo, hi) = (e[index], e[index + 1]);
+            if hi <= lo {
+                return Err(EdgeArrayError::NotIncreasing {
+                    axis,
+                    index,
+                    lo,
+                    hi,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// [`validate_axis_edges`](Self::validate_axis_edges) on all three axes, x
+    /// then y then z — the whole-config check the mesh builder runs before it
+    /// touches any geometry.
+    ///
+    /// # Errors
+    ///
+    /// The first [`EdgeArrayError`] found, in axis order.
+    pub fn validate_edges(&self) -> Result<(), EdgeArrayError> {
+        for axis in 0..3 {
+            self.validate_axis_edges(axis)?;
+        }
+        Ok(())
+    }
+
     /// Cell edges along `axis` (`0 = x`, `1 = y`, `2 = z`) exactly as the mesh
     /// will build them: the explicit [`x_edges`](Self::x_edges) /
     /// [`y_edges`](Self::y_edges) / [`z_edges`](Self::z_edges) when given,
     /// otherwise the uniform split of the bounding box. `n + 1` entries.
     ///
+    /// # Errors
+    ///
+    /// [`EdgeArrayError`] when an explicit edge array is not a usable mesh — see
+    /// [`validate_axis_edges`](Self::validate_axis_edges). A zero-cell axis has
+    /// no edges at all and yields [`EdgeArrayError::WrongLength`] with
+    /// `cells: 0`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `axis > 2`.
+    #[allow(clippy::cast_precision_loss)]
+    pub fn try_axis_edges(&self, axis: usize) -> Result<Vec<f64>, EdgeArrayError> {
+        assert!(axis < 3, "axis must be 0, 1 or 2, got {axis}");
+        let n = [self.nx, self.ny, self.nz][axis];
+        if n == 0 {
+            return Err(EdgeArrayError::WrongLength {
+                axis,
+                cells: 0,
+                got: self.explicit_axis_edges(axis).map_or(0, Vec::len),
+            });
+        }
+        self.validate_axis_edges(axis)?;
+        if let Some(e) = self.explicit_axis_edges(axis) {
+            return Ok(e.clone());
+        }
+        let (lo, hi) = (self.bounds_lo[axis], self.bounds_hi[axis]);
+        Ok((0..=n)
+            .map(|i| lo + (i as f64) * (hi - lo) / (n as f64))
+            .collect())
+    }
+
+    /// Cell edges along `axis` exactly as the mesh will build them — the
+    /// panicking form of [`try_axis_edges`](Self::try_axis_edges), kept because
+    /// almost every caller is a test or a setup routine for which a bad edge
+    /// array is unrecoverable anyway.
+    ///
     /// # Panics
     ///
     /// Panics if `axis > 2`, if that axis has zero cells, or if an explicit edge
-    /// array has the wrong length (the same assertion the mesh builder makes).
+    /// array is not a usable mesh — the same [`EdgeArrayError`] conditions the
+    /// mesh builder *returns*, printed.
     #[must_use]
-    #[allow(clippy::cast_precision_loss)]
     pub fn axis_edges(&self, axis: usize) -> Vec<f64> {
-        assert!(axis < 3, "axis must be 0, 1 or 2, got {axis}");
-        let n = [self.nx, self.ny, self.nz][axis];
-        assert!(n >= 1, "axis {axis} has zero cells; it has no edges");
-        let user = match axis {
-            0 => self.x_edges.as_ref(),
-            1 => self.y_edges.as_ref(),
-            2 => self.z_edges.as_ref(),
-            _ => unreachable!("axis < 3 asserted above"),
-        };
-        if let Some(e) = user {
-            assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
-            return e.clone();
-        }
-        let (lo, hi) = (self.bounds_lo[axis], self.bounds_hi[axis]);
-        (0..=n).map(|i| lo + (i as f64) * (hi - lo) / (n as f64)).collect()
+        self.try_axis_edges(axis)
+            .unwrap_or_else(|e| panic!("UniformMeshConfig::axis_edges: {e}"))
     }
 
     /// Snap `coord` onto the nearest cell face on `axis`, reporting where it
@@ -546,8 +693,10 @@ impl UniformMesh {
     /// Build this rank's local partition, returning a [`DecompositionError`]
     /// instead of panicking when the requested ghost band is wider than this
     /// rank's interior on an axis it has a neighbour across
-    /// ([`DecompositionError::HaloPlan`]), or when an axis has no cells at all
-    /// ([`DecompositionError::ZeroCellAxis`]).
+    /// ([`DecompositionError::HaloPlan`]), when an axis has no cells at all
+    /// ([`DecompositionError::ZeroCellAxis`]), or when an explicit
+    /// `x_edges` / `y_edges` / `z_edges` is not a usable mesh
+    /// ([`DecompositionError::EdgeArray`]).
     ///
     /// Under MPI this is the entry point to prefer: the refusal is a *local*
     /// property (remainder partitions give ranks different extents), so a caller
@@ -640,6 +789,16 @@ impl UniformMesh {
             }
         }
 
+        // An explicit edge array has to describe a mesh before any geometry is
+        // derived from it. This used to check only the **length**, by assertion,
+        // which let a decreasing array, a repeated edge or a `NaN` through to
+        // produce zero, negative or `NaN` cell widths — and therefore volumes
+        // and face areas — with nothing raised anywhere. It is checked here, on
+        // the *global* config, rather than on the local slice, so every rank
+        // refuses the same config identically and the reported index is the one
+        // the user typed. See `UniformMeshConfig::validate_axis_edges`.
+        cfg.validate_edges()?;
+
         let dx = (hi[0] - lo[0]) / global_n[0] as f64;
 
         let ng = cfg.ng;
@@ -648,7 +807,10 @@ impl UniformMesh {
         let build_global_edges =
             |n: usize, emin: f64, emax: f64, user: &Option<Vec<f64>>| -> Vec<f64> {
                 if let Some(e) = user {
-                    assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
+                    // `cfg.validate_edges()` above already refused any other
+                    // length with `DecompositionError::EdgeArray`; this only
+                    // keeps the contract readable at the point of use.
+                    debug_assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
                     e.clone()
                 } else {
                     (0..=n)
@@ -1505,8 +1667,109 @@ fn snap_in_edges(edges: &[f64], coord: f64, min_index: usize, max_index: usize) 
     }
 }
 
+/// An explicit cell-edge array (`x_edges` / `y_edges` / `z_edges`) that does not
+/// describe a mesh, and why.
+///
+/// Every variant names the **axis** and, where there is one, the **index** and
+/// the edge value(s) at fault, because the array came from a config file or a
+/// generator loop and "edges 1 and 2 of y are 0.5 and 0.4" is the only form of
+/// the message a user can act on.
+///
+/// Returned by [`UniformMeshConfig::validate_axis_edges`] /
+/// [`UniformMeshConfig::validate_edges`] and, wrapped as
+/// [`DecompositionError::EdgeArray`], by every fallible [`UniformMesh`]
+/// constructor. Before it existed only the length was checked, anywhere.
+///
+/// `NotIncreasing` and `NonFinite` both carry `f64`s, so this type is
+/// [`PartialEq`] but deliberately **not** [`Eq`]: a `NonFinite { value: NaN }`
+/// does not equal itself, which is exactly what IEEE-754 says and why
+/// [`UniformMesh`]'s own tests match on the variant rather than comparing it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum EdgeArrayError {
+    /// The array is not `n + 1` long for an axis of `n` cells, so it does not
+    /// even describe that many cells. `cells: 0` means the axis has no cells and
+    /// therefore no edges at all (see [`DecompositionError::ZeroCellAxis`]).
+    WrongLength {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Interior cell count on that axis, from the config.
+        cells: usize,
+        /// Length of the array that was supplied.
+        got: usize,
+    },
+    /// An edge is `NaN` or infinite. Checked over the whole array *before*
+    /// monotonicity, because every comparison against `NaN` is false and a
+    /// pairwise monotonicity test therefore steps straight over one.
+    NonFinite {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Index of the offending edge in the `n + 1`-long array.
+        index: usize,
+        /// The value found there.
+        value: f64,
+    },
+    /// Two consecutive edges are not strictly increasing: `edges[index + 1] <=
+    /// edges[index]`. Equal edges are a **zero-width** cell and are refused for
+    /// the same reason a decreasing pair is — a zero cell volume is a division
+    /// by zero in every consumer that normalises by it, and a zero face area
+    /// silently drops a flux.
+    NotIncreasing {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Index of the lower edge of the offending pair.
+        index: usize,
+        /// `edges[index]`.
+        lo: f64,
+        /// `edges[index + 1]`.
+        hi: f64,
+    },
+}
+
+impl fmt::Display for EdgeArrayError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = |axis: usize| ["x", "y", "z"].get(axis).copied().unwrap_or("?");
+        match *self {
+            EdgeArrayError::WrongLength { axis, cells, got } => write!(
+                f,
+                "{}_edges has length {got}, but axis {axis} ({}) has {cells} cells and so needs \
+                 exactly {} edges",
+                name(axis),
+                name(axis),
+                cells + 1
+            ),
+            EdgeArrayError::NonFinite { axis, index, value } => write!(
+                f,
+                "{}_edges[{index}] is {value}, not a finite coordinate: axis {axis} ({}) would \
+                 have non-finite cell widths, volumes and face areas",
+                name(axis),
+                name(axis)
+            ),
+            EdgeArrayError::NotIncreasing {
+                axis,
+                index,
+                lo,
+                hi,
+            } => write!(
+                f,
+                "{}_edges must be strictly increasing, but [{index}] = {lo} and [{}] = {hi} on \
+                 axis {axis} ({}): that cell has width {} and so a non-positive volume and face \
+                 area",
+                name(axis),
+                index + 1,
+                name(axis),
+                hi - lo
+            ),
+        }
+    }
+}
+
+impl std::error::Error for EdgeArrayError {}
+
 /// Error returned by the fallible mesh decomposition entry points.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Not [`Eq`] since [`EdgeArray`](Self::EdgeArray) carries edge coordinates and
+/// one of them may be `NaN` — see [`EdgeArrayError`].
+#[derive(Debug, Clone, PartialEq)]
 pub enum DecompositionError {
     /// MPI reported a non-positive rank count.
     InvalidRankCount(i32),
@@ -1543,6 +1806,17 @@ pub enum DecompositionError {
         /// This rank's position in that process grid.
         pos: [i32; 3],
     },
+    /// An explicit `x_edges` / `y_edges` / `z_edges` does not describe a mesh —
+    /// see [`EdgeArrayError`]. Wrapped rather than flattened so the config stays
+    /// the single owner of that refusal and its fields, and so a caller that
+    /// only wants to vet a config can call
+    /// [`UniformMeshConfig::validate_edges`] without going near a process grid.
+    ///
+    /// This is a *global* property of the config, unlike
+    /// [`HaloPlan`](Self::HaloPlan) and [`ZeroCellAxis`](Self::ZeroCellAxis):
+    /// every rank refuses the same config identically, so under MPI there is
+    /// nothing to reduce.
+    EdgeArray(EdgeArrayError),
     /// The partition is addressable, but it cannot carry a halo plan — see
     /// [`HaloPlanError`]. Wrapped rather than flattened so the halo module stays
     /// the single owner of that refusal and its fields.
@@ -1567,6 +1841,7 @@ impl fmt::Display for DecompositionError {
             ),
             // Forward verbatim: `from_config_decomposed`'s panic message, and
             // every caller that already prints this, must not change wording.
+            DecompositionError::EdgeArray(e) => write!(f, "{e}"),
             DecompositionError::HaloPlan(e) => write!(f, "{e}"),
         }
     }
@@ -1577,6 +1852,12 @@ impl std::error::Error for DecompositionError {}
 impl From<HaloPlanError> for DecompositionError {
     fn from(e: HaloPlanError) -> Self {
         DecompositionError::HaloPlan(e)
+    }
+}
+
+impl From<EdgeArrayError> for DecompositionError {
+    fn from(e: EdgeArrayError) -> Self {
+        DecompositionError::EdgeArray(e)
     }
 }
 
@@ -3486,5 +3767,412 @@ mod tests {
         assert_eq!(*x, UniformMeshConfig::geometric_edges(18, -0.3, 0.9, 1.07));
         assert_eq!(c.axis_edges(0), *x);
         let _ = UniformMesh::from_config(&c);
+    }
+
+    // ── edge-array validation: the silent-wrong-answer guard ──────────────
+    //
+    // Before 2026-12-05 the only property checked about an explicit edge array,
+    // anywhere in the substrate, was its length. A decreasing array, a repeated
+    // edge or a `NaN` built a mesh with non-positive or `NaN` cell widths, and
+    // every volume, face area and divergence derived from it was wrong with
+    // nothing raised. These tests pin the refusal, and the one below them pins
+    // that nothing a *valid* config builds moved.
+
+    /// The three ways a bad array reaches the mesh, on every axis, through every
+    /// fallible constructor. `axis` is named, the index is the one the user
+    /// typed, and both edge values come back in the error.
+    #[test]
+    fn a_decreasing_edge_array_is_refused_on_every_axis() {
+        for axis in 0..3 {
+            // 4 cells, 5 edges, with edges 2 and 3 swapped: strictly increasing
+            // everywhere except the pair (2, 3), which goes 0.75 -> 0.5.
+            let bad = vec![0.0, 0.25, 0.75, 0.5, 1.0];
+            let c = config_with_axis_edges(axis, 4, bad);
+
+            assert_eq!(
+                c.validate_axis_edges(axis),
+                Err(EdgeArrayError::NotIncreasing {
+                    axis,
+                    index: 2,
+                    lo: 0.75,
+                    hi: 0.5
+                }),
+                "axis {axis}"
+            );
+            assert_eq!(
+                c.validate_edges(),
+                c.validate_axis_edges(axis),
+                "axis {axis}"
+            );
+
+            let want = DecompositionError::EdgeArray(EdgeArrayError::NotIncreasing {
+                axis,
+                index: 2,
+                lo: 0.75,
+                hi: 0.5,
+            });
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 1, 1], [0, 0, 0]).err(),
+                Some(want.clone()),
+                "axis {axis}"
+            );
+            // And through the other two fallible entry points, so no constructor
+            // is a hole in the guard.
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed_with(
+                    &c,
+                    [1, 1, 1],
+                    [0, 0, 0],
+                    HaloTopology::Full26
+                )
+                .err(),
+                Some(want.clone()),
+                "axis {axis}"
+            );
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed_periodic(
+                    &c,
+                    [1, 1, 1],
+                    [0, 0, 0],
+                    HaloTopology::FaceOnly,
+                    HaloPeriodicity::ALL,
+                )
+                .err(),
+                Some(want),
+                "axis {axis}"
+            );
+
+            // The message names the axis, the index and both values — it is the
+            // only thing a user editing a TOML table has to go on.
+            let msg = c.validate_axis_edges(axis).unwrap_err().to_string();
+            let name = ["x", "y", "z"][axis];
+            for needle in [&format!("{name}_edges"), "[2]", "0.75", "[3]", "0.5"] {
+                assert!(
+                    msg.contains(needle),
+                    "axis {axis}: {msg:?} lacks {needle:?}"
+                );
+            }
+        }
+    }
+
+    /// A duplicated edge is a **zero-width** cell: zero volume, zero face area,
+    /// and a division by zero in anything that normalises by either. Refused for
+    /// the same reason as an inverted pair, and reported as the same variant.
+    #[test]
+    fn a_duplicated_edge_is_refused_on_every_axis() {
+        for axis in 0..3 {
+            let bad = vec![0.0, 0.25, 0.5, 0.5, 1.0];
+            let c = config_with_axis_edges(axis, 4, bad);
+
+            assert_eq!(
+                c.validate_axis_edges(axis),
+                Err(EdgeArrayError::NotIncreasing {
+                    axis,
+                    index: 2,
+                    lo: 0.5,
+                    hi: 0.5
+                }),
+                "axis {axis}"
+            );
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 1, 1], [0, 0, 0]).err(),
+                Some(DecompositionError::EdgeArray(
+                    EdgeArrayError::NotIncreasing {
+                        axis,
+                        index: 2,
+                        lo: 0.5,
+                        hi: 0.5,
+                    }
+                )),
+                "axis {axis}"
+            );
+            // What this prevents, stated as the number it would have produced:
+            // the cell between the duplicated edges is exactly zero wide.
+            assert_eq!(0.5 - 0.5, 0.0);
+        }
+    }
+
+    /// A `NaN` edge has to be caught by an explicit finiteness test: every
+    /// comparison against `NaN` is false, so `hi <= lo` does **not** fire on a
+    /// pair containing one and a monotonicity-only check passes the array
+    /// through. The error is matched, not compared: it carries the `NaN`, and
+    /// `NaN != NaN` is what IEEE-754 says.
+    #[test]
+    fn a_nan_edge_is_refused_on_every_axis() {
+        for axis in 0..3 {
+            let bad = vec![0.0, 0.25, f64::NAN, 0.75, 1.0];
+            let c = config_with_axis_edges(axis, 4, bad.clone());
+
+            // The trap this test exists for: the pairwise test alone sees nothing.
+            assert!(!(bad[2] <= bad[1]) && !(bad[3] <= bad[2]));
+
+            match c.validate_axis_edges(axis) {
+                Err(EdgeArrayError::NonFinite {
+                    axis: a,
+                    index,
+                    value,
+                }) => {
+                    assert_eq!((a, index), (axis, 2));
+                    assert!(value.is_nan(), "axis {axis}: {value}");
+                }
+                other => panic!("axis {axis}: expected NonFinite, got {other:?}"),
+            }
+            match UniformMesh::try_from_config_decomposed(&c, [1, 1, 1], [0, 0, 0]).err() {
+                Some(DecompositionError::EdgeArray(EdgeArrayError::NonFinite {
+                    axis: a,
+                    index,
+                    value,
+                })) => {
+                    assert_eq!((a, index), (axis, 2));
+                    assert!(value.is_nan());
+                }
+                other => panic!("axis {axis}: expected EdgeArray(NonFinite), got {other:?}"),
+            }
+
+            // An infinity is the same defect and the same variant.
+            let inf = config_with_axis_edges(axis, 4, vec![0.0, 0.25, 0.5, 0.75, f64::INFINITY]);
+            assert_eq!(
+                inf.validate_axis_edges(axis),
+                Err(EdgeArrayError::NonFinite {
+                    axis,
+                    index: 4,
+                    value: f64::INFINITY
+                }),
+                "axis {axis}"
+            );
+        }
+    }
+
+    /// The length check that used to be the *only* check is still there, and is
+    /// now the same typed error rather than an assertion inside the builder.
+    #[test]
+    fn a_wrong_length_edge_array_is_the_same_typed_error_not_a_panic() {
+        for axis in 0..3 {
+            let c = config_with_axis_edges(axis, 4, vec![0.0, 0.5, 1.0]);
+            assert_eq!(
+                c.validate_axis_edges(axis),
+                Err(EdgeArrayError::WrongLength {
+                    axis,
+                    cells: 4,
+                    got: 3
+                })
+            );
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 1, 1], [0, 0, 0]).err(),
+                Some(DecompositionError::EdgeArray(EdgeArrayError::WrongLength {
+                    axis,
+                    cells: 4,
+                    got: 3,
+                }))
+            );
+        }
+    }
+
+    /// Validation is a property of the *global* config, so it cannot depend on
+    /// the process grid: every rank of a decomposed run refuses the same array
+    /// with the same index, which is what lets a caller skip the collective
+    /// reduce it needs for the per-rank refusals.
+    #[test]
+    fn every_rank_refuses_a_bad_array_identically() {
+        let c = config_with_axis_edges(1, 4, vec![0.0, 0.25, 0.75, 0.5, 1.0]);
+        let want = Some(DecompositionError::EdgeArray(
+            EdgeArrayError::NotIncreasing {
+                axis: 1,
+                index: 2,
+                lo: 0.75,
+                hi: 0.5,
+            },
+        ));
+        for pos in 0..4 {
+            assert_eq!(
+                UniformMesh::try_from_config_decomposed(&c, [1, 4, 1], [0, pos, 0]).err(),
+                want,
+                "pos {pos}"
+            );
+        }
+    }
+
+    /// A zero-cell axis is still reported as `ZeroCellAxis`, not as an edge-array
+    /// error: it is the stronger statement, and it names the process grid.
+    #[test]
+    fn a_zero_cell_axis_still_outranks_edge_validation() {
+        let c = UniformMeshConfig { nz: 0, ..cfg() };
+        assert!(matches!(
+            UniformMesh::try_from_config_decomposed(&c, [1, 1, 1], [0, 0, 0]).err(),
+            Some(DecompositionError::ZeroCellAxis { axis: 2, .. })
+        ));
+    }
+
+    /// Every mesh that was valid before this guard existed is still accepted,
+    /// and the geometry it builds is bitwise what the edge array says — on the
+    /// uniform mesh and on all four graded combinations, serial and decomposed.
+    ///
+    /// This is the half of the goal that is not about refusing anything: the
+    /// guard is a pre-flight check over the config, it does not touch the
+    /// geometry path, and the assertion below is exact (`==` on `f64`, no
+    /// tolerance) rather than banded, so any change at all to a width or a
+    /// centroid fails it.
+    #[test]
+    fn every_currently_valid_mesh_is_accepted_and_bitwise_unchanged() {
+        let base = UniformMeshConfig {
+            nx: 12,
+            ny: 10,
+            nz: 8,
+            bounds_hi: [1.3, 0.75, 0.45],
+            ..cfg()
+        };
+        let cases: Vec<(&str, UniformMeshConfig)> = vec![
+            ("uniform", base.clone()),
+            ("x-graded", base.clone().geometric_x_edges(1.12)),
+            ("y-graded", base.clone().geometric_y_edges(1.12)),
+            ("z-graded", base.clone().geometric_z_edges(0.88)),
+            (
+                "x+y+z-graded",
+                base.clone()
+                    .geometric_x_edges(1.07)
+                    .geometric_y_edges(1.12)
+                    .geometric_z_edges(0.88),
+            ),
+            // A hand-written, non-smooth array: the shape a measured layer stack
+            // has, and the one no generator would produce.
+            ("lumpy-x", {
+                let mut c = base.clone();
+                let w = [
+                    0.4, 0.05, 0.2, 0.1, 0.3, 0.05, 0.6, 0.15, 0.25, 0.35, 0.1, 0.45,
+                ];
+                let tot: f64 = w.iter().sum();
+                let mut e = vec![0.0];
+                for wi in w {
+                    e.push(e[e.len() - 1] + 1.3 * wi / tot);
+                }
+                let last = e.len() - 1;
+                e[last] = 1.3;
+                c.nx = 12;
+                c.x_edges = Some(e);
+                c
+            }),
+        ];
+
+        for (name, c) in cases {
+            assert_eq!(c.validate_edges(), Ok(()), "{name} must still be accepted");
+            let edges: Vec<Vec<f64>> = (0..3).map(|a| c.axis_edges(a)).collect();
+
+            for decomp in [[1, 1, 1], [2, 1, 1], [1, 2, 2]] {
+                for pos in [[0, 0, 0], [decomp[0] - 1, decomp[1] - 1, decomp[2] - 1]] {
+                    let m = UniformMesh::try_from_config_decomposed(&c, decomp, pos)
+                        .unwrap_or_else(|e| panic!("{name} {decomp:?} {pos:?}: {e}"));
+                    let (_, offset) = extent_offset([c.nx, c.ny, c.nz], decomp, pos);
+                    for axis in 0..3 {
+                        for i in 0..[m.ni, m.nj, m.nk][axis] {
+                            let g = offset[axis] + i;
+                            // Bitwise, and bitwise against *the expression the
+                            // axis has always used*, which is not the same
+                            // expression on all three: a graded axis takes the
+                            // difference of its two global edges, while a
+                            // non-graded x keeps the historical closed-form
+                            // scalar `dx = (hi - lo)/nx` (see `dx_uniform` and
+                            // `a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed`).
+                            // Asserting the edge difference there would demand a
+                            // last-bit change this guard must not make.
+                            #[allow(clippy::cast_precision_loss)]
+                            let w = if axis == 0 && c.x_edges.is_none() {
+                                (c.bounds_hi[0] - c.bounds_lo[0]) / c.nx as f64
+                            } else {
+                                edges[axis][g + 1] - edges[axis][g]
+                            };
+                            assert_eq!(
+                                m.spacing(axis, i),
+                                w,
+                                "{name} {decomp:?} {pos:?} axis {axis} cell {i}"
+                            );
+                            assert!(w > 0.0);
+                        }
+                    }
+                    // Volumes are positive and sum to the local block exactly as
+                    // the product of its edge spans.
+                    let mut vol = 0.0;
+                    for k in 0..m.nk {
+                        for j in 0..m.nj {
+                            for i in 0..m.ni {
+                                let v = m.cell_volume(m.idx(i, j, k));
+                                assert!(v > 0.0, "{name}: non-positive volume {v}");
+                                vol += v;
+                            }
+                        }
+                    }
+                    let span = |axis: usize, n: usize| {
+                        edges[axis][offset[axis] + n] - edges[axis][offset[axis]]
+                    };
+                    let want = span(0, m.ni) * span(1, m.nj) * span(2, m.nk);
+                    // Band: 1e-12 relative. This one is a naive sum of up to
+                    // 960 cell volumes against a product of three spans, so it
+                    // is round-off limited, not exact. MEASURED, by tightening
+                    // the band until it broke: every case passes at 2e-14 and
+                    // the uniform serial mesh fails at 1.1e-14, so the worst
+                    // residual here is in (1.1e-14, 2e-14] -- 50x of margin,
+                    // and eleven orders below the smallest defect this assertion
+                    // could hide, since one dropped or duplicated cell of this
+                    // mesh is ~1e-3 of the total.
+                    assert!(
+                        (vol - want).abs() <= 1e-12 * want,
+                        "{name} {decomp:?} {pos:?}: volume {vol} vs {want}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// `PartitionDirectory` and `CellOracle` read the config's edges through the
+    /// same validated accessor, so a valid config gives bitwise the extents and
+    /// oracle geometry it did before — pinned here because both used to restate
+    /// the uniform-edge expression themselves.
+    #[test]
+    fn the_partition_directory_still_agrees_with_the_mesh_it_describes() {
+        let c = UniformMeshConfig {
+            nx: 12,
+            ny: 10,
+            nz: 8,
+            bounds_hi: [1.3, 0.75, 0.45],
+            ..cfg()
+        }
+        .geometric_x_edges(1.12)
+        .geometric_z_edges(0.88);
+        let dir = crate::PartitionDirectory::from_uniform_config(&c, [2, 1, 2]);
+        assert_eq!(dir.extents().len(), 4);
+        let ex = c.axis_edges(0);
+        let ez = c.axis_edges(2);
+        // Rank [0,0,0] owns x cells 0..6 and z cells 0..4 of the graded arrays.
+        let b = dir.extents()[0].bounds;
+        assert_eq!(b.lo[0], ex[0]);
+        assert_eq!(b.hi[0], ex[6]);
+        assert_eq!(b.lo[2], ez[0]);
+        assert_eq!(b.hi[2], ez[4]);
+    }
+
+    /// `n + 1` edges for an axis of `n` cells, placed on `axis`, with the other
+    /// two axes left uniform.
+    fn config_with_axis_edges(axis: usize, cells: usize, edges: Vec<f64>) -> UniformMeshConfig {
+        let mut c = UniformMeshConfig {
+            nx: 4,
+            ny: 4,
+            nz: 4,
+            ng: 1,
+            ..cfg()
+        };
+        match axis {
+            0 => {
+                c.nx = cells;
+                c.x_edges = Some(edges);
+            }
+            1 => {
+                c.ny = cells;
+                c.y_edges = Some(edges);
+            }
+            _ => {
+                c.nz = cells;
+                c.z_edges = Some(edges);
+            }
+        }
+        c
     }
 }
