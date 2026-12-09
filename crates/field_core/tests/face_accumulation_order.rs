@@ -665,9 +665,9 @@ fn the_reordering_changed_no_face_count_and_no_patch_tag() {
             if let Some(p) = f.patch {
                 by_side[p as usize] += 1;
             }
-            for a in 0..3 {
-                area[f.owner][a] += f.area_normal[a];
-                area[f.other][a] -= f.area_normal[a];
+            for (a, &n_a) in f.area_normal.iter().enumerate() {
+                area[f.owner][a] += n_a;
+                area[f.other][a] -= n_a;
             }
         });
         assert_eq!(faces, 3 * nx * ny * nz + ny * nz + nx * nz + nx * ny);
