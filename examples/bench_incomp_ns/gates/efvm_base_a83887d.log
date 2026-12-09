@@ -1,0 +1,20 @@
+[mac-run] host=mini-1 slot=4/4 dir=~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate
+[mac-run] synced worktree in 1s
+=== downstream runtime gate: field@a83887d host=Elizabeths-Mac-Mini arch=Darwin arm64
+=== rustc 1.100.1 (20ddd0171 2026-11-25) / cargo 1.100.1 (3acc79c0c 2026-11-05)
+rev field: a83887dd60eee4be5c1fd12dcbcab79dbed85d1e
+rev dev_field_efvm: ac0886da75f1da4bec269ddcc1a25451b0b478bf
+field cargo test --release (default-members): exit 0 (25 s)
+  field test totals: passed=276 failed=0
+efvm cargo update (field_*): exit 0
+  efvm resolves field_core as: field_core v0.1.0 (/Users/suehr/compute/work/_dg_base_incomp/field/crates/field_core)
+  grass_mpi copies in efvm graph: 1
+efvm cargo test --workspace --release: exit 101 (83 s)
+  efvm test totals: passed=458 failed=1
+--- field_test failures (if any):
+--- efvm_test failures (if any):
+test tests::cylinder_in_flow_is_stable_with_stagnation ... FAILED
+thread 'tests::cylinder_in_flow_is_stable_with_stagnation' (13207131) panicked at crates/test_cfd/src/lib.rs:432:9:
+test result: FAILED. 4 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+=== SUMMARY field@a83887d: field_test=0 efvm_test=101
+[mac-run] exit=1 host=mini-1 wall=113s

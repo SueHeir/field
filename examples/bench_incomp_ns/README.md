@@ -4,9 +4,9 @@
 
 This benchmark validates the public [`field_incomp`](../../crates/field_incomp/) capability crate across three independent fluid-mechanics benchmarks with zero empirical drag or Nusselt closures.
 
-## Measured Results (`mini-1`, `aarch64-apple-darwin`)
+## Measured Results (`mini-1` and `mini-2`, `aarch64-apple-darwin`)
 
-All 5 crate unit tests (`RUSTFLAGS="-D warnings" cargo test --release -p field_incomp`) and all 4 validation cases pass (total sweep wall time `341 s` on `mini-1`, well within the 15-minute CI gate budget):
+All 7 crate tests (5 unit + 2 non-CFD-consumer integration tests, `cargo test --release -p field_incomp`) and all 4 validation cases pass. The sweep was run on `mini-1` (mac-run wall `391 s`, on the pre-rebase tree) and again on `mini-2` after rebasing onto `origin/main` `a83887d` (mac-run wall `425 s`, including the release build); every `RESULT` number below is identical to the last printed digit on both runs. Both are inside the 15-minute registry gate budget:
 
 | Case | Grid | Reference (Primary Source) | Measured | Pass Band | Verdict |
 |---|---|---|---|---|---|
@@ -48,12 +48,17 @@ resolved-particle IBM) are additional, not the justification.
 
 ## Downstream gates at this FIELD revision
 
-`downstream_gates.sh <field-ref>` stages FIELD@ref + GRASS `main` +
-`dev_field_efvm` `main` as siblings and runs FIELD `cargo test --workspace
---release`, `dev_field_efvm` `cargo test --workspace --release` and
-`dev_field_efvm` `./validation/run.sh full`. `fem_gate.sh` does the same for
-`dev_field_fem` (`cargo test --workspace --release`). Logs: `gates/`.
-Results are recorded in `gates/SUMMARY.md`.
+`downstream_gates.sh <field-ref> <stage-dir>` stages FIELD@ref and
+`dev_field_efvm` `main` as siblings, **patches efvm's `field_*` git deps onto
+the staged FIELD** (it refuses to run if `cargo tree -i field_core` does not
+resolve to that FIELD), and runs FIELD's `cargo test --release` and efvm's
+`cargo test --workspace --release`. `fem_gate.sh` does the same for
+`dev_field_fem`. Each was run at the base (`origin/main` `a83887d`) and at the
+candidate. Results are in [`gates/SUMMARY.md`](gates/SUMMARY.md):
+
+- FIELD: 276 tests pass at the base and 283 at the candidate. The extra 7 are `field_incomp`'s.
+- `dev_field_efvm`: 458 pass and 1 fails at both base and candidate, and it is the same failure (`test_cfd::cylinder_in_flow_is_stable_with_stagnation`). It is already there on main.
+- `dev_field_fem`: the build fails at both with the same errors, because the staged graph ends up with two GRASS versions. It is already there on main.
 
 ## Honest Weaknesses
 

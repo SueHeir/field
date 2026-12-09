@@ -659,7 +659,7 @@ PROMOTE: the five-column analytic halo oracle in examples/bench_p4est_mpi/main.r
 
 - **Crate under test:** `crates/field_incomp` (`MacGrid`, `GmgPcgSolver`, `IncompSolver`, `LesModel::{Wale, Smagorinsky}`, `IbmMask`, `step_thermal`).
 - **Evidence tier:** *Published DNS / Benchmark Validation* (Ghia et al. 1982; Johnson & Patel 1999; Feng & Michaelides 2000; Moser, Kim & Mansour 1999) + *Exact Discrete Conservation* (thermal IBM `< 1e-13`).
-- **Gate:** `python3 examples/bench_incomp_ns/sweep.py` (measured on `mini-1`, `aarch64-apple-darwin`, total wall `341 s`).
+- **Gate:** `python3 examples/bench_incomp_ns/sweep.py` (measured on `mini-1`, and re-run on `mini-2` after rebasing onto `a83887d` with identical `RESULT` lines; both `aarch64-apple-darwin`, mac-run wall `391 s` / `425 s` including the build).
 - **Results:**
   - **2-D Ghia lid-driven cavity (`Re = 100`, `64^2`):** `u_rmse = 0.00179` (band `<= 0.015`), `v_rmse = 0.00431` (band `<= 0.015`), `max|div| = 1.07e-10`, `9.79` mean PCG iterations/step with 3-level symmetric GMG. **PASS.**
   - **2-D Ghia lid-driven cavity (`Re = 1000`, `128^2`):** `u_rmse = 0.00189` (band `<= 0.025`), `v_rmse = 0.00554` (band `<= 0.025`), `max|div| = 3.31e-10`, `15.96` mean PCG iterations/step with 3-level symmetric GMG. **PASS.**
