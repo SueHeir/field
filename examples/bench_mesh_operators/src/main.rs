@@ -12,9 +12,13 @@
 //! > thing no identity can establish: that the operators built on those metrics
 //! > are *consistent*, and at what order.
 //!
-//! The two operators are in `src/mms.rs`, each with the stencil analysis that
-//! fixes its pre-registered order band. One process runs one `(family,
-//! resolution)` case:
+//! The three operators are [`field_core::operators`] — this bench was where
+//! they were written, and they moved into the substrate once they were measured
+//! because they contain no physics (the caller supplies the flux as a closure);
+//! each carries, as its doc comment, the stencil analysis that fixes this
+//! bench's pre-registered order band. `src/mms.rs` keeps what *is* specific to
+//! the measurement: the manufactured fields, their closed-form derivatives, and
+//! the face sampling rule. One process runs one `(family, resolution)` case:
 //!
 //! ```text
 //! bench_mesh_operators uniform 32
@@ -45,7 +49,9 @@ mod mms;
 
 use field_amr::{ForestConfig, ForestMesh};
 use field_core::mesh::AdaptiveMesh;
-use field_core::{FvMesh, UniformMesh, UniformMeshConfig, Vec3};
+use field_core::operators::{face_divergence, face_divergence_pair, two_point_laplacian};
+use field_core::verify::non_orthogonality;
+use field_core::{Face, FvMesh, UniformMesh, UniformMeshConfig, Vec3};
 use identities::{harvest, norm3, rel, CellBox, FaceRec, Report};
 use mms::Sample;
 use std::time::Instant;
@@ -63,8 +69,8 @@ const NG: usize = 2;
 
 /// Total expansion of the graded family along y: the last cell is `GRADE_Y`
 /// times the first. Fixed, resolution-independent — see the discussion in
-/// [`mms::two_point_laplacian`] on why the *sequence* and not just the mesh is
-/// part of the claim.
+/// [`field_core::operators::two_point_laplacian`] on why the *sequence*, and not
+/// just the mesh, is part of the claim.
 const GRADE_Y: f64 = 3.0;
 /// Total **contraction** along z, so the family grades in both directions and a
 /// dimensionally wrong product would show up with opposite signs on the two
@@ -168,7 +174,7 @@ fn print_op(family: &str, n: usize, op: &str, variant: &str, set: &str, m: Norms
 /// The per-cell ratio is `q = total_ratio^(1/(n-1))`, so **`q → 1` as `n` grows**
 /// and the sequence of meshes is a single fixed smooth stretching map sampled
 /// ever more finely. That is the whole design decision of this family; see
-/// [`mms::two_point_laplacian`].
+/// [`field_core::operators::two_point_laplacian`].
 ///
 /// Closed form, not a running product, for the same reason
 /// `bench_mesh_identities` uses one: a recurrence accumulates its own drift into
@@ -442,7 +448,20 @@ fn classify(b: &Built) -> Classes {
             c.bdry[f.other] = true;
         }
         let isjump = b.levels[f.owner] != b.levels[f.other];
-        let no = mms::non_orthogonality(b.mesh.as_ref(), f);
+        // `FaceRec` is `identities.rs`' harvested record; `non_orthogonality`
+        // takes the substrate's own `Face`. Rebuilding one from the record copies
+        // five stored fields and does no arithmetic, so the diagnostic sees
+        // bit-identical inputs to the ones the harvest saw.
+        let no = non_orthogonality(
+            b.mesh.as_ref(),
+            &Face {
+                owner: f.owner,
+                other: f.other,
+                area_normal: f.area_normal,
+                centroid: f.centroid,
+                patch: f.patch,
+            },
+        );
         if isjump {
             c.jump_faces += 1;
             c.jump[f.owner] = true;
@@ -588,14 +607,13 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     };
     // On the forest both variants come out of a single face pass, which is what
     // makes `div_flat_delta` a bit-exact zero independent of codegen; see
-    // `mms::face_divergence_pair`. The structured families have no jump face and
-    // so only one variant to compute.
+    // `field_core::operators::face_divergence_pair`. The structured families have
+    // no jump face and so only one variant to compute.
     let (div_stored, div_corrected) = if is_forest {
-        let (s, c) = mms::face_divergence_pair(mesh, &b.faces, &b.boxes, levels);
-        (s, c)
+        face_divergence_pair(mesh, |f| mms::face_flux_pair(f, &b.boxes, levels))
     } else {
         (
-            mms::face_divergence(mesh, &b.faces, Sample::Stored, &b.boxes),
+            face_divergence(mesh, |f| mms::face_flux(f, Sample::Stored, &b.boxes)),
             Vec::new(),
         )
     };
@@ -665,7 +683,7 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
 
     // ---- Laplacian arm --------------------------------------------------
     let uc: Vec<f64> = (0..ntot).map(|c| mms::u(mesh.cell_centroid(c))).collect();
-    let l = mms::two_point_laplacian(mesh, &b.faces, &uc);
+    let l = two_point_laplacian(mesh, &uc);
     print_op(family, n, "lap", "stored", "all", norms(mesh, &l, &mms::lap_u, &|_| true));
     for (set, keep) in cell_sets(is_forest, jump, bdry, levels) {
         print_op(family, n, "lap", "stored", set,

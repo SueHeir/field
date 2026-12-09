@@ -5269,6 +5269,193 @@ document keep citing the older run's identity.
 
 ---
 
+## The FV operator cluster promoted into `field_core` (added 2026-12-05)
+
+### `face_divergence`, `face_divergence_pair`, `two_point_laplacian` → `field_core::operators`; `non_orthogonality` → `field_core::verify`
+
+**Added 2026-12-05.** **Tier:** *exact identity* for the new unit gates (every
+assertion is a closed-form value derived by hand before it was run, most of them
+`assert_eq!` rather than a tolerance), plus *refactor-neutrality* — **bit-exact
+reproduction of an already-passing gate's committed record** by the consumer that
+was switched over. No band moves, no gate changes verdict, no recorded number
+changes value.
+
+#### What moved, and why it is substrate
+
+Four functions came out of `examples/bench_mesh_operators/src/mms.rs`, which is
+where they were written and measured:
+
+| promoted to | from | what it is |
+|---|---|---|
+| `field_core::operators::face_divergence(&mesh, face_flux)` | `mms::face_divergence` | `D_c = (1/V_c) Σ_f s_f q_f` over one `FvMesh::for_each_face` pass, with `q_f` returned by a caller closure over `&Face` |
+| `field_core::operators::face_divergence_pair(&mesh, face_flux)` | `mms::face_divergence_pair` | two divergences from **one** face pass, so an A/B null test between two flux variants is bit-exact by construction instead of by codegen luck |
+| `field_core::operators::two_point_laplacian(&mesh, &u)` | `mms::two_point_laplacian` | `L_c = (1/V_c) Σ_f s_f A_f (u_o − u_c)/(n̂_f·(x_o − x_c))`; reads the two cell centroids and the area normal and nothing else |
+| `field_core::verify::non_orthogonality(&mesh, &face)` | `mms::non_orthogonality` | the per-face fraction of the centroid-to-centroid vector a two-point stencil ignores — a mesh-quality number, which is why it is in `verify` and not in `operators` |
+
+What makes them substrate rather than physics is the seam: the flux arrives as a
+closure and the cell field as a slice, so **no equation of state, numerical flux,
+limiter or boundary condition appears anywhere in the four**. A Dirichlet or
+Neumann wall is imposed by what the caller writes into the ghost entry, and a
+variable-coefficient diffusion is `face_divergence` fed a two-point Fourier flux
+— both of them caller-side choices, deliberately. `two_point_laplacian` never
+reads `Face::centroid` at all, which is what made it the control arm when
+`bench_mesh_operators` localised `field_amr`'s coarse/fine face-centroid defect.
+
+What stayed in the bench, because none of it is generic: the manufactured fields
+and their closed-form derivatives, and the `Sample`/`face_point` corrected-
+centroid sampling rule, which is a diagnostic counterfactual about one mesh's
+geometry rather than something a solver would call.
+
+#### The FIELD rule — the named second consumer
+
+**`dev_field_mr`, the conduction / material-response tier**, is the named second
+consumer and the one that makes this a promotion rather than a benchmark: a
+transient conduction solve `ρc ∂T/∂t = ∇·(κ∇T)` *is* `two_point_laplacian` at
+constant `κ` and `face_divergence` fed a two-point Fourier flux when `κ` varies —
+the same arithmetic, the same 2:1-interface caveat, with a thermal conductivity
+in place of a Riemann solver. **`dev_field_efvm`** is the first consumer (the
+face divergence is its flux loop) and **`dev_field_fem`** a third (it assembles
+its own element stencils but needs the FV divergence to post-process a flux field
+and to cross-check an element residual against a control-volume one).
+`non_orthogonality`'s named consumers are `dev_field_fem` element quality (the
+same ratio is the skewness measure its conditioning degrades with),
+`dev_field_lbm` (a streaming step is a two-point exchange along a lattice link
+and is only valid on an orthogonal stencil), and **any AMR solver deciding
+whether it needs a non-orthogonal correction** — that decision is
+`max_f non_orthogonality(f) > tol`, evaluated once at mesh build.
+
+#### Unit gates on the new code — `crates/field_core/tests/operators_closed_form.rs`
+
+19 gates, every assertion an exact value derived by hand *before* it was run. The
+reason they exist alongside an 18-case MMS ladder is that a ladder **cannot fail
+loudly** on a dropped sub-face area, a flipped scatter sign or a skipped volume
+division: any of those shifts a fitted slope by less than the slack in any band
+in `bench_mesh_operators`. An `assert_eq!` against a closed form does.
+
+| gate | exact value, and why it is exact | measured |
+|---|---|---|
+| `face_divergence` is exact for `F = [x², y², z²]` on a uniform, a stretched and a 2:1 mesh | `F·n` is *constant* on each side of a box, so the midpoint rule is exact; the divergence theorem makes the face sum exactly `V_c·avg_c(∇·F)`; the cell average of the linear `2(x+y+z)` is its centroid value. A coarse side covered by four sub-faces is a composite midpoint rule on a constant — still exact, which is what gates the sub-face **area partition** | worst `|D_c − 2(x+y+z)|` at round-off on all three |
+| `face_divergence_pair` returns two bit-identical fields when the closure returns one value twice, and keeps two genuinely different fluxes apart | `assert_eq!` on the whole `Vec<f64>`, plus `assert_eq!` against single-arm `face_divergence` — so "the two arms are the same summation" is arithmetic, not codegen | bit-identical; the negative control differs |
+| `two_point_laplacian` on uniform / stretched meshes | `u = x²` → exactly `2`; `u` linear → exactly `0`, which gates closed-cell face closure *through* the operator | as stated |
+| `two_point_laplacian` at a 2:1 interface | the **hand-evaluated discrete** values `1.75` (coarse cell) and `2.5` (jump-adjacent fine cell) against an exact `Δu = 2`, and exactly `2` one layer away. Gating the discrete value rather than a tolerance around `2` pins the arithmetic far tighter than a convergence slope can | `assert_eq!` exact |
+| `two_point_laplacian` rejects a field shorter than `n_cells_total()` | passing an interior-length slice is a misindexing bug, not a short read | `should_panic` |
+| `non_orthogonality` on an orthogonal mesh | exactly `0` when the face areas are dyadic; `≤ 1e-15` otherwise — see the finding below | `assert_eq!(0.0)`; `2.098e-16` worst |
+| `non_orthogonality` on a skewed pair | `6/8 = 0.75` and `|(0,3,4)|/8 = 0.625` by hand, and `√2/3` on all four sub-faces of a 2:1 interface | as stated |
+| the 2:1 fixture itself | the face-area vectors sum to **exactly** zero on every owned cell, the volumes tile `[0,2]×[0,1]²` to exactly `2`, and there are exactly four jump faces — so every exactness argument above rests on measured geometry rather than on the fixture being assumed correct | as stated |
+| the operators need nothing beyond `&dyn FvMesh` | the generic seam asserted as a compile-time fact: the whole suite drives them through a hand-written `TwoLevelMesh` that implements the trait and is not a `UniformMesh` or a `ForestMesh` | compiles and passes |
+| `fixed_per_cell_ratio_is_not_a_second_order_sequence` | the mesh-sequence caveat turned into a test: a sequence at *fixed per-cell ratio* never enters the asymptotic range, so a correct operator reads a low order off it. Gated **outside** `[1.80, 2.20)` and below `1.70`, and the test prints the figure it fits | `+1.016` from `2.331e-2 → 1.153e-2` (x86_64, `n = 8 → 16`) |
+
+#### Refactor neutrality — the committed record, old against new
+
+`examples/bench_mesh_operators` is switched to the crate and its local copies are
+deleted, so its 18-case ladder is the consumer under test. The record it has to
+reproduce is the one committed on `main` at `5c26fda`. Both arms ran
+`sweep.py --local` on **`elizabeth-hpc`** (x86_64-unknown-linux-gnu, rustc
+1.96.1), the host those artefacts were recorded on — one host for the cases *and*
+the fit, which is the tightest form that bench's reproducibility claim can take.
+
+| run | tree | `results/operators.json` | `plots/mesh_operators.svg` |
+|---|---|---|---|
+| **old** — the committed record | `origin/main` at `5c26fda` | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **old, re-measured** | pristine `git archive` copy (verified on `3f42048`; unchanged on `5c26fda`) | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+| **new** — the promotion | this branch on `5c26fda`, regenerated in place | `dcc3d6a8…329ac` | `130c2e56…cdb6` |
+
+`cmp` finds no difference in either artefact between any pair, and
+`git status --porcelain` is empty over the whole worktree after the new arm
+overwrites both files in place. Same `PASS`, same
+`CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`, same
+eight pins, same empty `failures` and `withheld` lists, and all 5 106 scalars in
+the JSON — every residual at every rung, every fitted order, every
+successive-pair order, every precondition — identical. **No digit moved, and
+nothing was re-baselined.** The middle row is what makes the bottom row evidence
+about the refactor rather than about the environment.
+
+#### Two findings, recorded rather than smoothed over
+
+1. **`non_orthogonality` is bit-exactly `0` on an orthogonal mesh only when the
+   face areas are dyadic.** `|A n̂| = sqrt(A·A)` is not bit-exactly `A` otherwise,
+   so the unit normal is off by an ulp and a relative-`O(ε)` sliver of the
+   *normal* component leaks into the transverse residual. This is a property of
+   the expression, not skewness, and it does not shrink under refinement — which
+   is why `bench_mesh_operators` pre-registered `nonorth_flat ≤ 1e-15` rather
+   than `== 0` and measured `2.098e-16` over eighteen cases. The arithmetic and
+   the precondition are unchanged; what the promotion adds is that the doc and
+   the two gates now say which claim holds where.
+2. **A stretched mesh *sequence* at fixed per-cell ratio is not a second-order
+   sequence.** `h_max` tends to a constant, so the error plateaus and a correct
+   operator reads a low order off it — measured `+1.016` here, against the
+   order-2 band the `graded` family meets. The caveat was
+   already in the stencil analysis — it is the difference between
+   `bench_mesh_operators`' `graded` family and a naive one — and it is now a
+   test, because the distinction is invisible in the code and anyone who gets it
+   wrong will come looking for a defect in `field_core`.
+
+#### What was run, with exit codes read directly (no pipes)
+
+```
+cargo test --workspace && cargo test --release --workspace
+                                       (mini-1, aarch64-apple-darwin, rustc 1.100.1, mac-run)
+  -> MAC_FIELD_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored each
+       (74 suites / 446 passed concatenated), on base `5057636`, wall=23s.
+       `tests/operators_closed_form.rs`: 19/19 in both.
+P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
+                                       (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
+  -> LOCAL_WS_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored
+  tests/operators_closed_form.rs: 19 tests, 19 passed, in every arm
+python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64, build queue)
+  -> LOCAL_SWEEP_EXIT=0; 22/30 bands met, both artefacts byte-identical to the committed record,
+       and `git status --porcelain examples/bench_mesh_operators/` empty afterwards
+cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
+                                       (elizabeth-hpc, x86_64, build queue)  -> LOCAL_CLIPPY_EXIT=0
+RUSTFLAGS='-D missing-docs' cargo check -p field_core
+                                       (mini-2 and elizabeth-hpc)  -> 0
+python3 tools/registry.py check        -> 0; 16 directories, 16 fragments, 15 gates, 3 crosschecks (6 citations)
+
+Downstream dev_field_efvm (gitea/main 4426387, patched to this FIELD branch via .cargo/config.toml,
+                           elizabeth-hpc, x86_64, rustc 1.96.1, P4EST_PREFIX=~/.local/p4est-validation):
+  cargo metadata --format-version 1 --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend \
+    | python3 -I .github/scripts/assert-single-copy.py  -> 0
+  cargo build --workspace --all-targets --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend -> 0
+  python3 examples/ci_validation.py smoke  -> 0 (ALL VALIDATIONS PASSED (mode=smoke))
+  cargo test --examples --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+    -> 0 (58 suites, 48 passed, 0 failed, 0 ignored)
+  cargo test --no-run -p test_cfd --features test_cfd/mpi_backend --test p4est_cutcell \
+    --test p4est_euler --test p4est_isentropic_vortex_order --test p4est_muscl --test p4est_regrid -> 0
+  cargo test --workspace --no-fail-fast --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend
+    -> 101 (49 suites, 480 passed, 2 failed, 5 ignored; both failures —
+       field_efvm_noneq::tests::axisym_sphere_freestream_and_short_shock_positivity and
+       test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation — reproduced bit-identically
+       on unpatched dev_field_efvm gitea/main 4426387: exit 101 each)
+```
+
+#### Honest weaknesses
+
+- **The record comparison is one architecture.** Both arms ran on
+  `elizabeth-hpc`/x86_64, deliberately, because a byte-identical claim about
+  summation order is only meaningful on one host and toolchain. The `--workspace`
+  test arms cover `aarch64-apple-darwin` as well, and agree on the same
+  34/208/0/10, but the *ladder* has no aarch64 arm in this pass.
+- **No MPI arm.** The operators return one entry per cell in the ghost-inclusive
+  layout and the ghost entries are documented as meaningless; nothing here runs
+  them under a halo exchange. `bench_mesh_operators` is single-process by
+  construction, and the closed-form suite's `TwoLevelMesh` has boundary ghosts
+  but no owner on another rank. A multi-rank gate on these operators is a
+  separate goal.
+- **`face_divergence_pair`'s guarantee is about the arithmetic, not the
+  compiler.** The claim gated is that one `f64` scattered into two accumulators
+  in one pass gives two identical fields. That is unconditional. It does **not**
+  say that two separate `face_divergence` calls agree — they measurably did not,
+  by `≈1e-14`, which is why the pair entry point exists.
+- **The 2:1 fixture is hand-written, not `field_amr`.** It is a deliberate
+  choice — a substrate test should not depend on a sibling crate, and the
+  fixture's own geometry is gated — but it means the closed-form suite does not
+  exercise `ForestMesh`'s face emission. `bench_mesh_operators`' forest family
+  does, and that is the arm the AMR order numbers come from.
+- **`non_orthogonality` returns `f64::INFINITY` for a degenerate face** (two
+  centroids lying in the face plane) and `NaN` for a zero-length stored normal.
+  Loud is the right answer, but no gate here feeds it such a face.
+---
+
 ## Multigrid V-cycle on `MeshHierarchy` (added 2026-12-05)
 
 ### Multigrid V-cycle convergence factor and rank invariance (`bench_multigrid_vcycle`)
