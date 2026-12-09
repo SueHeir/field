@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Unit tests for `tools/benchcompare.py`. Stdlib `unittest` only.
+"""Unit tests for `.github/scripts/benchcompare.py`. Stdlib `unittest` only.
 
-    python3 -m unittest discover -s tools -p 'test_*.py' -v
-    python3 tools/test_benchcompare.py
+    python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+    python3 .github/scripts/test_benchcompare.py
 
 The six fixtures the comparators were commissioned against, each with its own
 test case below:
@@ -480,7 +480,7 @@ class TestCitation(unittest.TestCase):
         old = os.environ.pop("FIELD_RUN_ID", None)
         try:
             rid = bc.current_run_id(cwd=os.path.dirname(
-                os.path.dirname(os.path.abspath(__file__))))
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
             self.assertEqual(rid.count("/"), 2)
             self.assertTrue(all(rid.split("/")))
         finally:

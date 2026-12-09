@@ -24,10 +24,10 @@ import math
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 
-# The build scaffolding is shared, not copied: see tools/sweeplib.py for why
+# The build scaffolding is shared, not copied: see .github/scripts/sweeplib.py for why
 # (the hand-written copies of `sh()` and `build()` had begun to drift). What
 # this sweep still owns is its cases, its conservation gate and its figure.
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 from sweeplib import build_release  # noqa: E402  (after the sys.path fix-up)
 
 SWEEP_DIR = os.path.join(SCRIPT_DIR, "sweep")

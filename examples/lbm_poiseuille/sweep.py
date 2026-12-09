@@ -12,7 +12,7 @@ line, and checks the velocity profile error and mass conservation.
 
 The scaffolding -- the release build, the SVG escape and the linear
 data->pixel mapping this figure's polylines are built from -- is shared with
-the other sweeps in `tools/sweeplib.py`. Only the gate and the figure's content
+the other sweeps in `.github/scripts/sweeplib.py`. Only the gate and the figure's content
 are local to this file.
 """
 
@@ -23,7 +23,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
     build_release,

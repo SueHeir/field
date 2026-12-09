@@ -24,7 +24,7 @@ pkg-config = "0.3"
 #
 # Note: `tests/mpi_two_rank.rs` (and `tests/mpi_two_rank_gate.py`) used to live
 # here as well, but CI discovers gates from the `[gate]` block of each
-# `examples/*/bench.toml` (`tools/registry.py gates`), so a crate test has no
+# `examples/*/bench.toml` (`.github/scripts/registry.py gates`), so a crate test has no
 # fragment and was run automatically by nothing. Both moved to
 # `examples/bench_p4est_mpi/`, where they are an ordinary benchmark (`[[bin]]`
 # owning `main`, plus `sweep.py` + `bench.toml` declaring `needs_p4est = true`)

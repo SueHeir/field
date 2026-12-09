@@ -40,7 +40,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 import benchcompare  # noqa: E402
 
 PLOTS_DIR = os.path.join(SCRIPT_DIR, "plots")
@@ -48,7 +48,7 @@ PLOT_PATH = os.path.join(PLOTS_DIR, "mesh_identities.svg")
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
 # A second architecture's copy of the same six cases, compared field by field
 # and *reported* -- never gated. results/ is x86-64 Linux (the CI platform), so
-# the second architecture is aarch64 Darwin. See `tools/benchcompare.py`.
+# the second architecture is aarch64 Darwin. See `.github/scripts/benchcompare.py`.
 ARCH_DIR = os.path.join(SCRIPT_DIR, "results_arm64")
 # The stamped recorded-baseline comparison, rewritten on every run and citable
 # only by the run that wrote it.
@@ -454,7 +454,7 @@ def main():
     if len(multi) < 3:
         failures.append(f"expected three 4-rank process grids, got {sorted(multi)}")
 
-    # ── record comparators (tools/benchcompare.py) ──────────────────────────
+    # ── record comparators (.github/scripts/benchcompare.py) ──────────────────────────
     # `results/*.json` is both this run's output and the committed record every
     # claim in README.md rests on, so the committed copy *is* the recorded
     # baseline: a re-run that moves a digit must say which one, and must not be

@@ -45,7 +45,7 @@ hand-built SVG so it regenerates byte-identically.
 
 The scaffolding -- the release build, the `mpirun` over-subscribe retry
 ladder, the `k=v` parser, and the SVG page/panel primitives -- is shared with
-the other sweeps in `tools/sweeplib.py`. Only the gates and the figure's
+the other sweeps in `.github/scripts/sweeplib.py`. Only the gates and the figure's
 content are local to this file.
 """
 
@@ -58,7 +58,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
     AMBER,
@@ -777,7 +777,7 @@ def main():
 #
 # The palette, `esc`/`txt`, the page scaffold (`document`), the panel frames
 # (`panel_box`/`panel`), the footnote and the writer all come from
-# `tools/sweeplib.py`. What is drawn inside each panel is this benchmark's
+# `.github/scripts/sweeplib.py`. What is drawn inside each panel is this benchmark's
 # claim, so it stays here.
 
 

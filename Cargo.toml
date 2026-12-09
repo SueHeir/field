@@ -7,7 +7,7 @@ resolver = "2"
 #
 # Cargo's member globs skip plain files (so `examples/VALIDATION.md` is fine)
 # but *error* on a matched directory with no `Cargo.toml`. So every directory
-# directly under `examples/` must be a cargo package; `tools/registry.py check`
+# directly under `examples/` must be a cargo package; `.github/scripts/registry.py check`
 # asserts that with a readable message instead of a cargo manifest error.
 members = [
     "crates/*",
@@ -53,7 +53,7 @@ members = [
 # `examples/bench_<name>/` (the DIRT layout), so that list is closed.
 #
 # A benchmark that links a hand-provisioned C library (today, p4est) must stay
-# out of the default set. `tools/registry.py check` fails if a default member
+# out of the default set. `.github/scripts/registry.py check` fails if a default member
 # depends on `field_p4est`, so the trap is loud rather than a red "bare clone"
 # CI step whose cause is unobvious. Name it `bench_p4est_<thing>` and the
 # globs below keep it out with no edit to this file; the legacy
@@ -69,7 +69,7 @@ default-members = [
     # because cargo's `default-members` has no way to subtract a name from a
     # glob -- measured 2026-12-05: adding `examples/bench_p4est_mpi/` made it a
     # default member through the old single `examples/bench_*` glob, and
-    # `tools/registry.py check` then failed it for depending on `field_p4est`
+    # `.github/scripts/registry.py check` then failed it for depending on `field_p4est`
     # (correctly: a bare `cargo build` in a fresh clone must not need p4est).
     #
     #   examples/bench_[!p]*   every bench_ example whose name does not start p

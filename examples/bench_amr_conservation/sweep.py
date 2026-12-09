@@ -376,7 +376,7 @@ def main():
     # (`data/` vs `data_mac/`, its `--cross-host` path), and this is the second
     # copy of the idea in this repo. The two differ in one deliberate way —
     # theirs can FAIL the sweep, this one only reports — so unifying them means
-    # agreeing a `gate: bool` and moving the walk into `tools/sweeplib.py`,
+    # agreeing a `gate: bool` and moving the walk into `.github/scripts/sweeplib.py`,
     # which is a change to a shared file and so belongs in its own commit. See
     # the PROMOTE followup on this branch.
     if os.path.isdir(ARCH_DIR) and cases:

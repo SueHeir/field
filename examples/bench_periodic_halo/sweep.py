@@ -32,7 +32,7 @@ hand-built SVG so it regenerates byte-identically.
 
 The scaffolding -- the release build, the `mpirun` over-subscribe retry
 ladder, the `k=v` parser, and the SVG page/panel primitives -- is shared with
-the other sweeps in `tools/sweeplib.py`. Only the gates and the figure's
+the other sweeps in `.github/scripts/sweeplib.py`. Only the gates and the figure's
 content are local to this file.
 """
 
@@ -43,7 +43,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
     AMBER,
@@ -71,7 +71,7 @@ PLOT_PATH = os.path.join(PLOTS_DIR, "periodic_halo.svg")
 CONFIG = os.path.join(SCRIPT_DIR, "config.toml")
 OUT_DIR = os.path.join(SCRIPT_DIR, "out")
 # The committed record of every gated row, and the recorded baseline every
-# re-run is diffed against. See `tools/benchcompare.py`.
+# re-run is diffed against. See `.github/scripts/benchcompare.py`.
 RESULTS_DIR = os.path.join(SCRIPT_DIR, "results")
 # A second architecture's copy of the same records: reported, never gated.
 # results/ is x86-64 Linux (the CI platform); this is aarch64 Darwin.
@@ -380,7 +380,7 @@ def run_control_gate(exe, rows, failures, notes):
 
 # The palette, `esc`/`txt`, the page scaffold (`document`), the panel frames
 # (`panel_box`/`panel`), the footnote and the writer all come from
-# `tools/sweeplib.py`. What is drawn inside each panel is this benchmark's
+# `.github/scripts/sweeplib.py`. What is drawn inside each panel is this benchmark's
 # claim, so it stays here.
 
 
@@ -550,7 +550,7 @@ def main():
     relax_rows = run_invariance_gate(exe, failures, notes)
     control = run_control_gate(exe, relax_rows, failures, notes)
 
-    # ── record comparators (tools/benchcompare.py) ──────────────────────────
+    # ── record comparators (.github/scripts/benchcompare.py) ──────────────────────────
     # Until now this sweep gated its rows and threw them away, so "the numbers
     # did not move" was a claim about a figure and a console line, not about
     # anything committed. The rows are now persisted exactly as the gates read

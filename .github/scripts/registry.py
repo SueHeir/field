@@ -33,13 +33,13 @@ Python 3.9 and up
 This ran on nothing but a 3.11+ interpreter until 2026-12-05, because it read
 its fragments with `tomllib`. The fleet's two Mac minis -- where the gates are
 supposed to run -- have exactly one interpreter, Apple's `/usr/bin/python3`
-3.9.6, with no Homebrew python, so `mac-run -- python3 tools/registry.py
+3.9.6, with no Homebrew python, so `mac-run -- python3 .github/scripts/registry.py
 check` died with `ModuleNotFoundError: No module named 'tomllib'` before doing
 any work, and the registry gate had never once been runnable on a Mac.
 
-`tomllib` is still used wherever it exists. Where it does not, `tools/
+`tomllib` is still used wherever it exists. Where it does not, `.github/scripts/
 minitoml.py` reads the fragments instead; it covers the fragment grammar and
-refuses the rest of TOML rather than guess. `tools/test_minitoml.py` parses
+refuses the rest of TOML rather than guess. `.github/scripts/test_minitoml.py` parses
 every committed fragment with both readers and asserts they agree, which is
 what keeps the two from drifting. Set `FIELD_TOML_BACKEND=fallback` to force
 the fallback on an interpreter that has `tomllib` -- CI does, so that the path
@@ -56,11 +56,11 @@ import subprocess
 import sys
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(TOOLS)
+REPO = os.path.dirname(os.path.dirname(TOOLS))
 EXAMPLES = os.path.join(REPO, "examples")
 INDEX = os.path.join(EXAMPLES, "INDEX.md")
 
-GENERATED_BY = "tools/registry.py index"
+GENERATED_BY = ".github/scripts/registry.py index"
 
 # Documents a fragment may point an entry at.
 INDEX_DOCS = ("VALIDATION.md", "VERIFICATION.md")
@@ -97,7 +97,7 @@ def toml_backend():
                 raise SystemExit(
                     f"{BACKEND_ENV}=tomllib, but this interpreter "
                     f"({sys.version.split()[0]}) has no tomllib -- it arrived in "
-                    f"3.11. Unset {BACKEND_ENV} to use tools/minitoml.py instead."
+                    f"3.11. Unset {BACKEND_ENV} to use .github/scripts/minitoml.py instead."
                 )
     if std is not None:
         return "tomllib", std
@@ -209,9 +209,9 @@ def render_index(frags: list[dict]) -> str:
         "Run every gate exactly as CI does:",
         "",
         "```sh",
-        "python3 tools/registry.py gates            # all of them, in this order",
-        "python3 tools/registry.py gates --only fem_poisson",
-        "python3 tools/registry.py check            # invariants + this file's freshness",
+        "python3 .github/scripts/registry.py gates            # all of them, in this order",
+        "python3 .github/scripts/registry.py gates --only fem_poisson",
+        "python3 .github/scripts/registry.py check            # invariants + this file's freshness",
         "```",
         "",
     ]
@@ -221,7 +221,7 @@ def render_index(frags: list[dict]) -> str:
 def cmd_index(args) -> int:
     text = render_index(load_fragments())
     # `--stdout` renders without touching the tree. It exists so that
-    # `tools/test_minitoml.py` can assert this file comes out byte-identical
+    # `.github/scripts/test_minitoml.py` can assert this file comes out byte-identical
     # under `tomllib` and under the 3.9 fallback -- the artefact CI
     # freshness-checks is the thing that actually has to match, and a test
     # that proved it by overwriting the committed file would be useless.

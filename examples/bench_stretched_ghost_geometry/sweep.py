@@ -71,7 +71,7 @@ CONFIG = os.path.join(HERE, "config.toml")
 PLOTS_DIR = os.path.join(HERE, "plots")
 PLOT_PATH = os.path.join(PLOTS_DIR, "stretched_ghost_geometry.svg")
 # The committed record of every gated row, and the recorded baseline every
-# re-run is diffed against. See `tools/benchcompare.py`.
+# re-run is diffed against. See `.github/scripts/benchcompare.py`.
 RESULTS_DIR = os.path.join(HERE, "results")
 # A second architecture's copy of the same records: reported, never gated.
 # results/ is x86-64 Linux (the CI platform); this is aarch64 Darwin.
@@ -81,7 +81,7 @@ CROSSCHECK = os.path.join(HERE, "crosscheck.json")
 # What a record pair must agree on before its numbers are worth diffing.
 TARGET_KEYS = ("bench", "gate", "rungs")
 BIN = "bench_stretched_ghost_geometry"
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 import benchcompare  # noqa: E402
 
 # ───────────────────────── the ladder ─────────────────────────
@@ -521,7 +521,7 @@ def main():
     failures, notes = [], []
     rows = run_gate(exe, failures, notes)
 
-    # ── record comparators (tools/benchcompare.py) ──────────────────────────
+    # ── record comparators (.github/scripts/benchcompare.py) ──────────────────────────
     # Until now this sweep gated its rows and threw them away, so "the numbers
     # did not move" was a claim about a figure and a console line, not about
     # anything committed. The rows are now persisted exactly as the gates read

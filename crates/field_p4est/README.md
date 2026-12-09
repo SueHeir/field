@@ -223,7 +223,7 @@ The multi-rank gate is not here. It used to be: `tests/mpi_two_rank.rs`, a
 the real result under `mpirun`. On **2026-12-05** both moved to
 `examples/bench_p4est_mpi/`, because the script was run by nothing — FIELD's CI
 discovers gates from the `[gate]` block of each `examples/*/bench.toml` (one
-step, `python3 tools/registry.py gates`), and a crate test has no fragment, so
+step, `python3 .github/scripts/registry.py gates`), and a crate test has no fragment, so
 the gate could not be discovered and the defect it closes could come back
 silently.
 
@@ -242,7 +242,7 @@ failing.
 Run the gate with
 
 ```sh
-python3 tools/registry.py gates --only bench_p4est_mpi   # exactly as CI does
+python3 .github/scripts/registry.py gates --only bench_p4est_mpi   # exactly as CI does
 python3 examples/bench_p4est_mpi/sweep.py                # or directly
 ```
 

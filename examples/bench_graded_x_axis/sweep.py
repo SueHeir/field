@@ -34,7 +34,7 @@ Nothing here is fitted to the output.
 No third-party Python is used (no numpy, no matplotlib): the plot is written as
 hand-built SVG so it regenerates byte-identically. The release build, the
 `mpirun` over-subscribe retry ladder, the `k=v` parser and the SVG primitives
-are shared with the other sweeps in `tools/sweeplib.py`.
+are shared with the other sweeps in `.github/scripts/sweeplib.py`.
 """
 
 import os
@@ -44,7 +44,7 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
-sys.path.insert(0, os.path.join(REPO_ROOT, "tools"))
+sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 
 from sweeplib import (  # noqa: E402  (REPO_ROOT must be on sys.path first)
     AMBER,

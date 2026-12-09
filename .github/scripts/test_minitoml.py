@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Differential test for `tools/minitoml.py`, the Python 3.9 TOML fallback.
+"""Differential test for `.github/scripts/minitoml.py`, the Python 3.9 TOML fallback.
 
 Run it anywhere:
 
-    python3 tools/test_minitoml.py              # plain unittest, stdlib only
-    python3 -m unittest discover -s tools -p 'test_*.py'
+    python3 .github/scripts/test_minitoml.py    # plain unittest, stdlib only
+    python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
 What it is for
 --------------
-`tools/registry.py` reads each example's `bench.toml` with `tomllib` when the
-interpreter has it (3.11+) and with `tools/minitoml.py` when it does not --
+`.github/scripts/registry.py` reads each example's `bench.toml` with `tomllib` when the
+interpreter has it (3.11+) and with `.github/scripts/minitoml.py` when it does not --
 which is the case on the fleet's Mac minis, whose only interpreter is Apple's
 `/usr/bin/python3` 3.9.6. Two readers for the same files is a drift risk, and
 the drift would be silent: the Macs and CI would simply disagree about the
@@ -66,7 +66,7 @@ import sys
 import unittest
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(TOOLS)
+REPO = os.path.dirname(os.path.dirname(TOOLS))
 if TOOLS not in sys.path:
     sys.path.insert(0, TOOLS)
 
@@ -398,7 +398,7 @@ class Rejected(unittest.TestCase):
                 msg = str(caught.exception)
                 self.assertIn(needle, msg)
                 # The message must point at the fix, not just the problem.
-                self.assertIn("tools/minitoml.py", msg)
+                self.assertIn(".github/scripts/minitoml.py", msg)
 
     @unittest.skipUnless(HAVE_TOMLLIB, NO_TOMLLIB_REASON)
     def test_out_of_grammar_constructs_are_valid_toml(self):
@@ -543,7 +543,7 @@ class GeneratedIndex(unittest.TestCase):
             # `index --stdout` writes the rendered file to stdout without
             # touching the working tree, so this test is read-only.
             out = subprocess.run(
-                [sys.executable, os.path.join("tools", "registry.py"),
+                [sys.executable, os.path.join(".github", "scripts", "registry.py"),
                  "index", "--stdout"],
                 cwd=REPO, env=env, capture_output=True, text=True,
             )
