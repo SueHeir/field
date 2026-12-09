@@ -30,6 +30,7 @@ FIELD_URL="${3:-https://github.com/SueHeir/field.git}"
 GH=https://github.com/SueHeir
 
 rm -rf "$STAGE" && mkdir -p "$STAGE" && cd "$STAGE" || exit 2
+STAGE=$(pwd -P)   # canonical, so the cargo-tree path check below compares like with like
 echo "=== downstream runtime gate: field@${REF} host=${MAC_RUN_HOST:-$(hostname)} arch=$(uname -sm)"
 echo "=== $(rustc -V) / $(cargo -V)"
 
