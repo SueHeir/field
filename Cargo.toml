@@ -15,6 +15,7 @@ members = [
     "crates/field_core",
     "crates/field_mesh_derive",
     "crates/field_amr",
+    "crates/field_geom",
     "crates/field_p4est",
     "crates/field_transfer",
     "examples/bench_conduction_transient",
@@ -58,6 +59,7 @@ default-members = [
     "crates/field_core",
     "crates/field_mesh_derive",
     "crates/field_amr",
+    "crates/field_geom",
     "crates/field_transfer",
     "examples/bench_*",
     "examples/bench_conduction_transient",
@@ -95,6 +97,7 @@ repository = "https://github.com/SueHeir/field"
 # Keeping the override out of version control is the point: a committed path
 # dep builds for whoever has the sibling checkout and for nobody else.
 [workspace.dependencies]
+field_geom = { path = "crates/field_geom", version = "0.1.0" }
 field_mesh_derive = { path = "crates/field_mesh_derive", version = "0.1.0" }
 grass_app = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
 grass_scheduler = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }

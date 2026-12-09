@@ -1,0 +1,19 @@
+[package]
+name = "field_geom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Pure-Rust binary/ASCII STL triangle-mesh loader, AABB BVH, and watertight signed-distance-field (SDF) & closest-point evaluator shared by FIELD IBM/cut-cell, dirt_wall, and soil_sph."
+keywords = ["stl", "bvh", "sdf", "closest-point", "geometry"]
+categories = ["simulation", "science", "graphics"]
+
+# Deliberately zero external dependencies (std-only) so downstream crates across
+# the stack — field IBM/cut-cell, dirt_wall, soil_sph, and future conduction or
+# material-response solvers — can depend on `field_geom` without pulling in
+# `field_core`, `grass_mpi`, or OpenMPI.
+[dependencies]
+
+[[bench]]
+name = "sdf_bench"
+harness = false

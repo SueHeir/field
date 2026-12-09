@@ -272,6 +272,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "field_geom"
+version = "0.1.0"
+
+[[package]]
 name = "field_mesh_derive"
 version = "0.1.0"
 dependencies = [
