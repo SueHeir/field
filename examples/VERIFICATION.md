@@ -8401,6 +8401,69 @@ than quietly narrowed.
 
 #### Every existing gate's numbers, side by side
 
+**Current base `67b8701`.** Two clean exports were made with `git archive` —
+`base` = the merge base `67b8701`, `head` = this branch — and every registered
+gate (`.github/scripts/registry.py gates`) was run in each, on the **same host**
+(`elizabeth-hpc`, x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`).
+The two gates that default to `mac-run` (`bench_ghost_band_bc_order`,
+`bench_mesh_operators`) were run with `--local` in *both* trees, so no
+comparison crosses an architecture. Exit codes captured directly:
+
+| gate | base `67b8701` | this branch |
+|---|---|---|
+| `bench_amr_conservation` | PASS | PASS |
+| `bench_conduction_transient` | PASS | PASS |
+| `bench_forest_multilevel_faces` | **FAIL** (exit 1) | **FAIL** (exit 1) |
+| `bench_ghost_band_bc_order` (`--local`) | PASS | PASS |
+| `bench_graded_x_axis` | PASS | PASS |
+| `bench_halo_partition` | PASS | PASS |
+| `bench_hierarchy_restrict` | PASS | PASS |
+| `bench_mesh_identities` | PASS | PASS |
+| `bench_mesh_operators` (`--local`) | PASS | PASS |
+| `bench_multigrid_vcycle` | PASS | PASS |
+| `bench_p4est_mpi` | PASS | PASS |
+| `bench_periodic_halo` | PASS | PASS |
+| `bench_precice_coupling` | PASS | PASS |
+| `bench_stretched_ghost_geometry` | PASS | PASS |
+| `fem_poisson` | PASS | PASS |
+| `lbm_poiseuille` | PASS | PASS |
+| `mpm_elastic_bar` | PASS | PASS |
+| `p4est_crossrank_halo` | PASS | PASS |
+
+The one red is **pre-existing and identical on both sides**:
+`bench_forest_multilevel_faces/sweep.py` still imports `sweeplib` from the old
+`tools/` directory that main moved to `.github/scripts/`, so it dies with
+`ModuleNotFoundError` before running anything. That example belongs to another
+goal and is not touched here (FOLLOWUP). This branch's own sweep had the same
+stale path after the rebase and is fixed.
+
+**Then every regenerated artefact was compared, base against branch**
+(`diff -r` over `examples/`, excluding this branch's own new bench). 113 files
+differ, and a key-level diff of each (`json.tool`, then the changed keys
+collected) accounts for every differing line:
+
+| changed key | changed lines | files | what it is |
+|---|---|---|---|
+| `wall_secs` | 192 | 96 `bench_multigrid_vcycle/results/*.json` | wall clock |
+| `wall_seconds` | 24 | 12 `bench_amr_conservation/out/*.json` | wall clock |
+| `run_id` | 6 | `crosscheck.json` of `bench_mesh_identities`, `bench_periodic_halo`, `bench_stretched_ghost_geometry` | a per-run id, not a result |
+
+plus `examples/INDEX.md` and `examples/VERIFICATION.md`, which differ because
+this branch adds its own row and entry. **No other byte of any regenerated
+result, table or figure differs between the base and this branch** — every
+plot SVG, `operators.json`, `geom.json`, `ghost_band_bc_order.json`,
+`graded_x_axis.txt` and the `bench_mesh_identities` per-rank records are
+byte-identical. Both trees also leave *exactly the same* set of 125 paths dirty
+against `main`'s committed copies (`git status --porcelain` compared with
+`diff`: identical) (those copies were recorded on aarch64
+Macs; this comparison was deliberately run on one x86_64 host so that the
+base/branch comparison and the architecture never mix).
+
+**Earlier sitting (base `5c26fda`), kept for the record.** The same exercise on
+the previous base (15 gates, 15 green) found the same three classes of
+timing/id-only difference; the details follow.
+
+
 All 15 other example gates were re-run on this branch on `elizabeth-hpc`
 (x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
 `OMPI_ALLOW_RUN_AS_ROOT=1`), with each sweep's exit code captured directly —
@@ -8454,7 +8517,32 @@ both of them again. So the residual diff is the architecture and not this
 change, and that is a measurement rather than an argument from "the diff only
 adds a struct field".
 
-`dev_field_efvm` builds and gates green against this branch: an isolated scratch
+**Downstream consumers, current base.** `.github/scripts/check_downstream_matrix.sh`
+was run twice on `elizabeth-hpc`, once with `--branch 67b8701` and once with
+`--branch` = this branch, everything else identical (`--fem` pointed at a
+`git archive` of `dev_field_fem`'s `origin/main`; other consumers cloned from
+GitHub `main`):
+
+```
+ARM      CONSUMER             base 67b8701        this branch
+efvm     dev_field_efvm       PASS (exit 0)       PASS (exit 0)   --workspace --features mpi_backend
+fem      dev_field_fem        FAIL (exit 101)     FAIL (exit 101)
+dem_cfd  dev_couple_dem_cfd   PASS (exit 0)       PASS (exit 0)
+sph_cfd  dev_couple_sph_cfd   PASS (exit 0)       PASS (exit 0)
+mr       dev_field_mr         WITHHELD            WITHHELD        private repo
+```
+
+The `fem` red is identical on both sides and is not a FIELD problem:
+`dev_field_fem`'s `main` declares `grass_linalg` from GRASS `main`, which does
+not contain that crate (`error: no matching package named grass_linalg found`);
+it exists only on unmerged GRASS branches. So the named second consumer
+**cannot currently be built against any FIELD revision** and this change is
+not proven against it by build — only by the defaulted-method argument below,
+which is the same one that holds for the other three consumers that *were*
+built (FOLLOWUP). This matrix is a build gate; the `dev_field_efvm` runtime gate
+below was run on the earlier base and was not repeated on `67b8701`.
+
+**Earlier base `5c26fda`.** `dev_field_efvm` builds and gates green against this branch: an isolated scratch
 archive of its `origin/main` (`78e221a`) with a `[patch]` redirecting
 `https://github.com/SueHeir/field.git` at this worktree built
 `cargo build --workspace --all-targets --release` with **EFVM_BUILD_EXIT=0**,
