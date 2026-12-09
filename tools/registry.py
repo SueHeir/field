@@ -629,10 +629,14 @@ def cmd_check(args) -> int:
                 f"{name_by_id.get(pid, pid)} is in `default-members` and depends on "
                 f"field_p4est, which links the p4est C library through a build "
                 f"script that cannot provision one. A bare `cargo build` in a "
-                f"fresh clone must work with no p4est install. Remove it from "
-                f"`default-members` by name in the root Cargo.toml (the "
-                f"`examples/bench_*` glob there matches it) and set "
-                f"default_member = false in its bench.toml."
+                f"fresh clone must work with no p4est install. Set "
+                f"default_member = false in its bench.toml, and keep it out of "
+                f"`default-members` in the root Cargo.toml. For an example "
+                f"directory the cheapest way is its name: the globs there are "
+                f"`examples/bench_[!p]*` + `examples/bench_p[!4]*`, so a "
+                f"benchmark called bench_p4est_<thing> is excluded with no edit "
+                f"to that file at all. (Cargo cannot subtract a name from a "
+                f"glob, so there is no `remove it by name` to do.)"
             )
 
     # 5. Every declared write-up heading must exist verbatim in the document it
