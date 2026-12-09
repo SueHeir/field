@@ -53,6 +53,7 @@ SCRATCH_ROOT_INPUT="${STAGE_ROOT_BASE:-}"
 EXPLICIT_EFVM=0
 EXPLICIT_CONSUMER=0
 CUSTOM_FEATURES=0
+CUSTOM_TARGET_SCOPE=0
 
 DEP_INPUTS=()
 METADATA_CARGO_ARGS=()
@@ -163,15 +164,18 @@ while [[ $# -gt 0 ]]; do
             ;;
         --workspace)
             BUILD_CARGO_ARGS+=(--workspace)
+            CUSTOM_TARGET_SCOPE=1
             shift
             ;;
         -p|--package)
             [[ $# -ge 2 ]] || { echo "error: $1 requires a package spec" >&2; usage >&2; exit 2; }
             BUILD_CARGO_ARGS+=(--package "$2")
+            CUSTOM_TARGET_SCOPE=1
             shift 2
             ;;
         --package=*)
             BUILD_CARGO_ARGS+=(--package "${1#*=}")
+            CUSTOM_TARGET_SCOPE=1
             shift
             ;;
         --cargo-arg)
@@ -251,6 +255,9 @@ fi
 if [[ "${DEFAULT_EFVM_MODE}" -eq 1 && "${CUSTOM_FEATURES}" -eq 0 ]]; then
     METADATA_CARGO_ARGS+=(--features mpi_backend)
     BUILD_CARGO_ARGS+=(--features mpi_backend)
+fi
+if [[ "${DEFAULT_EFVM_MODE}" -eq 1 && "${CUSTOM_TARGET_SCOPE}" -eq 0 ]]; then
+    BUILD_CARGO_ARGS+=(--workspace)
 fi
 
 for tool in cargo python3; do
