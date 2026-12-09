@@ -46,10 +46,10 @@ mkdir -p dev_field_efvm/.cargo
 } > dev_field_efvm/.cargo/config.toml
 
 export CARGO_TARGET_DIR="$STAGE/target"
-declare -A RC
+# plain variables, not an associative array: macOS ships bash 3.2
 t0=$SECONDS
-( cd field && cargo test --release 2>&1 | tail -n 600 ; exit "${PIPESTATUS[0]}" ) > field_test.log; RC[field_test]=$?
-echo "field cargo test --release (default-members): exit ${RC[field_test]} ($((SECONDS-t0)) s)"
+( cd field && cargo test --release 2>&1 | tail -n 600 ; exit "${PIPESTATUS[0]}" ) > field_test.log; RC_field_test=$?
+echo "field cargo test --release (default-members): exit ${RC_field_test} ($((SECONDS-t0)) s)"
 grep -E '^test result:' field_test.log | awk '{p+=$4; f+=$6} END {print "  field test totals: passed="p" failed="f}'
 
 ( cd dev_field_efvm && cargo update -q -p field_core -p field_amr -p field_p4est ) > efvm_update.log 2>&1
@@ -62,12 +62,12 @@ fi
 echo "  grass_mpi copies in efvm graph: $(cd dev_field_efvm && cargo tree -p grass_mpi --depth 0 2>/dev/null | grep -c '^grass_mpi')"
 
 t0=$SECONDS
-( cd dev_field_efvm && cargo test --workspace --release 2>&1 | tail -n 600 ; exit "${PIPESTATUS[0]}" ) > efvm_test.log; RC[efvm_test]=$?
-echo "efvm cargo test --workspace --release: exit ${RC[efvm_test]} ($((SECONDS-t0)) s)"
+( cd dev_field_efvm && cargo test --workspace --release 2>&1 | tail -n 600 ; exit "${PIPESTATUS[0]}" ) > efvm_test.log; RC_efvm_test=$?
+echo "efvm cargo test --workspace --release: exit ${RC_efvm_test} ($((SECONDS-t0)) s)"
 grep -E '^test result:' efvm_test.log | awk '{p+=$4; f+=$6} END {print "  efvm test totals: passed="p" failed="f}'
 
 for f in field_test efvm_test; do
   echo "--- $f failures (if any):"; grep -E '^test .* FAILED|panicked at|^error' "$f.log" | head -n 20
 done
-echo "=== SUMMARY field@${REF}: field_test=${RC[field_test]} efvm_test=${RC[efvm_test]}"
-[[ ${RC[field_test]} -eq 0 && ${RC[efvm_test]} -eq 0 ]]
+echo "=== SUMMARY field@${REF}: field_test=${RC_field_test} efvm_test=${RC_efvm_test}"
+[[ ${RC_field_test} -eq 0 && ${RC_efvm_test} -eq 0 ]]
