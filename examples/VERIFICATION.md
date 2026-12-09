@@ -7878,8 +7878,8 @@ detail: `examples/bench_coupling_mpi/README.md`.
 ## A green base, a compile gate, and the third axis `interior_spacing_deviation` was not checking
 
 *Added 2026-12-05 (`auto/cfd-field-x-edges-green-base-and-check-gate`, first
-measured on base `dbff790` and **re-measured in full on `50f5497`** after
-`bench_graded_x_axis` landed — see "Re-earned on the second base" below). This
+measured on base `dbff790`, re-measured on `50f5497`, and **re-measured in full
+on `5c26fda`** (`v0.1.0`) — see "Re-earned on the third base" below). This
 section is about **software** verification: what the repo
 guarantees about its own compile, and one verification helper that was
 measuring two axes out of three. It adds no physics and changes no band.*
@@ -8103,6 +8103,31 @@ and a cross-owner edit to a just-landed bench is a merge conflict for no gain.
 FOLLOWUP. Nothing it *measures* changes either way — it calls only its own copy,
 so its numbers do not depend on this change, and all 15 gates passing above is
 the check on that.
+
+### Re-earned on the third base (`5c26fda`, `v0.1.0`)
+
+Rebased onto `origin/main` `5c26fda` (2026-12-09) and re-run from scratch on
+**mini-2** (`Elizabeths-Mac-Mini-2`, `aarch64-apple-darwin`, `cargo 1.100.1`,
+`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) via `mac-run`: BEFORE is a
+pristine `git archive origin/main 5c26fda` tree; AFTER is this rebased branch.
+
+| check | BEFORE (`5c26fda`, mini-2) | AFTER (this branch, mini-2) |
+|---|---|---|
+| `cargo check --workspace --all-targets` | **0** | **0** |
+| `cargo test --release --workspace` | **0** — 186 passed, 0 failed, 33 suites | **0** — **187** passed, 0 failed, 33 suites |
+| `cargo test --release` (default members, no `P4EST_PREFIX`) | **0** | **0** |
+| `python3 tools/registry.py check` | **0** — 16 dirs, 16 fragments, 15 gates, INDEX.md fresh | **0** — identical line |
+| `python3 tools/registry.py gates` | **0** — **15 passed, 0 failed, 0 skipped of 15** | **0** — **15 passed, 0 failed, 0 skipped of 15** |
+| sha256 over committed `plots/`, `results*/`, `*.json` under `examples/` before gates | `5b7d8c78…` | **`5b7d8c78…` — bit-identical** |
+
+Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
+the repo's own `tools/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`
+(with GRASS `3e00781` `v0.1.2` matching `5c26fda`'s pin and
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, `elizabeth-hpc`, queue job
+**10984**): unpatched `dev_field_efvm` exits **101** (`E0063: missing field
+x_edges`); with only the 14-site `..Default::default()` migration applied in a
+scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits **0**
+(`Downstream EFVM check passed`).
 
 ### Honest weaknesses
 
