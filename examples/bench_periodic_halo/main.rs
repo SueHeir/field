@@ -664,9 +664,7 @@ fn run_relax(
         // Ghosts start at zero, not at poison: with the wrap off they are *never*
         // written, and that is the control's whole point — the field then relaxes
         // against zeros at the domain edge instead of against its periodic image.
-        for c in 0..n_total {
-            f.u[c] = 0.0;
-        }
+        f.u[..n_total].fill(0.0);
         let n = mesh.dims();
         let ng = mesh.n_ghost();
         for i in 0..n[0] {

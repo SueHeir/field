@@ -607,7 +607,7 @@ fn mode_selfcheck() -> J {
     rows.push(J::obj(vec![
         ("case", J::s("erf_erfc_complementarity")),
         ("z_range", J::A(vec![J::N(0.0), J::N(11.98)])),
-        ("branch_point", J::N(1.224_744_871_391_589_0)),
+        ("branch_point", J::N(1.224_744_871_391_589)),
         ("max_abs_erf_plus_erfc_minus_one", J::N(complement_worst)),
     ]));
     worst = worst.max(complement_worst);

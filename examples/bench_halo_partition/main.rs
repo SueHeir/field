@@ -1079,9 +1079,7 @@ fn run_advect(
     let mut scratch = vec![0.0f64; n_total];
     {
         let mut f = reg.get_mut::<Advected>().expect("Advected registered");
-        for c in 0..n_total {
-            f.u[c] = 0.0;
-        }
+        f.u[..n_total].fill(0.0);
         let n = mesh.dims();
         let ng = mesh.n_ghost();
         for i in 0..n[0] {

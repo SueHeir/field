@@ -244,9 +244,9 @@ pub fn harvest(mesh: &dyn FvMesh) -> Vec<FaceRec> {
             }
         }
         let mut off_axis = 0.0f64;
-        for d in 0..3 {
+        for (d, &an) in f.area_normal.iter().enumerate() {
             if d != axis {
-                off_axis = off_axis.max(f.area_normal[d].abs());
+                off_axis = off_axis.max(an.abs());
             }
         }
         out.push(FaceRec {

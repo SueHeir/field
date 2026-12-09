@@ -106,6 +106,7 @@ pub fn finite_slab_point(
 /// The per-mode factor becomes the cell average of `sin(kx)`,
 /// `(cos(ka) - cos(kb)) / (k (b - a))`, whose magnitude is still `≤ 1`, so the
 /// same tail bound applies term by term.
+#[allow(clippy::too_many_arguments)]
 pub fn finite_slab_avg(
     a: f64,
     b: f64,
