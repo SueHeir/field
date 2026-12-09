@@ -228,8 +228,8 @@ fn parity(kind: Kind) {
         for (rank, it) in iters.iter().enumerate() {
             assert_eq!(it, &serial.iters, "{p} ranks, rank {rank}: iteration counts differ");
         }
-        for step in 0..STEPS {
-            let err = max_rel(&xs[step], &serial.x_per_step[step]);
+        for (step, (x, xs_serial)) in xs.iter().zip(&serial.x_per_step).enumerate() {
+            let err = max_rel(x, xs_serial);
             assert!(err < 1e-12, "{p} ranks vs 1, step {step}: {err:e}");
         }
     }

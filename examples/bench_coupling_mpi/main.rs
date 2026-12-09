@@ -324,7 +324,6 @@ fn main() {
     }
 
     let code = i32::from(!all_ok);
-    drop(red);
     drop(comm);
     finalize_mpi();
     std::process::exit(code);
