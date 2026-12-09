@@ -273,18 +273,17 @@ fn the_declared_per_cell_face_order_holds_on_every_rank() {
                         seq[f.owner].push(key(hi_from_owner));
                         seq[f.other].push(key(!hi_from_owner));
                     });
-                    for c in 0..m.n_cells_total() {
+                    for (c, cell_seq) in seq.iter().enumerate() {
                         if !m.is_local_cell(c) {
                             continue;
                         }
                         assert_eq!(
-                            seq[c].as_slice(),
+                            cell_seq.as_slice(),
                             &DECLARED[..],
                             "{what} rank {r} (local dims {:?}, stretch={stretch}) cell {c}: \
-                             faces arrived as {:?}, not the declared \
+                             faces arrived as {cell_seq:?}, not the declared \
                              x-lo,x-hi,y-lo,y-hi,z-lo,z-hi",
                             m.dims(),
-                            seq[c]
                         );
                         cells_checked += 1;
                     }
@@ -682,11 +681,10 @@ fn the_reordering_changed_no_face_count_and_no_patch_tag() {
                     let c = m.idx(i, j, k);
                     let (dx, dy, dz) = (m.spacing(0, i), m.spacing(1, j), m.spacing(2, k));
                     let biggest = (dy * dz).max(dx * dz).max(dx * dy);
-                    for a in 0..3 {
+                    for (a, &sum_a) in area[c].iter().enumerate() {
                         assert!(
-                            area[c][a].abs() <= 2e-16 * biggest,
-                            "Sum n_{a} at ({i},{j},{k}) is {:e}",
-                            area[c][a]
+                            sum_a.abs() <= 2e-16 * biggest,
+                            "Sum n_{a} at ({i},{j},{k}) is {sum_a:e}",
                         );
                     }
                 }

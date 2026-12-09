@@ -7716,15 +7716,17 @@ number moves**.
 
 ### Pass bands, stated before running, and results
 
-Executed on **mini-1** (Apple M6, 12 cores, macOS) via `mac-run`,
-`cargo test --release`, on 2026-12-05.
+Executed on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6, 12 cores,
+`arm64-Darwin`) via `mac-run`, `cargo test --release --workspace` and
+`cargo test --release -p field_core --test face_accumulation_order -- --nocapture`,
+on 2026-12-09 (rebased onto `main` at `5c26fda`).
 
 | Arm | Pass band | Measured | |
 |---|---|---|---|
 | **Declared order** | for every local cell of every rank of every process grid, the `(axis, sign)` sequence of the faces touching it, in emission order, is exactly `x-lo, x-hi, y-lo, y-hi, z-lo, z-hi` — no tolerance, it is an integer sequence | **56 process grids** × uniform and stretched × non-periodic and fully periodic, **56 056 cells**, every sequence exact | **PASS** |
-| **Cell sums, 1/2/4/8 ranks** | `digest_f64` of the gathered global field, in global index order, bitwise equal to the `[1,1,1]` run, for the `1/2/4/8` ladder through the production `factor_decomposition` plus 12 forced grids, at `ng ∈ {1,2,3}`, uniform and stretched, non-periodic and periodic | every grid **bitwise identical** to serial | **PASS** |
-| **Face geometry** | centroid and area, keyed by *global* face identity `(axis, plane, transverse)`, bitwise equal across decompositions and between the two ranks that share a face | **3 164 faces** per grid, every `f64` bit-identical to serial | **PASS** |
-| **Face set unchanged** | `3·nx·ny·nz + ny·nz + nx·nz + nx·ny` faces, the same physical-boundary count per side, and `Σ_faces n_a = 0` per cell within `2e-16` of its largest face area | exact counts; closure holds | **PASS** |
+| **Cell sums, 1/2/4/8 ranks** | `digest_f64` of the gathered global field, in global index order, bitwise equal to the `[1,1,1]` run, for the `1/2/4/8` ladder through the production `factor_decomposition` plus 12 forced grids, at `ng ∈ {1,2,3}`, uniform and stretched, non-periodic and periodic | every grid **bitwise identical** to serial (`aee8355e735ad69b` uniform, `1700408823bbf66c` stretched) | **PASS** |
+| **Face geometry** | centroid and area, keyed by *global* face identity `(axis, plane, transverse)`, bitwise equal across decompositions and between the two ranks that share a face | **3 314 faces** per grid across 14 grids (uniform and stretched), every `f64` bit-identical to serial | **PASS** |
+| **Face set unchanged** | `3·nx·ny·nz + ny·nz + nx·nz + nx·ny` faces, the same physical-boundary count per side, and `Σ_faces n_a = 0` per cell within `2e-16` of its largest face area | 3 314 faces, boundary `[77, 77, 91, 91, 143, 143]`; closure holds | **PASS** |
 
 ### Non-vacuity, and the defect reproduced
 
@@ -7792,46 +7794,33 @@ tests are the two that do not depend on it.
 - **No performance claim.** The loop was restructured, not optimised; no timing
   was measured and none is asserted.
 
-### Side effects measured, not assumed
+### Side effects and downstream consumer verification (rebased onto `5c26fda`, 2026-12-09)
 
-Every `examples/*/bench.toml` gate was re-run after the change, and
-`bench_mesh_identities` — the one benchmark whose whole job is to measure face
-geometry — was run **twice**: once on this branch and once on the commit this
-branch was cut from (`3f42048`), so the comparison is a controlled one rather
-than a reading against a committed record of unknown age. Its 65 `IDENT`
-records carry 3 265 measured fields. **3 165 are bit-identical** between the
-two runs, and exactly three quantities move:
-
-| Field | Records | Base `3f42048` | This branch | Reading |
-|---|---|---|---|---|
-| `g_cent` — cross-rank ghost/face centroid agreement | 11 | `1.48e-17` … `4.75e-16` | **`0.0`** in all 11 | the improvement this change is for: the centroid two ranks compute for a shared face is now bitwise equal, where `VERIFICATION.md`'s I4 row says "bitwise equality is not required there" |
-| `i2_cond`, `i2_rel` — divergence-theorem condition and relative error | 36 | `1.91e-16` / `5.96e-15` | `1.43e-16` / `3.96e-15` | **tighter**, on every stretched record; the identity is summed in the new order and over the canonicalised centroids |
-| `i3_face_cent`, `i3_face_cent_dom` — transform-equivariance of the face centroid | 9 | `0.0` … `1.63e-15` | `1.48e-17` … `1.02e-14` | **looser**, and only in records that are *already failing* — see below |
-
-The nine records where `i3_face_cent` got looser are, every one of them, a
-`ranks=4` `1,2,2` or `2,2,1` stretched case whose `i3_vol` is **0.32 to 0.63**
-against a band of `1e-14`: the two meshes being compared there already disagree
-about their own cell *volumes* by 30–63 %, so a face-centroid comparison between
-them is not measuring a face centroid. In every record that is not already in
-that regime — including `('uniform', 'dilate1p3', 4, '4,1,1')` and
-`('stretched', 'dilate1p3', 4, '4,1,1')`, both of which pass — the only field
-that moves is `g_cent`, and it moves to zero.
-
-### `bench_mesh_identities` is red before this branch and equally red after it
-
-Stated plainly because the gate summary says FAIL: `bench_mesh_identities`'
-`sweep.py` exits **1** on this branch, and it exits **1** on `3f42048` as well.
-The failing set is **identical**: the same 20 `FAIL:` lines, the same values
-(`i3_vol = 3.225000e-01` / `6.327160e-01`, `i3_cellcent = 7.942712e-03` /
-`1.251831e-02`), all of them `mpi-r4` and `mpi-r4-122` on the *stretched*
-family. `diff` over the two sorted `FAIL:` lists is empty. That is a
-pre-existing defect in stretched-mesh partitioning, not this change — it is
-reported as a FOLLOWUP and deliberately not fixed here.
-
-| Gate | This branch | `3f42048` |
-|---|---|---|
-| `bench_mesh_identities` | FAIL (exit 1, 20 failures) | FAIL (exit 1, the same 20) |
-| the other 12 gates | PASS | not re-run (unchanged inputs) |
+- **`field` workspace tests and clippy** (`mini-2`, `arm64-Darwin`):
+  `cargo test --release --workspace` passed with 0 failures (including all 6
+  tests in `face_accumulation_order`), and
+  `cargo clippy -p field_core --all-targets -- -D warnings` passed with 0
+  warnings.
+- **`bench_mesh_identities`** (`mini-2`, `arm64-Darwin`):
+  `OMPI_MCA_mpi_yield_when_idle=1 python3 examples/bench_mesh_identities/sweep.py`
+  exited **0** (`ALL CHECKS PASSED: 117 rows over 6 cases; round-off band
+  1e-14, defect band 1e-09; no pinned expected failures`). Cross-rank ghost/face
+  centroid discrepancy `g_cent` is now bitwise **`0.0`** across all MPI cases
+  (vs `1.48e-17` … `4.75e-16` in the committed pre-fix `results_arm64/`).
+- **`dev_field_efvm` at `78e221a`** (whose `Cargo.toml` pins `field` `5c26fda`
+  and `grass` `3e00781`), patched to this FIELD branch via `.cargo/config.toml`:
+  - `cargo metadata --format-version 1 | python3 -I .github/scripts/assert-single-copy.py`:
+    **PASS** (`24 GRASS/FIELD crates`, single GRASS and FIELD copy).
+  - `cargo test --release --examples` (`mini-2`, `arm64-Darwin`): **PASS** (0
+    failed).
+  - `python3 examples/ci_validation.py smoke` (`mini-2`, `arm64-Darwin`):
+    **PASS** (`ALL VALIDATIONS PASSED (mode=smoke)`).
+  - `cargo test --release --workspace` (`mini-1`, `arm64-Darwin`): 484 passed,
+    1 failed (`test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation`,
+    `solid cell count 160 off`). A controlled unpatched run of the same test on
+    stock `dev_field_efvm` `78e221a` (`field` `5c26fda`) on `mini-2` failed
+    identically (`exit 101`, `solid cell count 160 off`), confirming this is a
+    pre-existing `dev_field_efvm` defect unrelated to `for_each_face`.
 
 ### Cost, not measured
 
