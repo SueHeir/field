@@ -565,13 +565,15 @@ impl MeshSdf {
             if node.count > 0 {
                 let first = node.left_or_first as usize;
                 let end = first + node.count as usize;
-                for i in first..end {
-                    let tri = &self.tris[i];
+                // Same visit order and the same strict `<` as an index loop
+                // over `first..end`, so ties keep resolving to the lowest
+                // triangle index; `first + k` recovers the absolute index.
+                for (k, tri) in self.tris[first..end].iter().enumerate() {
                     let proj =
                         closest_point_on_triangle(p, tri.verts[0], tri.verts[1], tri.verts[2]);
                     if proj.dist_sq < best_proj.dist_sq {
                         best_proj = proj;
-                        best_idx = i;
+                        best_idx = first + k;
                     }
                 }
             } else {

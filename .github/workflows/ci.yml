@@ -8,6 +8,9 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # Pinned Rust toolchain. See README.md "Rust toolchain pin" for why and how
+  # to bump it. Keep this identical in ci.yml and docs-coverage.yml.
+  RUST_TOOLCHAIN: "1.100.1"
 
 jobs:
   test:
@@ -58,8 +61,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libopenmpi-dev openmpi-bin libp4est-dev
 
-      - uses: dtolnay/rust-toolchain@stable
+      # An explicit version, not `@stable`: a floating stable made CI's
+      # clippy (0.1.100) diverge from the local gates and turned the
+      # cold-cache clippy step red on a lint (`needless_range_loop` in
+      # field_geom's bvh.rs) that elizabeth-hpc's clippy 0.1.96 does not
+      # report. `@master` + `toolchain:` is dtolnay's documented form for a
+      # pinned version.
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
           components: clippy
 
       - uses: Swatinem/rust-cache@v2
