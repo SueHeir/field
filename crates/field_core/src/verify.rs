@@ -419,6 +419,15 @@ pub fn volume_dot<M: FvMesh + ?Sized>(mesh: &M, a: &[f64], b: &[f64]) -> f64 {
         .sum()
 }
 
+// An infinite scale would turn a finite relative error into zero; f64::max drops NaN.
+fn finite_max(a: f64, b: f64) -> f64 {
+    if a.is_finite() && b.is_finite() {
+        a.max(b)
+    } else {
+        f64::NAN
+    }
+}
+
 /// `max_c |a_c|` over this rank's **interior** cells only — the scale a
 /// relative error is divided by.
 ///
@@ -428,8 +437,7 @@ pub fn volume_dot<M: FvMesh + ?Sized>(mesh: &M, a: &[f64], b: &[f64]) -> f64 {
 /// [`POISON`]-sized denominators turn a failing relative error into a passing
 /// one. Not volume-weighted — an `L∞` scale is a max, not a mean.
 ///
-/// Returns `0.0` for a mesh with no interior cells, which will surface as a
-/// division by zero in the caller rather than being silently papered over.
+/// Returns NaN for any nonfinite interior value and zero for an empty interior.
 ///
 /// # Panics
 ///
@@ -444,7 +452,7 @@ pub fn interior_max_abs<M: FvMesh + ?Sized>(mesh: &M, field: &[f64]) -> f64 {
     (0..mesh.n_cells_total())
         .filter(|&c| mesh.is_local_cell(c))
         .map(|c| field[c].abs())
-        .fold(0.0, f64::max)
+        .fold(0.0, finite_max)
 }
 
 // ───────────────────────── ghost classification ─────────────────────────
@@ -692,17 +700,14 @@ where
 
 /// One ghost cell's verdict, as the consumer sees it.
 ///
-/// `exact` is the gate; `filled` separates "the plan never wrote here" from
-/// "the plan wrote the wrong value"; `abs_err` is only for the report, so a
-/// failure is diagnosable without a re-run.
+/// A filled ghost must have a finite error to count as exact.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GhostComparison {
     /// The ghost holds a value other than [`POISON`] — the plan wrote it.
     pub filled: bool,
     /// Every column of the ghost is **bitwise** equal to the owner's value.
     pub exact: bool,
-    /// Largest absolute difference across the columns compared. Reported, not
-    /// gated; meaningless when `filled` is false.
+    /// Largest absolute column difference, ignored for unfilled ghosts.
     pub abs_err: f64,
 }
 
@@ -754,7 +759,7 @@ pub struct GhostTallyCounts {
     pub outside_writes: usize,
 }
 
-/// [`GhostTallyCounts`] plus the reported (not gated) worst error.
+/// [`GhostTallyCounts`] and worst errors, with nonfinite observations reported as NaN.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GhostTally {
     /// The counts.
@@ -792,7 +797,11 @@ impl GhostTally {
         } else {
             c.edge_filled == 0 && c.corner_filled == 0
         };
-        faces_ok && diag_ok && c.outside_writes == 0
+        faces_ok
+            && diag_ok
+            && c.outside_writes == 0
+            && self.face_max_abs_err.is_finite()
+            && self.diagonal_max_abs_err.is_finite()
     }
 }
 
@@ -826,15 +835,16 @@ where
             return;
         };
         let v = compare(c, g);
+        let exact = v.filled && v.exact && v.abs_err.is_finite();
         match class {
             GhostClass::Interior => {}
             GhostClass::Face => {
                 t.counts.face_ghosts += 1;
-                if v.exact {
+                if exact {
                     t.counts.face_exact += 1;
                 }
                 if v.filled {
-                    t.face_max_abs_err = t.face_max_abs_err.max(v.abs_err);
+                    t.face_max_abs_err = finite_max(t.face_max_abs_err, v.abs_err);
                 } else {
                     t.counts.face_unfilled += 1;
                 }
@@ -843,9 +853,9 @@ where
                 t.counts.edge_ghosts += 1;
                 if v.filled {
                     t.counts.edge_filled += 1;
-                    t.diagonal_max_abs_err = t.diagonal_max_abs_err.max(v.abs_err);
+                    t.diagonal_max_abs_err = finite_max(t.diagonal_max_abs_err, v.abs_err);
                 }
-                if v.exact {
+                if exact {
                     t.counts.edge_exact += 1;
                 }
             }
@@ -853,9 +863,9 @@ where
                 t.counts.corner_ghosts += 1;
                 if v.filled {
                     t.counts.corner_filled += 1;
-                    t.diagonal_max_abs_err = t.diagonal_max_abs_err.max(v.abs_err);
+                    t.diagonal_max_abs_err = finite_max(t.diagonal_max_abs_err, v.abs_err);
                 }
-                if v.exact {
+                if exact {
                     t.counts.corner_exact += 1;
                 }
             }
@@ -892,7 +902,7 @@ pub fn ghost_centroid_deviation<M: StructuredMesh>(
             let got = mesh.cell_centroid(c);
             let want = oracle.centre(g);
             for a in 0..3 {
-                dev = dev.max((got[a] - want[a]).abs());
+                dev = finite_max(dev, (got[a] - want[a]).abs());
             }
         }
     });
@@ -925,7 +935,7 @@ pub fn interior_spacing_deviation<M: StructuredMesh>(
     for axis in 0..3 {
         for i in 0..geom.dims[axis] {
             let want = oracle.spacing(axis, geom.offset[axis] + i);
-            dev = dev.max((mesh.spacing(axis, i) - want).abs());
+            dev = finite_max(dev, (mesh.spacing(axis, i) - want).abs());
         }
     }
     dev
@@ -1019,7 +1029,11 @@ pub fn interior_spacing_deviation<M: StructuredMesh>(
 ///     ..Default::default()
 /// });
 /// let mut worst = 0.0f64;
-/// dyadic.for_each_face(&mut |f| worst = worst.max(non_orthogonality(&dyadic, f)));
+/// dyadic.for_each_face(&mut |f| {
+///     let skew = non_orthogonality(&dyadic, f);
+///     assert!(skew.is_finite());
+///     worst = worst.max(skew);
+/// });
 /// assert_eq!(worst, 0.0, "an orthogonal dyadic mesh is exactly orthogonal");
 ///
 /// // A stretched mesh is still orthogonal, but now only to round-off.
@@ -1030,7 +1044,11 @@ pub fn interior_spacing_deviation<M: StructuredMesh>(
 ///     ..Default::default()
 /// });
 /// let mut worst = 0.0f64;
-/// stretched.for_each_face(&mut |f| worst = worst.max(non_orthogonality(&stretched, f)));
+/// stretched.for_each_face(&mut |f| {
+///     let skew = non_orthogonality(&stretched, f);
+///     assert!(skew.is_finite());
+///     worst = worst.max(skew);
+/// });
 /// assert!(worst <= 1e-15, "{worst:e} is round-off, not skewness");
 /// ```
 // The explicit `0..3` axis loop reads as the geometry it is and indexes the
@@ -1066,6 +1084,95 @@ mod tests {
             bounds_lo: [0.0, 0.0, 0.0],
             bounds_hi: [1.0, 2.0, 3.0],
             ..Default::default()
+        }
+    }
+
+    const NONFINITE: [f64; 3] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+
+    #[test]
+    fn nonfinite_interior_invalidates_scale_but_ghosts_do_not() {
+        let mesh = UniformMesh::from_config(&cfg([3, 2, 2], 1));
+        for bad in NONFINITE {
+            let mut field = vec![bad; mesh.n_cells_total()];
+            prefill_interior_and_poison(&mesh, |c, centre| {
+                if centre.is_some() {
+                    field[c] = -3.0;
+                }
+            });
+            assert_eq!(interior_max_abs(&mesh, &field), 3.0);
+            field[mesh.idx_raw(1, 1, 1)] = bad;
+            assert!(interior_max_abs(&mesh, &field).is_nan());
+        }
+    }
+
+    #[test]
+    fn nonfinite_filled_errors_defeat_exact_claims() {
+        let mesh = UniformMesh::from_config(&cfg([2; 3], 1));
+        let geom = HaloGeometry::from_mesh(&mesh, [1; 3], [4; 3]);
+        for bad in NONFINITE {
+            for raw in [[0, 1, 1], [0, 0, 1], [0, 0, 0]] {
+                let target = mesh.idx_raw(raw[0], raw[1], raw[2]);
+                let tally = tally_ghosts(
+                    &mesh,
+                    &geom,
+                    |c, _| GhostComparison {
+                        filled: true,
+                        exact: true,
+                        abs_err: if c == target { bad } else { 0.0 },
+                    },
+                    |_| false,
+                );
+                assert!(!tally.passes(true));
+                let counts = tally.counts;
+                assert_eq!(
+                    counts.face_exact + counts.edge_exact + counts.corner_exact + 1,
+                    counts.face_ghosts + counts.edge_ghosts + counts.corner_ghosts
+                );
+                let face = geom.ghost_class(raw) == GhostClass::Face;
+                assert_eq!(tally.face_max_abs_err.is_finite(), !face);
+                assert_eq!(tally.diagonal_max_abs_err.is_finite(), face);
+            }
+        }
+    }
+
+    #[test]
+    fn nonfinite_unfilled_diagonals_do_not_affect_face_only_claims() {
+        let mesh = UniformMesh::from_config(&cfg([2; 3], 1));
+        let geom = HaloGeometry::from_mesh(&mesh, [1; 3], [4; 3]);
+        for bad in NONFINITE {
+            let tally = tally_ghosts(
+                &mesh,
+                &geom,
+                |_, g| {
+                    let face = g.iter().filter(|&&i| i == 0 || i == 3).count() == 1;
+                    GhostComparison {
+                        filled: face,
+                        exact: face,
+                        abs_err: if face { 0.0 } else { bad },
+                    }
+                },
+                |_| false,
+            );
+            assert_eq!(tally.diagonal_max_abs_err, 0.0);
+            assert!(tally.passes(false));
+            assert!(!GhostTally {
+                face_max_abs_err: bad,
+                ..tally
+            }
+            .passes(false));
+        }
+    }
+
+    #[test]
+    fn nonfinite_geometry_deviations_survive_later_finite_axes() {
+        let config = cfg([4; 3], 1);
+        let mesh = UniformMesh::from_config_decomposed(&config, [2, 1, 1], [0; 3]);
+        let geom = HaloGeometry::from_mesh(&mesh, [0; 3], [4; 3]);
+        for bad in NONFINITE {
+            let mut oracle = CellOracle::new(&config);
+            oracle.dx = bad;
+            assert!(!ghost_centroid_deviation(&mesh, &geom, &oracle).is_finite());
+            assert!(!interior_spacing_deviation(&mesh, &geom, &oracle).is_finite());
         }
     }
 
@@ -1209,7 +1316,7 @@ mod tests {
         for axis in 1..3 {
             for i in 0..geom.dims[axis] {
                 let want = wrong_oracle.spacing(axis, geom.offset[axis] + i);
-                yz_only = yz_only.max((mesh.spacing(axis, i) - want).abs());
+                yz_only = finite_max(yz_only, (mesh.spacing(axis, i) - want).abs());
             }
         }
         assert_eq!(
