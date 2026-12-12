@@ -8,7 +8,7 @@
 //!   face, so four fine faces cover the coarse face — **conservative by
 //!   construction** (the solver's two-sided scatter sums them into the coarse
 //!   owner; no separate refluxing pass).
-//! - `Finer`    → skipped: the four fine neighbours emit the faces via `Coarser`.
+//! - `Finer`    → emit only remote slots; local ones emit via `Coarser`.
 //! - `Boundary` → a ghost cell mirrored across the face, for the BC to fill.
 //! - `Ghost`    → a cross-rank ghost cell that is filled by the mesh `HaloPlan`.
 //!
@@ -96,6 +96,27 @@ fn make_face(
     MeshFace { owner, other, area_normal, centroid, patch }
 }
 
+fn refinement_face(
+    coarse: usize,
+    fine: usize,
+    cell: Cell,
+    axis: usize,
+    owner_sign: f64,
+    reflux: &mut Vec<CoarseFineFace>,
+) -> MeshFace {
+    // The offset from the fine centre opposes the coarse-outward reflux normal.
+    let fine_sign = if cell.is_ghost { -owner_sign } else { owner_sign };
+    let mut face = make_face(fine, coarse, axis, fine_sign, cell.size, cell.center, None);
+    let area_normal = face.area_normal.map(|v| -v);
+    reflux.push(CoarseFineFace { coarse, fine, area_normal, centroid: face.centroid });
+    if cell.is_ghost {
+        face.owner = coarse;
+        face.other = fine;
+        face.area_normal = area_normal;
+    }
+    face
+}
+
 type Topology =
     (Vec<Cell>, usize, Vec<MeshFace>, Vec<CoarseFineFace>, Vec<[DirNeighbors; 6]>, HaloPlan);
 
@@ -156,27 +177,11 @@ fn build_topology(grid: &ForestGrid) -> Topology {
                     axis_nbr[li][dir] = DirNeighbors::one(nj);
                 }
                 NeighborSet::Coarser(nj) => {
-                    let owner = cells[li];
-                    let f = make_face(li, nj, axis, sign, owner.size, owner.center, None);
-                    coarse_fine.push(CoarseFineFace {
-                        coarse: nj,
-                        fine: li,
-                        area_normal: f.area_normal,
-                        centroid: f.centroid,
-                    });
-                    faces.push(f);
+                    faces.push(refinement_face(nj, li, cells[li], axis, sign, &mut coarse_fine));
                     axis_nbr[li][dir] = DirNeighbors::one(nj);
                 }
                 NeighborSet::Finer(fs) => {
-                    // Four finer neighbours. Local slots emit their own faces
-                    // from the fine side (as Coarser), so here we only emit the
-                    // **cross-rank** coarse/fine sub-faces: for a finer neighbour
-                    // on another rank, this coarse cell owns a sub-face to the
-                    // fine ghost cell (¼ of the coarse face, using the fine cell's
-                    // geometry). The two-sided scatter then telescopes across the
-                    // partition exactly as it does within a rank — the remote
-                    // rank's fine cell emits the matching face and computes the
-                    // identical flux, so conservation holds by construction.
+                    // Local slots already emit from the fine side via Coarser.
                     let mut mesh_idx = [li; 4];
                     for (h, slot) in mesh_idx.iter_mut().enumerate() {
                         if fs.is_ghost(h) {
@@ -184,7 +189,9 @@ fn build_topology(grid: &ForestGrid) -> Topology {
                             if g < n_ghost {
                                 let gmesh = ghost_base + g;
                                 let fine = cells[gmesh];
-                                faces.push(make_face(li, gmesh, axis, sign, fine.size, fine.center, None));
+                                faces.push(refinement_face(
+                                    li, gmesh, fine, axis, sign, &mut coarse_fine,
+                                ));
                                 *slot = gmesh;
                             }
                         } else {
@@ -200,7 +207,11 @@ fn build_topology(grid: &ForestGrid) -> Topology {
                     // its own side.
                     let owner = cells[li];
                     let nj = ghost_base + g;
-                    faces.push(make_face(li, nj, axis, sign, owner.size, owner.center, None));
+                    faces.push(if cells[nj].level < owner.level {
+                        refinement_face(nj, li, owner, axis, sign, &mut coarse_fine)
+                    } else {
+                        make_face(li, nj, axis, sign, owner.size, owner.center, None)
+                    });
                     axis_nbr[li][dir] = DirNeighbors::one(nj);
                 }
                 NeighborSet::Ghost(_) => {} // out-of-range ghost index: skip (shouldn't occur)

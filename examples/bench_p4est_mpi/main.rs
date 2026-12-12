@@ -185,6 +185,115 @@ fn ghost_owner(offsets: &[i32], gi: usize) -> Option<usize> {
         .find(|&p| (offsets[p] as usize..offsets[p + 1] as usize).contains(&gi))
 }
 
+fn check_split_faces(comm: &dyn CommBackend, bad: &mut Vec<String>) {
+    let mut grid = ForestGrid::new(ForestLayout {
+        trees_x: 3,
+        trees_y: 1,
+        trees_z: 1,
+        xmax: 3.0,
+        zmax: 1.0,
+        min_level: 0,
+        ..layout()
+    })
+    .expect("split-face forest");
+    grid.refine(1, |x, _, _, _| x == 1.5);
+    let mesh = ForestMesh::new(grid);
+    // The middle tree has four quarter-area contacts on each of its two x ends.
+    let slots: [_; 8] = std::array::from_fn(|i| {
+        let (x, sign) = if i < 4 { (1.0, 1.0) } else { (2.0, -1.0) };
+        let y = if i & 2 == 0 { 0.25 } else { 0.75 };
+        let z = if i & 1 == 0 { 0.25 } else { 0.75 };
+        let coarse = [x - sign * 0.5, 0.5, 0.5];
+        let fine = [x + sign * 0.25, y, z];
+        ([coarse, fine], [x, y, z], [sign * 0.25, 0.0, 0.0])
+    });
+    let expected = slots.map(|(cells, _, _)| {
+        cells.map(|center| (0..mesh.n_local_cells()).find(|&c| mesh.cell_centroid(c) == center))
+    });
+    let mut visits = [[0; 2]; 8];
+    let mut records = 0;
+    let mut reflux = std::collections::HashSet::new();
+    mesh.for_each_coarse_fine_face(&mut |cf| {
+        records += 1;
+        let cells = [cf.coarse, cf.fine];
+        let centers = cells.map(|c| mesh.cell_centroid(c));
+        let Some(slot) = slots.iter().position(|s| s.0 == centers) else {
+            bad.push(format!("unexpected reflux endpoints {centers:?}"));
+            return;
+        };
+        let local = cells.map(|c| mesh.is_local_cell(c).then_some(c));
+        if local == [None, None]
+            || local != expected[slot]
+            || mesh.cell_level(cf.coarse) != 0
+            || mesh.cell_level(cf.fine) != 1
+            || cf.centroid != slots[slot].1
+            || cf.area_normal != slots[slot].2
+        {
+            bad.push(format!("invalid reflux slot {slot}: normal={:?}", cf.area_normal));
+        }
+        for (side, cell) in local.iter().enumerate() {
+            visits[slot][side] += usize::from(cell.is_some());
+        }
+        if !reflux.insert((cf.coarse, cf.fine)) {
+            bad.push(format!("duplicate reflux slot {slot}"));
+        }
+    });
+
+    let mut flux = [0.0; 2];
+    let mut geometry_bad = 0;
+    let mut reflux_bad = 0;
+    mesh.for_each_face(&mut |f| {
+        if f.patch.is_some() || mesh.cell_level(f.owner) == mesh.cell_level(f.other) {
+            return;
+        }
+        let coarse_owner = mesh.cell_level(f.owner) < mesh.cell_level(f.other);
+        let (c, h) = if coarse_owner { (f.owner, f.other) } else { (f.other, f.owner) };
+        let centers = [mesh.cell_centroid(c), mesh.cell_centroid(h)];
+        let Some(&(_, centroid, normal)) = slots.iter().find(|s| s.0 == centers) else {
+            geometry_bad += 1;
+            return;
+        };
+        let outward = if coarse_owner { normal } else { normal.map(|v| -v) };
+        if !mesh.is_local_cell(f.owner) || f.centroid != centroid || f.area_normal != outward {
+            geometry_bad += 1;
+        }
+        if !reflux.remove(&(c, h)) {
+            reflux_bad += 1;
+        }
+        let q = f.area_normal[0] * f.centroid[0].powi(2);
+        let owner = usize::from(!coarse_owner);
+        flux[owner] += q;
+        if mesh.is_local_cell(f.other) {
+            flux[1 - owner] -= q;
+        }
+    });
+    if geometry_bad + reflux_bad + reflux.len() != 0 {
+        bad.push(format!("geometry_bad={geometry_bad} reflux_bad={reflux_bad} extra={}", reflux.len()));
+    }
+    for (slot, sides) in visits.iter().enumerate() {
+        for (side, &count) in sides.iter().enumerate() {
+            let global = comm.all_reduce_sum_f64(count as f64);
+            if count != usize::from(expected[slot][side].is_some()) || global != 1.0 {
+                bad.push(format!("subface {slot} side {side} not visited exactly once"));
+            }
+        }
+    }
+    let split = comm.all_reduce_sum_f64(mesh.cross_rank_refinement_faces() as f64);
+    let records = comm.all_reduce_sum_f64(records as f64);
+    let totals = flux.map(|v| comm.all_reduce_sum_f64(v));
+    // Serial integral of x² over the two unit squares: 1² - 2².
+    if split % 2.0 != 0.0
+        || records - split / 2.0 != slots.len() as f64
+        || (comm.size() > 1 && split == 0.0)
+        || totals != [-3.0, 3.0]
+    {
+        bad.push(format!("records={records} split incidences={split} flux={totals:?}"));
+    }
+    if comm.rank() == 0 {
+        println!("FACE_CHECK records={records} split_incidences={split} flux={totals:?}");
+    }
+}
+
 fn main() {
     let mut bad: Vec<String> = Vec::new();
 
@@ -192,6 +301,8 @@ fn main() {
     // not claim ownership of it (`csrc/shim.c`). Teardown is then
     // `finalize()` (sc + p4est) followed by `finalize_mpi()`, in that order.
     let comm = MpiCommBackend::new(get_mpi_world());
+
+    check_split_faces(&comm, &mut bad);
 
     let mut grid = match ForestGrid::new(layout()) {
         Ok(g) => g,
