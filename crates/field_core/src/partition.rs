@@ -66,8 +66,7 @@ impl PartitionDirectory {
         }
     }
 
-    /// Construct the exact Cartesian ownership directory used by
-    /// [`crate::UniformMesh::from_config_decomposed`].
+    /// Build Cartesian ownership with exact uniform high bounds and unchanged explicit edges.
     pub fn from_uniform_config(cfg: &UniformMeshConfig, decomp: [i32; 3]) -> Self {
         assert!(
             (0..3).all(|axis| decomp[axis] > 0),
@@ -78,12 +77,20 @@ impl PartitionDirectory {
             (0..3).all(|axis| decomp[axis] as usize <= global_n[axis]),
             "decomposition cannot create zero-cell partitions"
         );
-        // One validated source for the edges, shared with the mesh builder:
-        // length, finiteness and strict increase, named by axis and index. The
-        // three length assertions this replaces were all that stood between a
-        // reversed or duplicated edge and a partition extent whose `hi` is below
-        // its `lo` — silently, since `Bounds3` does not check either.
-        let edges = [cfg.axis_edges(0), cfg.axis_edges(1), cfg.axis_edges(2)];
+        let edges = [0, 1, 2].map(|axis| {
+            let mut edges = cfg.axis_edges(axis);
+            // Reconstructing the last uniform edge can round to either side of the global high.
+            if cfg.explicit_axis_edges(axis).is_none() {
+                edges[global_n[axis]] = cfg.bounds_hi[axis];
+                for (index, pair) in edges.windows(2).enumerate() {
+                    assert!(
+                        pair[0].is_finite() && pair[1].is_finite() && pair[0] < pair[1],
+                        "uniform edges must be finite and strictly increasing on axis {axis} at cell {index}: {pair:?}"
+                    );
+                }
+            }
+            edges
+        });
 
         let mut extents = Vec::with_capacity((decomp[0] * decomp[1] * decomp[2]) as usize);
         for px in 0..decomp[0] {
