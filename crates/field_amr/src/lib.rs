@@ -482,7 +482,7 @@ impl ForestMesh {
                         centroid[axis] +=
                             if near == a { 0.5 } else { -0.5 } * leaves[near].size[axis];
 
-                        if leaves[owner].level != leaves[other].level {
+                        if patch.is_none() && leaves[owner].level != leaves[other].level {
                             // Coarse/fine by comparing the two levels, not by
                             // testing either against 0: with three levels present
                             // a jump need not involve the base level at all — a
@@ -496,7 +496,11 @@ impl ForestMesh {
                             coarse_fine.push(CoarseFineFace {
                                 coarse,
                                 fine,
-                                area_normal,
+                                area_normal: if coarse == owner {
+                                    area_normal
+                                } else {
+                                    area_normal.map(|x| -x)
+                                },
                                 centroid,
                             });
                         }
@@ -1542,6 +1546,60 @@ mod tests {
         }
     }
 
+    #[test]
+    fn reflux_matches_analytic_leaf_slots() {
+        for (spec, transitions) in [
+            (three_level_spec(), &[(0, 1, 36), (1, 2, 16)][..]),
+            (jump41_spec(), &[(0, 2, 16)][..]),
+        ] {
+            // Dyadic boxes make contact planes and subface metrics exact.
+            let leaves = oracle_leaves(&spec);
+            let mut slots = std::collections::HashMap::new();
+            let mut counts = std::collections::HashMap::new();
+            for (coarse, c) in leaves.iter().enumerate().filter(|(_, c)| !c.ghost) {
+                for (fine, f) in leaves.iter().enumerate() {
+                    if f.ghost || f.level <= c.level {
+                        continue;
+                    }
+                    for axis in 0..3 {
+                        let u = (axis + 1) % 3;
+                        let v = (axis + 2) % 3;
+                        let delta = f.center[axis] - c.center[axis];
+                        if delta.abs() != 0.5 * (c.size[axis] + f.size[axis])
+                            || [u, v]
+                                .iter()
+                                .any(|&d| (f.center[d] - c.center[d]).abs() >= 0.5 * c.size[d])
+                        {
+                            continue;
+                        }
+                        let mut centroid = f.center;
+                        centroid[axis] = c.center[axis] + delta.signum() * 0.5 * c.size[axis];
+                        let mut normal = [0.0; 3];
+                        normal[axis] = delta.signum() * f.size[u] * f.size[v];
+                        assert!(slots.insert((coarse, fine), (centroid, normal)).is_none());
+                        let key = (c.level, f.level, axis, delta > 0.0);
+                        *counts.entry(key).or_insert(0) += 1;
+                    }
+                }
+            }
+            for &(lo, hi, per_side) in transitions {
+                for axis in 0..3 {
+                    for positive in [false, true] {
+                        assert_eq!(counts[&(lo, hi, axis, positive)], per_side);
+                    }
+                }
+            }
+            ForestMesh::from_spec(&spec).for_each_coarse_fine_face(&mut |cf| {
+                let (centroid, normal) = slots
+                    .remove(&(cf.coarse, cf.fine))
+                    .expect("unexpected or duplicate reflux slot");
+                assert_eq!(cf.centroid, centroid);
+                assert_eq!(cf.area_normal, normal);
+            });
+            assert!(slots.is_empty(), "{} missing reflux slots", slots.len());
+        }
+    }
+
     /// **I4, coarse/fine half**: across *every* refinement jump, the coarse
     /// side's total stored area-normal and its fine sub-faces' total are exact
     /// negations — bit for bit, no tolerance — and the magnitude equals the
@@ -1561,8 +1619,7 @@ mod tests {
             type Key = (usize, usize, bool);
             let mut groups: std::collections::HashMap<Key, ([f64; 3], [f64; 3], usize, usize)> =
                 std::collections::HashMap::new();
-            let mut from_faces: std::collections::HashMap<(usize, usize), usize> =
-                std::collections::HashMap::new();
+            let mut from_faces = std::collections::HashMap::new();
             let mut n_jump = 0usize;
             let mut jump_ratios: std::collections::HashMap<usize, usize> =
                 std::collections::HashMap::new();
@@ -1590,7 +1647,14 @@ mod tests {
                     e.1[d] -= sgn * f.area_normal[d];
                 }
                 e.2 += 1;
-                *from_faces.entry((coarse, fine)).or_insert(0) += 1;
+                let normal = if coarse == f.owner {
+                    f.area_normal
+                } else {
+                    f.area_normal.map(|x| -x)
+                };
+                assert!(from_faces
+                    .insert((coarse, fine), (normal, f.centroid))
+                    .is_none());
             });
             assert!(n_jump > 0, "{name}: no refinement jump in the mesh");
 
@@ -1629,21 +1693,25 @@ mod tests {
                 jump_ratios.entry(r).and_modify(|c| *c += 1).or_insert(1);
             }
 
-            // The reflux enumeration is the same multiset of (coarse, fine)
-            // pairs, with the level ordering it promises.
-            let mut from_reflux: std::collections::HashMap<(usize, usize), usize> =
-                std::collections::HashMap::new();
+            let mut signs = [[0usize; 2]; 3];
+            let mut reversed = 0;
             m.for_each_coarse_fine_face(&mut |cf| {
-                assert!(
-                    m.cell_level(cf.coarse) < m.cell_level(cf.fine),
-                    "{name}: reflux record has level(coarse) >= level(fine)"
-                );
-                *from_reflux.entry((cf.coarse, cf.fine)).or_insert(0) += 1;
+                let (normal, centroid) = from_faces
+                    .remove(&(cf.coarse, cf.fine))
+                    .expect("duplicate or unexpected reflux pair");
+                assert_eq!(cf.centroid, centroid);
+                let axis = normal.iter().position(|&x| x != 0.0).unwrap();
+                let delta = m.cell_centroid(cf.fine)[axis] - m.cell_centroid(cf.coarse)[axis];
+                assert!(normal[axis] * delta > 0.0);
+                signs[axis][usize::from(delta > 0.0)] += 1;
+                if cf.area_normal != normal {
+                    assert_eq!(cf.area_normal, normal.map(|x| -x));
+                    reversed += 1;
+                }
             });
-            assert_eq!(
-                from_faces, from_reflux,
-                "{name}: for_each_face and for_each_coarse_fine_face disagree"
-            );
+            assert!(from_faces.is_empty(), "{name}: missing reflux pairs");
+            assert!(signs.iter().flatten().all(|&n| n > 0));
+            assert_eq!(reversed, 0, "{name}: reversed normals among {n_jump} pairs");
 
             // Each named mesh carries the jump ratio it was built for.
             let ratios: std::collections::BTreeSet<usize> = jump_ratios.keys().copied().collect();

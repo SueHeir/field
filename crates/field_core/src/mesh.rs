@@ -294,19 +294,15 @@ pub trait CartesianMesh: FvMesh {
     fn axis_neighbors(&self, c: usize, axis: usize, hi: bool) -> &[usize];
 }
 
-/// A coarse/fine face pair across an AMR refinement boundary, for flux refluxing.
-///
-/// After both levels have computed their fluxes independently, the coarse face's
-/// flux must be replaced by the sum of the overlapping fine-face fluxes to stay
-/// conservative — a *reverse accumulate* in [`crate::FieldData`] terms.
+/// One reflux record per unequal-level interior subface visited by [`FvMesh::for_each_face`] on this rank.
 pub struct CoarseFineFace {
-    /// Flat index of the coarse cell owning this face.
+    /// Flat index of the lower-level cell, which need not be the [`Face`] owner.
     pub coarse: usize,
-    /// Flat index of the fine cell across the refinement boundary.
+    /// Flat index of the higher-level cell.
     pub fine: usize,
-    /// Outward area-weighted face normal (its magnitude is the face area).
+    /// Fine subface area times the unit normal pointing from coarse to fine.
     pub area_normal: Vec3,
-    /// Face centroid position.
+    /// Centroid of the shared fine subface.
     pub centroid: Vec3,
 }
 
@@ -319,6 +315,6 @@ pub trait AdaptiveMesh: FvMesh {
     /// Refinement level of cell `c` (0 = coarsest).
     fn cell_level(&self, c: usize) -> u8;
 
-    /// Visit each coarse/fine face pair that needs flux correction (refluxing).
+    /// Visit each locally incident unequal-level interior subface once, including halos; split endpoints share coarse-to-fine geometry despite opposing owner-outward face normals.
     fn for_each_coarse_fine_face(&self, f: &mut dyn FnMut(&CoarseFineFace));
 }

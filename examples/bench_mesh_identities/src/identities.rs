@@ -633,6 +633,13 @@ pub fn pair_orientation(mesh: &dyn FvMesh, faces: &[FaceRec]) -> Report {
     r
 }
 
+fn reflux_key(coarse: usize, fine: usize, normal: Vec3, centroid: Vec3) -> ByteKey {
+    // Reversing an axis-aligned normal can flip the sign of transverse zeros.
+    let [x, y, z] = normal.map(|v| if v == 0.0 { 0 } else { v.to_bits() });
+    let [cx, cy, cz] = centroid.map(f64::to_bits);
+    (coarse, fine, x, y, z, cx, cy, cz)
+}
+
 /// **I4, coarse/fine half**: the 2:1 interface is exactly antisymmetric, and the
 /// reflux enumeration agrees with the face enumeration.
 ///
@@ -646,7 +653,7 @@ pub fn pair_orientation(mesh: &dyn FvMesh, faces: &[FaceRec]) -> Report {
 /// `i4cf_reflux_*` cross-checks the two independent read paths an AMR solver has
 /// onto the same interfaces: the jump faces found in `for_each_face`, and
 /// `AdaptiveMesh::for_each_coarse_fine_face`. They must be the same multiset of
-/// `(coarse, fine, area_normal, centroid)`, with `cell_level(coarse) <
+/// `(coarse, fine, coarse_to_fine_normal, centroid)`, with `cell_level(coarse) <
 /// cell_level(fine)`.
 pub fn coarse_fine(
     faces: &[FaceRec],
@@ -690,17 +697,13 @@ pub fn coarse_fine(
             };
         }
         e.2 += 1;
+        let normal = if coarse == f.owner {
+            f.area_normal
+        } else {
+            f.area_normal.map(|x| -x)
+        };
         *from_faces
-            .entry((
-                coarse,
-                fine,
-                f.area_normal[0].to_bits(),
-                f.area_normal[1].to_bits(),
-                f.area_normal[2].to_bits(),
-                f.centroid[0].to_bits(),
-                f.centroid[1].to_bits(),
-                f.centroid[2].to_bits(),
-            ))
+            .entry(reflux_key(coarse, fine, normal, f.centroid))
             .or_insert(0) += 1;
     }
 
@@ -729,16 +732,7 @@ pub fn coarse_fine(
             reflux_level_bad += 1;
         }
         *from_reflux
-            .entry((
-                coarse,
-                fine,
-                an[0].to_bits(),
-                an[1].to_bits(),
-                an[2].to_bits(),
-                ct[0].to_bits(),
-                ct[1].to_bits(),
-                ct[2].to_bits(),
-            ))
+            .entry(reflux_key(coarse, fine, an, ct))
             .or_insert(0) += 1;
     }
     let mut missing = 0usize;
@@ -862,4 +856,43 @@ pub fn transform_check(
     r.max("i5_normal", normal.max);
     r.max("i5_facecent", fcent.max);
     r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reflux_checks_oriented_geometry_and_multiplicity() {
+        let centroid = [0.5, 0.25, 0.25];
+        let face = FaceRec {
+            owner: 1,
+            other: 0,
+            area_normal: [0.25, 0.0, -0.0],
+            centroid,
+            patch: None,
+            axis: 0,
+            hi: true,
+            area: 0.25,
+            off_axis: 0.0,
+        };
+        let good = (0, 1, [-0.25, 0.0, 0.0], centroid);
+        let check = |records: &[(usize, usize, Vec3, Vec3)], missing, extra| {
+            let report = coarse_fine(&[face], &[None; 2], &[0, 1], records);
+            for (key, expected) in [
+                ("i4cf_reflux_missing", missing),
+                ("i4cf_reflux_extra", extra),
+            ] {
+                let row = report.rows.iter().find(|r| r.0 == key).unwrap();
+                assert_eq!(row.1, expected, "{key}");
+            }
+        };
+        check(&[good], 0.0, 0.0);
+        check(&[], 1.0, 0.0);
+        check(&[good, good], 0.0, 1.0);
+        check(&[(0, 1, face.area_normal, centroid)], 1.0, 1.0);
+        let mut shifted = good;
+        shifted.3[1] = f64::from_bits(centroid[1].to_bits() + 1);
+        check(&[shifted], 1.0, 1.0);
+    }
 }
