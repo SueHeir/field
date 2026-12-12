@@ -50,7 +50,13 @@ pub fn norm_sq(v: Vec3) -> f64 {
 /// Euclidean norm `|v|`.
 #[inline]
 pub fn norm(v: Vec3) -> f64 {
-    norm_sq(v).sqrt()
+    let squared = norm_sq(v);
+    if squared.is_infinite() {
+        // Squaring can overflow even when the length is representable.
+        v[0].hypot(v[1]).hypot(v[2])
+    } else {
+        squared.sqrt()
+    }
 }
 
 /// Squared Euclidean distance `|a - b|²`.
@@ -63,6 +69,11 @@ pub fn dist_sq(a: Vec3, b: Vec3) -> f64 {
 #[inline]
 pub fn try_normalize(v: Vec3) -> Option<Vec3> {
     let n = norm(v);
+    if n.is_infinite() && v.iter().all(|x| x.is_finite()) {
+        // Halving preserves direction and bounds the length by sqrt(3) * MAX / 2.
+        let half = scale(v, 0.5);
+        return Some(scale(half, 1.0 / norm(half)));
+    }
     if n > 1e-30 {
         Some([v[0] / n, v[1] / n, v[2] / n])
     } else {
@@ -210,5 +221,42 @@ impl Aabb {
             }
         }
         d2
+    }
+}
+
+#[cfg(test)]
+mod fleet_regression {
+    use super::{norm, try_normalize};
+
+    #[test]
+    fn large_finite_vectors_keep_their_direction() {
+        let k = 2.0_f64.powi(600);
+        let v = [3.0 * k, -4.0 * k, 0.0];
+        assert_eq!(try_normalize(v), Some([0.6, -0.8, 0.0]));
+        assert_eq!(norm(v), 5.0 * k);
+
+        // Even when the length itself exceeds f64::MAX, the direction fits.
+        let diagonal = [f64::MAX, 0.0, f64::MAX];
+        let expected = std::f64::consts::FRAC_1_SQRT_2;
+        assert!(try_normalize(diagonal).is_some_and(|[x, y, z]| {
+            (x - expected).abs() <= f64::EPSILON && y == 0.0 && z == x
+        }));
+    }
+
+    #[test]
+    fn ordinary_vector_has_known_direction() {
+        assert_eq!(try_normalize([3.0, -4.0, 0.0]), Some([0.6, -0.8, 0.0]));
+    }
+
+    #[test]
+    fn cutoff_is_inclusive() {
+        assert_eq!(try_normalize([1e-30, 0.0, 0.0]), None);
+        assert_eq!(try_normalize([0.0; 3]), None);
+    }
+
+    #[test]
+    fn axis_aligned_diagonal_at_largest_finite_length() {
+        let bounds = super::Aabb::new([0.0; 3], [0.0, 0.0, f64::MAX]);
+        assert_eq!(bounds.diagonal(), f64::MAX);
     }
 }
