@@ -183,8 +183,8 @@ pub fn global_index(g: [usize; 3], global: [usize; 3]) -> usize {
 /// # Panics
 ///
 /// Panics on rank 0 if `mesh.dims()` disagrees with the gathered extents, if a
-/// payload length does not match its header, or if the gather left any cell
-/// unwritten — each of which would otherwise produce a confidently wrong digest.
+/// payload length does not match its header, or if any cell has zero or
+/// multiple owners — each of which would otherwise produce a confidently wrong digest.
 /// A disagreement between `offset`/`global` and the mesh's own partition is
 /// therefore a hard failure, not a silent mis-addressed gather.
 pub fn gather_cells_to_root<M, F>(
@@ -226,6 +226,7 @@ where
 
     let n_global = global[0] * global[1] * global[2];
     let mut gathered = vec![f64::NAN; n_global];
+    let mut claims = 0usize;
     let mut place = |buf: &[f64]| {
         assert!(buf.len() >= HEADER, "gather payload is shorter than its header");
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -247,6 +248,7 @@ where
             }
         }
         assert_eq!(p, buf.len(), "gather payload length disagrees with its header");
+        claims += p - HEADER;
     };
     place(&payload);
     for _ in 1..comm.size() {
@@ -258,6 +260,9 @@ where
         gathered.iter().all(|v| !v.is_nan()),
         "gather left holes in the global field: the offsets do not tile it"
     );
+    // With every cell covered, any extra claim proves duplicate ownership,
+    // regardless of arrival order or the values written.
+    assert_eq!(claims, n_global, "gather found duplicate cell ownership");
     Some(gathered)
 }
 
@@ -377,5 +382,110 @@ mod tests {
         let mesh = UniformMesh::from_config(&c);
         let comm = SingleProcessComm::default();
         let _ = gather_cells_to_root(&mesh, [0, 0, 0], [4, 3, 2], |_| 0.0, &comm);
+    }
+}
+
+#[cfg(test)]
+mod fleet_regression {
+    use super::*;
+    use crate::uniform::{UniformMesh, UniformMeshConfig};
+    use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+
+    #[derive(Debug)]
+    struct Root {
+        incoming: Vec<f64>,
+        received: AtomicUsize,
+        barriers: AtomicUsize,
+    }
+
+    impl CommBackend for Root {
+        fn processor_decomposition(&self) -> [i32; 3] {
+            unreachable!()
+        }
+        fn processor_position(&self) -> [i32; 3] {
+            unreachable!()
+        }
+        fn set_processor_grid(&mut self, _: [i32; 3], _: [i32; 3]) {
+            unreachable!()
+        }
+        fn all_reduce_sum_f64(&self, _: f64) -> f64 {
+            unreachable!()
+        }
+        fn all_reduce_min_f64(&self, _: f64) -> f64 {
+            unreachable!()
+        }
+        fn send_f64(&self, _: i32, _: &[f64]) {
+            unreachable!()
+        }
+        fn recv_f64(&self, _: i32) -> Vec<f64> {
+            unreachable!()
+        }
+        fn sendrecv_f64(&self, _: i32, _: &[f64], _: i32) -> Vec<f64> {
+            unreachable!()
+        }
+        fn sendrecv_f64_into(&self, _: i32, _: &[f64], _: i32, _: &mut [f64]) {
+            unreachable!()
+        }
+        fn sendrecv_batch_f64_into(&self, _: &mut [grass_mpi::SendRecvOp<'_>]) {
+            unreachable!()
+        }
+
+        fn rank(&self) -> i32 {
+            0
+        }
+        fn size(&self) -> i32 {
+            i32::try_from(self.incoming.len()).unwrap() + 1
+        }
+        fn recv_f64_any(&self) -> Vec<f64> {
+            let value = self.incoming[self.received.fetch_add(1, SeqCst)];
+            vec![1., 0., 0., 1., 1., 1., value]
+        }
+        fn barrier(&self) {
+            assert_eq!(self.received.load(SeqCst), self.incoming.len());
+            self.barriers.fetch_add(1, SeqCst);
+        }
+    }
+
+    fn gather(incoming: &[f64]) -> std::thread::Result<Vec<f64>> {
+        let mesh = UniformMesh::from_config(&UniformMeshConfig {
+            nx: 1,
+            ny: 1,
+            nz: 1,
+            ng: 1,
+            bounds_lo: [0.; 3],
+            bounds_hi: [1.; 3],
+            ..Default::default()
+        });
+        let comm = Root {
+            incoming: incoming.to_vec(),
+            received: AtomicUsize::new(0),
+            barriers: AtomicUsize::new(0),
+        };
+        let result = std::panic::catch_unwind(|| {
+            gather_cells_to_root(&mesh, [0; 3], [2, 1, 1], |_| 7., &comm).unwrap()
+        });
+        assert_eq!(comm.received.load(SeqCst), incoming.len());
+        assert_eq!(comm.barriers.load(SeqCst), 1);
+        result
+    }
+
+    #[test]
+    fn duplicate_owners_are_rejected() {
+        for values in [[11., 13.], [13., 11.], [11., 11.], [f64::NAN, 11.]] {
+            let result = gather(&values);
+            assert!(
+                result.is_err(),
+                "offsets [0, 1, 1], values {values:?}: got {result:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn disjoint_owners_and_missing_values() {
+        for value in [11., f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(gather(&[value]).unwrap(), [7., value]);
+        }
+        assert!(gather(&[]).is_err());
+        assert!(gather(&[f64::NAN]).is_err());
     }
 }
