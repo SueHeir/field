@@ -98,7 +98,10 @@ pub fn closest_point_on_triangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Triangle
         };
     }
 
-    let vc = d1 * d4 - d3 * d2;
+    // Compute signed subareas directly: on thin triangles the products
+    // of dot products can round to equality even for an interior point.
+    let normal = cross(ab, ac);
+    let vc = dot(normal, cross(ab, ap));
     if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
         let denom = d1 - d3;
         let v = if denom > 0.0 { d1 / denom } else { 0.0 };
@@ -123,7 +126,7 @@ pub fn closest_point_on_triangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Triangle
         };
     }
 
-    let vb = d5 * d2 - d1 * d6;
+    let vb = dot(normal, cross(ap, ac));
     if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
         let denom = d2 - d6;
         let w = if denom > 0.0 { d2 / denom } else { 0.0 };
@@ -136,7 +139,7 @@ pub fn closest_point_on_triangle(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Triangle
         };
     }
 
-    let va = d3 * d6 - d5 * d4;
+    let va = dot(normal, cross(sub(c, b), bp));
     if va <= 0.0 && (d4 - d3) >= 0.0 && (d5 - d6) >= 0.0 {
         let num = d4 - d3;
         let denom = num + (d5 - d6);
@@ -835,4 +838,75 @@ fn partition_in_place<T, F: Fn(&T) -> bool>(slice: &mut [T], pred: F) -> usize {
         }
     }
     i
+}
+
+#[cfg(test)]
+mod fleet_regression {
+    use super::{closest_point_on_triangle, TriangleFeature};
+
+    const H: f64 = 1.0 / 268_435_456.0; // 2^-28
+    const A: [f64; 3] = [0.0; 3];
+    const B: [f64; 3] = [1.0, 0.0, 0.0];
+    const C: [f64; 3] = [1.0, H, 0.0];
+
+    #[test]
+    fn thin_triangle_interior_point_projects_to_itself() {
+        // At x = 1/2 the triangle spans y = 0 to H/2.
+        let p = [0.5, H / 4.0, 0.0];
+        let hit = closest_point_on_triangle(p, A, B, C);
+        assert_eq!(hit.dist_sq, 0.0);
+        assert_eq!(hit.point, p);
+        assert_eq!(hit.barycentric, [0.5, 0.25, 0.25]);
+        assert_eq!(hit.feature, TriangleFeature::Face);
+    }
+
+    #[test]
+    fn thin_triangle_point_below_base_projects_to_edge() {
+        let hit = closest_point_on_triangle([0.5, -H / 4.0, 0.0], A, B, C);
+        assert_eq!(hit.dist_sq, H * H / 16.0);
+        assert_eq!(hit.point, [0.5, 0.0, 0.0]);
+        assert_eq!(hit.barycentric, [0.5, 0.5, 0.0]);
+        assert_eq!(hit.feature, TriangleFeature::Edge01);
+    }
+
+    #[test]
+    fn thin_triangle_short_edge_midpoint_is_not_a_vertex() {
+        let p = [1.0, H / 2.0, 0.0];
+        let hit = closest_point_on_triangle(p, A, B, C);
+        assert_eq!(hit.dist_sq, 0.0);
+        assert_eq!(hit.barycentric, [0.0, 0.5, 0.5]);
+        assert_eq!(hit.feature, TriangleFeature::Edge12);
+    }
+
+    #[test]
+    fn rotated_thin_face_off_plane_mesh_queries() -> Result<(), super::MeshSdfError> {
+        let mesh =
+            super::TriangleMesh::new(vec![A, [1.0, 1.0, 0.0], [1.0, 1.0, H]], vec![[0, 1, 2]]);
+        let sdf = super::MeshSdf::from_mesh(&mesh)?;
+        assert_eq!(sdf.topology().degenerate_triangles, 0);
+
+        // Projection onto x = y averages x and y and preserves z.
+        // At x = y = 1/2, z = H/4 is halfway up the face.
+        let foot = [0.5, 0.5, H / 4.0];
+        for d in [-H / 4.0, H / 4.0] {
+            let p = [0.5 + d, 0.5 - d, foot[2]];
+            let hit = sdf.closest_point_info(p);
+            assert_eq!(hit.distance, (2.0 * d * d).sqrt());
+            assert_eq!(hit.feature, TriangleFeature::Face);
+            assert_eq!(hit.point, foot);
+            assert_eq!(hit.barycentric, [0.5, 0.25, 0.25]);
+            assert_eq!(sdf.query_brute_force(p).closest_point, foot);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rotated_off_plane_projection_on_base_stays_on_edge() {
+        let p = [0.75, 0.25, 0.0];
+        let hit = closest_point_on_triangle(p, A, [1.0, 1.0, 0.0], [1.0, 1.0, 1.0]);
+        assert_eq!(hit.point, [0.5, 0.5, 0.0]);
+        assert_eq!(hit.dist_sq, 0.125);
+        assert_eq!(hit.barycentric, [0.5, 0.5, 0.0]);
+        assert_eq!(hit.feature, TriangleFeature::Edge01);
+    }
 }
