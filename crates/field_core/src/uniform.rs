@@ -30,8 +30,8 @@
 //! is extrapolated — and then from the *global* end spacing.
 //!
 //! An explicit edge array is **validated at construction** (2026-12-05): length
-//! `n + 1`, all-finite, strictly increasing, on all three axes, refused as a
-//! typed [`EdgeArrayError`] naming the axis, the index and the two edge values.
+//! `n + 1`, finite, strictly increasing edges and cell centres on all three axes.
+//! A typed [`EdgeArrayError`] identifies the axis and offending edge or cell.
 //! Before that only the length was checked, anywhere, so a decreasing array, a
 //! repeated edge or a `NaN` built a mesh with non-positive or `NaN` cell widths
 //! and every volume, face area and divergence taken from it was wrong with
@@ -271,7 +271,7 @@ impl UniformMeshConfig {
     }
 
     /// Check that `axis`'s explicit edge array, if it has one, describes a real
-    /// mesh: the right length, all-finite, and **strictly increasing**.
+    /// mesh: the right length, with finite, strictly increasing edges and cell centres.
     ///
     /// WHY THIS EXISTS. Until 2026-12-05 the only thing checked anywhere about
     /// an explicit `x_edges` / `y_edges` / `z_edges` was its *length*. A
@@ -299,7 +299,7 @@ impl UniformMeshConfig {
     /// Checks run in a fixed order so the error is deterministic: length first,
     /// then finiteness over the whole array (a `NaN` must be caught here because
     /// every comparison against it is false, so a monotonicity test alone steps
-    /// straight over it), then strict increase pairwise from index 0.
+    /// straight over it), then strict increase of edges, then centre validation.
     ///
     /// An axis with **no** explicit array is always `Ok`: the uniform split of
     /// the bounding box is not this function's business (`bounds_hi <= bounds_lo`
@@ -307,8 +307,7 @@ impl UniformMeshConfig {
     ///
     /// # Errors
     ///
-    /// [`EdgeArrayError`], naming the axis, the offending index and the two edge
-    /// values involved.
+    /// [`EdgeArrayError`] identifies the axis and the offending edge or cell.
     ///
     /// ```
     /// use field_core::{EdgeArrayError, UniformMeshConfig};
@@ -353,6 +352,14 @@ impl UniformMeshConfig {
                     hi,
                 });
             }
+        }
+        let mut previous = f64::NEG_INFINITY;
+        for (index, pair) in e.windows(2).enumerate() {
+            let value = cell_centre(pair[0], pair[1]);
+            if !value.is_finite() || value <= previous {
+                return Err(EdgeArrayError::InvalidCentre { axis, index, value });
+            }
+            previous = value;
         }
         Ok(())
     }
@@ -492,6 +499,48 @@ impl UniformMeshConfig {
         assert!(n >= 2, "axis {axis} has {n} cell(s); no interior face exists");
         snap_in_edges(&edges, coord, 1, n - 1)
     }
+}
+
+fn cell_centre(lo: f64, hi: f64) -> f64 {
+    0.5 * (lo + hi)
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn periodic_image_edge(edges: &[f64], g: i64) -> f64 {
+    let n = (edges.len() - 1) as i64;
+    let period = edges[edges.len() - 1] - edges[0];
+    edges[g.rem_euclid(n) as usize] + (g.div_euclid(n) as f64) * period
+}
+
+fn validate_periodic_ghosts(axis: usize, edges: &[f64], ng: usize) -> Result<(), DecompositionError> {
+    let n = edges.len() - 1;
+    for high in [false, true] {
+        let mut inner = if high { edges[n] } else { edges[0] };
+        let mut previous = if high {
+            cell_centre(edges[n - 1], inner)
+        } else {
+            cell_centre(inner, edges[1])
+        };
+        for layer in 1..=ng as i64 {
+            let g = if high { n as i64 + layer } else { -layer };
+            let outer = periodic_image_edge(edges, g);
+            let centre = cell_centre(inner, outer);
+            let (width, gap) = if high {
+                (outer - inner, centre - previous)
+            } else {
+                (inner - outer, previous - centre)
+            };
+            if !width.is_finite() || width <= 0.0 || !gap.is_finite() || gap <= 0.0 {
+                return Err(DecompositionError::InvalidPeriodicGhost {
+                    axis,
+                    index: if high { g - 1 } else { g },
+                });
+            }
+            inner = outer;
+            previous = centre;
+        }
+    }
+    Ok(())
 }
 
 /// Structured Cartesian grid resource.
@@ -745,12 +794,7 @@ impl UniformMesh {
     /// The ghost **geometry** on a wrapped axis is the *image* band, not the
     /// owner's coordinate, which is what a periodic ghost must be: the cell at
     /// `x = -dx/2` is the image of the cell at `x = L - dx/2`, one period to the
-    /// left. On a graded axis (explicit `y_edges` / `z_edges`) that image is taken
-    /// from the global edge array modulo the global cell count, so a wrapped
-    /// ghost's width is *bitwise* its owner's and its centre is exactly one period
-    /// away — not a linear extrapolation off the opposite end's spacing, which is
-    /// what this used to be and which is wrong by the whole first-to-last cell
-    /// ratio on a graded mesh. The *values* exchanged are the owner's, bitwise.
+    /// left. Explicit axes require finite positive image widths and centre gaps.
     ///
     /// Fallible for the same reasons as
     /// [`try_from_config_decomposed`](Self::try_from_config_decomposed), plus
@@ -798,6 +842,13 @@ impl UniformMesh {
         // refuses the same config identically and the reported index is the one
         // the user typed. See `UniformMeshConfig::validate_axis_edges`.
         cfg.validate_edges()?;
+        for axis in 0..3 {
+            if periodicity.axis(axis) {
+                if let Some(edges) = cfg.explicit_axis_edges(axis) {
+                    validate_periodic_ghosts(axis, edges, cfg.ng)?;
+                }
+            }
+        }
 
         let dx = (hi[0] - lo[0]) / global_n[0] as f64;
 
@@ -854,11 +905,7 @@ impl UniformMesh {
         // difference between the two end cells — on a 1.12-stretched 20-cell axis
         // the first cell is 8.6x narrower than the last (r^19), so a wrapped ghost's
         // `cell_volume` was wrong by that factor and its centre by about half the
-        // last cell. Any gradient a solver takes across the periodic boundary of a
-        // graded mesh was reading that. (A *uniform* periodic axis changes in the
-        // last bits too, and for the better: the image form makes the ghost's
-        // width bitwise its owner's rather than a renormalised reconstruction of
-        // it.)
+        // last cell.
         //
         // **A non-periodic axis has none.** There — the physical boundary, where
         // no cell exists outside and the ghost band is a modelling device for a
@@ -878,7 +925,6 @@ impl UniformMesh {
             let n_g = n_global as i64;
             let d_first = global_edges[1] - global_edges[0];
             let d_last = global_edges[n_global] - global_edges[n_global - 1];
-            let period = global_edges[n_global] - global_edges[0];
             #[allow(clippy::cast_precision_loss)]
             let edge_at = |g: i64| -> f64 {
                 if (0..=n_g).contains(&g) {
@@ -886,11 +932,7 @@ impl UniformMesh {
                     // that can both see this edge get the identical f64.
                     global_edges[g as usize]
                 } else if periodic {
-                    // The periodic image. Edge `g` is edge `g mod n` displaced by
-                    // whole periods, which makes the ghost's width *bitwise* its
-                    // owner's width and its centre exactly one period from the
-                    // owner's centre — on a graded axis as much as a uniform one.
-                    global_edges[g.rem_euclid(n_g) as usize] + (g.div_euclid(n_g) as f64) * period
+                    periodic_image_edge(global_edges, g)
                 } else if g < 0 {
                     global_edges[0] + (g as f64) * d_first
                 } else {
@@ -905,7 +947,7 @@ impl UniformMesh {
                 let e_lo = edge_at(g_lo + j as i64);
                 let e_hi = edge_at(g_lo + j as i64 + 1);
                 d_arr.push(e_hi - e_lo);
-                c_arr.push(0.5 * (e_lo + e_hi));
+                c_arr.push(cell_centre(e_lo, e_hi));
             }
             (d_arr, c_arr)
         };
@@ -1671,7 +1713,7 @@ fn snap_in_edges(edges: &[f64], coord: f64, min_index: usize, max_index: usize) 
 /// describe a mesh, and why.
 ///
 /// Every variant names the **axis** and, where there is one, the **index** and
-/// the edge value(s) at fault, because the array came from a config file or a
+/// the edge or centre value(s) at fault, because the array came from a config file or a
 /// generator loop and "edges 1 and 2 of y are 0.5 and 0.4" is the only form of
 /// the message a user can act on.
 ///
@@ -1723,6 +1765,15 @@ pub enum EdgeArrayError {
         /// `edges[index + 1]`.
         hi: f64,
     },
+    /// The cell centre is non-finite or not greater than its predecessor.
+    InvalidCentre {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Global cell index.
+        index: usize,
+        /// Computed cell centre.
+        value: f64,
+    },
 }
 
 impl fmt::Display for EdgeArrayError {
@@ -1758,6 +1809,12 @@ impl fmt::Display for EdgeArrayError {
                 index + 1,
                 name(axis),
                 hi - lo
+            ),
+            EdgeArrayError::InvalidCentre { axis, index, value } => write!(
+                f,
+                "{}_edges gives centre {value} for cell {index} on axis {axis}; \
+                 cell centres must be finite and strictly increasing",
+                name(axis)
             ),
         }
     }
@@ -1817,6 +1874,13 @@ pub enum DecompositionError {
     /// every rank refuses the same config identically, so under MPI there is
     /// nothing to reduce.
     EdgeArray(EdgeArrayError),
+    /// A periodic ghost has a non-positive or non-finite width or centre gap.
+    InvalidPeriodicGhost {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Signed global cell index outside the physical domain.
+        index: i64,
+    },
     /// The partition is addressable, but it cannot carry a halo plan — see
     /// [`HaloPlanError`]. Wrapped rather than flattened so the halo module stays
     /// the single owner of that refusal and its fields.
@@ -1842,6 +1906,10 @@ impl fmt::Display for DecompositionError {
             // Forward verbatim: `from_config_decomposed`'s panic message, and
             // every caller that already prints this, must not change wording.
             DecompositionError::EdgeArray(e) => write!(f, "{e}"),
+            DecompositionError::InvalidPeriodicGhost { axis, index } => write!(
+                f,
+                "periodic ghost cell {index} on axis {axis} needs a finite positive width and centre gap"
+            ),
             DecompositionError::HaloPlan(e) => write!(f, "{e}"),
         }
     }
@@ -3904,7 +3972,8 @@ mod tests {
             let c = config_with_axis_edges(axis, 4, bad.clone());
 
             // The trap this test exists for: the pairwise test alone sees nothing.
-            assert!(!(bad[2] <= bad[1]) && !(bad[3] <= bad[2]));
+            assert!(bad[2].partial_cmp(&bad[1]).is_none());
+            assert!(bad[3].partial_cmp(&bad[2]).is_none());
 
             match c.validate_axis_edges(axis) {
                 Err(EdgeArrayError::NonFinite {
@@ -3964,6 +4033,103 @@ mod tests {
                     cells: 4,
                     got: 3,
                 }))
+            );
+        }
+    }
+
+    #[test]
+    fn collapsed_periodic_ghost_is_refused_on_every_rank() {
+        let eps = f64::EPSILON;
+        let last = 1.0 - eps / 2.0;
+        for (edges, ng, expected) in [
+            ([0.0, eps / 4.0, 0.5, last, 1.0], 1, Some(4)),
+            ([0.0, eps / 4.0, 0.5, 0.75, 1.0], 1, Some(4)),
+            ([0.0, eps, 0.5, last, 1.0], 1, Some(4)),
+            ([-1.0, -last, -0.5, -eps / 4.0, 0.0], 1, Some(-1)),
+            ([0.0, 2.0 * eps, 2.25 * eps, 0.75, 1.0], 2, Some(5)),
+            ([0.0, 2.0 * eps, 0.5, last, 1.0], 1, None),
+        ] {
+            let c = UniformMeshConfig {
+                nx: 4,
+                ny: 1,
+                nz: 1,
+                ng,
+                bounds_lo: [edges[0], 0.0, 0.0],
+                bounds_hi: [edges[4], 1.0, 1.0],
+                x_edges: Some(edges.to_vec()),
+                ..cfg()
+            };
+            assert_eq!(c.validate_edges(), Ok(()));
+            for (ranks, rank) in [(2, 1), (2, 0), (1, 0)] {
+                let result = UniformMesh::try_from_config_decomposed_periodic(
+                    &c,
+                    [ranks, 1, 1],
+                    [rank, 0, 0],
+                    HaloTopology::FaceOnly,
+                    HaloPeriodicity::only(0),
+                );
+                assert_eq!(
+                    result.err(),
+                    expected.map(|index| DecompositionError::InvalidPeriodicGhost { axis: 0, index }),
+                    "rank {rank}/{ranks}, edges {edges:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn coincident_cell_centres_are_refused_before_partitioning() {
+        let lo = 1.0 - f64::EPSILON / 2.0;
+        let hi = 1.0 + f64::EPSILON;
+        let c = UniformMeshConfig {
+            nx: 2,
+            ny: 1,
+            nz: 1,
+            ng: 1,
+            bounds_lo: [lo, 0.0, 0.0],
+            bounds_hi: [hi, 1.0, 1.0],
+            x_edges: Some(vec![lo, 1.0, hi]),
+            ..cfg()
+        };
+        for (ranks, rank) in [(1, 0), (2, 0), (2, 1)] {
+            match UniformMesh::try_from_config_decomposed(&c, [ranks, 1, 1], [rank, 0, 0]) {
+                Err(DecompositionError::EdgeArray(e)) => assert_eq!(
+                    e,
+                    EdgeArrayError::InvalidCentre {
+                        axis: 0,
+                        index: 1,
+                        value: 1.0,
+                    }
+                ),
+                Err(e) => panic!("unexpected error: {e}"),
+                Ok(mesh) => {
+                    let n = mesh.n_cells_total();
+                    let lap = crate::operators::two_point_laplacian(&mesh, &vec![1.0; n]);
+                    let owned: Vec<_> = (0..n)
+                        .filter(|&i| mesh.is_local_cell(i))
+                        .map(|i| (mesh.cell_centroid(i)[0], lap[i]))
+                        .collect();
+                    panic!("rank {rank}/{ranks} accepted (x, Laplacian): {owned:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn explicit_centres_must_be_finite_but_need_no_minimum_gap() {
+        let eps = f64::EPSILON;
+        for axis in 0..3 {
+            let valid = config_with_axis_edges(axis, 2, vec![1.0 - eps, 1.0, 1.0 + 2.0 * eps]);
+            assert_eq!(valid.validate_edges(), Ok(()));
+
+            let overflow = config_with_axis_edges(axis, 1, vec![f64::MAX / 2.0, f64::MAX]);
+            assert_eq!(
+                overflow.validate_edges(),
+                Err(EdgeArrayError::InvalidCentre {
+                    axis,
+                    index: 0,
+                    value: f64::INFINITY,
+                })
             );
         }
     }
