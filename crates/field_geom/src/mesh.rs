@@ -264,7 +264,12 @@ impl TriangleMesh {
             let c = self.vertices[i2];
 
             let c_ab_ac = cross(sub(b, a), sub(c, a));
-            let twice_area = norm(c_ab_ac);
+            let mut twice_area = norm(c_ab_ac);
+            if twice_area.is_infinite() {
+                // Squaring finite cross-product components can overflow.
+                let [x, y, z] = c_ab_ac;
+                twice_area = x.hypot(y).hypot(z);
+            }
             if twice_area <= 1e-24 || i0 == i1 || i1 == i2 || i2 == i0 {
                 degenerate_triangles += 1;
             }
@@ -418,4 +423,46 @@ fn angle_between(u: Vec3, v: Vec3) -> f64 {
     }
     let cos_theta = (dot(u, v) / (nu * nv)).clamp(-1.0, 1.0);
     cos_theta.acos()
+}
+
+#[cfg(test)]
+mod fleet_regression {
+    use super::TriangleMesh;
+
+    #[test]
+    fn large_right_triangle_has_finite_area() {
+        let leg = 1e80;
+        let mesh = TriangleMesh::new(
+            vec![[0.0; 3], [leg, 0.0, 0.0], [0.0, leg, 0.0]],
+            vec![[0, 1, 2]],
+        );
+        let report = mesh.topology_report();
+        assert_eq!(report.surface_area, (0.5 * leg) * leg);
+        assert_eq!(report.degenerate_triangles, 0);
+    }
+
+    #[test]
+    fn ordinary_right_triangle_has_area_six() {
+        let mesh = TriangleMesh::new(
+            vec![[0.0; 3], [3.0, 0.0, 0.0], [0.0, 4.0, 0.0]],
+            vec![[0, 1, 2]],
+        );
+        let report = mesh.topology_report();
+        assert_eq!(report.surface_area, 6.0);
+        assert_eq!(report.degenerate_triangles, 0);
+    }
+
+    #[test]
+    fn tilted_triangle_area_survives_sum_of_squares_overflow() {
+        // 33² + 56² = 65². Each squared cross component fits, but
+        // their sum is 65² * 2^1012, just beyond the f64 range.
+        let s = 2.0_f64.powi(253);
+        let mesh = TriangleMesh::new(
+            vec![[0.0; 3], [s, 0.0, 0.0], [0.0, 33.0 * s, 56.0 * s]],
+            vec![[0, 1, 2]],
+        );
+        let report = mesh.topology_report();
+        assert_eq!(report.surface_area, 0.5 * s * (65.0 * s));
+        assert_eq!(report.degenerate_triangles, 0);
+    }
 }
