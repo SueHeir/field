@@ -107,7 +107,7 @@
 //!   [`UniformMesh`](crate::UniformMesh) halo for its background grid and today
 //!   has **no halo gate at all**.
 //! - **`dev_field_efvm`**, the CFD tier, via `examples/bench_halo_partition`.
-//! - **`dev_field_mr`**, whose enthalpy accounting is the same interior-only
+//! - A downstream conduction solver, whose enthalpy accounting is the same interior-only
 //!   `Σ_c V_c T_c` that `examples/bench_conduction_transient` gates, written out
 //!   by hand in both places until now.
 //!
@@ -1005,7 +1005,7 @@ pub fn interior_spacing_deviation<M: StructuredMesh>(
 /// - **any AMR solver deciding whether it needs a non-orthogonal correction.**
 ///   That decision is `max_f non_orthogonality(f) > tol`, evaluated once at mesh
 ///   build, and it is the number to report when the answer is "yes".
-/// - **`dev_field_mr`** conduction, which rides
+/// - Downstream conduction solvers, which ride
 ///   [`crate::operators::two_point_laplacian`] and therefore inherits exactly
 ///   this error term.
 ///

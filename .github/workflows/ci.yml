@@ -84,8 +84,8 @@ jobs:
       # binaries. `origin/main` then spent several hours where
       # `cargo check --workspace --all-targets` exited 101 and
       # `cargo test -p field_core` did not compile at all, which took two
-      # registry gates red with it and broke `dev_field_efvm`'s and
-      # `dev_field_mr`'s CI, both of which path-depend on this tree.
+      # registry gates red with it and broke `dev_field_efvm`'s
+      # CI, which path-depends on this tree.
       #
       # Three things about it are deliberate:
       #
@@ -152,7 +152,7 @@ jobs:
       # Scope: the full workspace (`--workspace --all-targets --no-deps`),
       # covering all five FIELD library crates (`field_core`, `field_amr`,
       # `field_transfer`, `field_mesh_derive`, `field_p4est`, inherited by
-      # downstream consumers `dev_field_fem`, `dev_field_mr`, `dev_field_efvm`)
+      # downstream consumers `dev_field_fem`, `dev_field_efvm`)
       # plus all example binaries and tests.
       #
       # Measured clippy versions (2026-12-09, branch

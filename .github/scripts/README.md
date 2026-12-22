@@ -7,8 +7,8 @@ modifying any source checkout:
 
 1. **`.github/scripts/check_downstream_matrix.sh`** — per-consumer-arm matrix
    runner that tests a candidate FIELD worktree or git branch (`--branch <ref>`)
-   across `dev_field_efvm`, `dev_field_fem`, `dev_couple_dem_cfd`,
-   `dev_couple_sph_cfd`, and records `dev_field_mr` as `WITHHELD` (private repo).
+   across `dev_field_efvm`, `dev_field_fem`, `dev_couple_dem_cfd`, and
+   `dev_couple_sph_cfd`.
    Any dependency checkout not supplied locally is shallow-cloned from GitHub
    `main` into the scratch tree.
 2. **`.github/scripts/check_efvm_downstream.sh`** — single-consumer isolation
@@ -45,7 +45,6 @@ FIELD_REV="$(git rev-parse HEAD)"
 | `fem` | `dev_field_fem` | `--workspace --features mpi_backend` | Currently a private GitHub repo; recorded as `WITHHELD` only when `dev_field_fem` itself cannot be cloned (unless `--fem <path>` is supplied); public `grass` clone failures record `FAIL` |
 | `dem_cfd` | `dev_couple_dem_cfd` | `--workspace` | Stages `--dep soil --dep dev_field_efvm` |
 | `sph_cfd` | `dev_couple_sph_cfd` | `--workspace` | Stages `--dep soil --dep dev_soil_sph --dep dev_field_efvm --dep dev_couple_peri_cfd` |
-| `mr` | `dev_field_mr` | — | Always `WITHHELD` (private material-response repo; never fetched or built by the public gate) |
 
 Clone failures for any public dependency (`grass`, `soil`, `dev_field_efvm`,
 `dev_soil_sph`, `dev_couple_peri_cfd`, `dev_couple_dem_cfd`,
@@ -59,7 +58,7 @@ offline host or network outage cannot produce a false green run.
 | `--field <path>` | Candidate FIELD checkout (default: repo root; env: `FIELD_DIR`) |
 | `--branch`, `--field-ref <ref>` | Export a specific git ref from `--field` via `git archive` into scratch |
 | `--field-rev <sha>` | Commit SHA label when `.git` is absent, e.g. under `mac-run` (env: `FIELD_REV`) |
-| `--arm <name>` | `efvm`, `fem`, `dem_cfd`, `sph_cfd`, `mr`, or `all` (repeatable; default: `all`) |
+| `--arm <name>` | `efvm`, `fem`, `dem_cfd`, `sph_cfd`, or `all` (repeatable; default: `all`) |
 | `--grass`, `--soil`, `--efvm`, `--fem`, `--dem-cfd`, `--sph-cfd`, `--sph`, `--peri-cfd` | Optional local checkout overrides (otherwise shallow-cloned from GitHub `main`) |
 | `--scratch-root <path>` | Base directory for scratch clones and staging (default: `${STAGE_ROOT_BASE:-${TMPDIR:-/tmp}}`) |
 | `--log <path>` | Tee plain-text output (`CARGO_TERM_COLOR=never`) to `<path>` |
@@ -145,7 +144,6 @@ was modified to obtain these results. Full Mac mini run log:
 | `fem` | `dev_field_fem` | **WITHHELD** | — | 0s | `dev_field_fem` is currently a private GitHub repository; HTTPS and SSH clone both fail on unauthenticated Mac mini runners (`grass` cloned cleanly). Measured separately on `elizabeth-hpc` below. |
 | `dem_cfd` | `dev_couple_dem_cfd` | **FAIL** | `101` | 4s | Fails at `cargo metadata`: `no matching package named 'cfd_boundary' found` in `dev_field_efvm` `main`. `dev_couple_dem_cfd` `6b35fc44` still references pre-v0.1.0 `cfd_*` crate names (renamed to `field_efvm_*` in `dev_field_efvm` `5a0d0155`). |
 | `sph_cfd` | `dev_couple_sph_cfd` | **PASS** | `0` | 12s | `--workspace` unified all 26 staged crates across FIELD, GRASS, SOIL, `dev_soil_sph`, `dev_field_efvm`, and `dev_couple_peri_cfd` and compiled cleanly. |
-| `mr` | `dev_field_mr` | **WITHHELD** | — | 0s | Private material-response repository; excluded from the public FIELD downstream gate by policy. |
 
 ### Supplemental `dev_field_fem` check (`elizabeth-hpc`, `Linux x86_64`, `rustc 1.96.1`, `qsub` job `11029`)
 
@@ -178,4 +176,3 @@ both `field_efvm_solver` and `field_efvm_ibm` compile cleanly under
 - `dev_couple_peri_cfd`: `8690a09d3859942ffe4a66ed8baac69e0a58cd07`
 - `dev_couple_dem_cfd`: `6b35fc4430648a6d72d498d0c53be8f790d81324`
 - `dev_couple_sph_cfd`: `099cce31408d92587d1f819d6167309a4e28501a`
-- `dev_field_mr`: `WITHHELD` (private repo)

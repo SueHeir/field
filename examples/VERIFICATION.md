@@ -3743,7 +3743,7 @@ coarse/fine interface, nor for the 2 or 4 sub-faces of a same-level interface
 **FIELD rule.** Generic mesh-substrate AMR transfer machinery, unfixable from
 outside (a consumer cannot add ghost leaves to a `ForestMesh` it did not build).
 Named second consumers: `dev_field_lbm`'s AMR path (same coarse/fine flux
-matching, same owner-only wall fill) and the `dev_field_mr` conduction tier (an
+matching, same owner-only wall fill) and the downstream conduction tier (an
 adapted heat-shield mesh must conserve enthalpy across a refinement jump; a wall
 that leaks enthalpy is this defect with a different conserved variable).
 
@@ -4572,7 +4572,7 @@ mass-matrix checks; `Q1` nodal interpolation is exact for multilinears, so
 `analytic_multilinear` gates its projection and interpolation at round-off
 instead of at second order; and it reads `child_volume_spread` to know the
 ladder's grading before choosing a smoother, since grading is what makes a point
-smoother's convergence anisotropic. A third consumer is **`dev_field_mr`**, whose
+smoother's convergence anisotropic. A third consumer is a downstream conduction solver, whose
 enthalpy accounting is the same interior-only `Σ_c V_c T_c` this repo's
 `bench_conduction_transient` gates. Nothing promoted here knows any physics: the
 inputs are a mesh and a `&[f64]`.
@@ -5308,7 +5308,7 @@ geometry rather than something a solver would call.
 
 #### The FIELD rule — the named second consumer
 
-**`dev_field_mr`, the conduction / material-response tier**, is the named second
+**A downstream conduction / material-response tier** is the named second
 consumer and the one that makes this a promotion rather than a benchmark: a
 transient conduction solve `ρc ∂T/∂t = ∇·(κ∇T)` *is* `two_point_laplacian` at
 constant `κ` and `face_divergence` fed a two-point Fourier flux when `κ` varies —
@@ -5581,7 +5581,7 @@ neighbours the fine level's do, and which asserts that each rank's local block
 nests 2:1 exactly rather than silently needing cross-rank agglomeration. The
 pre-existing `from_base` builds *serial* levels with empty halo plans — enough to
 gate the transfer operators, not enough to carry a smoother. Second consumers
-named: **`dev_field_fem`'s multigrid setup** and **`dev_field_mr`'s implicit
+named: **`dev_field_fem`'s multigrid setup** and **a downstream implicit
 conduction solve**, both of which need a decomposed ladder with per-level halo
 plans, and both of which need a convergence-rate claim before choosing a
 smoother. The Laplacian, the cycle and both smoothers stay in `examples/`.
@@ -5711,7 +5711,7 @@ bench's `RESULTS.md`, *Promotion of the control into `field_core`*.
 - **One operator, no variable coefficients.** A constant-coefficient negative
   Laplacian and nothing else. A convergence factor is a property of the operator
   as much as the cycle; nothing here says what an advection–diffusion operator, a
-  Helmholtz shift (which is what `dev_field_mr`'s conduction step is) or an
+  Helmholtz shift (which is what an implicit conduction step is) or an
   anisotropic operator does. Variable and jump coefficients are where geometric
   multigrid degrades most, and where point-vs-line smoother is actually decided.
 - **Cell-centred against vertex-centred — the irreducible mismatch.** Briggs
@@ -6097,7 +6097,7 @@ shipped that arithmetic in `amr_forest_owner_rank` and, from np = 4 up, routed
 arithmetic by asking p8est to walk its own global partition once per point — a
 correct answer that costs one callback per **root tree** per query, for a query
 whose second consumer (`dev_couple_dem_cfd`) calls it once per particle per step
-and whose third (`dev_field_mr`'s conduction tier) will call it once per surface
+and whose third (a downstream conduction tier) will call it once per surface
 sample.
 
 The defect was not a typo at one site; it was a shape. Every spatial query in
@@ -7042,9 +7042,9 @@ GRASS/`cfd_solver` API drift, outside this goal's scope; FOLLOWUP.
 
 **The other tiers named for this change do not actually take `field_p4est`
 today — measured, not assumed.** Grepping every local `Cargo.toml` in
-`dev_field_fem`, `dev_field_lbm`, `dev_field_mr`, `dev_couple_dem_cfd`,
+`dev_field_fem`, `dev_field_lbm`, `dev_couple_dem_cfd`,
 `dev_couple_sph_cfd` and `dev_couple_matrix` for `field_p4est` returns nothing:
-each depends on `field_core` only (`dev_field_fem` and `dev_field_mr` by git
+each depends on `field_core` only (`dev_field_fem` by git
 branch `main`, the `dev_couple_*` repos by `path = "../field/crates/field_core"`).
 `dev_field_efvm` and its `crates/test_cfd` are the only consumers of
 `field_p4est` in the fleet. So those tiers **cannot** be affected by this change:
@@ -7096,7 +7096,7 @@ is WITHHELD; there was nothing to run.
 
 ## Full-workspace clippy gate across clippy 0.1.96 and 0.1.100 (`auto/cfd-field-clippy-manual-slice-fill`, 2026-12-09)
 
-**What this closes.** Earlier entries in this document recorded that `crates/field_core/src/operator.rs:191` tripped `clippy::manual_slice_fill` under the Mac minis' `clippy 0.1.100` (blocking `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est` and downstream `field_core` consumers `dev_field_fem` and `dev_field_mr` on aarch64), while `elizabeth-hpc`'s `clippy 0.1.96` did not emit that lint. On base `5c26fda`, `crates/field_core/src/operator.rs:191` was already fixed by commit `3bbed52` ("Use slice fill for FIELD cell vectors", 2026-12-05), leaving all five library crates (`field_core`, `field_mesh_derive`, `field_amr`, `field_p4est`, `field_transfer`) clippy-clean on both toolchains.
+**What this closes.** Earlier entries in this document recorded that `crates/field_core/src/operator.rs:191` tripped `clippy::manual_slice_fill` under the Mac minis' `clippy 0.1.100` (blocking `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est` and downstream `field_core` consumers on aarch64), while `elizabeth-hpc`'s `clippy 0.1.96` did not emit that lint. On base `5c26fda`, `crates/field_core/src/operator.rs:191` was already fixed by commit `3bbed52` ("Use slice fill for FIELD cell vectors", 2026-12-05), leaving all five library crates (`field_core`, `field_mesh_derive`, `field_amr`, `field_p4est`, `field_transfer`) clippy-clean on both toolchains.
 
 Sweeping the full workspace (`--workspace --all-targets --keep-going`) on both toolchains exposed remaining lints in six example packages:
 
@@ -7691,7 +7691,7 @@ The permutation is not exotic and it was not confined to MPI: on a **serial**
 mesh the low-corner cell already summed `x-hi, x-lo, y-hi, y-lo, z-hi, z-lo`
 while every interior cell summed `x-lo, y-lo, z-lo, x-hi, y-hi, z-hi`. Three
 tiers' bitwise rank-invariance gates stood on the property anyway —
-`dev_field_mr`'s explicit path records it in its `VERIFICATION.md` as
+a downstream conduction solver's explicit path records it in its `VERIFICATION.md` as
 *fortunate* rather than guaranteed, which is exactly right — and they were
 passing because their particular residuals happened not to expose the
 permutation, not because the substrate forbade it.
@@ -8198,8 +8198,6 @@ deleted, nothing applied -- through
 "red against field main" statements in the sections above, which were true of
 `da60f9e`. Its literals are still exhaustive, so they will break on the next
 field; moving them to `..Default::default()` is that repo's FOLLOWUP.
-`dev_field_mr` is private and was not grafted here (WITHHELD, as in the
-downstream matrix baseline).
 
 ### Honest weaknesses
 
@@ -8267,7 +8265,7 @@ tier: `cfd_solver::directional_cell_sizes` was rebuilt from a full face sweep on
 every single step, for the sole reason that `FvMesh` exposed nothing a cache
 could be invalidated against. The second consumer named under FIELD's rule is
 **`dev_field_fem`**, whose graded-element Jacobians are derived from exactly the
-same geometry and are recomputed per assembly today; the **`dev_field_mr`
+same geometry and are recomputed per assembly today; the **downstream
 conduction tier** is a third, because an adapting mesh must know when its
 stencil coefficients went stale — there, a missed invalidation is a wrong
 answer, not a slow one.
@@ -8556,7 +8554,6 @@ efvm     dev_field_efvm       PASS (exit 0)       PASS (exit 0)   --workspace --
 fem      dev_field_fem        FAIL (exit 101)     FAIL (exit 101)
 dem_cfd  dev_couple_dem_cfd   PASS (exit 0)       PASS (exit 0)
 sph_cfd  dev_couple_sph_cfd   PASS (exit 0)       PASS (exit 0)
-mr       dev_field_mr         WITHHELD            WITHHELD        private repo
 ```
 
 The `fem` red is identical on both sides and is not a FIELD problem:
@@ -8680,7 +8677,7 @@ boundary condition: only face *types* and the standard ghost-cell lifts that mov
 a consumer's own data into the right-hand side.
 
 **Second consumer (FIELD rule).** The named downstream consumer is the
-material-response tier `dev_field_mr`: its cell-centred finite-volume conduction
+material-response tier: its cell-centred finite-volume conduction
 step solves `(rho c_p V/dt + K) T = b` with `K` built from distance-weighted
 harmonic face conductances, which is exactly `sigma phi - div(beta grad phi)`
 on a uniform box, and its Darcy pore-pressure solve has the same form. CFD is
@@ -8756,7 +8753,7 @@ take their edges from that one validated `axis_edges` instead of restating
 the uniform-split expression (the expression is token-for-token the same, so
 the arrays are bitwise unchanged). It is a pre-flight check on the config: no
 geometry expression was edited. FIELD-rule second consumers: `dev_field_fem`
-(graded element Jacobians divide by cell volume) and `dev_field_mr`
+(graded element Jacobians divide by cell volume) and a conduction solver
 (through-thickness mesh graded from hand-entered layer thicknesses).
 
 New tests (`crates/field_core/src/uniform.rs`): a decreasing array, a
@@ -8802,7 +8799,7 @@ records.
 Both were built and tested on elizabeth-hpc (`qsub`, x86_64) against base and
 branch with the same override, so any difference would be this change.
 
-- **`dev_field_mr`** (private, so only the outcome is recorded here), with a scratch
+- **A conduction consumer** (only the outcome is recorded here), with a scratch
   `[patch]` of `field_core` to the tree under test and of grass to field's
   pin `3e00781` (its own lock pins an older grass, which otherwise gives two
   `grass_mpi` in the graph — true on base too): `cargo test --release

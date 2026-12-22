@@ -37,7 +37,7 @@ so there was no way to hold the array safely, so nobody did.
 The fix is substrate, not CFD: a monotonic geometry revision on `FvMesh`, plus a
 cached-derived-array helper keyed on it. Its second consumer under FIELD's rule
 is **`dev_field_fem`**, whose graded-element Jacobians are derived from exactly
-the same geometry and are recomputed per assembly today; the **`dev_field_mr`
+the same geometry and are recomputed per assembly today; the **downstream
 conduction tier** is a third, because an adapting heat-shield mesh has to know
 when its stencil coefficients went stale, and getting that wrong is a wrong
 answer rather than a slow one.

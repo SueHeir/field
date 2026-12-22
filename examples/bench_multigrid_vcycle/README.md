@@ -343,7 +343,7 @@ can choose a smoother:
   ladder whose per-level halo plans line up, so a smoother can run on every
   level. Without this it would either reimplement the constructor or restrict its
   multigrid to one rank.
-* **`dev_field_mr`'s implicit conduction solve.** An implicit conduction step is a
+* **a downstream implicit conduction solve.** An implicit conduction step is a
   Helmholtz solve `(I/Δt − ∇·k∇)u = b` on the same structured ladder; the
   smoother choice and the expected factor are the open question there, and this
   benchmark is the only measurement of either on FIELD.
@@ -388,7 +388,7 @@ Stated before the numbers, and not softened by them.
    Briggs' bands are for that operator, so the comparison is fair — but a
    convergence factor is a property of the operator *and* the cycle, and nothing
    here says what happens to an advection–diffusion operator, a Helmholtz shift,
-   or an anisotropic one. `dev_field_mr`'s conduction solve is a Helmholtz shift,
+   or an anisotropic one. An implicit conduction solve is a Helmholtz shift,
    so this is the first thing a consumer needs beyond this benchmark.
 2. **One geometry family.** Cartesian boxes on the unit square, uniform or
    geometrically graded on one axis. No curvilinear mesh, no AMR ladder, no

@@ -28,7 +28,7 @@ physics, and FIELD owns none. Those modules are **removed** from this branch
 
 What stayed is mesh-substrate machinery that two different tiers need unchanged:
 
-| piece | material-response consumer (conduction / Darcy, `dev_field_mr`) | CFD consumer (a future projection solver in `dev_field_efvm`) |
+| piece | material-response consumer (conduction / Darcy) | CFD consumer (a future projection solver in `dev_field_efvm`) |
 |---|---|---|
 | `MacGrid`, `ScalarField` | temperature, pore pressure on cell centres | pressure on cell centres |
 | `FaceField` + `compute_divergence` | heat flux, Darcy flux `q = -K grad p`, `div q = s` | staggered velocity, `div u` |
@@ -36,7 +36,7 @@ What stayed is mesh-substrate machinery that two different tiers need unchanged:
 | `GmgPcgSolver::with_coefficients`, `set_coefficients` | `k(x)` / `K(x)/mu` with jumps (harmonic face mean), implicit step `rho c_p/dt + K`, re-frozen per Picard iteration | variable-density projection `div((1/rho) grad p)`, implicit viscous step |
 | `PoissonBc`, `add_dirichlet_lift`, `add_neumann_lift` | fixed-temperature / fixed-pressure faces, prescribed heat or mass inflow | outflow `p = 0`, wall `dp/dn = 0` |
 
-**The named second consumer** is the material-response tier `dev_field_mr`. Its
+**The named second consumer** is a downstream material-response tier. Its
 cell-centred finite-volume conduction step solves `(rho c_p V / dt + K) T = b`,
 where `K` is assembled from distance-weighted harmonic face conductances and a
 Dirichlet wall adds a half-cell conductance to the diagonal; on a uniform box

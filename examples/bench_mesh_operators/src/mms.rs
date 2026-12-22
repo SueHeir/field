@@ -17,7 +17,7 @@
 //! [`field_core::operators`] and [`field_core::verify::non_orthogonality`],
 //! because none of them contains any physics: they are the mesh contraction
 //! `(1/V_c) Σ_f s_f q_f` with the flux supplied by the caller, which is exactly
-//! what `dev_field_efvm`'s flux loop and the `dev_field_mr` conduction solver
+//! what `dev_field_efvm`'s flux loop and the downstream conduction solver
 //! both need. The stencil analyses that fix this bench's pre-registered order
 //! bands moved with them and are now the doc comments on those functions —
 //! read them there; nothing in the arithmetic changed, and `RESULTS.md` records

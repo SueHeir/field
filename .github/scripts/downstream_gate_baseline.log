@@ -6,7 +6,7 @@ Host:         Elizabeths-Mac-Mini
 Arch:         Darwin arm64
 rustc:        rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:        cargo 1.100.1 (3acc79c0c 2026-11-05)
-Arms:         efvm fem dem_cfd sph_cfd mr
+Arms:         efvm fem dem_cfd sph_cfd
 FIELD source: worktree (rev from --field-rev/FIELD_REV)
 FIELD rev:    385036427ab548872075613d5e056d1cb75e8749
 
@@ -32,7 +32,6 @@ Input revisions:
   dev_couple_peri_cfd:   8690a09d3859942ffe4a66ed8baac69e0a58cd07
   dev_couple_dem_cfd:    6b35fc4430648a6d72d498d0c53be8f790d81324
   dev_couple_sph_cfd:    099cce31408d92587d1f819d6167309a4e28501a
-  dev_field_mr:          WITHHELD (private repo)
 
 --------------------------------------------------------------------------------
 ==> ARM: efvm (dev_field_efvm) — --workspace --features mpi_backend
@@ -446,12 +445,6 @@ warning: `soil_core` (lib) generated 2 warnings
 ==> Downstream dev_couple_sph_cfd check passed.
 ==> ARM sph_cfd: PASS (exit 0, 12s)
 
---------------------------------------------------------------------------------
-==> ARM: mr (dev_field_mr) — WITHHELD
---------------------------------------------------------------------------------
-WITHHELD: dev_field_mr is a private repository; public FIELD downstream gate
-does not fetch, build, or publish private material-response code or logs.
-
 ================================================================================
 Summary
 ================================================================================
@@ -461,5 +454,4 @@ efvm       dev_field_efvm         PASS       0      7        --workspace --featu
 fem        dev_field_fem          WITHHELD   -      0        unable to clone dev_field_fem via HTTPS or SSH
 dem_cfd    dev_couple_dem_cfd     FAIL       101    4        --workspace
 sph_cfd    dev_couple_sph_cfd     PASS       0      12       --workspace
-mr         dev_field_mr           WITHHELD   -      0        private repo
 ================================================================================

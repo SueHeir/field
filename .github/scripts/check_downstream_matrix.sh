@@ -18,8 +18,7 @@ verification, and `cargo build` to .github/scripts/check_efvm_downstream.sh).
 Original source checkouts are never modified. Any dependency repo not supplied
 as a local path is shallow-cloned from public GitHub (`main`) into the scratch
 tree. Clone failures for public repos record FAIL (exiting non-zero); WITHHELD
-is reserved strictly for `dev_field_mr` (private repo) and for `dev_field_fem`
-when `dev_field_fem` itself cannot be cloned.
+is reserved strictly for `dev_field_fem` when it cannot be cloned.
 
 Arms (--arm, repeatable; default: all):
   efvm      dev_field_efvm (--workspace --features mpi_backend)
@@ -27,8 +26,7 @@ Arms (--arm, repeatable; default: all):
   dem_cfd   dev_couple_dem_cfd (--workspace; deps: soil, dev_field_efvm)
   sph_cfd   dev_couple_sph_cfd (--workspace; deps: soil, dev_soil_sph,
             dev_field_efvm, dev_couple_peri_cfd)
-  mr        dev_field_mr (WITHHELD: private repo)
-  all       efvm, fem, dem_cfd, sph_cfd, mr
+  all       efvm, fem, dem_cfd, sph_cfd
 
 Options:
   --field <path>         Candidate FIELD checkout (default: repo root; env: FIELD_DIR)
@@ -244,13 +242,12 @@ for raw_arm in "${REQUESTED_ARMS[@]}"; do
             add_arm_unique fem
             add_arm_unique dem_cfd
             add_arm_unique sph_cfd
-            add_arm_unique mr
             ;;
-        efvm|fem|dem_cfd|sph_cfd|mr)
+        efvm|fem|dem_cfd|sph_cfd)
             add_arm_unique "${raw_arm}"
             ;;
         *)
-            echo "error: unknown arm '${raw_arm}' (expected: efvm, fem, dem_cfd, sph_cfd, mr, all)" >&2
+            echo "error: unknown arm '${raw_arm}' (expected: efvm, fem, dem_cfd, sph_cfd, all)" >&2
             exit 2
             ;;
     esac
@@ -504,9 +501,6 @@ printf "  %-22s %s\n" "field:" "${FIELD_REV_RESOLVED}"
 [[ -n "${DEM_CFD_ERR}" ]]  && printf "  %-22s %s\n" "dev_couple_dem_cfd:" "UNAVAILABLE (${DEM_CFD_ERR})"
 [[ -n "${SPH_CFD_REV}" ]]  && printf "  %-22s %s\n" "dev_couple_sph_cfd:" "${SPH_CFD_REV}"
 [[ -n "${SPH_CFD_ERR}" ]]  && printf "  %-22s %s\n" "dev_couple_sph_cfd:" "UNAVAILABLE (${SPH_CFD_ERR})"
-if need_arm mr; then
-    printf "  %-22s %s\n" "dev_field_mr:" "WITHHELD (private repo)"
-fi
 echo ""
 
 SUMMARY_ARM=()
@@ -657,20 +651,6 @@ for arm in "${ARMS[@]}"; do
                     --dep "${PERI_CFD_PATH}" \
                     --workspace || break
             fi
-            ;;
-        mr)
-            echo "--------------------------------------------------------------------------------"
-            echo "==> ARM: mr (dev_field_mr) — WITHHELD"
-            echo "--------------------------------------------------------------------------------"
-            echo "WITHHELD: dev_field_mr is a private repository; public FIELD downstream gate"
-            echo "does not fetch, build, or publish private material-response code or logs."
-            echo ""
-            SUMMARY_ARM+=("mr")
-            SUMMARY_REPO+=("dev_field_mr")
-            SUMMARY_STATUS+=("WITHHELD")
-            SUMMARY_RC+=("-")
-            SUMMARY_SECS+=("0")
-            SUMMARY_NOTE+=("private repo")
             ;;
     esac
 done

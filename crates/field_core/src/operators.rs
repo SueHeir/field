@@ -28,7 +28,7 @@
 //! - **`dev_field_efvm`**, the compressible CFD tier: [`face_divergence`] *is*
 //!   its flux loop, with a numerical flux function in place of the closure.
 //!   This is the first consumer.
-//! - **`dev_field_mr`**, the conduction / material-response tier: the named
+//! - A downstream conduction / material-response tier: the named
 //!   second consumer. A transient conduction solve is
 //!   `ρc ∂T/∂t = ∇·(κ∇T)`, which on a cell-centred mesh is exactly
 //!   [`two_point_laplacian`] (constant `κ`) or [`face_divergence`] fed a

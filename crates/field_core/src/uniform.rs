@@ -292,7 +292,7 @@ impl UniformMeshConfig {
     /// Two named second consumers divide by the quantities this guards:
     /// `dev_field_fem`'s graded-element Jacobians divide by cell volume (a zero
     /// width is a singular element matrix; an inverted one is a negative
-    /// Jacobian its assembly cannot detect), and `dev_field_mr`'s
+    /// Jacobian its assembly cannot detect), and a conduction solver's
     /// through-thickness conduction mesh is graded by construction, from
     /// hand-entered layer thicknesses.
     ///
@@ -574,7 +574,7 @@ fn validate_periodic_ghosts(axis: usize, edges: &[f64], ng: usize) -> Result<(),
 ///
 /// Three mesh tiers already gate on the property this gives them:
 ///
-/// - **`dev_field_mr`**'s explicit path records bitwise rank-invariance in its
+/// - A downstream conduction solver's explicit path records bitwise rank-invariance in its
 ///   `VERIFICATION.md` as *fortunate* rather than guaranteed — it is this
 ///   ordering, and before this it held only because its residual happened not to
 ///   expose the subdomain-edge permutation.

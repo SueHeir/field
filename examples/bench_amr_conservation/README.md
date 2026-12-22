@@ -342,7 +342,7 @@ and it cannot be fixed from outside: a consumer cannot add ghost leaves to a
 - **`dev_field_lbm`'s AMR path** — the same coarse/fine flux matching and the
   same owner-only wall fill; a D3Q27 stream reading an aliased ghost gets another
   cell's distribution.
-- **the `dev_field_mr` conduction tier** — an adapted heat-shield mesh must
+- **the downstream conduction tier** — an adapted heat-shield mesh must
   conserve enthalpy across a refinement jump, and a wall that leaks enthalpy is
   this same defect with a different conserved variable.
 

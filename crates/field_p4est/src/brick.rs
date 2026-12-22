@@ -36,7 +36,7 @@
 //!
 //! Coupling tiers that route a physical position to a fluid rank or cell:
 //! `dev_couple_dem_cfd` does it for every particle every step, and
-//! `dev_field_mr`'s conduction tier will do it for every surface sample. Both
+//! a downstream conduction tier will do it for every surface sample. Both
 //! need the *tree* of a point (to shard work, to group samples per tree, to
 //! cross-check a `LeafInfo::tree_id`), and neither should re-derive the
 //! numbering. [`BrickTreeMap::cell_of_tree`] is the inverse they want when they

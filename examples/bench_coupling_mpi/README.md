@@ -114,7 +114,7 @@ default `accelerate_reduced` on more than one rank. It runs under plain
 - `.github/scripts/check_downstream_matrix.sh` on `mini-1` against this branch:
   `dev_field_efvm` (`--workspace --features mpi_backend`), `dev_couple_dem_cfd`,
   `dev_couple_sph_cfd` build **PASS**; `dev_field_fem` WITHHELD (clone failed
-  on the Mac), `dev_field_mr` WITHHELD (private). `dev_field_efvm`'s
+  on the Mac). `dev_field_efvm`'s
   `Cargo.lock` contains no `field_transfer`, and this branch leaves every crate
   it does compile (`field_core`, `field_amr`, `field_p4est`, `field_geom`,
   `field_mesh_derive`) byte-identical to `origin/main`, so its gates cannot change.

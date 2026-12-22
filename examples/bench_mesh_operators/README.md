@@ -806,7 +806,7 @@ reason the operators are in the substrate:
   which is why defect 1 was an `O(1)` error in an FEM face term on any AMR mesh
   by the same arithmetic, and why this arm is the gate that would catch its
   return.
-- **a conduction / material-response solver** (`dev_field_mr`) — the named second
+- **a conduction / material-response solver** — the named second
   consumer, and the one that made this a promotion rather than a benchmark. The
   two-point Laplacian *is* the conduction operator: `ρc ∂T/∂t = ∇·(κ∇T)` is
   `two_point_laplacian` at constant `κ`, and `face_divergence` fed a two-point
