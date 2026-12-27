@@ -91,7 +91,7 @@ fn spring_work_is_negative_energy_derivative() {
 
     let energy = |direction: &[f64; 6], step: f64| {
         let mut displaced = points;
-        for (joint, delta) in displaced[1..4].iter_mut().zip(direction.chunks_exact(2)) {
+        for (joint, delta) in displaced[1..4].iter_mut().zip(direction.as_chunks::<2>().0) {
             joint[0] += step * delta[0];
             joint[1] += step * delta[1];
         }
@@ -113,7 +113,7 @@ fn spring_work_is_negative_energy_derivative() {
     let h = 1e-5;
     for d in directions {
         let mut work = 0.0;
-        for (i, delta) in d.chunks_exact(2).enumerate() {
+        for (i, delta) in d.as_chunks::<2>().0.iter().enumerate() {
             let c = mesh.idx(i, 0, 0);
             assert!(mesh.is_local_cell(c));
             work += fx[c] * delta[0] + fy[c] * delta[1];

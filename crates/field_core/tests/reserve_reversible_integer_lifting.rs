@@ -1,7 +1,7 @@
 use field_core::{face_divergence, FvMesh, StructuredMesh, UniformMesh, UniformMeshConfig};
 
 fn sign(p: usize) -> f64 {
-    if p % 2 == 0 {
+    if p.is_multiple_of(2) {
         1.0
     } else {
         -1.0

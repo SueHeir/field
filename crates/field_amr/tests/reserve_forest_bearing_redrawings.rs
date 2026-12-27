@@ -134,7 +134,7 @@ fn depth_two_kernel_has_seven_independent_redrawings() {
     let mut modes = Vec::new();
     for axis in 0..3 {
         let mut translation = vec![0; width];
-        for cell in translation.chunks_exact_mut(3) {
+        for cell in translation.as_chunks_mut::<3>().0 {
             cell[axis] = 1;
         }
         modes.push(translation);

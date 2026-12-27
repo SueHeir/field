@@ -52,8 +52,8 @@ fn generator(k: f64) -> Matrix {
             .map(|&site| f64::from(site == column))
             .collect();
         let lap = two_point_laplacian(&mesh, &basis);
-        for (row, cell) in owned.into_iter().enumerate() {
-            a[row][column].0 = k * lap[cell];
+        for (row, cell) in a.iter_mut().zip(owned) {
+            row[column].0 = k * lap[cell];
         }
     }
     a[0][0].1 = 3.0;

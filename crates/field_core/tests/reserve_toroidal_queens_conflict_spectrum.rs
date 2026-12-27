@@ -51,6 +51,8 @@ fn diagonal_attacks(n: usize) -> Vec<BTreeSet<usize>> {
     (0..n * n)
         .map(|start| {
             let mut attacked = BTreeSet::new();
+            // `cell` changes inside the loop, so there is no single row to iterate over.
+            #[allow(clippy::needless_range_loop)]
             for direction in 0..2 {
                 let mut cell = start;
                 for _ in 1..n {

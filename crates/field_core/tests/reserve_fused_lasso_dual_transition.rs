@@ -33,8 +33,8 @@ fn dual_hessian() -> [[f64; 6]; 6] {
             .map(|c| f64::from(mesh.cell_centroid(c)[0].floor() == j as f64))
             .collect();
         let lap = two_point_laplacian(&mesh, &basis);
-        for (i, &c) in owned.iter().enumerate() {
-            h[i][j] = -lap[c];
+        for (row, &c) in h.iter_mut().zip(&owned) {
+            row[j] = -lap[c];
         }
     }
     h

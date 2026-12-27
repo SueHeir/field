@@ -64,9 +64,9 @@ fn normal_x_response_vanishes_on_every_owned_leaf() {
     let mesh = patch();
     let response = coordinate_response(&mesh, 0);
     let mut checked = 0;
-    for c in 0..mesh.n_cells_total() {
+    for (c, &value) in response.iter().enumerate() {
         if mesh.is_local_cell(c) {
-            assert_eq!(response[c], 0.0, "at {:?}", mesh.cell_centroid(c));
+            assert_eq!(value, 0.0, "at {:?}", mesh.cell_centroid(c));
             checked += 1;
         }
     }
