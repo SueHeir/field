@@ -240,6 +240,18 @@ class TestGhostBandRecord(unittest.TestCase):
         self.assertIn("/home/someone/mac-run", screen.getvalue())
 
 
+class TestAmrConservationFigure(unittest.TestCase):
+    def title(self, *results):
+        sweep = load_sweep("bench_amr_conservation")
+        svg = sweep.svg_plot({}, {}, [(f"gate {i}", ok, "") for i, ok in enumerate(results)])
+        return re.search(r"2:1 jump &#8212; (\w+)</text>", svg).group(1)
+
+    def test_the_title_gives_the_result_of_the_gates(self):
+        self.assertEqual(self.title(True, True), "PASS")
+        self.assertEqual(self.title(True, False), "FAIL")
+        self.assertEqual(self.title(False, False), "FAIL")
+
+
 @unittest.skipUnless(os.name == "posix", "a shell script")
 class TestDownstreamGateLogs(unittest.TestCase):
     """The logs of `downstream_gates.sh` are committed, so they name no home path."""

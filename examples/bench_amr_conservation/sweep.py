@@ -160,7 +160,7 @@ def svg_plot(cases, prefix_cases, verdicts):
         f'viewBox="0 0 {W} {H}" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">'
     )
     parts.append(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
-    overall = "PASS" if all(v[0] for v in verdicts) else "FAIL"
+    overall = "PASS" if all(ok for _, ok, _ in verdicts) else "FAIL"
     parts.append(
         f'<text x="14" y="24" font-size="15" font-weight="bold">FIELD AMR coarse/fine conservation '
         f'&#8212; closed box, Mach ~400 blast across a 2:1 jump &#8212; {overall}</text>'
