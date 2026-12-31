@@ -5,8 +5,10 @@
 """
 
 import os
+import re
 import sys
 import unittest
+from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +39,27 @@ class TestMacRunHosts(unittest.TestCase):
             self.assertEqual(sweeplib.mac_run_hosts(), ["a", "b"])
         with mock.patch.dict(os.environ, {"MAC_RUN_HOSTS": ""}):
             self.assertEqual(sweeplib.mac_run_hosts(), ["auto"])
+
+
+class TestNoMachineName(unittest.TestCase):
+    """Only `host_label` may say where a record was made. See its docstring."""
+
+    READS = re.compile(r"hostname|nodename|getfqdn|platform\.(node|uname)\b|uname\(\)\[1\]"
+                       r"|\buname +(-[a-z]*[an]|--(all|nodename))", re.I)
+    ALLOWED = {"test_sweeplib.py", "test_benchcompare.py"}  # tests that fake or search for a machine name
+
+    def test_no_script_or_program_reads_the_machine_name(self):
+        root = Path(__file__).resolve().parents[2]
+        found, seen = [], 0
+        for path in (p for d in ("examples", "crates", ".github/scripts") for p in (root / d).rglob("*")):
+            if path.suffix not in (".py", ".rs", ".sh", ".c") or path.name in self.ALLOWED:
+                continue
+            seen += 1
+            for n, line in enumerate(path.read_text(errors="replace").splitlines(), 1):
+                if self.READS.search(line):
+                    found.append(f"{path.relative_to(root)}:{n}: {line.strip()}")
+        self.assertGreater(seen, 0)
+        self.assertEqual(found, [], "use host_label() instead")
 
 
 if __name__ == "__main__":
