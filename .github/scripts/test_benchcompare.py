@@ -33,6 +33,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import benchcompare as bc
+import sweeplib
 from benchcompare import (KeySetDisagreement, StaleRecord, TargetMismatch,
                           compare_arch, compare_baseline, cite_comparison)
 
@@ -510,6 +511,11 @@ class TestRunHost(unittest.TestCase):
 
     def test_a_given_label_is_used_as_it_is(self):
         self.assertEqual(self.host("seed-1", "node-a"), "node-a")
+
+    def test_the_bare_platform_name_is_not_a_label(self):
+        # `mac-run` gives it to every machine it has no label for.
+        bare = sweeplib.host_label()
+        self.assertNotEqual(self.host("seed-1", bare), self.host("seed-2", bare))
 
     def test_a_record_from_another_machine_is_refused(self):
         rec = {"run_id": self.host("seed-1") + "/x86_64/abc", "summary": "s"}

@@ -577,12 +577,14 @@ def run_host():
 
     `sweeplib.host_label()` alone is the same on every machine of one platform,
     and then a comparison made on one of them could be cited by a run on
-    another at the same commit. So an unlabelled machine also gets six hex
+    another at the same commit. So an unlabelled machine, or one whose label is
+    only the platform name, which is what `mac-run` gives a machine it has no
+    label for, also gets six hex
     digits of a hash of its random machine identifier. They tell machines apart
     and say nothing about which machine it is.
     """
     label = sweeplib.host_label()
-    if os.environ.get("MAC_RUN_HOST", "").strip():
+    if label != sweeplib.platform_label():
         return label
     seed = _machine_seed()
     if not seed:

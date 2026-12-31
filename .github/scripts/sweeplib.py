@@ -220,6 +220,12 @@ def mpirun(
 
 # ────────────────────────── parsing output ──────────────────────────
 
+def platform_label():
+    """`<os>-<arch>`, for example `linux-x86_64` or `macos-arm64`."""
+    system = platform.system().lower()
+    return f"{'macos' if system == 'darwin' else system}-{platform.machine()}"
+
+
 def host_label():
     """The label a record gives the machine it was made on.
 
@@ -230,8 +236,7 @@ def host_label():
     label = os.environ.get("MAC_RUN_HOST", "").strip()
     if label:
         return label
-    system = platform.system().lower()
-    return f"{'macos' if system == 'darwin' else system}-{platform.machine()}"
+    return platform_label()
 
 
 def mac_run_hosts():
