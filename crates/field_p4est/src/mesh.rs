@@ -325,10 +325,10 @@ impl ForestMesh {
         self.cells[c].size
     }
 
-    /// `(center, size)` of each interior leaf, in cell-index order — the geometry
-    /// needed to transfer a per-cell field onto a regridded mesh (see [`locate_in`]).
-    pub fn interior_geometry(&self) -> Vec<(Vec3, Vec3)> {
-        self.cells[..self.n_local].iter().map(|c| (c.center, c.size)).collect()
+    /// Snapshot local leaves in cell order and index them once for all transfer queries.
+    pub fn interior_geometry(&self) -> IndexedGeometry {
+        let cells = self.cells[..self.n_local].iter().map(|c| (c.center, c.size)).collect();
+        IndexedGeometry::new(cells)
     }
 
     /// Number of interior faces whose `other` cell is a cross-rank ghost at a
@@ -357,22 +357,112 @@ impl ForestMesh {
     }
 }
 
-/// Index of the old cell whose axis-aligned box contains `point`, from a
-/// `(center, size)` geometry list (e.g. [`ForestMesh::interior_geometry`] taken
-/// *before* a regrid). The point-sample basis of solution transfer: a refined
-/// child inherits its parent's value; a coarsened cell takes one child's value.
-pub fn locate_in(old_geom: &[(Vec3, Vec3)], point: Vec3) -> Option<usize> {
+/// Local transfer source; raw geometry lists support one-off queries without an index.
+pub trait TransferGeometry: AsRef<[(Vec3, Vec3)]> {
+    /// Return the first containing leaf in original cell order.
+    fn locate(&self, point: Vec3) -> Option<usize> {
+        scan(self.as_ref(), point)
+    }
+}
+
+impl TransferGeometry for [(Vec3, Vec3)] {}
+impl TransferGeometry for Vec<(Vec3, Vec3)> {}
+impl<const N: usize> TransferGeometry for [(Vec3, Vec3); N] {}
+
+/// Immutable geometry and a hierarchy of bounding boxes over consecutive forest leaves.
+#[derive(Clone, Debug)]
+pub struct IndexedGeometry {
+    cells: Vec<(Vec3, Vec3)>,
+    bounds: Vec<(Vec3, Vec3)>,
+}
+
+impl std::ops::Deref for IndexedGeometry {
+    type Target = [(Vec3, Vec3)];
+
+    fn deref(&self) -> &Self::Target {
+        &self.cells
+    }
+}
+
+impl AsRef<[(Vec3, Vec3)]> for IndexedGeometry {
+    fn as_ref(&self) -> &[(Vec3, Vec3)] {
+        &self.cells
+    }
+}
+
+const BLOCK: usize = 4;
+
+impl IndexedGeometry {
+    fn new(cells: Vec<(Vec3, Vec3)>) -> Self {
+        // p4est stores nearby Morton leaves together. Keep their order so a
+        // left-first search resolves overlapping boxes exactly like position().
+        let base = cells.len().div_ceil(BLOCK).next_power_of_two();
+        let mut bounds = vec![([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]); 2 * base];
+        for (i, (c, s)) in cells.iter().enumerate() {
+            let (lo, hi) = &mut bounds[base + i / BLOCK];
+            for d in 0..3 {
+                // Round outwards to include points whose rounded subtraction
+                // in the exact leaf predicate lands on the inclusive limit.
+                let r = radius(s[d]).next_up();
+                lo[d] = lo[d].min(c[d] - r);
+                hi[d] = hi[d].max(c[d] + r);
+            }
+        }
+        for i in (1..base).rev() {
+            let (a, b) = bounds[2 * i];
+            let (c, d) = bounds[2 * i + 1];
+            bounds[i] = (
+                std::array::from_fn(|k| a[k].min(c[k])),
+                std::array::from_fn(|k| b[k].max(d[k])),
+            );
+        }
+        Self { cells, bounds }
+    }
+
+    fn search(&self, node: usize, point: Vec3) -> Option<usize> {
+        let (lo, hi) = self.bounds[node];
+        if !(0..3).all(|d| lo[d] <= point[d] && point[d] <= hi[d]) {
+            return None;
+        }
+        let base = self.bounds.len() / 2;
+        if node < base {
+            return self.search(2 * node, point).or_else(|| self.search(2 * node + 1, point));
+        }
+        let start = (node - base) * BLOCK;
+        let end = (start + BLOCK).min(self.cells.len());
+        scan(&self.cells[start..end], point).map(|offset| start + offset)
+    }
+}
+
+impl TransferGeometry for IndexedGeometry {
+    fn locate(&self, point: Vec3) -> Option<usize> {
+        self.search(1, point)
+    }
+}
+
+/// Find the first containing cell; pass a [`ForestMesh::interior_geometry`] snapshot for indexed lookup.
+pub fn locate_in(old_geom: &(impl TransferGeometry + ?Sized), point: Vec3) -> Option<usize> {
+    old_geom.locate(point)
+}
+
+fn radius(size: f64) -> f64 {
+    0.5 * size * (1.0 + 1e-9)
+}
+
+fn scan(old_geom: &[(Vec3, Vec3)], point: Vec3) -> Option<usize> {
     old_geom.iter().position(|(c, s)| {
+        #[cfg(test)]
+        COMPARISONS.with(|n| n.set(n.get() + 1));
         // Scale-relative slop so on-face points resolve consistently regardless
         // of the absolute cell size (a fixed 1e-12 is meaningless for sub-micron
         // or astronomical domains).
-        (0..3).all(|d| (point[d] - c[d]).abs() <= 0.5 * s[d] * (1.0 + 1e-9))
+        (0..3).all(|d| (point[d] - c[d]).abs() <= radius(s[d]))
     })
 }
 
 /// Conservative transfer requires the old geometry for every sampled point on the same rank.
 pub fn transfer_recursive<T: Copy>(
-    old_geom: &[(Vec3, Vec3)],
+    old_geom: &(impl TransferGeometry + ?Sized),
     old_val: &[T],
     center: Vec3,
     size: Vec3,
@@ -382,7 +472,7 @@ pub fn transfer_recursive<T: Copy>(
         .ok_or_else(|| format!("missing local transfer source at {center:?}"))?;
     // Old cell ⊇ query box (in every axis) ⇒ copy. All-axis test so anisotropic
     // (non-cubic but uniform-aspect) cells transfer conservatively too.
-    let os = old_geom[i].1;
+    let os = old_geom.as_ref()[i].1;
     if (0..3).all(|d| os[d] >= size[d] * (1.0 - 1e-9)) {
         return Ok(old_val[i]);
     }
@@ -453,4 +543,61 @@ impl AdaptiveMesh for ForestMesh {
             f(cf);
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    static COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[test]
+fn indexed_transfer_matches_scan_with_bounded_comparisons() {
+    let mut counts = Vec::new();
+    for scale in [1, 2] {
+        let mut grid = ForestGrid::new(crate::ForestLayout {
+            trees_x: 4 * scale,
+            trees_y: scale,
+            trees_z: scale,
+            xmin: 0.0,
+            xmax: 4.0 * scale as f64,
+            ymin: 0.0,
+            ymax: scale as f64,
+            zmin: 0.0,
+            zmax: scale as f64,
+            min_level: 0,
+        })
+        .unwrap();
+        grid.refine(1, |x, _, _, _| x % 4.0 < 3.0);
+        grid.refine(2, |x, _, _, _| (1.0..2.0).contains(&(x % 4.0)));
+        let mesh = ForestMesh::new(grid);
+        let geom = mesh.interior_geometry();
+        for level in 0..=2 {
+            assert!((0..geom.len()).any(|i| mesh.cell_level(i) == level));
+        }
+        let values: Vec<_> = (0..geom.len()).map(|i| -(i as f64)).collect();
+        let mut worst = 0;
+        for &(center, size) in geom.iter() {
+            // Tensor product covers centre, six faces, twelve edges and eight corners.
+            for code in 0..27 {
+                let point = std::array::from_fn(|d| {
+                    center[d] + ((code / [1, 3, 9][d] % 3) as f64 - 1.0) * 0.5 * size[d]
+                });
+                let expected = geom.iter().position(|(c, s)| {
+                    (0..3).all(|d| (point[d] - c[d]).abs() <= 0.5 * s[d] * (1.0 + 1e-9))
+                }).unwrap();
+                COMPARISONS.set(0);
+                assert_eq!(locate_in(&geom, point), Some(expected), "{point:?}");
+                worst = worst.max(COMPARISONS.get());
+                COMPARISONS.set(0);
+                let value = transfer_recursive(&geom, &values, point, [0.125; 3], &|_| unreachable!())
+                    .unwrap();
+                assert_eq!(value.to_bits(), values[expected].to_bits(), "{point:?}");
+                worst = worst.max(COMPARISONS.get());
+            }
+        }
+        counts.push((geom.len(), worst));
+    }
+    assert_eq!(counts[1].0, 8 * counts[0].0);
+    println!("(cells, max cell comparisons) = {counts:?}");
+    assert!(counts.iter().all(|&(_, worst)| worst <= 32), "limit: 32 cell comparisons");
 }

@@ -45,5 +45,5 @@ pub use brick::BrickTreeMap;
 pub use forest::{
     finalize, init, Error, Face, FinerSet, ForestGrid, ForestLayout, LeafInfo, NeighborSet,
 };
-pub use mesh::{locate_in, transfer_recursive, ForestMesh};
+pub use mesh::{locate_in, transfer_recursive, ForestMesh, IndexedGeometry, TransferGeometry};
 pub use partition::ForestPartitionDirectory;
