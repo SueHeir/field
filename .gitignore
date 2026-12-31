@@ -5,6 +5,10 @@
 # `examples/<name>/.gitignore`, so adding a benchmark does not mean editing this
 # file either -- see examples/ADDING-AN-EXAMPLE.md.
 
+# Everything a gate script printed: it can hold home paths, addresses and names.
+# The scripts write a summary beside it, and that is what gets committed.
+*.full.log
+
 # local knowledge-graph tooling output
 graphify-out/
 

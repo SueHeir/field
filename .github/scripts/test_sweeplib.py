@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -252,50 +253,126 @@ class TestAmrConservationFigure(unittest.TestCase):
         self.assertEqual(self.title(False, False), "FAIL")
 
 
-@unittest.skipUnless(os.name == "posix", "a shell script")
-class TestDownstreamGateLogs(unittest.TestCase):
-    """The logs of `downstream_gates.sh` are committed, so they name no home path."""
+@unittest.skipUnless(os.name == "posix", "shell scripts")
+class TestDownstreamLogs(unittest.TestCase):
+    """The logs of the two downstream scripts are committed. They hold the script's
+    own summary and no output of cargo, git or ssh, in good and in failing runs."""
 
+    ROOT = Path(__file__).resolve().parents[2]
+    PRIVATE_LINE = "ssh: 192.0.2.7 someone@node-1 /Users/someone/x"
+    TOTALS = "3 passed; {} failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
     CARGO = """#!/bin/sh
 case "$1" in
   tree) echo "field_core v0.1.0 ($(dirname "$PWD")/field/crates/field_core)" ;;
   -V) echo "cargo 1" ;;
-  *) echo "   Compiling field_core ($PWD/field_core)"
-     echo "error: $HOME/.cargo/registry/x.rs" >&2
-     echo "test result: ok. 3 passed; 0 failed"
-     [ "$1" != build ] || exit 101 ;;
+  *) echo "error: $PRIVATE_LINE in $PWD" >&2
+     echo "test result: $PRIVATE_LINE"
+     if [ "$RC" = 0 ]; then echo "test result: ok. $GOOD"; else echo "test result: FAILED. $BAD"; fi
+     exit "$RC" ;;
 esac
 """
     GIT = """#!/bin/sh
+echo "$PRIVATE_LINE" >&2
 for last; do :; done
-[ "$1" != clone ] || { mkdir -p "$last"; echo "cloning into $last" >&2; }
+[ "$1" != clone ] || mkdir -p "$last"
+[ "$1" = clone ] || echo 0123abc
+"""
+    SINGLE = """#!/bin/sh
+echo "$PRIVATE_LINE"
+echo "$PRIVATE_LINE" >&2
+exit "$RC"
 """
 
-    def test_paths_are_shortened_and_the_exit_code_is_kept(self):
-        script = Path(__file__).resolve().parents[2] / "examples/bench_gmg_poisson/downstream_gates.sh"
-        with tempfile.TemporaryDirectory(prefix="someone-") as tmp:
-            home = Path(tmp).resolve()
-            src, bin_dir, stage = home / "work" / "field", home / "bin", home / "stage"
-            (src / "crates" / "field_core").mkdir(parents=True)
-            (src / "crates" / "field_core" / "Cargo.toml").touch()
-            bin_dir.mkdir()
-            for name, body in (("cargo", self.CARGO), ("git", self.GIT), ("rustc", "#!/bin/sh\necho rustc 1\n")):
-                (bin_dir / name).write_text(body)
-                (bin_dir / name).chmod(0o755)
-            env = {**os.environ, "HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-            done = subprocess.run(["bash", str(script), str(src), str(stage)], env=env, text=True,
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            texts = {p.name: p.read_text() for p in stage.glob("*.log")}
-        texts["gate.log"] = done.stdout
-        self.assertEqual(sorted(texts), ["efvm_build.log", "efvm_test.log", "efvm_update.log",
-                                         "field_test.log", "gate.log"])
-        for name, text in texts.items():
-            self.assertNotIn("someone", text, name)
-        self.assertIn("~/.cargo/registry/x.rs", texts["efvm_build.log"])
-        self.assertIn("(<stage>/dev_field_efvm/field_core)", texts["efvm_build.log"])
-        self.assertIn("=== SUMMARY field=~/work/field: field_test=0 efvm_build=101 efvm_test=0", done.stdout)
-        self.assertIn("field test totals: passed=3 failed=0", done.stdout)
-        self.assertEqual(done.returncode, 1)
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="someone-")
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        for name, text in (("bin/cargo", self.CARGO), ("bin/git", self.GIT),
+                           ("bin/rustc", "#!/bin/sh\necho rustc 1\n"),
+                           ("scripts/check_efvm_downstream.sh", self.SINGLE)):
+            self.write(name, text)
+        shutil.copy2(self.ROOT / ".github/scripts/check_downstream_matrix.sh", self.home / "scripts")
+        (self.home / "field/crates/field_core").mkdir(parents=True)
+        (self.home / "field/crates/field_core/Cargo.toml").touch()
+
+    def write(self, name, text):
+        path = self.home / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+        path.chmod(0o755)
+
+    def run_script(self, script, *args, rc):
+        env = {**os.environ, "PATH": f"{self.home / 'bin'}:{os.environ['PATH']}", "RC": str(rc),
+               "PRIVATE_LINE": self.PRIVATE_LINE, "GOOD": self.TOTALS.format(0),
+               "BAD": self.TOTALS.format(1), "MAC_RUN_HOST": "label"}
+        return subprocess.run(["bash", str(script), *map(str, args)], env=env, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    def assert_clean(self, text):
+        for word in PRIVATE + ("ssh", str(self.home)):
+            self.assertNotIn(word, text)
+
+    def test_downstream_gates(self):
+        script = self.ROOT / "examples/bench_gmg_poisson/downstream_gates.sh"
+        for rc, verdict in ((0, "ok"), (101, "FAILED")):
+            with self.subTest(rc=rc):
+                stage = self.home / f"stage{rc}"
+                done = self.run_script(script, self.home / "field", stage, rc=rc)
+                self.assertEqual(done.returncode, 1 if rc else 0)
+                self.assertIn(self.PRIVATE_LINE, done.stdout)
+                log = (stage / "gate.log").read_text()
+                self.assert_clean(log)
+                self.assertEqual(log.count(f"test result: {verdict}. "), 2)
+                self.assertIn(f"field_test={rc} efvm_build={rc} efvm_test={rc}", log)
+                self.assertIn("field test totals: passed=3", log)
+                self.assertEqual((stage / ".gitignore").read_text(), "*\n")
+                logs = sorted(p.name for p in stage.glob("*.log"))
+                self.assertEqual(logs, ["efvm_build.full.log", "efvm_test.full.log",
+                                        "efvm_update.full.log", "field_test.full.log", "gate.log"])
+                self.assertIn(self.PRIVATE_LINE, (stage / "efvm_build.full.log").read_text())
+
+    def test_a_mistyped_path_is_not_in_the_log(self):
+        script = self.ROOT / "examples/bench_gmg_poisson/downstream_gates.sh"
+        self.write("bin/git", self.GIT + '[ "$3" != checkout ] || exit 1\n')
+        done = self.run_script(script, self.home / "no-such-tree", self.home / "stage", rc=0)
+        self.assertEqual(done.returncode, 2)
+        self.assert_clean((self.home / "stage/gate.log").read_text())
+
+    def test_downstream_matrix(self):
+        for rc, verdict in ((0, "PASS"), (101, "FAIL")):
+            with self.subTest(rc=rc):
+                log = self.home / "logs" / f"m{rc}.log"
+                done = self.run_script(
+                    self.home / "scripts/check_downstream_matrix.sh", "--log", log, "--arm", "efvm",
+                    "--field", self.home / "field", "--grass", self.home / "field",
+                    "--efvm", self.home / "field", "--scratch-root", self.home / "tmp", rc=rc)
+                self.assertEqual(done.returncode, 1 if rc else 0)
+                self.assertIn(self.PRIVATE_LINE, done.stdout)
+                text = log.read_text()
+                self.assert_clean(text)
+                self.assertRegex(text, rf"(?m)^efvm +dev_field_efvm +{verdict} +{rc} ")
+                self.assertIn("rustc 1", text)
+                self.assertIn("0123abc", text)
+                self.assertTrue(text.endswith(f"Exit code: {1 if rc else 0}\n"))
+                self.assertIn(self.PRIVATE_LINE, log.with_suffix(".full.log").read_text())
+
+    def test_git_ignores_the_full_logs(self):
+        for name in ("examples/bench_gmg_poisson/gates/new/field_test.full.log",
+                     ".github/scripts/downstream_gate_baseline.full.log"):
+            done = subprocess.run(["git", "check-ignore", "-q", name], cwd=self.ROOT)
+            self.assertEqual(done.returncode, 0, name)
+
+
+class TestAmrConservationNote(unittest.TestCase):
+    def test_a_failed_case_gives_only_its_exit_code(self):
+        sweep = load_sweep("bench_amr_conservation")
+        done = subprocess.CompletedProcess([], 101, stdout="", stderr=SSH_ERROR)
+        screen = io.StringIO()
+        with mock.patch.object(sweep.subprocess, "run", return_value=done), \
+                contextlib.redirect_stderr(screen):
+            _, _, _, note = sweep.run_case("noref", 16)
+        self.assertEqual(note, "exit 101")
+        self.assertIn(SSH_ERROR, screen.getvalue())
 
 
 class TestNoMachineName(unittest.TestCase):

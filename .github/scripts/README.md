@@ -61,7 +61,7 @@ offline host or network outage cannot produce a false green run.
 | `--arm <name>` | `efvm`, `fem`, `dem_cfd`, `sph_cfd`, or `all` (repeatable; default: `all`) |
 | `--grass`, `--soil`, `--efvm`, `--fem`, `--dem-cfd`, `--sph-cfd`, `--sph`, `--peri-cfd` | Optional local checkout overrides (otherwise shallow-cloned from GitHub `main`) |
 | `--scratch-root <path>` | Base directory for scratch clones and staging (default: `${STAGE_ROOT_BASE:-${TMPDIR:-/tmp}}`) |
-| `--log <path>` | Tee plain-text output (`CARGO_TERM_COLOR=never`) to `<path>` |
+| `--log <path>` | Write the summary to `<path>` (tools, revisions, result of each arm, exit code) for committing, and everything printed (`CARGO_TERM_COLOR=never`) to `<path without .log>.full.log`, which git ignores |
 | `--fail-fast` | Stop after the first failing arm (default: run all selected arms) |
 
 ## Single-consumer usage (`.github/scripts/check_efvm_downstream.sh`)
@@ -134,7 +134,8 @@ Before creating a scratch directory or editing any staged file,
 
 Compilation only, not runtime validation. No downstream source or GRASS source
 was modified to obtain these results. Full Mac mini run log:
-`.github/scripts/downstream_gate_baseline.log`.
+`.github/scripts/downstream_gate_baseline.log`. This log holds the full output; its
+temporary directory is replaced by `<tmp>`. Later runs commit the summary only.
 
 ### Primary Mac mini run (`macos-arm64-a`, `Darwin arm64`, `rustc 1.100.1` / `cargo 1.100.1`)
 

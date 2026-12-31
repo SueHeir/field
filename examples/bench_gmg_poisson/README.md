@@ -57,7 +57,9 @@ material at all.
 onto it with a `[patch]` table (checked with `cargo tree -i field_core`), and
 runs FIELD's tests, `dev_field_efvm`'s release build and its full test suite. It
 was run for the base and for this branch; see
-[`gates/SUMMARY.md`](gates/SUMMARY.md). The results are identical.
+[`gates/SUMMARY.md`](gates/SUMMARY.md). The results are identical. The logs of
+those runs hold cargo's output. The script now writes a short `gate.log` to commit;
+its full logs stay out of git.
 
 ## Cases and bands
 

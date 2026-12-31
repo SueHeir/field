@@ -97,7 +97,10 @@ def run_case(leg, n):
     ]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
-        return (leg, n, None, f"exit {p.returncode}: {p.stderr.strip()[-400:]}")
+        # The note is drawn into the committed figure; the error text can hold
+        # home paths and goes to the screen only.
+        print(p.stderr, file=sys.stderr)
+        return (leg, n, None, f"exit {p.returncode}")
     with open(path) as fh:
         return (leg, n, json.load(fh), None)
 

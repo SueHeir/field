@@ -46,7 +46,10 @@ Options:
   --peri-cfd <path>      Local dev_couple_peri_cfd checkout (env: PERI_CFD_DIR)
   --scratch-root <path>  Base directory for scratch clones and staging
                          (default: ${STAGE_ROOT_BASE:-${TMPDIR:-/tmp}})
-  --log <path>           Write a full copy of stdout/stderr to <path>
+  --log <path>           Write the summary to <path>: tools, revisions, the result
+                         of each arm and the exit code. It is meant to be committed.
+                         Everything printed goes to <path without .log>.full.log,
+                         which git ignores: it can hold home paths and addresses
   --fail-fast            Stop after the first failing arm (default: run all arms)
   -h, --help             Show this help message
 EOF
@@ -255,12 +258,19 @@ done
 
 if [[ -n "${LOG_PATH}" && "${_FIELD_MATRIX_TEE_ACTIVE:-0}" -ne 1 ]]; then
     mkdir -p "$(dirname "${LOG_PATH}")"
+    : > "${LOG_PATH}"
     set +e
-    CARGO_TERM_COLOR=never _FIELD_MATRIX_TEE_ACTIVE=1 "$0" "${ORIG_ARGS[@]}" 2>&1 | tee "${LOG_PATH}"
+    CARGO_TERM_COLOR=never _FIELD_MATRIX_TEE_ACTIVE=1 _FIELD_MATRIX_SUMMARY="${LOG_PATH}" \
+        "$0" "${ORIG_ARGS[@]}" 2>&1 | tee "${LOG_PATH%.log}.full.log"
     rc=${PIPESTATUS[0]}
     set -e
+    echo "Exit code: ${rc}" >> "${LOG_PATH}"
     exit "${rc}"
 fi
+
+# Copies its input to the screen and, with --log, to the summary. Only this
+# script's own lines go through it, never the output of cargo, git or ssh.
+summary() { tee -a "${_FIELD_MATRIX_SUMMARY:-/dev/null}"; }
 
 SCRATCH_BASE="${SCRATCH_ROOT_INPUT:-${TMPDIR:-/tmp}}"
 mkdir -p "${SCRATCH_BASE}"
@@ -369,6 +379,7 @@ ensure_repo() {
     return 0
 }
 
+{
 echo "================================================================================"
 echo "FIELD Downstream Consumer Build Gate Matrix"
 echo "================================================================================"
@@ -381,6 +392,7 @@ echo "Arms:         ${ARMS[*]}"
 echo "FIELD source: ${FIELD_SOURCE_DESC}"
 echo "FIELD rev:    ${FIELD_REV_RESOLVED}"
 echo ""
+} | summary
 
 # Determine which public repos are required for the selected arms.
 NEED_GRASS=0
@@ -482,6 +494,7 @@ if [[ "${NEED_SPH_CFD}" -eq 1 ]]; then
     fi
 fi
 
+{
 echo ""
 echo "Input revisions:"
 printf "  %-22s %s\n" "field:" "${FIELD_REV_RESOLVED}"
@@ -502,6 +515,7 @@ printf "  %-22s %s\n" "field:" "${FIELD_REV_RESOLVED}"
 [[ -n "${SPH_CFD_REV}" ]]  && printf "  %-22s %s\n" "dev_couple_sph_cfd:" "${SPH_CFD_REV}"
 [[ -n "${SPH_CFD_ERR}" ]]  && printf "  %-22s %s\n" "dev_couple_sph_cfd:" "UNAVAILABLE (${SPH_CFD_ERR})"
 echo ""
+} | summary
 
 SUMMARY_ARM=()
 SUMMARY_REPO=()
@@ -538,11 +552,11 @@ run_arm() {
 
     if [[ "${rc}" -eq 0 ]]; then
         SUMMARY_STATUS+=("PASS")
-        echo "==> ARM ${arm_id}: PASS (exit 0, ${elapsed}s)"
+        echo "==> ARM ${arm_id}: PASS (exit 0, ${elapsed}s)" | summary
     else
         SUMMARY_STATUS+=("FAIL")
         ANY_FAILED=1
-        echo "==> ARM ${arm_id}: FAIL (exit ${rc}, ${elapsed}s)"
+        echo "==> ARM ${arm_id}: FAIL (exit ${rc}, ${elapsed}s)" | summary
         if [[ "${FAIL_FAST}" -eq 1 ]]; then
             return 1
         fi
@@ -655,6 +669,7 @@ for arm in "${ARMS[@]}"; do
     esac
 done
 
+{
 echo "================================================================================"
 echo "Summary"
 echo "================================================================================"
@@ -670,6 +685,7 @@ for i in "${!SUMMARY_ARM[@]}"; do
         "${SUMMARY_NOTE[$i]}"
 done
 echo "================================================================================"
+} | summary
 
 if [[ "${ANY_FAILED}" -ne 0 ]]; then
     exit 1
