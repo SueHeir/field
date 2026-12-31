@@ -136,34 +136,19 @@ temperature derivation at C&J (1959) **Section 2.5** — a *Geophysical Journal
 International* paper on underground heat conduction near a spherical
 inhomogeneity, which says the result "is derived in a general form by Carslaw &
 Jaeger (1959) (Section 2.5), using Duhamel's theorem", and a second,
-independently retrieved secondary citation of the same section. That is
+independent secondary citation of the same section. That is
 consistent with the verified Ch. II placement. It remains a *secondary*
 attribution and is labelled as one everywhere in `data/*.json`.
 
 **Not verified.** Equation numbers anywhere, and section numbers for cases (b)
-and (c). The book is not on this machine and is not in the fleet's literature
-cache (`~/.openclaw/workspace/coordinator/artifacts/cfd_literature/`, which holds
-exactly one *citation* of it, in `nas_txt/scidb_10.2514_1.36575.txt`: "Carslaw,
-H. S., and Jaeger, J. C., 'General Theory,' *Conduction of Heat in Solids*, 2nd
-ed., Oxford Univ. Press, Oxford, 1959, pp. 1–49" — a page range for Ch. I, which
-is not one of the chapters this bench draws on).
+and (c). The book could not be obtained and was not read. The one further
+citation of it found, "Carslaw, H. S., and Jaeger, J. C., 'General Theory,'
+*Conduction of Heat in Solids*, 2nd ed., Oxford Univ. Press, Oxford, 1959, pp.
+1–49", in a paper with DOI `10.2514/1.36575`, gives a page range for Ch. I, which
+is not one of the chapters this bench draws on.
 
-The full text could not be reached, and this was retried from scratch rather
-than taken on trust from the first attempt. Three Internet Archive scans exist
-(`conductionofheat0000hsca`, `conductionofheat0000hsca_w2d9`, and
-`conductionheatin0000hsca` — the last of which the first attempt had not found).
-All are lending-only. The third *does* list a 952 kB `_djvu.txt` and a 344 kB
-`_hocr_searchtext.txt.gz` in its file manifest, but every route to their content
-is closed: a direct fetch of the OCR text returns **HTTP 403, "Item not
-available"**, and four separate search-inside endpoints — `ia-petabox`'s
-`page_production/scrape.json`, `api.archivelab.org/books/<id>/searchinside`,
-`ia-fts.archive.org/api/v1/search/inside/`, and the legacy `fulltext/inside.php`
-— return empty, 404, or the same 403. The one item labelled a downloadable 1st
-edition (`in.ernet.dli.2015.461869`) is a 13 kB stub with no pages.
-
-So the conclusion stands, and not for want of trying: **do not cite equation
-numbers from this bench**, and cite Section 2.5 for case (a) only as a secondary
-attribution.
+So: **do not cite equation numbers from this bench**, and cite Section 2.5 for
+case (a) only as a secondary attribution.
 
 **What stands in for the page citation, and why it is stronger.** `mode
 selfcheck` substitutes each closed form back into the PDE and its own boundary

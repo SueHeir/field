@@ -4,13 +4,9 @@
 //!
 //! The goal for this bench required the series and `erfc` forms and all constants
 //! to come from the primary source — Carslaw & Jaeger, *Conduction of Heat in
-//! Solids*, 2nd ed., Oxford 1959 — and not from memory. **The book is not
-//! available on this machine or in the fleet's literature cache, and no
-//! full-text copy could be reached online** (`archive.org`'s two 1959 scans are
-//! lending-only; its one downloadable "1st ed." item,
-//! `in.ernet.dli.2015.461869`, is an empty 13 kB stub). See `README.md` §
-//! "Provenance of the analytic solutions" for the full record of what was
-//! checked and what remains unverified.
+//! Solids*, 2nd ed., Oxford 1959 — and not from memory. **The book could
+//! not be obtained and was not read.** See `README.md` § "Provenance of the
+//! analytic solutions" for what was checked and what remains unverified.
 //!
 //! Because a page citation could not be verified, every formula below is instead
 //! **verified by substitution**, which is a stronger check than a page number:

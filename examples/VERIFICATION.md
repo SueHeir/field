@@ -1333,12 +1333,8 @@ Parallel Planes*). Case (a)'s **section number is 2.5 on secondary
 attribution only** — two independent secondary sources place the semi-infinite
 prescribed-surface-temperature derivation there, consistent with the verified
 Ch. II placement. **No equation number anywhere could be verified**, nor the
-section numbers for (b) and (c): the book is not on this machine or in the
-fleet's literature cache, and the retrieval was retried from scratch rather than
-taken on trust. Three Internet Archive scans exist and all are lending-only; the
-one that lists a full OCR text returns HTTP 403 for it, and four separate
-search-inside endpoints return empty, 404 or the same 403. The one
-"downloadable 1st ed." item is a 13 kB stub. What stands in for the citation is
+section numbers for (b) and (c): the book could not be
+obtained and was not read. What stands in for the citation is
 substitution: `mode selfcheck` puts every closed form back into the PDE and its
 own BC/IC and requires the residual to vanish, and the `erfc` implementation is
 checked against an `mpmath` 40-digit table. That is a sharper check of the
