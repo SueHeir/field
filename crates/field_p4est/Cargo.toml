@@ -38,3 +38,8 @@ harness = false
 name = "empty_rank_owner"
 path = "tests/empty_rank_owner.rs"
 harness = false
+
+[[test]]
+name = "missing_source"
+path = "tests/missing_source.rs"
+harness = false

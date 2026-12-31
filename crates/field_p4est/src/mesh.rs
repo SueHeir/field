@@ -370,55 +370,38 @@ pub fn locate_in(old_geom: &[(Vec3, Vec3)], point: Vec3) -> Option<usize> {
     })
 }
 
-/// **Conservative** solution transfer of a single new cell's value by recursive
-/// sub-octant sampling (toy-cfd's `transfer_field_conservative`). For a new cell
-/// `(center, size)` over the old `(geom, values)`:
-/// - if the old cell at `center` is at least as large (refine / unchanged), copy
-///   its value — exact;
-/// - if smaller (the new cell coarsened several old cells), split into 8 equal
-///   sub-octants and average via `avg` — the box nests perfectly under
-///   2:1 balance, so the result is the volume-weighted mean, conserving
-///   mass/momentum/energy to roundoff.
-///
-/// Cells need not be cubic, but they must share an aspect ratio (true for any
-/// p4est forest: every leaf is the per-tree box scaled by a power of two), so
-/// the termination test below checks **all three axes**, not just one.
-///
-/// `default` is returned for points outside the old domain (boundary ghosts). A
-/// query box that straddles the domain edge will mix `default` into the average;
-/// in practice the transfer is over interior cells whose sub-octants stay inside.
+/// Conservative transfer requires the old geometry for every sampled point on the same rank.
 pub fn transfer_recursive<T: Copy>(
     old_geom: &[(Vec3, Vec3)],
     old_val: &[T],
-    default: T,
     center: Vec3,
     size: Vec3,
     avg: &dyn Fn(&[T]) -> T,
-) -> T {
-    let Some(i) = locate_in(old_geom, center) else {
-        return default;
-    };
+) -> Result<T, String> {
+    let i = locate_in(old_geom, center)
+        .ok_or_else(|| format!("missing local transfer source at {center:?}"))?;
     // Old cell ⊇ query box (in every axis) ⇒ copy. All-axis test so anisotropic
     // (non-cubic but uniform-aspect) cells transfer conservatively too.
     let os = old_geom[i].1;
     if (0..3).all(|d| os[d] >= size[d] * (1.0 - 1e-9)) {
-        return old_val[i];
+        return Ok(old_val[i]);
     }
-    // Query cube spans multiple old cells → recurse into 8 equal sub-octants.
+    // With a shared aspect ratio and nested 2:1 cells, averaging eight equal
+    // sub-octants gives the volume-weighted mean to roundoff.
     let half = [size[0] * 0.5, size[1] * 0.5, size[2] * 0.5];
     let qtr = [size[0] * 0.25, size[1] * 0.25, size[2] * 0.25];
-    let mut vals = [default; 8];
+    let mut vals = [old_val[i]; 8];
     let mut k = 0;
     for &sz in &[-1.0f64, 1.0] {
         for &sy in &[-1.0f64, 1.0] {
             for &sx in &[-1.0f64, 1.0] {
                 let sub = [center[0] + sx * qtr[0], center[1] + sy * qtr[1], center[2] + sz * qtr[2]];
-                vals[k] = transfer_recursive(old_geom, old_val, default, sub, half, avg);
+                vals[k] = transfer_recursive(old_geom, old_val, sub, half, avg)?;
                 k += 1;
             }
         }
     }
-    avg(&vals)
+    Ok(avg(&vals))
 }
 
 impl FvMesh for ForestMesh {
