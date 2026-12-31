@@ -129,6 +129,9 @@ jobs:
       - name: Mesh inputs are refused alike on 2 and 4 ranks
         run: cargo test -p field_core --features mpi_backend --test mpi_mesh_inputs
 
+      - name: Deposits across ranks reach the owned cells
+        run: cargo test -p field_transfer --features mpi_backend --test mpi_deposit
+
       # Release, over the default members. Everything above this line compiles
       # the test targets in the dev profile only, and `cargo test --release` is
       # the exact command two independent workers measured red on `origin/main`

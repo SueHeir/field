@@ -21,3 +21,6 @@ field_core = { path = "../field_core", version = "0.1.0" }
 # already depends on, and the trait `identity::IdentityReduction` is backend
 # agnostic, so a tier with its own communicator is not forced through it.
 grass_mpi.workspace = true
+
+[features]
+mpi_backend = ["field_core/mpi_backend"]

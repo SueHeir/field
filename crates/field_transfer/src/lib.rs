@@ -32,7 +32,7 @@
 //! property is a **partition of unity** — a particle's eight weights sum to one.
 //! That single fact gives both guarantees a hybrid depends on:
 //!
-//! - [`scatter`] is **conservative**: the total extensive quantity is preserved,
+//! - [`scatter`] conserves the total over **owned and ghost cells together**:
 //!   `Σ_c cells[c]` gains exactly `Σ_p values[p]`, because each particle spreads
 //!   its value across cells whose weights sum to one (mass in == mass out).
 //! - [`gather`] is **constant-preserving**: a uniform cell field is sampled back
@@ -218,22 +218,7 @@ pub struct TransferStats {
     pub skipped: usize,
 }
 
-/// Conservative **scatter** (particle → cell): accumulate each particle's
-/// extensive quantity onto the cells of its CIC stencil,
-/// `cells[c] += Σ_p w(p, c) · values[p]`.
-///
-/// Because each particle's stencil weights sum to one, the operation is
-/// **conservative**: `Σ_c cells[c]` increases by exactly the sum of `values` over
-/// the particles that landed on the mesh (see [`TransferStats::applied`]). This
-/// is the mass-conservation contract — deposit `1.0` per particle and the cell
-/// total equals the particle count.
-///
-/// Deposit is **additive** and does not zero `cells` first, so callers control
-/// accumulation (e.g. summing several species). Zero the field yourself for a
-/// fresh deposit.
-///
-/// # Panics
-/// If `positions.len() != values.len()` or `cells.len() != mesh.n_cells()`.
+/// Add each applied particle’s CIC-weighted value to `cells` without clearing it. Conservation includes ghosts: before summing owned cells, reverse-add fresh ghost contributions to their owners with a Full26 halo (see [`scatter_and_fold`]); physical boundary ghosts need a separate boundary rule. Panics on mismatched slice lengths.
 pub fn scatter<M: TransferMesh + ?Sized>(
     mesh: &M,
     positions: &[[f64; 3]],
@@ -257,6 +242,43 @@ pub fn scatter<M: TransferMesh + ?Sized>(
         }
     }
     stats
+}
+
+/// Collectively scatter into a fresh field and reverse-add ghosts to owners; all ranks must call, even with no particles. Returns (cells, local stats); sum only owned cells, since ghosts retain deposits. Conservation requires every stencil cell to have an owner. All ranks panic if any rank lacks Full26. Local particle counts must match local value counts.
+pub fn scatter_and_fold<M: FvMesh + TransferMesh + ?Sized>(
+    mesh: &M,
+    positions: &[[f64; 3]],
+    values: &[f64],
+    comm: &dyn grass_mpi::CommBackend,
+) -> (Vec<f64>, TransferStats) {
+    let plan = mesh.halo_plan();
+    // Agree before any local panic or exchange, including ranks with empty plans.
+    let face_only = plan.topology != field_core::HaloTopology::Full26;
+    let invalid = comm.all_reduce_sum_f64(if face_only { 1.0 } else { 0.0 });
+    let uneven = positions.len() != values.len();
+    let uneven = comm.all_reduce_sum_f64(if uneven { 1.0 } else { 0.0 });
+    plan.require_diagonal_coverage("scatter_and_fold");
+    assert!(
+        invalid == 0.0,
+        "scatter_and_fold requires HaloTopology::Full26; FaceOnly on {invalid} rank(s)"
+    );
+    assert!(
+        uneven == 0.0,
+        "scatter_and_fold needs one value per position; not so on {uneven} rank(s)"
+    );
+
+    #[derive(field_core::FieldData)]
+    struct Deposit {
+        #[reverse]
+        cells: Vec<f64>,
+    }
+    let mut cells = vec![0.0; mesh.n_cells_total()];
+    let stats = scatter(mesh, positions, values, &mut cells);
+    let mut registry = field_core::FieldRegistry::new();
+    registry.register(Deposit { cells });
+    field_core::halo_exchange_reverse_all(plan, &registry, comm);
+    let cells = std::mem::take(&mut registry.get_mut::<Deposit>().unwrap().cells);
+    (cells, stats)
 }
 
 /// Conservative scatter of a **density**: like [`scatter`], but the deposited
