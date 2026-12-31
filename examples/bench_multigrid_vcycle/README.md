@@ -14,7 +14,9 @@ proper prolongation and Briggs' two-dimensional Jacobi weight it **meets** his
 Table 4.2 factor on the uniform ladder at 3, 4 and 5 levels; and with the
 substrate's own `MeshHierarchy::prolong` it **misses on every case and diverges
 with damped Jacobi**, which is a result about FIELD's prolongation and is
-recorded as one.
+recorded as one. In numbers: 0 of the 48 cases of the main matrix and 6 of the 24
+cases of the Jacobi-weight arm meet the band. The sweep exits 0 because every miss
+is held at a recorded pin, not because the band is met.
 
 ---
 

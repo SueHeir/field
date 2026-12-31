@@ -8438,7 +8438,7 @@ comparison crosses an architecture. Exit codes captured directly:
 | `bench_hierarchy_restrict` | PASS | PASS |
 | `bench_mesh_identities` | PASS | PASS |
 | `bench_mesh_operators` (`--local`) | PASS | PASS |
-| `bench_multigrid_vcycle` | PASS | PASS |
+| `bench_multigrid_vcycle` | sweep exits 0 [^mg] | sweep exits 0 [^mg] |
 | `bench_p4est_mpi` | PASS | PASS |
 | `bench_periodic_halo` | PASS | PASS |
 | `bench_precice_coupling` | PASS | PASS |
@@ -8447,6 +8447,11 @@ comparison crosses an architecture. Exit codes captured directly:
 | `lbm_poiseuille` | PASS | PASS |
 | `mpm_elastic_bar` | PASS | PASS |
 | `p4est_crossrank_halo` | PASS | PASS |
+
+[^mg]: The sweep passes because every case is at its recorded pin. It does not mean
+    that the cases met the textbook band: 0 of the 48 cases of the main matrix and
+    6 of the 24 of the Jacobi-weight arm do. See
+    [the entry above](#multigrid-v-cycle-convergence-factor-and-rank-invariance-bench_multigrid_vcycle).
 
 The one red is **pre-existing and identical on both sides**:
 `bench_forest_multilevel_faces/sweep.py` still imports `sweeplib` from the old

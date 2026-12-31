@@ -388,10 +388,10 @@ class TestAmrConservationNote(unittest.TestCase):
         self.assertIn(SSH_ERROR, screen.getvalue())
 
 
-class TestOmegaFigure(unittest.TestCase):
-    """The badge of the Jacobi-weight figure says how many cases met the band."""
+class TestMultigridFigures(unittest.TestCase):
+    """The badges of the multigrid figures say how many cases met the band."""
 
-    def badge(self, *verdicts, failed=False):
+    def badge(self, *verdicts, failed=False, figure="omega"):
         sweep = load_sweep("bench_multigrid_vcycle")
         rows = [{"geometry": "uniform", "levels": 3 + i, "schedule": "V(1,1)", "prolong": "bilinear",
                  "smoother": "jacobi", "rho_asym": 0.5, "band_asym": 0.6, "verdict": v}
@@ -399,16 +399,26 @@ class TestOmegaFigure(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "omega.svg")
             with contextlib.redirect_stdout(io.StringIO()):
-                sweep.fig_omega(rows, rows, failed, path)
+                if figure == "omega":
+                    sweep.fig_omega(rows, rows, failed, path)
+                else:
+                    # kind "factor", but none of the 4-level V(1,1) cases that it draws
+                    sweep.fig_history([({"kind": "factor", "schedule": "2_1", "levels": 3}, r)
+                                       for r in rows], failed, path)
             title, badge = re.findall(r'font-size="19"[^>]*>([^<]*)</text>', Path(path).read_text())
             return badge
 
     def test_missed_bands_are_not_a_pass(self):
-        self.assertEqual(self.badge("PASS", "FAIL", "FAIL"), "1/3 IN BAND")
-        self.assertEqual(self.badge("PASS", "PASS"), "PASS")
+        for figure in ("omega", "history"):
+            with self.subTest(figure):
+                self.assertEqual(self.badge("PASS", "FAIL", "FAIL", figure=figure), "1/3 IN BAND")
+                self.assertEqual(self.badge("FAIL", "FAIL", figure=figure), "0/2 IN BAND")
+                self.assertEqual(self.badge("PASS", "PASS", figure=figure), "PASS")
 
     def test_a_broken_pin_is_a_fail(self):
-        self.assertEqual(self.badge("PASS", "FAIL", failed=True), "FAIL")
+        for figure in ("omega", "history"):
+            with self.subTest(figure):
+                self.assertEqual(self.badge("PASS", "FAIL", failed=True, figure=figure), "FAIL")
 
 
 class TestNoMachineName(unittest.TestCase):

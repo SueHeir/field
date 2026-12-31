@@ -577,6 +577,13 @@ def gate_cross_host():
 
 # ───────────────────────────── figures ─────────────────────────────
 
+def show_band_count(parts, W, met, total, failed):
+    """Replace the PASS badge if cases missed the band but none left its pin."""
+    if met < total and not failed:
+        parts[3] = txt(W - 24, 34, f"{met}/{total} IN BAND",
+                       size=19, color=AMBER, anchor="end", weight="bold")
+
+
 def fig_factors(rows, failed, path):
     """Measured factor against its band, one marker per case, grouped by
     (smoother, schedule) so each group's band is a single horizontal line."""
@@ -595,7 +602,8 @@ def fig_factors(rows, failed, path):
     # figure that would print a green PASS over a plot in which every single
     # case is outside its pre-registered band -- which is exactly the kind of
     # thing a reader would reasonably call concealment. So the badge is replaced
-    # with what the figure actually shows. `fig_omega` does the same.
+    # with what the figure actually shows. `fig_history` and `fig_omega` do the
+    # same through `show_band_count`.
     parts[3] = txt(
         W - 24, 34,
         f"{len(rows) - n_miss}/{len(rows)} IN BAND" if n_miss else "PASS",
@@ -732,6 +740,8 @@ def fig_history(results, failed, path):
         "long. Shaded span = the window the factor is measured over.",
         failed,
     )
+    n_met = len([r for _, r in results if r and r["verdict"] == "PASS"])
+    show_band_count(parts, W, n_met, len(results), failed)
     sel = [(c, r) for c, r in results
            if r and c["kind"] == "factor" and c["schedule"] == "1_1"
            and c["levels"] == 4]
@@ -817,10 +827,7 @@ def fig_omega(omega_rows, factor_rows, failed, path):
         "which Table 4.2's Jacobi rows used. Same band, unwidened, both weights.",
         failed,
     )
-    if n_met < len(omega_rows) and not failed:
-        # No case left its recorded pin, but some missed the band: not a PASS.
-        parts[3] = txt(W - 24, 34, f"{n_met}/{len(omega_rows)} IN BAND",
-                       size=19, color=AMBER, anchor="end", weight="bold")
+    show_band_count(parts, W, n_met, len(omega_rows), failed)
     parts.append(txt(W - 28, 54,
                      f"{n_met} of {len(omega_rows)} met the band at 4/5",
                      size=17, color=GREEN if n_met else AMBER, anchor="end",
