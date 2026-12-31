@@ -114,7 +114,7 @@
       "max_abs_erf_plus_erfc_minus_one": 0.00000000000000000e0
     }
   ],
-  "host": "Elizabeths-Mac-Mini-2",
+  "host": "macos-arm64-b",
   "arch": "aarch64-macos",
   "wall_seconds": 4.06666000000000026e-4,
   "max_secs": 3.00000000000000000e2

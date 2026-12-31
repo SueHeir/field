@@ -8,7 +8,7 @@
 > the four `forest / div / stored` bands were re-registered at the `corrected`
 > arm's band (a tightening, order 0–1 → order 2) because the `stored` sampling
 > rule is now the corrected one, and the ladder was re-run and re-recorded into
-> `results/operators.json` and `plots/mesh_operators.svg` on **`elizabeth-hpc`**
+> `results/operators.json` and `plots/mesh_operators.svg` on **`linux-x86_64`**
 > (x86-64 Linux; both Macs were saturated). The new headline is
 > `CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)`,
 > exit **0**, nothing withheld. `forest/div/stored/all/linf` moved `−0.014 →
@@ -24,8 +24,8 @@
 > **Added later the same day, by `auto/cfd-field-mesh-operators-mac-run-fallback`.**
 > The gate's dispatch carried a defect that could make it print `n/a` orders and
 > exit 1 for a harness fault; it is fixed, and the full 18-case ladder was then
-> re-run **both** ways — forced local on `elizabeth-hpc` and through `mac-run`
-> on `Elizabeths-Mac-Mini-2` — with the same verdict and the same orders to nine
+> re-run **both** ways — forced local on `linux-x86_64` and through `mac-run`
+> on `macos-arm64-b` — with the same verdict and the same orders to nine
 > significant figures. Nothing about the mesh, the operators, the bands or the
 > fit window changed. Start at [The ladder re-run both
 > ways](#the-ladder-re-run-both-ways--2026-12-05) for the current numbers and
@@ -33,28 +33,28 @@
 > failure](#the-harness-fault-this-gate-used-to-report-as-a-numerical-failure)
 > for the defect.
 
-**Run on 2026-12-05** on `Elizabeths-Mac-Mini-2` (Apple M6, `aarch64-apple-darwin`,
+**Run on 2026-12-05** on `macos-arm64-b` (Apple M6, `aarch64-apple-darwin`,
 macOS), through `~/projects/fleet/bin/mac-run --host auto`, five to six
 concurrent `mac-run` jobs, one process per `(family, resolution)` case, each
 with `--max-secs 240`. 18 of 18 cases completed; **nothing withheld**.
 
-The first run of the ladder spread across both Macs (`Elizabeths-Mac-Mini` and
-`Elizabeths-Mac-Mini-2`) and produced the same numbers as the runs that landed
-entirely on `-2`; by the final run `mac-run --status` was reporting `mini-1` in
+The first run of the ladder spread across both Macs (`macos-arm64-a` and
+`macos-arm64-b`) and produced the same numbers as the runs that landed
+entirely on `macos-arm64-b`; by the final run `mac-run --status` was reporting `macos-arm64-a` in
 the documented wedged-launcher state (`cargo -V failed/hung: timeout`), so the
-table below records `-2`. Nothing here is a timing, so the single-host result is
+table below records `macos-arm64-b`. Nothing here is a timing, so the single-host result is
 not a limitation of the measurement — but `aarch64-apple-darwin` is the only
 architecture these residuals were produced on, and the last bits could differ on
 x86-64 Linux.
 
 ```
-python3 examples/bench_mesh_operators/sweep.py --jobs 6                 (mini-2, aarch64)
+python3 examples/bench_mesh_operators/sweep.py --jobs 6                 (macos-arm64-b, aarch64)
   -> CHECKS PASSED WITH 5 PINNED BAND MISSES (25/30 pre-registered bands met)
-cargo test --release                                                    (mini-2, aarch64)
+cargo test --release                                                    (macos-arm64-b, aarch64)
   -> TEST_EXIT=0; 130 unit/integration tests + 6 doc-tests, 0 failed
-cargo clippy -p bench_mesh_operators --all-targets -- -D warnings       (elizabeth-hpc, x86_64)
+cargo clippy -p bench_mesh_operators --all-targets -- -D warnings       (linux-x86_64, x86_64)
   -> exit 0 (rustc 1.96.1)
-python3 tools/registry.py index                                         (elizabeth-hpc)
+python3 tools/registry.py index                                         (linux-x86_64)
   -> wrote examples/INDEX.md; `registry.py check` then reports exactly one
      problem, and it is pre-existing on origin/main and not this bench's:
      examples/bench_mesh_identities/bench.toml is missing
@@ -244,10 +244,10 @@ with the **pre-fix** `sweep.py`:
 ```
 $ rsync -a --exclude .git --exclude target <worktree>/ $TMPDIR/nogit-repo/
 $ cd $TMPDIR/nogit-repo && python3 examples/bench_mesh_operators/sweep.py --only uniform --jobs 6
-+ prebuild on mini-1 and mini-2 (concurrently)
-  prebuild mini-1 rc=64
++ prebuild on macos-arm64-a and macos-arm64-b (concurrently)
+  prebuild macos-arm64-a rc=64
 mac-run: not inside a git worktree
-  prebuild mini-2 rc=64
+  prebuild macos-arm64-b rc=64
 mac-run: not inside a git worktree
 
 running 6 cases, 6 at a time, through mac-run
@@ -303,13 +303,13 @@ description in [README.md, *Local or remote, and how you can tell*](README.md#lo
 The same copy, same command, with the fixed `sweep.py`:
 
 ```
-+ probe: /home/suehr/projects/fleet/bin/mac-run --host auto --wait 300 -- true
++ probe: ~/projects/fleet/bin/mac-run --host auto --wait 300 -- true
 --- dispatch ---
   path     LOCAL (this host)
   why      probe job exited 64: usage/environment fault -- this is what `mac-run`
            exits when the working directory is not inside a git worktree, which it
            must be because it ships the worktree [mac-run: not inside a git worktree]
-  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  mac-run  ~/projects/fleet/bin/mac-run
   probe rc 64
   NOTE     this is a HARNESS fault, not a numerical result. The ladder below ran locally;
            the orders it reports are real and are gated exactly as a remote run's are.
@@ -320,12 +320,12 @@ The same copy, same command, with the fixed `sweep.py`:
 
 ```
 running 6 cases, 1 at a time, locally
-uniform  n=8   rc=0  host=elizabeth-hpc cells=512    faces=1728   secs=0.002
-uniform  n=16  rc=0  host=elizabeth-hpc cells=4096   faces=13056  secs=0.006
-uniform  n=24  rc=0  host=elizabeth-hpc cells=13824  faces=43200  secs=0.014
-uniform  n=32  rc=0  host=elizabeth-hpc cells=32768  faces=101376 secs=0.026
-uniform  n=48  rc=0  host=elizabeth-hpc cells=110592 faces=338688 secs=0.106
-uniform  n=64  rc=0  host=elizabeth-hpc cells=262144 faces=798720 secs=0.259
+uniform  n=8   rc=0  host=linux-x86_64 cells=512    faces=1728   secs=0.002
+uniform  n=16  rc=0  host=linux-x86_64 cells=4096   faces=13056  secs=0.006
+uniform  n=24  rc=0  host=linux-x86_64 cells=13824  faces=43200  secs=0.014
+uniform  n=32  rc=0  host=linux-x86_64 cells=32768  faces=101376 secs=0.026
+uniform  n=48  rc=0  host=linux-x86_64 cells=110592 faces=338688 secs=0.106
+uniform  n=64  rc=0  host=linux-x86_64 cells=262144 faces=798720 secs=0.259
 
 --- preconditions (fixed, not fitted) ---
   cells_nofaces    worst=0.000000e+00 (uniform n=8)   OK
@@ -360,7 +360,7 @@ asserted. All five shapes, run on this branch, with the reason the gate printed:
 | stub behaviour | gate's dispatch reason | probe rc |
 |---|---|---|
 | no such file | `no executable mac-run at <path>` | — |
-| `--status` reports `mini-1 BAD`, `mini-2 DOWN` | `no Mac reports OK (mini-1 BAD: ... cargo -V failed/hung: timeout; mini-2 DOWN: ... ssh refused)` | — |
+| `--status` reports `macos-arm64-a BAD`, `macos-arm64-b DOWN` | `no Mac reports OK (macos-arm64-a BAD: ... cargo -V failed/hung: timeout; macos-arm64-b DOWN: ... ssh refused)` | — |
 | healthy `--status`, job exits 64 | `probe job exited 64: usage/environment fault -- this is what mac-run exits when the working directory is not inside a git worktree...` | 64 |
 | healthy `--status`, job exits 75 | `probe job exited 75: no usable Mac: both unreachable/unhealthy, or no free slot in the 300s the probe waits` | 75 |
 | healthy `--status`, job exits 255 | `probe job exited 255: ssh connection failed or dropped [ssh: connect to host ... No route to host]` | 255 |
@@ -409,14 +409,14 @@ $ python3 examples/bench_mesh_operators/sweep.py --local
 --- dispatch ---
   path     LOCAL (this host)
   why      --local given on the command line
-  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  mac-run  ~/projects/fleet/bin/mac-run
 ...
 CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)
 $ echo $?
 0
 ```
 
-`elizabeth-hpc`, `x86_64-unknown-linux-gnu`, rustc 1.96.1, 18 of 18 cases
+`linux-x86_64`, `x86_64-unknown-linux-gnu`, rustc 1.96.1, 18 of 18 cases
 `rc=0`, **nothing withheld**, all 11 preconditions `OK` and the `grade_dq`
 slope `+1.043` inside `(0.90, 1.10)`. Every observed order:
 
@@ -450,27 +450,27 @@ that the dispatch fix did not touch the measurement.
 
 ```
 $ python3 examples/bench_mesh_operators/sweep.py --jobs 4
-+ probe: /home/suehr/projects/fleet/bin/mac-run --host auto --wait 1500 -- true
++ probe: ~/projects/fleet/bin/mac-run --host auto --wait 1500 -- true
 --- dispatch ---
   path     REMOTE (mac-run --host auto)
-  why      probe job ran (mac-run --status: OK on mini-2)
-  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  why      probe job ran (mac-run --status: OK on macos-arm64-b)
+  mac-run  ~/projects/fleet/bin/mac-run
   probe rc 0
 
-+ prebuild on mini-1 and mini-2 (concurrently)
-  prebuild mini-1 rc=75
-[mac-run] mini-1 unusable: BAD - cargo -V failed/hung: timeout
++ prebuild on macos-arm64-a and macos-arm64-b (concurrently)
+  prebuild macos-arm64-a rc=75
+[mac-run] macos-arm64-a unusable: BAD - cargo -V failed/hung: timeout
 ...
-forest   n=40  rc=0  host=Elizabeths-Mac-Mini-2 cells=105132 faces=323718 secs=0.030
+forest   n=40  rc=0  host=macos-arm64-b cells=105132 faces=323718 secs=0.030
 ...
 CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met)
 $ echo $?
 0
 ```
 
-`Elizabeths-Mac-Mini-2` (Apple M6, `aarch64-apple-darwin`), four concurrent
+`macos-arm64-b` (Apple M6, `aarch64-apple-darwin`), four concurrent
 `mac-run --host auto` jobs, 18 of 18 cases `rc=0`, **nothing withheld**. All 18
-landed on `mini-2`: `mini-1` was in the documented wedged-launcher state
+landed on `macos-arm64-b`: `macos-arm64-a` was in the documented wedged-launcher state
 (`cargo -V failed/hung: timeout`) throughout, which is why its prebuild returned
 75 — and note that the per-host *prebuild* returning 75 is survivable by design,
 because each case's own command begins with `cargo build`.
@@ -520,12 +520,12 @@ that base added 108 lines to `crates/field_core/src/hierarchy.rs` after the two
 arms above were measured:
 
 ```
-cargo test --release                                  (mini-2, aarch64-apple-darwin)
+cargo test --release                                  (macos-arm64-b, aarch64-apple-darwin)
   -> TEST_EXIT=0; 22 test binaries, 143 passed, 0 failed, 0 ignored-as-failure
-python3 examples/bench_mesh_operators/sweep.py --local (elizabeth-hpc, x86_64)
+python3 examples/bench_mesh_operators/sweep.py --local (linux-x86_64, x86_64)
   -> CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-registered bands met), exit 0
      git status --porcelain examples/bench_mesh_operators/  ->  empty
-python3 tools/registry.py check                        (elizabeth-hpc)
+python3 tools/registry.py check                        (linux-x86_64)
   -> registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh
 ```
 
@@ -579,7 +579,7 @@ The record this branch has to reproduce is the one committed on `main` at
 **`5057636`** (`fleet: cfd-field-stl-sdf-geometry-loader (agent-reviewed)`),
 which is the base this branch is merged with: `results/operators.json` and
 `plots/mesh_operators.svg` exactly as they sit there, 18 of 18 cases, nothing
-withheld. Those artefacts were recorded on **`elizabeth-hpc`**
+withheld. Those artefacts were recorded on **`linux-x86_64`**
 (x86_64-unknown-linux-gnu, rustc 1.96.1), so the comparison runs there too — one
 host for the cases *and* the fit, which is the tightest form this bench's
 reproducibility claim can take.
@@ -603,6 +603,15 @@ new arm   NEW_SWEEP_EXIT=0   CHECKS PASSED WITH 8 PINNED BAND MISSES (22/30 pre-
 cmp results/operators.json    old vs new -> IDENTICAL
 cmp plots/mesh_operators.svg  old vs new -> IDENTICAL
 git status --porcelain examples/bench_mesh_operators/   ->  empty
+```
+
+The hashes above are of the two files at the commits named. The `host` labels in
+the committed copies are now neutral platform names and nothing else in them
+differs, so they hash to:
+
+```
+sha256  results/operators.json     47abe4585cadd9ca20eb9e24cb54bc5918699e1734b0106859e0fb5ee986da00
+sha256  plots/mesh_operators.svg   d3d3246e4a738e4c5f0360ce4a4f76ff1fc76148922e3571216a48ac5a359196
 ```
 
 **No digit moved.** The same `PASS`, the same `22/30`, the same eight pins, the
@@ -642,27 +651,27 @@ carried over; the committed hashes never changed on any of them.
 
 ```
 cargo test --workspace && cargo test --release --workspace
-                                 (mini-1, aarch64-apple-darwin, rustc 1.100.1, via mac-run)
+                                 (macos-arm64-a, aarch64-apple-darwin, rustc 1.100.1, via mac-run)
   -> MAC_FIELD_EXIT=0
      37 suites, 223 passed, 0 failed, 10 ignored (each, debug and release;
      74 suites / 446 passed concatenated)
      tests/operators_closed_form.rs: 19 tests, 19 passed, in both
-     wall=23s on mini-1
+     wall=23s on macos-arm64-a
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
-                                 (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
+                                 (linux-x86_64, x86_64, rustc 1.96.1, build queue)
   -> LOCAL_WS_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored
      tests/operators_closed_form.rs: 19 tests, 19 passed
-python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64, build queue)
+python3 examples/bench_mesh_operators/sweep.py --local   (linux-x86_64, x86_64, build queue)
   -> LOCAL_SWEEP_EXIT=0; CHECKS PASSED WITH 8 PINNED BAND MISSES
      (22/30 pre-registered bands met)
      results/operators.json    -> dcc3d6a8…329ac   (the committed value)
      plots/mesh_operators.svg  -> 130c2e56…cdb6   (the committed value)
      git status --porcelain examples/bench_mesh_operators/ (after in-place overwrite) -> empty
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
-                                 (elizabeth-hpc, x86_64, build queue)
+                                 (linux-x86_64, x86_64, build queue)
   -> LOCAL_CLIPPY_EXIT=0
 RUSTFLAGS='-D missing-docs' cargo check -p field_core
-                                 (mini-2 and elizabeth-hpc)
+                                 (macos-arm64-b and linux-x86_64)
   -> exit 0
 python3 tools/registry.py check
   -> exit 0; 16 example directories, 16 fragments, 15 gates, 3 crosschecks (6 citations), INDEX.md fresh
@@ -675,7 +684,7 @@ Because this PR modifies `field` `src/` (`crates/field_core/src/{lib,operators,v
 `3e00781a`) was archived into an isolated staging directory under `$TMPDIR`,
 patched via `.cargo/config.toml` `[patch."https://github.com/SueHeir/field.git"]`
 to resolve `field_core`, `field_amr`, and `field_p4est` from this worktree, and
-built and gated on `elizabeth-hpc` (`x86_64`, `rustc 1.96.1`,
+built and gated on `linux-x86_64` (`x86_64`, `rustc 1.96.1`,
 `P4EST_PREFIX=~/.local/p4est-validation`, build queue):
 
 ```
@@ -710,7 +719,7 @@ so does this box, at `~/.local/p4est-validation`. Without `P4EST_PREFIX` the
 local run exits **101** in `field_p4est`'s build script, by that crate's design,
 which is an environment statement rather than a test result.
 
-Note: `cargo clippy --workspace --all-targets -- -D warnings` on `mini-2`
+Note: `cargo clippy --workspace --all-targets -- -D warnings` on `macos-arm64-b`
 (clippy 1.100.1) passes cleanly on `field_core` and `bench_mesh_operators` (the
 only crates touched by this branch), and exits 101 only on pre-existing lints in
 unrelated examples (`bench_conduction_transient` `excessive_precision` and
@@ -756,7 +765,7 @@ Two findings came out of writing them, both recorded rather than smoothed over:
 
    ```
    fixed-per-cell-ratio sequence: order +1.016 from 2.331e-2 -> 1.153e-2
-                             (elizabeth-hpc, x86_64, rustc 1.96.1, n = 8 -> 16)
+                             (linux-x86_64, x86_64, rustc 1.96.1, n = 8 -> 16)
    ```
 
    The caveat was already in the stencil analysis — it is the difference between
@@ -783,7 +792,7 @@ To exercise the fallback without breaking anything:
 cat > "$TMPDIR/stub-mac-run" <<'EOF'
 #!/bin/sh
 # answers --status like a healthy fleet, then fails every real job with 64
-[ "$1" = "--status" ] && { echo "mini-1   OK    active=0/4"; exit 0; }
+[ "$1" = "--status" ] && { echo "macos-arm64-a   OK    active=0/4"; exit 0; }
 echo "mac-run: not inside a git worktree" >&2
 exit 64
 EOF

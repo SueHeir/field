@@ -100,7 +100,7 @@
       "series_tail_bound": 1.25765730988711827e-26
     }
   ],
-  "host": "Elizabeths-Mac-Mini-2",
+  "host": "macos-arm64-b",
   "arch": "aarch64-macos",
   "wall_seconds": 1.80137700000000001e0,
   "max_secs": 3.00000000000000000e2

@@ -1,7 +1,7 @@
 {
   "leg": "ref_boundary",
   "mesh": "ForestMesh",
-  "host": "elizabeth-hpc",
+  "host": "linux-x86_64",
   "arch": "x86_64",
   "n_coarse_base": 64,
   "h_fine": 9.375000000000e-3,

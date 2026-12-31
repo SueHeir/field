@@ -4,7 +4,7 @@
  ],
  "cases": {
   "forest/12": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "2834",
     "cells_total": "3850",
@@ -294,7 +294,7 @@
    "withheld": null
   },
   "forest/16": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "6763",
     "cells_total": "8499",
@@ -584,7 +584,7 @@
    "withheld": null
   },
   "forest/24": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "22742",
     "cells_total": "26494",
@@ -874,7 +874,7 @@
    "withheld": null
   },
   "forest/32": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "53775",
     "cells_total": "60311",
@@ -1164,7 +1164,7 @@
    "withheld": null
   },
   "forest/40": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "105132",
     "cells_total": "115220",
@@ -1454,7 +1454,7 @@
    "withheld": null
   },
   "forest/8": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "848",
     "cells_total": "1336",
@@ -1744,7 +1744,7 @@
    "withheld": null
   },
   "graded/16": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "4096",
     "cells_total": "8000",
@@ -1846,7 +1846,7 @@
    "withheld": null
   },
   "graded/24": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "13824",
     "cells_total": "21952",
@@ -1948,7 +1948,7 @@
    "withheld": null
   },
   "graded/32": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "32768",
     "cells_total": "46656",
@@ -2050,7 +2050,7 @@
    "withheld": null
   },
   "graded/48": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "110592",
     "cells_total": "140608",
@@ -2152,7 +2152,7 @@
    "withheld": null
   },
   "graded/64": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "262144",
     "cells_total": "314432",
@@ -2254,7 +2254,7 @@
    "withheld": null
   },
   "graded/8": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "512",
     "cells_total": "1728",
@@ -2356,7 +2356,7 @@
    "withheld": null
   },
   "uniform/16": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "4096",
     "cells_total": "8000",
@@ -2458,7 +2458,7 @@
    "withheld": null
   },
   "uniform/24": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "13824",
     "cells_total": "21952",
@@ -2560,7 +2560,7 @@
    "withheld": null
   },
   "uniform/32": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "32768",
     "cells_total": "46656",
@@ -2662,7 +2662,7 @@
    "withheld": null
   },
   "uniform/48": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "110592",
     "cells_total": "140608",
@@ -2764,7 +2764,7 @@
    "withheld": null
   },
   "uniform/64": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "262144",
     "cells_total": "314432",
@@ -2866,7 +2866,7 @@
    "withheld": null
   },
   "uniform/8": {
-   "host": "elizabeth-hpc",
+   "host": "linux-x86_64",
    "mesh": {
     "cells_owned": "512",
     "cells_total": "1728",
@@ -5324,7 +5324,7 @@
  "failures": [],
  "fit_rungs": 4,
  "hosts": [
-  "elizabeth-hpc"
+  "linux-x86_64"
  ],
  "ladders": {
   "forest": [

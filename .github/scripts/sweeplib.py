@@ -113,7 +113,7 @@ def build_release(package, cwd=None, bin_name=None):
 #   "rmaps-base:alloc-error"
 #                       PRRTE's *help topic* for "cannot place these ranks",
 #                       which is all you get when the install is missing its
-#                       help-text files. Measured on elizabeth-hpc, build-queue
+#                       help-text files. Measured on linux-x86_64, build-queue
 #                       job 8393, 2026-12-05: with a 2-slot default hostfile,
 #                       `mpirun -np 8 /bin/true` exits 1 having printed only
 #
@@ -153,7 +153,7 @@ LAUNCH_COMPLAINTS = (
 #   --map-by :OVERSUBSCRIBE     OpenMPI 5.x / PRRTE, which dropped the above
 OVERSUBSCRIBE_ATTEMPTS = ([], ["--oversubscribe"], ["--map-by", ":OVERSUBSCRIBE"])
 
-# OpenMPI's TCP-interface chatter on elizabeth-hpc. Noise, every run, on every
+# OpenMPI's TCP-interface chatter on linux-x86_64. Noise, every run, on every
 # rank -- but only ever dropped from the transcript by name, never by a blanket
 # "hide stderr", so a real diagnostic is still impossible to miss.
 LAUNCHER_NOISE = ("btl_tcp", "Unable to find reachable pairing")
@@ -218,6 +218,16 @@ def mpirun(
 
 
 # ────────────────────────── parsing output ──────────────────────────
+
+def mac_run_hosts():
+    """The hosts a sweep addresses by name through `mac-run`.
+
+    Read from `MAC_RUN_HOSTS` (space separated), the variable `mac-run` itself
+    takes its host list from. Without it the answer is `["auto"]`, which leaves
+    the choice of host to `mac-run`.
+    """
+    return os.environ.get("MAC_RUN_HOSTS", "").split() or ["auto"]
+
 
 def kv(line):
     """Parse a `key=value key=value ...` result line into a dict of strings.

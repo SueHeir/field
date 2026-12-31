@@ -12,7 +12,7 @@ numerical reference). Write-up with the measured numbers:
 ## Why this directory exists
 
 A worker reported the same hole twice: `crates/field_p4est/tests/
-mpi_two_rank_gate.py` **existed**, **passed** on elizabeth-hpc and on mini-2,
+mpi_two_rank_gate.py` **existed**, **passed** on linux-x86_64 and on macos-arm64-b,
 and **ran automatically nowhere**. CI discovers gates from the `[gate]` block of
 each `examples/*/bench.toml` — one step, `python3 tools/registry.py gates`,
 which finds them — and a python script sitting next to a crate test has no
@@ -54,7 +54,7 @@ pool in an unspecified order, and ends the process itself — so no `#[test]`
 function can be the last thing that runs, and nothing in a libtest binary from
 `field_p4est` ever reaches `field_p4est::finalize()`.
 
-Measured, 2026-12-05, on elizabeth-hpc and mini-2: a libtest binary from that
+Measured, 2026-12-05, on linux-x86_64 and macos-arm64-b: a libtest binary from that
 crate under `mpirun -np 2` passes every assertion on every rank and `mpirun`
 still exits **1**, because OpenMPI's `prterun` reports that the processes
 "called MPI_Init ... but exited without calling MPI_Finalize". **Any CI step or
@@ -153,8 +153,8 @@ not pass it).
 | host | how p4est is found |
 |---|---|
 | CI (`ubuntu-24.04`) | `apt install libp4est-dev`; the workflow sets `P4EST_PREFIX=/usr` |
-| elizabeth-hpc | `P4EST_PREFIX=$HOME/.local/p4est-validation` |
-| mini-1 / mini-2 | nothing to set: `~/compute/env.sh` exports `P4EST_PREFIX=$HOME/compute/opt/p4est` (p4est 2.8.7), and `mac-run` sources it |
+| linux-x86_64 | `P4EST_PREFIX=$HOME/.local/p4est-validation` |
+| macos-arm64-a / macos-arm64-b | nothing to set: `~/compute/env.sh` exports `P4EST_PREFIX=$HOME/compute/opt/p4est` (p4est 2.8.7), and `mac-run` sources it |
 
 ## The forest
 
@@ -181,12 +181,12 @@ the `RESULT` line and all six `boundary_owners` strings. Checked by diffing the
 two logs rather than by eye (see the fifth-base section in
 [`VERIFICATION.md`](../VERIFICATION.md) for the commands).
 
-| | elizabeth-hpc | mini-1 |
+| | linux-x86_64 | macos-arm64-a |
 |---|---|---|
 | target | `x86_64-unknown-linux-gnu` | `aarch64-apple-darwin` (`uname -m` = `arm64`) |
 | launcher | Open MPI 5.0.x `mpirun` (PRRTE) | Open MPI 5.0.11 |
 | p4est | `P4EST_PREFIX=$HOME/.local/p4est-validation` | 2.8.7 at `$HOME/compute/opt/p4est`, from `~/compute/env.sh`; nothing set on the `mac-run` line |
-| how | build-queue jobs 8367 / 8385 / 8443 / **8451**, and job **8511** on the fifth base (`origin/main` `95e7e9d`) | `mac-run --host mini-1` (job on the fifth base), earlier `--host auto`; `MAC_RUN_HOST=Elizabeths-Mac-Mini`, `slot=2/4` |
+| how | build-queue jobs 8367 / 8385 / 8443 / **8451**, and job **8511** on the fifth base (`origin/main` `95e7e9d`) | `mac-run --host macos-arm64-a` (job on the fifth base), earlier `--host auto`; `MAC_RUN_HOST=macos-arm64-a`, `slot=2/4` |
 | verdict | `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS` | same |
 | worst forward / reverse error | `0.000e0` at every rung | `0.000e0` at every rung |
 
@@ -206,10 +206,10 @@ volume is `0.25` exactly at every rung. Per-cell geometric closure is
 `worst_closure=0.000e0` on every rank at every rung.
 
 Supporting gates on the final tree — the **fifth** base, `origin/main`
-`95e7e9d`, elizabeth-hpc jobs **8511 / 8513 / 8518 / 8519** and `mini-2`:
+`95e7e9d`, linux-x86_64 jobs **8511 / 8513 / 8518 / 8519** and `macos-arm64-b`:
 `tools/registry.py gates --only bench_p4est_mpi` → `::: PASS bench_p4est_mpi
 (exit 0)`; `tools/registry.py gates` (the whole suite, as CI runs it, on
-`mini-2`) → **16 passed, 0 failed, 0 skipped of 16**; `tools/registry.py check`
+`macos-arm64-b`) → **16 passed, 0 failed, 0 skipped of 16**; `tools/registry.py check`
 → *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* (same under
 `tomllib` on 3.12 and the `minitoml` fallback on the Macs' python 3.9.6);
 `cargo clippy -p bench_p4est_mpi --all-targets -- -D warnings` → exit 0;
@@ -266,8 +266,8 @@ both hosts.
 
 - **Both arches are measured, and they agree exactly — but on two
   OpenMPI 5.0.11 builds, which is the remaining single point of failure.** The
-  full ladder ran on `mini-1` (`Elizabeths-Mac-Mini`, `arm64`, macOS, p4est
-  2.8.7 at `$HOME/compute/opt/p4est`) and on elizabeth-hpc (`x86_64-linux`,
+  full ladder ran on `macos-arm64-a` (`arm64`, macOS, p4est
+  2.8.7 at `$HOME/compute/opt/p4est`) and on linux-x86_64 (`x86_64-linux`,
   p4est at `~/.local/p4est-validation`), and every gated integer — global
   leaves, per-rung ghost and mirror totals, link counts, `asym_links`,
   coarse/fine face totals, `fwd_checked`, `rev_accumulated` — is **identical**
@@ -281,7 +281,7 @@ both hosts.
   draft recorded both as "coded and reasoned, not provoked". Half of that is now
   closed, and closing it turned up a defect — see the next item.
 
-  Neither host has to over-subscribe on its own: elizabeth-hpc has 32 cores and
+  Neither host has to over-subscribe on its own: linux-x86_64 has 32 cores and
   a Mac mini 12, so `-np 8` fits in physical cores and `sweeplib.mpirun`'s
   first, flagless attempt succeeds. So the host was constrained instead, by
   **environment alone** — a `PRTE_MCA_prte_default_hostfile` naming
@@ -307,7 +307,7 @@ both hosts.
 - **A `sweeplib` defect this provocation found, affecting every rank-ladder gate
   in the repo, now fixed.** `sweeplib.launch_complaint()` decided "did the
   launcher refuse?" by looking for `"not enough slots"`, `"slots"` or
-  `"oversubscribe"` in the output. On elizabeth-hpc, PRRTE's install is missing
+  `"oversubscribe"` in the output. On linux-x86_64, PRRTE's install is missing
   its help-text files, so a refusal prints only its *topic name*:
 
       Sorry!  You were supposed to get help about:
@@ -332,7 +332,7 @@ both hosts.
   8401 ran. A 16th, `bench_graded_x_axis`, landed on `origin/main` while this
   branch was finishing and this branch was rebased onto it; that gate was **not**
   covered by job 8401's all-gates run. It now is: on the fifth base the whole
-  suite was re-run on `mini-2` and reports **16 passed, 0 failed, 0 skipped of
+  suite was re-run on `macos-arm64-b` and reports **16 passed, 0 failed, 0 skipped of
   16**, so the blast-radius claim is measured over every gate in the repo rather
   than over the 15 that existed when the fix was made.
 - **`bench_p4est_mpi`'s own failure message was misattributing crashes, now
@@ -392,7 +392,7 @@ both hosts.
   axis, the same half-open rule `search_point_qf` uses — "which is what makes
   `amr_forest_owner_rank` and `amr_forest_search_point` answer about the same
   cell". Re-measured on the rebased branch at all six rungs on both hosts
-  (elizabeth-hpc job 8367; `mini-1`): the biconditional holds for every one of
+  (linux-x86_64 job 8367; `macos-arm64-a`): the biconditional holds for every one of
   the 15 `BOUNDARY_PROBES`, including both of those points, and all ranks agree
   on `boundary_owners` at every rung. So the follow-ups those cases generated
   are closed, and the probes that found them are gated again — at six rank

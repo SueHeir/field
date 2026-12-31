@@ -18,7 +18,7 @@
   "coarse_sweeps": 200,
   "ranks": 4,
   "decomp": [2, 2, 1],
-  "host": "Elizabeths-Mac-Mini-2",
+  "host": "macos-arm64-b",
   "arch": "aarch64",
   "wall_secs": 0.030622,
   "timed_out": false,

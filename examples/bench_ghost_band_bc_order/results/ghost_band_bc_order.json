@@ -52924,8 +52924,8 @@
   }
  ],
  "hosts": [
-  "Elizabeths-Mac-Mini-2.local",
-  "Elizabeths-Mac-Mini.local"
+  "macos-arm64-b",
+  "macos-arm64-a"
  ],
  "ladder": [
   10,

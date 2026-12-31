@@ -110,7 +110,7 @@ sibling checkouts under `~/projects`:
 
 `dev_field_efvm` path-depends on this tree (`field_core = { path =
 "../field/crates/field_core" }`), so its build is **red against `field` `main`
-until that repo lands its own 14-line commit**. Measured on `elizabeth-hpc` on
+until that repo lands its own 14-line commit**. Measured on `linux-x86_64` on
 2026-12-05, `dev_field_efvm` `da60f9e` against `field` `dbff790` in a scratch
 graft: `cargo check --workspace --all-targets` exits **101**, three `E0063`s
 reported (`crates/cfd_output/src/lib.rs:169`, `crates/cfd_solver/src/tests.rs:14`
@@ -119,7 +119,7 @@ applied to all 14 sites and nothing else changed, the same command exits **0**.
 
 **Update 2026-12-09.** `dev_field_efvm` `main` (`5a0d015`) has since landed
 its own migration, in the per-axis `x_edges: None,` form. Measured on
-`elizabeth-hpc` (queue job **11244**, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
+`linux-x86_64` (queue job **11244**, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
 GRASS `3e00781`): a pristine `git archive` of `dev_field_efvm` `5a0d015` against
 this tree, with `DOWNSTREAM-x_edges.patch` absent, through
 `.github/scripts/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`,
@@ -157,8 +157,8 @@ side by side with the same command on its parent (`origin/main` at `2d9e56c`,
 extracted with `git archive` into a scratch tree so both halves ran on the same
 host with the same toolchain).
 
-**Host A:** elizabeth-hpc, x86_64 Linux, `cargo 1.96.1`.
-**Host B:** mini-1, Apple M6, `aarch64-apple-darwin`, current stable.
+**Host A:** linux-x86_64, x86_64 Linux, `cargo 1.96.1`.
+**Host B:** macos-arm64-a, Apple M6, `aarch64-apple-darwin`, current stable.
 
 ### Nothing that existed moved
 
@@ -237,7 +237,7 @@ That includes its two convergence suites (16.8 s and 36.9 s in release).
 ### Where this is weak
 
 1. **`--workspace` is WITHHELD.** `cargo build/test --workspace` pulls in
-   `field_p4est`, and there is no p4est install on elizabeth-hpc or on either
+   `field_p4est`, and there is no p4est install on linux-x86_64 or on either
    Mac, so the build script panics by design. `field_p4est` contains no
    `UniformMeshConfig` literal at all (`grep -rn UniformMeshConfig crates/field_p4est`
    is empty), so it cannot be source-broken by this field — but that is an
@@ -249,7 +249,7 @@ That includes its two convergence suites (16.8 s and 36.9 s in release).
    default rustfmt's narrower call-argument heuristic, as the rest of each file
    does. No new file became red.
 3. **One extra clippy lint on the Macs only.** `cargo clippy --all-targets -D
-   warnings` on mini-1/mini-2 (Rust 1.100) fails on
+   warnings` on macos-arm64-a/macos-arm64-b (Rust 1.100) fails on
    `clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191`. That
    code is byte-identical on `origin/main` and the lint does not exist in
    1.96.1, so it is a toolchain difference, not a regression — and it is not

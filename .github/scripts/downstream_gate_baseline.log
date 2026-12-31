@@ -2,7 +2,7 @@
 FIELD Downstream Consumer Build Gate Matrix
 ================================================================================
 Date (UTC):   2026-12-09T05:42:07Z
-Host:         Elizabeths-Mac-Mini
+Host:         macos-arm64-a
 Arch:         Darwin arm64
 rustc:        rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:        cargo 1.100.1 (3acc79c0c 2026-11-05)
@@ -135,8 +135,8 @@ help: Check that the patched package version and available features are compatib
    Compiling cfd_test_harness v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/cfd_test_harness)
    Compiling field_efvm_verify v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/consumer/crates/field_efvm_verify)
    Compiling grass_app v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_app)
-warning: field_p4est@0.1.0: field_p4est: MPI from $MPI_HOME/bin/mpicc (/Users/suehr/compute/opt/openmpi/bin/mpicc) --showme:incdirs/--showme:libdirs (include: /Users/suehr/compute/opt/openmpi-5.0.11/include, lib: /Users/suehr/compute/opt/openmpi-5.0.11/lib)
-warning: field_p4est@0.1.0: field_p4est: p4est from P4EST_PREFIX=/Users/suehr/compute/opt/p4est (libs: static=p4est, static=sc)
+warning: field_p4est@0.1.0: field_p4est: MPI from $MPI_HOME/bin/mpicc (~/compute/opt/openmpi/bin/mpicc) --showme:incdirs/--showme:libdirs (include: ~/compute/opt/openmpi-5.0.11/include, lib: ~/compute/opt/openmpi-5.0.11/lib)
+warning: field_p4est@0.1.0: field_p4est: p4est from P4EST_PREFIX=~/compute/opt/p4est (libs: static=p4est, static=sc)
    Compiling mpi-sys v0.2.3
    Compiling grass_mpi v0.1.2 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/grass/crates/grass_mpi)
    Compiling field_core v0.1.0 (/private/var/folders/hg/prqlx9250lbgr91cswlv9fl80000gn/T/field_downstream_matrix.YcN1mU/stage/check_efvm_downstream.5lJzl8/field/crates/field_core)

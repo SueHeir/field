@@ -85,5 +85,5 @@
 <text x="674.1666666666667" y="572" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#334155" text-anchor="middle" font-weight="normal">adapting n32</text>
 <text x="744" y="392" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#16a34a" text-anchor="start" font-weight="normal">green: cached/recompute</text>
 <text x="744" y="408" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="10" fill="#dc2626" text-anchor="start" font-weight="normal">red: recompute/face</text>
-<text x="24" y="670" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">bitwise: all 18 CFL/rhs/sizes comparisons identical between modes. worst cost ratio 0.0462 (adapting_n32); least recompute/face 0.1084 (stretched_n64). hosts: Elizabeths-Mac-Mini (aarch64). Timings are not reproducible; the digests are.</text>
+<text x="24" y="670" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="9" fill="#64748b" text-anchor="start" font-weight="normal">bitwise: all 18 CFL/rhs/sizes comparisons identical between modes. worst cost ratio 0.0462 (adapting_n32); least recompute/face 0.1084 (stretched_n64). hosts: macos-arm64-a (aarch64). Timings are not reproducible; the digests are.</text>
 </svg>

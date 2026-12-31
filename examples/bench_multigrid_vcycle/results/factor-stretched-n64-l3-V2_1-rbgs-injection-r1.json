@@ -18,7 +18,7 @@
   "coarse_sweeps": 200,
   "ranks": 1,
   "decomp": [1, 1, 1],
-  "host": "elizabeth-hpc",
+  "host": "linux-x86_64",
   "arch": "x86_64",
   "wall_secs": 0.114122,
   "timed_out": false,

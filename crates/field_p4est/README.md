@@ -142,7 +142,7 @@ or `C_INCLUDE_PATH` set** (each echoed `<unset>` at the top of the job) and with
 chain can have come from pkg-config or a hand-set flag. Exit codes were captured
 into shell variables and echoed, never through a pipe.
 
-| arm | mini-1 (`Elizabeths-Mac-Mini`) | mini-2 (`Elizabeths-Mac-Mini-2`) |
+| arm | macos-arm64-a | macos-arm64-b |
 |---|---|---|
 | `cargo test --release --workspace --features mpi_backend` | exit **0**, 191 passed / 0 failed | exit **0**, 191 passed / 0 failed |
 | gate `p4est_crossrank_halo` (`examples/p4est_crossrank_halo/sweep.py`) | exit **0**, `1 passed, 0 failed, 0 skipped of 1` | exit **0**, same |
@@ -152,7 +152,7 @@ into shell variables and echoed, never through a pipe.
 | `MPICC` = a wrapper supporting only `-show`, no `--showme:` | exit **0**, chose `-show` and parsed `-I`/`-L` out of its `gcc …` line | exit **0**, same |
 | default env (`MPI_HOME` from `~/compute/env.sh`) | exit **0**, `$MPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | exit **0**, same |
 
-Both minis resolve p4est as `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
+Both minis resolve p4est as `P4EST_PREFIX=~/compute/opt/p4est`
 (`P4EST_PACKAGE_VERSION "2.8.7"`) and link `static=p4est, static=sc`.
 
 Two honest limits on that table. **`--features mpi_backend` selected no
@@ -160,8 +160,8 @@ different code than a plain `--workspace` run would have**: `field_core`'s
 `mpi_backend` forwards to `grass_mpi/mpi_backend`, which `grass_mpi` already
 enables by default, so the flag is a no-op here and the run proves the real
 backend builds, not that the feature flag switches anything. And the toolchain
-is the Macs' own stable (1.100.1), not elizabeth-hpc's 1.96.1 — see the
-elizabeth-hpc row in `examples/VERIFICATION.md` for the Linux arm.
+is the Macs' own stable (1.100.1), not linux-x86_64's 1.96.1 — see the
+linux-x86_64 row in `examples/VERIFICATION.md` for the Linux arm.
 
 The `-show` arm needs a stand-in: every fleet host runs Open MPI, whose wrapper
 answers `--showme:` and so never reaches `-show`. It was exercised by pointing
@@ -169,7 +169,7 @@ answers `--showme:` and so never reaches `-show`. It was exercised by pointing
 host's own `mpicc -show` line on `-show` — a compiler name followed by `-I`,
 `-L` and `-l` flags, which is the shape of MPICH's wrapper. That is a stand-in
 for MPICH, not MPICH itself; no MPICH install exists on any fleet host to test
-against. The same arm passes on elizabeth-hpc; see `examples/VERIFICATION.md`,
+against. The same arm passes on linux-x86_64; see `examples/VERIFICATION.md`,
 which also records the earlier version of this stand-in being **rejected**
 there for naming an include directory with no `mpi.h` in it.
 

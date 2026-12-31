@@ -1,7 +1,7 @@
 {
  "case": "serial-r1",
  "decomp": null,
- "host": "elizabeth-hpc/x86_64",
+ "host": "linux-x86_64/x86_64",
  "mode": "serial",
  "ranks": 1,
  "rows": [

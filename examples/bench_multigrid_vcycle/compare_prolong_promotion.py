@@ -20,7 +20,7 @@ that promotion has to answer, from the committed JSON alone:
      printed beside it.
 
 Stdlib only. Needs `git` (reads the old set with `git show <ref>:<path>`), so it
-runs on elizabeth-hpc against JSON pulled back from a Mac, not on the Mac.
+runs on linux-x86_64 against JSON pulled back from a Mac, not on the Mac.
 
     python3 compare_prolong_promotion.py --old-ref 0a022ff [--results results_aarch64] [--strict]
 

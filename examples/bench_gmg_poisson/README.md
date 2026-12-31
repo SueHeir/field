@@ -81,15 +81,15 @@ PCG iteration counts are recorded and plotted but **not gated** (see weaknesses)
 
 The variable-coefficient bands follow the same derivations as the
 constant-coefficient ones above. Unlike those, they were written after a first
-exploratory run of the new cases on `mini-1`. No band was moved after it.
+exploratory run of the new cases on `macos-arm64-a`. No band was moved after it.
 
 ## Result: PASS
 
 `python3 examples/bench_gmg_poisson/sweep.py`, every check green, on
-`elizabeth-hpc` (x86_64 Linux, `qsub`), `mini-1` (Apple M6, `mac-run`); numbers
+`linux-x86_64` (x86_64 Linux, `qsub`), `macos-arm64-a` (Apple M6, `mac-run`); numbers
 below are from `results/` (`x86_64.json`, `arm64.json`). Re-run 2026-12-09 at
 the landing commit (branch `auto/cfd-field-gmg-poisson-substrate`) on
-`elizabeth-hpc` and `mini-2`: every `RESULT` value bitwise identical to the
+`linux-x86_64` and `macos-arm64-b`: every `RESULT` value bitwise identical to the
 earlier run on both architectures except `secs=` (wall time, not gated; the Mac
 was shared with other jobs, so its times are slower and say nothing). The two architectures
 give identical PCG iteration counts, symmetry residuals and orders; only

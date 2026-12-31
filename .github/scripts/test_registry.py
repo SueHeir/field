@@ -76,7 +76,7 @@ def _make_fixture(
 
 
 SAMPLE_RECORD = {
-    "run_id": "elizabeth-hpc/x86_64/a46cae5dc7ec",
+    "run_id": "linux-x86_64/x86_64/a46cae5dc7ec",
     "kind": "recorded-baseline",
     "cases": ["case_a", "case_b"],
     "fields": 1234,
@@ -93,19 +93,19 @@ class CrosscheckCitationTests(unittest.TestCase):
             "# Demo\n\n"
             "| cases | fields | run_id | result |\n"
             "|---|---|---|---|\n"
-            "| 2 | 1 234 | `elizabeth-hpc/x86_64/a46cae5dc7ec` | "
+            "| 2 | 1 234 | `linux-x86_64/x86_64/a46cae5dc7ec` | "
             "identical to the recorded baseline over 2 cases, 1234 fields |\n"
         )
         verification = (
             "# Verification\n\n"
             "| Benchmark | cases | fields compared | run_id | result |\n"
             "|---|---|---|---|---|\n"
-            "| `bench_demo` | 2 | 1 234 | `elizabeth-hpc/x86_64/a46cae5dc7ec` | "
+            "| `bench_demo` | 2 | 1 234 | `linux-x86_64/x86_64/a46cae5dc7ec` | "
             "identical to the recorded baseline |\n"
         )
         validation = (
             "# Validation\n\n"
-            "citable as of run `elizabeth-hpc/x86_64/a46cae5dc7ec`: "
+            "citable as of run `linux-x86_64/x86_64/a46cae5dc7ec`: "
             "`bench_demo` identical to the recorded baseline over 2 cases, 1234 fields\n"
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -126,7 +126,7 @@ class CrosscheckCitationTests(unittest.TestCase):
     def test_stale_quote_fails_and_names_row_and_both_run_ids(self):
         """A row quoting an older run_id fails and names the file:line (row)
         and BOTH the quoted run_id and the record's run_id."""
-        stale_id = "elizabeth-hpc/x86_64/1195e29049e4"
+        stale_id = "linux-x86_64/x86_64/1195e29049e4"
         fresh_id = SAMPLE_RECORD["run_id"]
         verification = (
             "# Verification\n\n"
@@ -202,7 +202,7 @@ class CrosscheckCitationTests(unittest.TestCase):
     def test_stale_readme_quote_fails(self):
         """A stale quote inside the bench's own README.md also fails and names
         the row and both run_ids."""
-        stale_id = "mini-1/aarch64/deadbeef0000"
+        stale_id = "macos-arm64-a/aarch64/deadbeef0000"
         readme = (
             "# Demo\n\n"
             f"citable as of run `{stale_id}`: identical to the recorded baseline\n"

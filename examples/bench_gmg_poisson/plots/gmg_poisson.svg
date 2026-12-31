@@ -2,7 +2,7 @@
 <rect width="900" height="760" fill="#ffffff"/>
 <text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">bench_gmg_poisson -- field_gmg as a conduction / Darcy solver</text>
 <text x="876" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
-<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">cell-centred -lap(phi)=f, GMG-PCG rtol 1e-12; host elizabeth-hpc-x86_64</text>
+<text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">cell-centred -lap(phi)=f, GMG-PCG rtol 1e-12; host linux-x86_64-x86_64</text>
 <text x="24" y="76" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">MMS L2 error vs n (band: every successive order in [1.9, 2.1]); var: = variable k(x)</text>
 <rect x="80" y="90" width="600" height="290" fill="#f8fafc" stroke="#e2e8f0"/>
 <line x1="80" y1="356.0" x2="680" y2="356.0" stroke="#e2e8f0"/>

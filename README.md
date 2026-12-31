@@ -89,7 +89,7 @@ builds and tests them with `--workspace`. (`ci.yml` also sets an explicit
 `.github/workflows/ci.yml` sets `P4EST_PREFIX=/usr` because it has just run
 `apt-get install -y libp4est-dev` on `ubuntu-24.04`, which puts the headers in
 `/usr/include`. **Do not copy that into a local or cluster build.** On
-`elizabeth-hpc` there is no `libp4est-dev`, so `P4EST_PREFIX=/usr` fails, by
+`linux-x86_64` there is no `libp4est-dev`, so `P4EST_PREFIX=/usr` fails, by
 design, with
 
 ```
@@ -156,7 +156,7 @@ workflow as `RUST_TOOLCHAIN` in `.github/workflows/ci.yml` and
 It is not `@stable`, on purpose.
 
 Why: with a floating `@stable`, CI silently moved to clippy 0.1.100 while
-elizabeth-hpc still ran 1.96.1 / clippy 0.1.96. The newer clippy flags
+linux-x86_64 still ran 1.96.1 / clippy 0.1.96. The newer clippy flags
 `needless_range_loop` on a loop in `crates/field_geom/src/bvh.rs` that 0.1.96
 does not, so the cold-cache `cargo clippy --workspace --all-targets -D warnings`
 step went red on `main` with every local gate green. A pinned version makes the
@@ -167,15 +167,15 @@ toolchain, so a lint that fires locally also fires in CI. As of 2026-12-09:
 
 | host | toolchain |
 |---|---|
-| elizabeth-hpc (x86_64 Linux) | rustc 1.96.1 / clippy 0.1.96 (default `stable`) |
-| mini-1, mini-2 (aarch64 macOS, via `mac-run`, `RUSTUP_TOOLCHAIN=stable`) | rustc 1.100.1 / clippy 0.1.100 |
+| linux-x86_64 (x86_64 Linux) | rustc 1.96.1 / clippy 0.1.96 (default `stable`) |
+| macos-arm64-a, macos-arm64-b (aarch64 macOS, via `mac-run`, `RUSTUP_TOOLCHAIN=stable`) | rustc 1.100.1 / clippy 0.1.100 |
 | CI (`ubuntu-24.04`) | **1.100.1**, pinned |
 
 1.100.1 is the version the Macs run, which is where `mac-run` sends the
 release builds and test suites, so CI and the Mac gates lint identically.
-elizabeth-hpc is older; code that is clippy-clean on 1.100.1 can still warn
+linux-x86_64 is older; code that is clippy-clean on 1.100.1 can still warn
 there only for lints removed or narrowed since, so run clippy for a merge gate
-on a Mac (or with `cargo +1.100.1 clippy`) rather than on elizabeth-hpc's
+on a Mac (or with `cargo +1.100.1 clippy`) rather than on linux-x86_64's
 default toolchain.
 
 To bump it: change `RUST_TOOLCHAIN` in both workflow files in one PR, run the

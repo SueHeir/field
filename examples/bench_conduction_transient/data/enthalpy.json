@@ -236,7 +236,7 @@
       ]
     }
   ],
-  "host": "elizabeth-hpc",
+  "host": "linux-x86_64",
   "arch": "x86_64-linux",
   "wall_seconds": 2.74624964999999999e-1,
   "max_secs": 3.00000000000000000e2

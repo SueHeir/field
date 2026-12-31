@@ -686,9 +686,9 @@ on **2026-12-05**, on **four** hosts across **two** architectures:
 
 | host | arch | MPI | result | upwind digest | box27 digest |
 |---|---|---|---|---|---|
-| elizabeth-hpc (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 28 s wall (46 s when the example had to be recompiled) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
-| mini-1 (`Elizabeths-Mac-Mini`, Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.27 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
-| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 6.35 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
+| linux-x86_64 (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 28 s wall (46 s when the example had to be recompiled) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
+| macos-arm64-a (Apple M6), via `~/projects/fleet/bin/mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `ALL CHECKS PASSED`, 7.27 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
+| macos-arm64-b (Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 6.35 s wall | `01fa499138cb92c0` | `0dadffa51ff61025` |
 | GitHub Actions `ubuntu-24.04` (CI gate, 4 cores) | `x86_64-unknown-linux-gnu` | OpenMPI 4.1.6 | step green, `ALL CHECKS PASSED` (run **47474398474**) | `cc45a2eebc24d3f4` | `43036fef2c5774f6` |
 
 **Re-run after the promotion (2026-12-05).** Switching the bench from its local
@@ -699,14 +699,14 @@ above and every number in every table in this section reproduced exactly:
 
 | host | result | upwind digest | box27 digest | AMR stretched row |
 |---|---|---|---|---|
-| elizabeth-hpc (`build` queue) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`; 50 s wall on the first run (a full release rebuild), 2× | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | `2.093420e-4` / `4.355878e-4` |
-| mini-1 (`Elizabeths-Mac-Mini`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 10 s wall end-to-end | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
-| mini-2 (`Elizabeths-Mac-Mini-2`), via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 20 s then 13 s wall end-to-end, 2× | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
+| linux-x86_64 (`build` queue) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`; 50 s wall on the first run (a full release rebuild), 2× | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | `2.093420e-4` / `4.355878e-4` |
+| macos-arm64-a, via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 10 s wall end-to-end | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
+| macos-arm64-b, via `mac-run` | `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, 20 s then 13 s wall end-to-end, 2× | `01fa499138cb92c0` | `0dadffa51ff61025` | `2.093420e-4` / `4.355878e-4` |
 
-mini-1's figure is from the first of the two sweeps; between that run and the
+macos-arm64-a's figure is from the first of the two sweeps; between that run and the
 committed tree the only change under `crates/` outside a doc comment is one line
 inside a `#[cfg(test)]` unit test in `field_transfer`, which the bench binary
-does not compile. elizabeth-hpc and mini-2 both re-ran on the committed tree.
+does not compile. linux-x86_64 and macos-arm64-b both re-ran on the committed tree.
 
 The summary line is character-for-character the same on all three: *196 halo
 cases (40 of them refused ghost bands, 40 at the widest legal band, deepest
@@ -714,7 +714,7 @@ ng=13), 50488 diagonal ghosts bitwise exact on full26 and 0 filled on face_only,
 22 decomposition/stencil runs bitwise identical to serial, negative control
 differs in 3510 cells, 492 refusal-matrix combinations, 3 AMR transfer cases, 4
 plugin-parity rank counts.* `plots/halo_partition.svg` regenerated
-byte-identically on elizabeth-hpc (`git status` clean afterwards, same
+byte-identically on linux-x86_64 (`git status` clean afterwards, same
 `sha256 6752a720…`). The two recorded limitations came back at their recorded
 values: the stretched-hierarchy restriction residual `2.093420e-4` and its
 adjointness residual `4.355878e-4`, which is the point of having moved the
@@ -726,7 +726,7 @@ Replacing this bench's local `global_edges` with
 `UniformMeshConfig::geometric_edges` / `::geometric_y_edges`, and routing the
 refusal matrix through the new `DecompositionError`, changed **nothing** in the
 output — and that is not asserted, it is *differenced*: the same `sweep.py` was
-run on elizabeth-hpc on the pre-change tree (`73bb9ab`, extracted with
+run on linux-x86_64 on the pre-change tree (`73bb9ab`, extracted with
 `git archive` into a scratch directory) and on this branch, and the two runs
 agree line for line over all **308** emitted `PARITY` / `HALO` / `REFUSE` /
 `ADVECT` / `AMR` / `RESULT` records plus every summary paragraph, including
@@ -745,13 +745,13 @@ agree line for line over all **308** emitted `PARITY` / `HALO` / `REFUSE` /
 | recorded ghost-geometry deviation, uniform / stretched | `0.000e+00` / `0.000e+00` | `0.000e+00` / `0.000e+00` | **`3.2e-02` / `1.6e-01` — stale** |
 | `sha256` of `plots/halo_partition.svg` | `f1f94c4fb2bcd4cc787b71e9e8a5f2f8e0b8f3cb6124e002b6fea751f412e754` | **identical** | **`6752a720cc…` — stale** |
 
-Re-run on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`,
-OpenMPI 5.0.11) through `mac-run`: `exit=0 host=mini-2 wall=13s`,
+Re-run on **macos-arm64-b** (Apple M6, `aarch64-apple-darwin`,
+OpenMPI 5.0.11) through `mac-run`: `exit=0 host=macos-arm64-b wall=13s`,
 `SWEEP_EXIT=0`, `ALL CHECKS PASSED`, the same summary line, and all three
 aarch64 digests exactly as committed — `01fa499138cb92c0` (upwind),
 `0dadffa51ff61025` (`box27` on `full26`), `ce6296fb3790a7a2` (negative control).
-`plots/halo_partition.svg` comes out **byte-identical to elizabeth-hpc's**, which
-it can because the figure draws no digest. mini-1 was at its `mac-run` slot cap
+`plots/halo_partition.svg` comes out **byte-identical to linux-x86_64's**, which
+it can because the figure draws no digest. macos-arm64-a was at its `mac-run` slot cap
 for the whole window, so only one Mac was used.
 
 The three "stale" entries are **not** a change made here. They are the
@@ -770,7 +770,7 @@ The historical tables above are left as they were: each records what a *past*
 run produced, and the `2.093420e-4` / `4.355878e-4` and `sha256 6752a720…`
 values in them were true of the tree those runs were made on.
 
-Gate-wise this branch is green on elizabeth-hpc:
+Gate-wise this branch is green on linux-x86_64:
 `cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition
 --all-targets -- -D warnings` → exit `0`;
 `RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive
@@ -793,20 +793,20 @@ already recorded this independently (`examples/VERIFICATION.md`, the
 surfaced, and did not fix" — the other one being this very plot). That entry
 also notes a **second** clippy lint that only the Macs' newer clippy 1.100.0
 emits (`clippy::manual_slice_fill` in `field_core::operator`); it is **not**
-fixed here, so the exit 0 above is elizabeth-hpc's toolchain only.
+fixed here, so the exit 0 above is linux-x86_64's toolchain only.
 
 `sweep.py` prints `ALL CHECKS PASSED` as its last line and exits `0`; it prints
 no `SWEEP_EXIT` token of its own, so grep for that line, not for an exit-code
 label. The `SWEEP_EXIT=0` values above are `$?` echoed by the job that ran it —
-on the queue job for elizabeth-hpc and in the remote command for mini-2. The
-mini-1 figure is the sweep's own `ALL CHECKS PASSED` plus the fact that the
+on the queue job for linux-x86_64 and in the remote command for macos-arm64-b. The
+macos-arm64-a figure is the sweep's own `ALL CHECKS PASSED` plus the fact that the
 `&&`-chained command after it ran, which is only reachable on exit 0; that job's
 own exit code was spoiled by a `git status` tacked onto the end of the remote
 command, since `mac-run` does not upload `.git`.
 
 **Every count below is identical on all four hosts** — including the CI runner,
 where the 3-, 4-, 6- and 8-rank rungs run **over-subscribed** on 4 cores and
-still reproduce elizabeth-hpc's digests bit for bit — and
+still reproduce linux-x86_64's digests bit for bit — and
 `plots/halo_partition.svg` regenerated **byte-identically** on the three hosts
 that were checked for it at the time
 (`sha256 6752a720cc41dcac33983264b1441f43ed98bc943eadc44dd9310e3155770e77`;
@@ -830,15 +830,15 @@ agree on every number in this subsection:
 
 | host | arch | MPI | result | upwind digest | box27 digest | plot `sha256` |
 |---|---|---|---|---|---|---|
-| mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` | `0dadffa51ff61025` | `f1f94c4f…`, i.e. the committed bytes |
-| elizabeth-hpc (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | — |
+| macos-arm64-b (Apple M6), via `mac-run` | `aarch64-apple-darwin` | OpenMPI 5.0.11 | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `01fa499138cb92c0` | `0dadffa51ff61025` | `f1f94c4f…`, i.e. the committed bytes |
+| linux-x86_64 (`build` queue) | `x86_64-unknown-linux-gnu` | OpenMPI (system) | `SWEEP_EXIT=0`, `ALL CHECKS PASSED` | `cc45a2eebc24d3f4` | `43036fef2c5774f6` | — |
 
 **Both digest pairs are unchanged** from the tables above, as are all four
 AMR-identity rows and every count in the summary line (196 halo cases, 50,488
 diagonal ghosts, 3,510 negative-control cells, 492 refusal combinations, 3 serial
 AMR cases, 4 parity rank counts). The summary line gains exactly one clause —
 *6 distributed AMR transfer cases at 1/2/4 ranks* — and nothing else moved. The
-committed figure is **byte-identical** before and after this change: mini-2's
+committed figure is **byte-identical** before and after this change: macos-arm64-b's
 sweep regenerated `sha256 f1f94c4f…`, which is exactly what is already committed
 (`3d832b8` on `main` regenerated it from `6752a720…` when `629ab09`'s
 restriction fix moved the `hierarchy_stretch_1.12` markers inside the band). No

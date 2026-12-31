@@ -1,11 +1,11 @@
 # bench_graded_x_axis raw output, macOS arm.
 #
-# MAC_RUN_HOST=Elizabeths-Mac-Mini-2   (mini-2, 192.168.4.28, Apple M6, 12 cores)
+# MAC_RUN_HOST=macos-arm64-b   (Apple M6, 12 cores)
 # arch         aarch64-apple-darwin  (uname: Darwin 27.2.0, RELEASE_ARM64_T8152, arm64)
 # rustc        1.100.1 (20ddd0171 2026-11-25)
 # OpenMPI      mpirun (Open MPI) 5.0.11
 # python       3.9.6
-# run          2026-12-05, via ~/projects/fleet/bin/mac-run --host mini-2,
+# run          2026-12-05, via ~/projects/fleet/bin/mac-run --host macos-arm64-b,
 #              from branch auto/cfd-field-graded-x-axis-ladder-bench on main dbff790
 #              (re-measured on that base; earlier runs on 80dbaaf, the commit that
 #              landed x_edges, and on 3f42048 each produced this file byte for
@@ -13,11 +13,11 @@
 #              underneath the `ladder` mode, which moved no number here).
 # verdict      CHECKS PASSED, sweep.py exit 0, mac-run exit 0, wall 3 s.
 #
-# BYTE-IDENTICAL to results/graded_x_axis-mini-1.txt -- all 32 lines, digest_u
+# BYTE-IDENTICAL to results/graded_x_axis-macos-arm64-a.txt -- all 32 lines, digest_u
 # included -- so the two Macs reproduce each other exactly.
 #
 # This is the file sweep.py wrote on the Mac, verbatim. Compared line by line
-# against graded_x_axis.txt (the elizabeth-hpc / x86_64-unknown-linux-gnu run):
+# against graded_x_axis.txt (the linux-x86_64 / x86_64-unknown-linux-gnu run):
 # 7 of 32 lines differ, and in exactly one field each -- digest_u, the digest of
 # the gathered *analytic scalar*. Masking digest_u makes the two files
 # byte-identical, digest_v (the gathered *cell-volume* field, i.e. the mesh

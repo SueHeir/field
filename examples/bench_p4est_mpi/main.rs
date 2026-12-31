@@ -29,7 +29,7 @@
 //! can be the last thing that runs, and nothing in a libtest binary from
 //! `field_p4est` ever reaches `field_p4est::finalize()`.
 //!
-//! Measured consequence, on elizabeth-hpc and mini-2 on 2026-12-05: a libtest
+//! Measured consequence, on linux-x86_64 and macos-arm64-b on 2026-12-05: a libtest
 //! binary from that crate under `mpirun -np 2` passes every assertion on every
 //! rank and `mpirun` still exits **1**, because OpenMPI's `prterun` reports
 //! that the processes "called MPI_Init ... but exited without calling
@@ -668,7 +668,7 @@ fn main() {
         // This check used to be `send_cells.len() == recv_cells.len()`, on the
         // belief that p4est's mirror/ghost pairing is per-link symmetric. It is
         // not, and the belief survived only because the check had never run
-        // above np = 2. Measured on elizabeth-hpc, 2026-12-05, job 7440: at
+        // above np = 2. Measured on linux-x86_64, 2026-12-05, job 7440: at
         // np = 6 rank 3's link to rank 0 carries **53 sends and 42 recvs**, and
         // rank 0's link to rank 3 carries the mirror image, 42 and 53. At
         // np = 8 nearly every link is asymmetric. The exchange is still

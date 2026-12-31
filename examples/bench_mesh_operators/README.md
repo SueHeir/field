@@ -525,9 +525,9 @@ exists. Three things follow, and all three are measured:
 Provenance of those two columns, because they are **not the same host**. The
 `before` column is the run committed on `main` (unchanged from `bd46a85`
 through `df4ab58`), measured on
-`Elizabeths-Mac-Mini-2` (Apple M6, `aarch64`) — it is the `orders` block of the
+`macos-arm64-b` (Apple M6, `aarch64`) — it is the `orders` block of the
 `results/operators.json` that file replaced. The `after` column is the run
-`results/operators.json` now holds, measured on `elizabeth-hpc` (x86-64, both
+`results/operators.json` now holds, measured on `linux-x86_64` (x86-64, both
 Macs were saturated by other jobs when this change was made). The cross-host
 step is not load-bearing: the `corrected` arm, which this fix does not touch,
 reads `+0.884` / `+1.589` / `+1.997` / `+0.884` on **both** hosts, to every
@@ -592,8 +592,8 @@ took:
 + probe: ~/projects/fleet/bin/mac-run --host auto --wait 300 -- true
 --- dispatch ---
   path     REMOTE (mac-run --host auto)
-  why      probe job ran (mac-run --status: OK on mini-2)
-  mac-run  /home/suehr/projects/fleet/bin/mac-run
+  why      probe job ran (mac-run --status: OK on macos-arm64-b)
+  mac-run  ~/projects/fleet/bin/mac-run
   probe rc 0
 ```
 
@@ -648,8 +648,8 @@ Three headline numbers, all on `field_amr::ForestMesh` or a graded
 > FIELD's *current* behaviour, because `ForestMesh` sampled a coarse/fine face
 > at the midpoint of the two cell centres. That defect is fixed, so the first
 > row is now the corrected arm's number and the third is a historical
-> before/after. The run behind this section was re-recorded on `elizabeth-hpc`
-> at the same time; `RESULTS.md` still describes the original `mini-2` run and
+> before/after. The run behind this section was re-recorded on `linux-x86_64`
+> at the same time; `RESULTS.md` still describes the original `macos-arm64-b` run and
 > the commits the bands were pre-registered at, which is what makes the
 > before/after checkable. See [What happened to the stored arm's
 > bands](#what-happened-to-the-stored-arms-bands).
@@ -784,7 +784,7 @@ rows 5–8, and this branch neither re-registers nor re-baselines anything.
 
 The whole value of this directory is that its numbers are pre-registered and
 reproducible, so the promotion had to be shown to be arithmetic-neutral rather
-than asserted to be. Running `sweep.py --local` on `elizabeth-hpc`, the host the
+than asserted to be. Running `sweep.py --local` on `linux-x86_64`, the host the
 committed `results/operators.json` was recorded on, overwrites
 `results/operators.json` and `plots/mesh_operators.svg` and git sees no change:
 both **byte-identical**, same `22/30` with the same eight pins. The full evidence,

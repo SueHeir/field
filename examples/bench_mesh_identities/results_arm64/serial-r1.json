@@ -1,7 +1,7 @@
 {
  "case": "serial-r1",
  "decomp": null,
- "host": "Elizabeths-Mac-Mini-2/aarch64",
+ "host": "macos-arm64-b/aarch64",
  "mode": "serial",
  "ranks": 1,
  "rows": [

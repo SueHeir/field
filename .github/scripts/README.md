@@ -136,16 +136,16 @@ Compilation only, not runtime validation. No downstream source or GRASS source
 was modified to obtain these results. Full Mac mini run log:
 `.github/scripts/downstream_gate_baseline.log`.
 
-### Primary Mac mini run (`Elizabeths-Mac-Mini`, `Darwin arm64`, `rustc 1.100.1` / `cargo 1.100.1`)
+### Primary Mac mini run (`macos-arm64-a`, `Darwin arm64`, `rustc 1.100.1` / `cargo 1.100.1`)
 
 | Arm | Consumer | Status | Exit | Wall | Observed result |
 | --- | --- | --- | --- | --- | --- |
 | `efvm` | `dev_field_efvm` | **PASS** | `0` | 7s | `--workspace --features mpi_backend` unified GRASS v0.1.2 + FIELD v0.1.0 (`field_p4est` linked OpenMPI 5.0.11 + p4est) and compiled all 18 workspace crates cleanly. |
-| `fem` | `dev_field_fem` | **WITHHELD** | — | 0s | `dev_field_fem` is currently a private GitHub repository; HTTPS and SSH clone both fail on unauthenticated Mac mini runners (`grass` cloned cleanly). Measured separately on `elizabeth-hpc` below. |
+| `fem` | `dev_field_fem` | **WITHHELD** | — | 0s | `dev_field_fem` is currently a private GitHub repository; HTTPS and SSH clone both fail on unauthenticated Mac mini runners (`grass` cloned cleanly). Measured separately on `linux-x86_64` below. |
 | `dem_cfd` | `dev_couple_dem_cfd` | **FAIL** | `101` | 4s | Fails at `cargo metadata`: `no matching package named 'cfd_boundary' found` in `dev_field_efvm` `main`. `dev_couple_dem_cfd` `6b35fc44` still references pre-v0.1.0 `cfd_*` crate names (renamed to `field_efvm_*` in `dev_field_efvm` `5a0d0155`). |
 | `sph_cfd` | `dev_couple_sph_cfd` | **PASS** | `0` | 12s | `--workspace` unified all 26 staged crates across FIELD, GRASS, SOIL, `dev_soil_sph`, `dev_field_efvm`, and `dev_couple_peri_cfd` and compiled cleanly. |
 
-### Supplemental `dev_field_fem` check (`elizabeth-hpc`, `Linux x86_64`, `rustc 1.96.1`, `qsub` job `11029`)
+### Supplemental `dev_field_fem` check (`linux-x86_64`, `Linux x86_64`, `rustc 1.96.1`, `qsub` job `11029`)
 
 Run via `./.github/scripts/check_downstream_matrix.sh --arm fem --fem <local-clone>` on a
 host with GitHub credentials for `dev_field_fem`:
@@ -171,7 +171,7 @@ both `field_efvm_solver` and `field_efvm_ibm` compile cleanly under
 - `grass`: `7eab1a6fba9e029e031ccebb324a19b23ab39b71`
 - `soil`: `7316cc8bd9f1ad3573a7ac89b972689e46bd0bc0`
 - `dev_field_efvm`: `5a0d015508938525adbb3b83981644dd7baddd37`
-- `dev_field_fem`: `163890042e6501296a421f740f78aa5573bf9d87` (measured on `elizabeth-hpc`; `WITHHELD` on unauthenticated `mini-1`)
+- `dev_field_fem`: `163890042e6501296a421f740f78aa5573bf9d87` (measured on `linux-x86_64`; `WITHHELD` on unauthenticated `macos-arm64-a`)
 - `dev_soil_sph`: `ec462758ca5ead1b1373b8892662b0cdfb8f8187`
 - `dev_couple_peri_cfd`: `8690a09d3859942ffe4a66ed8baac69e0a58cd07`
 - `dev_couple_dem_cfd`: `6b35fc4430648a6d72d498d0c53be8f790d81324`

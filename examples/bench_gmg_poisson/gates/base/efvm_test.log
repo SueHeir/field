@@ -1,5 +1,5 @@
-[1m[33mwarning[0m: patch `field_transfer v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_transfer)` was not used in the crate graph
-[1m[33mwarning[0m: patch `field_vtk v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_vtk)` was not used in the crate graph
+[1m[33mwarning[0m: patch `field_transfer v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_transfer)` was not used in the crate graph
+[1m[33mwarning[0m: patch `field_vtk v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_vtk)` was not used in the crate graph
 [1m[96mhelp[0m: Check that the patched package version and available features are compatible
       with the dependency requirements. If the patch has a different version from
       what is locked in the Cargo.lock file, run `cargo update` to use the new
@@ -8,24 +8,24 @@
 [1m[92m   Compiling[0m serde_json v1.0.154
 [1m[92m   Compiling[0m memchr v2.8.2
 [1m[92m   Compiling[0m itoa v1.0.19
-[1m[92m   Compiling[0m field_efvm_steady v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_steady)
-[1m[92m   Compiling[0m field_efvm_solver v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_solver)
-[1m[92m   Compiling[0m field_efvm_output v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_output)
-[1m[92m   Compiling[0m dev_field_efvm v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm)
-[1m[92m   Compiling[0m field_efvm_ibm v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_ibm)
-[1m[92m   Compiling[0m test_cfd v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/test_cfd)
-[1m[92m   Compiling[0m field_efvm_turbulence v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_turbulence)
-[1m[92m   Compiling[0m field_efvm_erosion v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_erosion)
-[1m[92m   Compiling[0m field_efvm_diag v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_diag)
-[1m[92m   Compiling[0m field_efvm_surface v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_surface)
-[1m[92m   Compiling[0m field_efvm_axisym v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_axisym)
-[1m[92m   Compiling[0m field_efvm_riemann v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_riemann)
-[1m[92m   Compiling[0m field_efvm_noneq v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_noneq)
-[1m[92m   Compiling[0m field_efvm_boundary v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_boundary)
-[1m[92m   Compiling[0m field_efvm_eos v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_eos)
-[1m[92m   Compiling[0m field_efvm_state v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_state)
-[1m[92m   Compiling[0m field_efvm_verify v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_verify)
-[1m[92m   Compiling[0m cfd_test_harness v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/cfd_test_harness)
+[1m[92m   Compiling[0m field_efvm_steady v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_steady)
+[1m[92m   Compiling[0m field_efvm_solver v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_solver)
+[1m[92m   Compiling[0m field_efvm_output v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_output)
+[1m[92m   Compiling[0m dev_field_efvm v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm)
+[1m[92m   Compiling[0m field_efvm_ibm v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_ibm)
+[1m[92m   Compiling[0m test_cfd v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/test_cfd)
+[1m[92m   Compiling[0m field_efvm_turbulence v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_turbulence)
+[1m[92m   Compiling[0m field_efvm_erosion v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_erosion)
+[1m[92m   Compiling[0m field_efvm_diag v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_diag)
+[1m[92m   Compiling[0m field_efvm_surface v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_surface)
+[1m[92m   Compiling[0m field_efvm_axisym v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_axisym)
+[1m[92m   Compiling[0m field_efvm_riemann v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_riemann)
+[1m[92m   Compiling[0m field_efvm_noneq v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_noneq)
+[1m[92m   Compiling[0m field_efvm_boundary v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_boundary)
+[1m[92m   Compiling[0m field_efvm_eos v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_eos)
+[1m[92m   Compiling[0m field_efvm_state v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_state)
+[1m[92m   Compiling[0m field_efvm_verify v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/field_efvm_verify)
+[1m[92m   Compiling[0m cfd_test_harness v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/dev_field_efvm/crates/cfd_test_harness)
 [1m[33mwarning[0m[1m: unused dependency `field_amr`[0m
   [1m[94m--> [0mcrates/test_cfd/Cargo.toml:21:1
    [1m[94m|[0m
@@ -37,7 +37,7 @@
 [1m[96mhelp[0m: to still use for development builds, move to `dev-dependencies`
 [1m[33mwarning[0m: `test_cfd` (manifest) generated 1 warning
 [1m[92m    Finished[0m `release` profile [optimized] target(s) in 17.57s
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/cfd_test_harness/ce591d7b61247205/out/cfd_test_harness-ce591d7b61247205)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/cfd_test_harness/ce591d7b61247205/out/cfd_test_harness-ce591d7b61247205)
 
 running 3 tests
 test tests::control_flag_is_recognised_and_defaults_to_on ... ok
@@ -46,7 +46,7 @@ test tests::gate_is_exclusive_and_released_on_drop ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_axisym/d16a7d9f3ed8f13d/out/field_efvm_axisym-d16a7d9f3ed8f13d)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_axisym/d16a7d9f3ed8f13d/out/field_efvm_axisym-d16a7d9f3ed8f13d)
 
 running 12 tests
 test tests::oriented_slip_wall_zeroes_the_interpolated_normal_velocity ... ok
@@ -64,7 +64,7 @@ test tests::uniform_state_has_zero_residual_including_the_axis_row ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_boundary/3a2603f54154690d/out/field_efvm_boundary-3a2603f54154690d)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_boundary/3a2603f54154690d/out/field_efvm_boundary-3a2603f54154690d)
 
 running 24 tests
 test tests::isothermal_wall_clamps_ghost_temperature_positive_for_hot_interior ... ok
@@ -94,7 +94,7 @@ test tests::structured_plugin_rejects_xlo_only_before_stepping - should panic ..
 
 test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/8b2287a1f68a13ff/out/field_efvm_diag-8b2287a1f68a13ff)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/8b2287a1f68a13ff/out/field_efvm_diag-8b2287a1f68a13ff)
 
 running 2 tests
 test vortex::tests::far_field_approaches_unit_freestream_and_core_is_isentropic ... ok
@@ -102,7 +102,7 @@ test vortex::tests::vortex_translates_at_mean_velocity ... ok
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/convergence.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/dea6626af12e6512/out/convergence-dea6626af12e6512)
+[1m[92m     Running[0m tests/convergence.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/dea6626af12e6512/out/convergence-dea6626af12e6512)
 
 running 28 tests
 test a_clean_ladder_keeps_every_rung ... ok
@@ -136,7 +136,7 @@ test too_few_surviving_rungs_is_withheld_not_failed ... ok
 
 test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/locators.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/cd0066f4ea9ef2d5/out/locators-cd0066f4ea9ef2d5)
+[1m[92m     Running[0m tests/locators.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/cd0066f4ea9ef2d5/out/locators-cd0066f4ea9ef2d5)
 
 running 29 tests
 test a_solid_mask_stops_the_half_jump_scan ... ok
@@ -171,7 +171,7 @@ test refinement_buys_the_geometric_roughness_and_not_the_locator_noise ... ok
 
 test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/wall_flux.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/37dde2e96a70b1ed/out/wall_flux-37dde2e96a70b1ed)
+[1m[92m     Running[0m tests/wall_flux.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_diag/37dde2e96a70b1ed/out/wall_flux-37dde2e96a70b1ed)
 
 running 11 tests
 test ibm_face_flux_adiabatic_and_isothermal ... ok
@@ -188,7 +188,7 @@ test ibm_face_flux_eos_variable_cp_high_temperature_wall ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_eos/dd243d86ae38e1f5/out/field_efvm_eos-dd243d86ae38e1f5)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_eos/dd243d86ae38e1f5/out/field_efvm_eos-dd243d86ae38e1f5)
 
 running 42 tests
 test equilibrium_air::tests::density_boundary_interpolation_is_continuous ... ok
@@ -236,7 +236,7 @@ test thermally_perfect::tests::t_inversion_accuracy_le_1e12_across_full_nasa9_ra
 
 test result: ok. 41 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_erosion/0d530ee3d9441520/out/field_efvm_erosion-0d530ee3d9441520)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_erosion/0d530ee3d9441520/out/field_efvm_erosion-0d530ee3d9441520)
 
 running 10 tests
 test field::tests::crater_depth_integrates_rate_times_time_and_conserves_mass ... ok
@@ -252,7 +252,7 @@ test law::tests::zero_gas_speed_erodes_nothing_instead_of_dividing_by_zero ... o
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/e4019e656f5469b6/out/field_efvm_ibm-e4019e656f5469b6)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/e4019e656f5469b6/out/field_efvm_ibm-e4019e656f5469b6)
 
 running 62 tests
 test coupling::tests::schiller_naumann_and_cgw_agree_within_a_few_percent ... ok
@@ -320,7 +320,7 @@ test mesh_body::tests::cutcell_metrics_parity_sphere ... ok
 
 test result: ok. 62 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
 
-[1m[92m     Running[0m tests/blowing_wall_conservation.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/ba8ab7e2aaaf0174/out/blowing_wall_conservation-ba8ab7e2aaaf0174)
+[1m[92m     Running[0m tests/blowing_wall_conservation.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/ba8ab7e2aaaf0174/out/blowing_wall_conservation-ba8ab7e2aaaf0174)
 
 running 3 tests
 test blowing_wall_closed_cavity_transient_mass_and_energy_conservation ... ok
@@ -329,21 +329,21 @@ test blowing_wall_supersonic_channel_steady_mass_and_energy_balance ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-[1m[92m     Running[0m tests/blowing_wall_mpi_invariance.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/8063ee3f477ed58c/out/blowing_wall_mpi_invariance-8063ee3f477ed58c)
+[1m[92m     Running[0m tests/blowing_wall_mpi_invariance.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/8063ee3f477ed58c/out/blowing_wall_mpi_invariance-8063ee3f477ed58c)
 
 running 1 test
 test blowing_wall_3d_mpi_rank_invariance ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m tests/moving_nozzle_subcell_mpi_invariance.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/7c03496092968628/out/moving_nozzle_subcell_mpi_invariance-7c03496092968628)
+[1m[92m     Running[0m tests/moving_nozzle_subcell_mpi_invariance.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_ibm/7c03496092968628/out/moving_nozzle_subcell_mpi_invariance-7c03496092968628)
 
 running 1 test
 test moving_nozzle_subcell_3d_mpi_rank_invariance ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_noneq/6454e3b883944b63/out/field_efvm_noneq-6454e3b883944b63)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_noneq/6454e3b883944b63/out/field_efvm_noneq-6454e3b883944b63)
 
 running 13 tests
 test tests::fused_ve_and_trace_species_skipping_exact ... ok
@@ -362,7 +362,7 @@ test tests::reacting_air_0d_bath_converges_to_gibbs_equilibrium_and_soa_matches 
 
 test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_output/f88c590ac4978189/out/field_efvm_output-f88c590ac4978189)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_output/f88c590ac4978189/out/field_efvm_output-f88c590ac4978189)
 
 running 22 tests
 test bench::tests::an_uncapped_guard_reports_reached_and_the_first_reason_latched_wins ... ok
@@ -390,7 +390,7 @@ test bench::tests::a_run_stopped_by_the_cap_records_its_reason_rather_than_vanis
 
 test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_riemann/b54bfca851d6d66a/out/field_efvm_riemann-b54bfca851d6d66a)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_riemann/b54bfca851d6d66a/out/field_efvm_riemann-b54bfca851d6d66a)
 
 running 44 tests
 test ausm::sound_speed_tests::default_sound_speed_is_the_arithmetic_mean ... ok
@@ -440,7 +440,7 @@ test tests::thermally_perfect_riemann_solvers_consistency_and_shock_jump ... ok
 
 test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/ca1b8744ccf27e7f/out/field_efvm_solver-ca1b8744ccf27e7f)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/ca1b8744ccf27e7f/out/field_efvm_solver-ca1b8744ccf27e7f)
 
 running 94 tests
 test axisym_viscous::tests::cold_wall_hypersonic_axisym_isothermal_conduction_decoupled_from_ghost_temp ... ok
@@ -540,35 +540,35 @@ test viscous_soa::tests::soa_matches_aos_bitwise_with_ibm_mask_adiabatic_and_iso
 
 test result: ok. 94 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
 
-[1m[92m     Running[0m tests/isentropic_vortex_convergence.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/a498045528b2be6e/out/isentropic_vortex_convergence-a498045528b2be6e)
+[1m[92m     Running[0m tests/isentropic_vortex_convergence.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/a498045528b2be6e/out/isentropic_vortex_convergence-a498045528b2be6e)
 
 running 1 test
 test isentropic_vortex_is_first_order_accurate ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.79s
 
-[1m[92m     Running[0m tests/isentropic_vortex_muscl_convergence.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/e7c1d18140de60fd/out/isentropic_vortex_muscl_convergence-e7c1d18140de60fd)
+[1m[92m     Running[0m tests/isentropic_vortex_muscl_convergence.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/e7c1d18140de60fd/out/isentropic_vortex_muscl_convergence-e7c1d18140de60fd)
 
 running 1 test
 test isentropic_vortex_muscl_is_second_order_accurate ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
 
-[1m[92m     Running[0m tests/poiseuille_channel_validation.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/508e1b425bb86968/out/poiseuille_channel_validation-508e1b425bb86968)
+[1m[92m     Running[0m tests/poiseuille_channel_validation.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/508e1b425bb86968/out/poiseuille_channel_validation-508e1b425bb86968)
 
 running 1 test
 test poiseuille_profile_matches_analytic_parabola ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.13s
 
-[1m[92m     Running[0m tests/shipped_solver_sections_parse.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/056926fd19a6ad9e/out/shipped_solver_sections_parse-056926fd19a6ad9e)
+[1m[92m     Running[0m tests/shipped_solver_sections_parse.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/056926fd19a6ad9e/out/shipped_solver_sections_parse-056926fd19a6ad9e)
 
 running 1 test
 test every_shipped_solver_section_parses ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/sod_exact_convergence.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/e823582ae4982ba8/out/sod_exact_convergence-e823582ae4982ba8)
+[1m[92m     Running[0m tests/sod_exact_convergence.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/e823582ae4982ba8/out/sod_exact_convergence-e823582ae4982ba8)
 
 running 3 tests
 test sod_ausm_plus_up_matches_exact_riemann_profile ... ok
@@ -577,7 +577,7 @@ test sod_matches_exact_riemann_profile_with_wrong_gamma_negative_control ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s
 
-[1m[92m     Running[0m tests/time_target_landing.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/bd0ee208c85da7e2/out/time_target_landing-bd0ee208c85da7e2)
+[1m[92m     Running[0m tests/time_target_landing.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_solver/bd0ee208c85da7e2/out/time_target_landing-bd0ee208c85da7e2)
 
 running 3 tests
 test a_fixed_dt_override_still_lands_exactly ... ok
@@ -586,7 +586,7 @@ test snapshots_land_on_every_requested_time_in_order ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_state/da013b8a7565baaa/out/field_efvm_state-da013b8a7565baaa)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_state/da013b8a7565baaa/out/field_efvm_state-da013b8a7565baaa)
 
 running 6 tests
 test tests::cons_var_arithmetic ... ok
@@ -598,7 +598,7 @@ test tests::solid_wall_thermal_field_out_of_bounds_panics - should panic ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_steady/d3b3e6ce23b75025/out/field_efvm_steady-d3b3e6ce23b75025)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_steady/d3b3e6ce23b75025/out/field_efvm_steady-d3b3e6ce23b75025)
 
 running 14 tests
 test tests::an_equation_that_never_carried_residual_is_excluded ... ok
@@ -618,7 +618,7 @@ test tests::residual_monitor_every_thins_the_history ... ok
 
 test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_surface/b7ee72ee54dd3d15/out/field_efvm_surface-b7ee72ee54dd3d15)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_surface/b7ee72ee54dd3d15/out/field_efvm_surface-b7ee72ee54dd3d15)
 
 running 25 tests
 test gather::tests::serial_gather_is_the_local_total_bitwise ... ok
@@ -649,7 +649,7 @@ test writer::tests::csv_round_trips_including_absent_heat_flux ... ok
 
 test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_turbulence/72d6cb9cceae1946/out/field_efvm_turbulence-72d6cb9cceae1946)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_turbulence/72d6cb9cceae1946/out/field_efvm_turbulence-72d6cb9cceae1946)
 
 running 18 tests
 test tests::axisym_sst_workspace_allocation_free_and_runs_on_axisymmetric_mesh ... ok
@@ -673,7 +673,7 @@ test tests::wall_function_k_flux_invariant_to_wall_axis_orientation ... ok
 
 test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_verify/0d6c808a7d5974c1/out/field_efvm_verify-0d6c808a7d5974c1)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_efvm_verify/0d6c808a7d5974c1/out/field_efvm_verify-0d6c808a7d5974c1)
 
 running 22 tests
 test case_runner::tests::cap_reached_preserves_equality_at_cap_and_disabled_limits ... ok
@@ -701,7 +701,7 @@ test case_runner::tests::wall_cap_trips_after_expiry_and_produces_withheld_or_fa
 
 test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/test_cfd/2262150e9149f605/out/test_cfd-2262150e9149f605)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/test_cfd/2262150e9149f605/out/test_cfd-2262150e9149f605)
 
 running 5 tests
 test tests::amr_closed_box_conserves_mass_across_refinement ... ok

@@ -181,10 +181,10 @@ Hosts: **three machines, two architectures, two toolchains.**
 
 | committed as | host | arch / target | toolchain | what it is |
 |---|---|---|---|---|
-| `out/` | mini-2, Apple M6, 12 cores | `aarch64-apple-darwin` | `rustc 1.100.1` | the gated run; the plot is generated from it |
-| — | mini-1, Apple M6, 12 cores | `aarch64-apple-darwin` | `rustc 1.100.1` | the same ladder, all twelve JSONs **byte-identical** to `out/` with `host` and `wall_seconds` removed |
-| `out_x86/` | elizabeth-hpc, AMD Ryzen 9 9955HX, 32 threads | `x86_64-unknown-linux-gnu` | `rustc 1.96.1` | the same ladder on the **other architecture** |
-| `out_prefix/` | mini-1 | `aarch64-apple-darwin` | `rustc 1.100.1` | the pre-fix evidence (the "Before the fix" subsection below) |
+| `out/` | macos-arm64-b, Apple M6, 12 cores | `aarch64-apple-darwin` | `rustc 1.100.1` | the gated run; the plot is generated from it |
+| — | macos-arm64-a, Apple M6, 12 cores | `aarch64-apple-darwin` | `rustc 1.100.1` | the same ladder, all twelve JSONs **byte-identical** to `out/` with `host` and `wall_seconds` removed |
+| `out_x86/` | linux-x86_64, AMD Ryzen 9 9955HX, 32 threads | `x86_64-unknown-linux-gnu` | `rustc 1.96.1` | the same ladder on the **other architecture** |
+| `out_prefix/` | macos-arm64-a | `aarch64-apple-darwin` | `rustc 1.100.1` | the pre-fix evidence (the "Before the fix" subsection below) |
 
 `out_x86/` versus `out/`, compared field by field over **every numeric key of
 every sample** — not just the gate quantities — ignoring only `host`, `arch` and
@@ -194,7 +194,7 @@ gate it (see section 6 for why). So every number in this section is reproduced
 on three machines, and across both a different CPU architecture and a different
 rustc, bitwise.
 
-Wall times are from the host that wrote the JSON. Mac and elizabeth-hpc timings
+Wall times are from the host that wrote the JSON. Mac and linux-x86_64 timings
 are not comparable with each other.
 
 ![AMR conservation ladder](plots/amr_conservation.svg)
@@ -393,8 +393,8 @@ honesty:
   distinct face topologies than this does.
 - **Three hosts, but still only two architectures and one compiler.** The
   ladder is bit-identical on `aarch64-apple-darwin` (both minis, `rustc 1.100.1`,
-  Darwin 27.2.0, and again on mini-2 after it updated to Darwin 27.2.1 — same
-  bits) and `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`),
+  Darwin 27.2.0, and again on macos-arm64-b after it updated to Darwin 27.2.1 — same
+  bits) and `x86_64-unknown-linux-gnu` (linux-x86_64, `rustc 1.96.1`),
   over all 924
   numeric fields — so the result is not an artefact of one machine, one
   architecture or one rustc. What is *not* covered: no other compiler backend
@@ -414,9 +414,10 @@ python3 examples/bench_amr_conservation/sweep.py
 
 # split across both Macs, then gate together. Pin the hosts: two concurrent
 # mac-run jobs from one worktree to the SAME Mac share a remote directory.
-mac-run --host mini-1 --pull examples/bench_amr_conservation/out \
+# The host names must be ones from your MAC_RUN_HOSTS.
+mac-run --host macos-arm64-a --pull examples/bench_amr_conservation/out \
     -- 'python3 examples/bench_amr_conservation/sweep.py --run-only 16,32' &
-mac-run --host mini-2 --pull examples/bench_amr_conservation/out \
+mac-run --host macos-arm64-b --pull examples/bench_amr_conservation/out \
     -- 'python3 examples/bench_amr_conservation/sweep.py --run-only 64' &
 wait
 python3 examples/bench_amr_conservation/sweep.py --no-run   # gate + plot only
@@ -429,17 +430,17 @@ byte-identically.
 `bench.toml` declares it as a gate, so `tools/registry.py gates` discovers it
 and CI runs it with no edit to the workflow. That has **not** yet been observed
 on a GitHub runner: the `noref` leg at n = 64 is 574,600 cells x 700 steps
-single-threaded (81 s on an idle mini-2, 121 s on mini-1, **645 s on a loaded
-elizabeth-hpc with six cases running at once**). The whole ladder took 11 min
+single-threaded (81 s on an idle macos-arm64-b, 121 s on macos-arm64-a, **645 s on a loaded
+linux-x86_64 with six cases running at once**). The whole ladder took 11 min
 there under that load, which is the only x86-64 wall-clock datum there is; a
 4-core GitHub runner is a different machine again, so `timeout_minutes = 30`
 remains an estimate with roughly 3x headroom over the one loaded-x86
 measurement, not a measurement on the runner itself.
 
 **Load matters more than the hardware spread suggests.** The same `noref_n64`
-case, same binary, same mini-2, was measured three times before the merge:
+case, same binary, same macos-arm64-b, was measured three times before the merge:
 **80.7 s** (then-committed `out/`), **124.5 s** with ~10 other fleet agents
-working, and **89.1 s** with mini-2 at 4/4 `mac-run` slots. A 1.5x spread from
+working, and **89.1 s** with macos-arm64-b at 4/4 `mac-run` slots. A 1.5x spread from
 load alone. The committed `out/` now reports **27.2 s**, but that is **not** a
 fourth sample of the same quantity — the face dedup described below cut this
 leg's face work exactly 4x, so it is a different amount of work. None of the
@@ -472,13 +473,13 @@ residuals on every `ForestMesh` leg. Measured field by field, excluding
 So the clean separation still holds where it matters: `ref_boundary` is the only
 leg whose conserved quantities change, and the other nine move only in digits
 that were never gated. The three `uniform` cases remain bit-identical across
-**mini-1** (where `out_prefix/` was written) and **mini-2** (`out/`), which is
+**macos-arm64-a** (where `out_prefix/` was written) and **macos-arm64-b** (`out/`), which is
 still a free cross-machine reproduction, just a narrower one than before.
 
 **A side effect worth recording.** The face dedup removed exactly the 4×
 redundancy on same-level interfaces, and the `noref` leg is *all* same-level
 interfaces: its face count fell exactly 4× (6,389,760 → 1,597,440 at n = 64) and
-its wall time 117.2 s → 27.2 s on mini-2. More useful than the speedup is what
+its wall time 117.2 s → 27.2 s on macos-arm64-b. More useful than the speedup is what
 the count now equals — `noref_n64` emits **1,597,440** faces and `uniform_n64`
 emits **1,597,440**. An unrefined `ForestMesh` and a `UniformMesh` at the same
 resolution now agree on the face count exactly, which is an independent check on
@@ -504,14 +505,14 @@ git checkout crates/field_amr/src/lib.rs
 
 ### Reproducing `out_x86/`
 
-The x86-64 leg is the one thing that must *not* go to a Mac. On elizabeth-hpc,
+The x86-64 leg is the one thing that must *not* go to a Mac. On linux-x86_64,
 through the build queue (never in the foreground — a release build in the
 foreground starves the box):
 
 ```bash
 qsub -N amr-x86-ladder -q build -d "$PWD" -- bash -lc '
   source ~/projects/.build-env
-  export TMPDIR=$HOME/scratch/amr-x86        # /tmp is tmpfs on elizabeth-hpc
+  export TMPDIR=$HOME/scratch/amr-x86        # /tmp is tmpfs on linux-x86_64
   cargo build --release -p bench_amr_conservation
   mkdir -p examples/bench_amr_conservation/out_x86
   for n in 16 32 64; do for leg in ref_interior ref_boundary noref uniform; do
@@ -525,9 +526,9 @@ python3 examples/bench_amr_conservation/sweep.py --no-run   # prints the compari
 `sweep.py` then reports `out_x86/` against `out/` over every numeric field and
 says `bit-identical` or names the worst-differing field and its relative
 difference. It never gates it. On the merged tree the 12 cases were re-run as queue job
-7667 (elizabeth-hpc, 2026-12-05, build included); the `noref_n64` long pole
-reported **256.1 s** there against **27.2 s** on mini-2. Do not read that 9x as
-a hardware comparison: elizabeth-hpc was carrying ~20 other fleet agents at the
+7667 (linux-x86_64, 2026-12-05, build included); the `noref_n64` long pole
+reported **256.1 s** there against **27.2 s** on macos-arm64-b. Do not read that 9x as
+a hardware comparison: linux-x86_64 was carrying ~20 other fleet agents at the
 time and ran six of these cases concurrently, and the same leg's wall time on
 one host already spans 1.5x from load alone (section above). The pre-merge
 measurement of the same sweep, for the record, was **10 min 58 s** wall with the

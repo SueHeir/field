@@ -9,7 +9,7 @@ tolerance. This says nothing about multigrid *convergence rate* — see
 **Result: PASS.** Over a four-level stretched ladder, the volume-weighted
 restriction holds both multigrid transfer identities and the closed-form cell
 average to `<= 5.82e-15` relative, everywhere; the unweighted mean it replaced
-is wrong by up to `4.54e-02` on the same mesh. Run on `Elizabeths-Mac-Mini-2`
+is wrong by up to `4.54e-02` on the same mesh. Run on `macos-arm64-b`
 (`aarch64-apple-darwin`), 2026-12-05, against this branch's final base
 (`origin/main` `5c1dc20`) — every number below is from that tree.
 
@@ -150,7 +150,7 @@ Nine gates use them:
 
 ## Result
 
-`Elizabeths-Mac-Mini-2`, `aarch64-apple-darwin`, 2026-12-05. Worst over the
+`macos-arm64-b`, `aarch64-apple-darwin`, 2026-12-05. Worst over the
 three transfers and both fields, relative:
 
 | case | cell integral (2) | | adjointness (3) | | vs closed form | |
@@ -181,7 +181,7 @@ uniform `|spread - 1| = 0` exactly.
 
 **Cross-architecture: 96 of the 97 records the binary prints are byte-identical**
 between `aarch64-apple-darwin` (release, Mac mini) and `x86_64-unknown-linux-gnu`
-(debug, elizabeth-hpc). One is not, and it is the interesting one: the `y1.06`
+(debug, linux-x86_64). One is not, and it is the interesting one: the `y1.06`
 L1 weighted-transcendental adjointness residual is exactly `0.000000e0` on
 x86_64 and `1.844927e-16` on aarch64 — one rounding of a sum that otherwise
 cancels exactly, which is what FMA contraction does, and three orders of

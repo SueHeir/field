@@ -57,7 +57,7 @@
 [1m[92m   Compiling[0m mpi-derive v0.1.3
 [1m[92m   Compiling[0m smallvec v1.15.2
 [1m[92m   Compiling[0m once_cell v1.21.4
-[1m[92m   Compiling[0m field_mesh_derive v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_mesh_derive)
+[1m[92m   Compiling[0m field_mesh_derive v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_mesh_derive)
 [1m[92m   Compiling[0m equivalent v1.0.2
 [1m[92m   Compiling[0m hashbrown v0.17.1
 [1m[92m   Compiling[0m num-traits v0.2.19
@@ -79,9 +79,9 @@
 [1m[92m   Compiling[0m num-integer v0.1.46
 [1m[92m   Compiling[0m simba v0.9.1
 [1m[92m   Compiling[0m num-rational v0.4.2
-[1m[92m   Compiling[0m field_vtk v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_vtk)
+[1m[92m   Compiling[0m field_vtk v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_vtk)
 [1m[92m   Compiling[0m typenum v1.20.1
-[1m[92m   Compiling[0m field_geom v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_geom)
+[1m[92m   Compiling[0m field_geom v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_geom)
 [1m[92m   Compiling[0m nalgebra v0.33.3
 [1m[92m   Compiling[0m nalgebra-sparse v0.10.0
 [1m[92m   Compiling[0m toml v0.8.23
@@ -89,36 +89,36 @@
 [1m[92m   Compiling[0m grass_multi v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
 [1m[92m   Compiling[0m grass_io v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
 [1m[92m   Compiling[0m grass_mpi v0.1.2 (https://github.com/SueHeir/grass.git?rev=3e00781a357a0793c17dcadc61d418b4c849785e#3e00781a)
-[1m[92m   Compiling[0m field_core v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_core)
-[1m[92m   Compiling[0m field_transfer v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_transfer)
-[1m[92m   Compiling[0m field_amr v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_amr)
-[1m[92m   Compiling[0m matrixfree_laplacian v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/matrixfree_laplacian)
-[1m[92m   Compiling[0m bench_multigrid_vcycle v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_multigrid_vcycle)
-[1m[92m   Compiling[0m bench_hierarchy_restrict v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_hierarchy_restrict)
-[1m[92m   Compiling[0m bench_mesh_operators v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_mesh_operators)
-[1m[92m   Compiling[0m bench_forest_multilevel_faces v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_forest_multilevel_faces)
-[1m[92m   Compiling[0m bench_precice_coupling v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_precice_coupling)
-[1m[92m   Compiling[0m bench_conduction_transient v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_conduction_transient)
-[1m[92m   Compiling[0m mpm_elastic_bar v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/mpm_elastic_bar)
-[1m[92m   Compiling[0m bench_halo_partition v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_halo_partition)
-[1m[92m   Compiling[0m bench_coupling_mpi v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_coupling_mpi)
-[1m[92m   Compiling[0m bench_amr_conservation v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_amr_conservation)
-[1m[92m   Compiling[0m bench_mesh_identities v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_mesh_identities)
-[1m[92m   Compiling[0m bench_geometry_revision v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_geometry_revision)
-[1m[92m   Compiling[0m bench_ghost_band_bc_order v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_ghost_band_bc_order)
-[1m[92m   Compiling[0m fem_poisson v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/fem_poisson)
-[1m[92m   Compiling[0m lbm_poiseuille v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/lbm_poiseuille)
-[1m[92m   Compiling[0m bench_stretched_ghost_geometry v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_stretched_ghost_geometry)
-[1m[92m   Compiling[0m bench_periodic_halo v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_periodic_halo)
-[1m[92m   Compiling[0m bench_graded_x_axis v0.1.0 (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_graded_x_axis)
+[1m[92m   Compiling[0m field_core v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_core)
+[1m[92m   Compiling[0m field_transfer v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_transfer)
+[1m[92m   Compiling[0m field_amr v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/crates/field_amr)
+[1m[92m   Compiling[0m matrixfree_laplacian v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/matrixfree_laplacian)
+[1m[92m   Compiling[0m bench_multigrid_vcycle v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_multigrid_vcycle)
+[1m[92m   Compiling[0m bench_hierarchy_restrict v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_hierarchy_restrict)
+[1m[92m   Compiling[0m bench_mesh_operators v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_mesh_operators)
+[1m[92m   Compiling[0m bench_forest_multilevel_faces v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_forest_multilevel_faces)
+[1m[92m   Compiling[0m bench_precice_coupling v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_precice_coupling)
+[1m[92m   Compiling[0m bench_conduction_transient v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_conduction_transient)
+[1m[92m   Compiling[0m mpm_elastic_bar v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/mpm_elastic_bar)
+[1m[92m   Compiling[0m bench_halo_partition v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_halo_partition)
+[1m[92m   Compiling[0m bench_coupling_mpi v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_coupling_mpi)
+[1m[92m   Compiling[0m bench_amr_conservation v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_amr_conservation)
+[1m[92m   Compiling[0m bench_mesh_identities v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_mesh_identities)
+[1m[92m   Compiling[0m bench_geometry_revision v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_geometry_revision)
+[1m[92m   Compiling[0m bench_ghost_band_bc_order v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_ghost_band_bc_order)
+[1m[92m   Compiling[0m fem_poisson v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/fem_poisson)
+[1m[92m   Compiling[0m lbm_poiseuille v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/lbm_poiseuille)
+[1m[92m   Compiling[0m bench_stretched_ghost_geometry v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_stretched_ghost_geometry)
+[1m[92m   Compiling[0m bench_periodic_halo v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_periodic_halo)
+[1m[92m   Compiling[0m bench_graded_x_axis v0.1.0 (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/field/examples/bench_graded_x_axis)
 [1m[92m    Finished[0m `release` profile [optimized] target(s) in 7.31s
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_amr_conservation/91eb9e113f1f4091/out/bench_amr_conservation-91eb9e113f1f4091)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_amr_conservation/91eb9e113f1f4091/out/bench_amr_conservation-91eb9e113f1f4091)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_conduction_transient/ff5ea582002a1c4c/out/bench_conduction_transient-ff5ea582002a1c4c)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_conduction_transient/ff5ea582002a1c4c/out/bench_conduction_transient-ff5ea582002a1c4c)
 
 running 9 tests
 test analytic::tests::cell_averages_tend_to_point_values ... ok
@@ -133,61 +133,61 @@ test specfun::tests::erf_and_erfc_are_complementary ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_coupling_mpi/505f2ea33eabc706/out/bench_coupling_mpi-505f2ea33eabc706)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_coupling_mpi/505f2ea33eabc706/out/bench_coupling_mpi-505f2ea33eabc706)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_forest_multilevel_faces/ecf5fec68bbf06d3/out/bench_forest_multilevel_faces-ecf5fec68bbf06d3)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_forest_multilevel_faces/ecf5fec68bbf06d3/out/bench_forest_multilevel_faces-ecf5fec68bbf06d3)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_geometry_revision/c145fb5b52cdc69e/out/bench_geometry_revision-c145fb5b52cdc69e)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_geometry_revision/c145fb5b52cdc69e/out/bench_geometry_revision-c145fb5b52cdc69e)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_ghost_band_bc_order/dfbed14d429bd2c5/out/bench_ghost_band_bc_order-dfbed14d429bd2c5)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_ghost_band_bc_order/dfbed14d429bd2c5/out/bench_ghost_band_bc_order-dfbed14d429bd2c5)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_graded_x_axis/5c46d95653bf65be/out/bench_graded_x_axis-5c46d95653bf65be)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_graded_x_axis/5c46d95653bf65be/out/bench_graded_x_axis-5c46d95653bf65be)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_halo_partition/88bd0c5dcc2f8cfb/out/bench_halo_partition-88bd0c5dcc2f8cfb)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_halo_partition/88bd0c5dcc2f8cfb/out/bench_halo_partition-88bd0c5dcc2f8cfb)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_hierarchy_restrict/875ec7efaf77f650/out/bench_hierarchy_restrict-875ec7efaf77f650)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_hierarchy_restrict/875ec7efaf77f650/out/bench_hierarchy_restrict-875ec7efaf77f650)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_mesh_identities/d8501ced0cd036cf/out/bench_mesh_identities-d8501ced0cd036cf)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_mesh_identities/d8501ced0cd036cf/out/bench_mesh_identities-d8501ced0cd036cf)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_mesh_operators/a2bd5fa291983b49/out/bench_mesh_operators-a2bd5fa291983b49)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_mesh_operators/a2bd5fa291983b49/out/bench_mesh_operators-a2bd5fa291983b49)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_multigrid_vcycle/0f3fb440d7838e16/out/bench_multigrid_vcycle-0f3fb440d7838e16)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_multigrid_vcycle/0f3fb440d7838e16/out/bench_multigrid_vcycle-0f3fb440d7838e16)
 
 running 9 tests
 test tests::machine_precision_ratios_are_excluded_from_the_window ... ok
@@ -202,31 +202,31 @@ test tests::the_window_is_the_last_settled_run_not_the_first_cycles ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_periodic_halo/b5bbece423850c69/out/bench_periodic_halo-b5bbece423850c69)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_periodic_halo/b5bbece423850c69/out/bench_periodic_halo-b5bbece423850c69)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_precice_coupling/9cdf465029908a64/out/bench_precice_coupling-9cdf465029908a64)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_precice_coupling/9cdf465029908a64/out/bench_precice_coupling-9cdf465029908a64)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_stretched_ghost_geometry/e41564265fb90484/out/bench_stretched_ghost_geometry-e41564265fb90484)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/bench_stretched_ghost_geometry/e41564265fb90484/out/bench_stretched_ghost_geometry-e41564265fb90484)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/fem_poisson/6baf0c9647033ccb/out/fem_poisson-6baf0c9647033ccb)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/fem_poisson/6baf0c9647033ccb/out/fem_poisson-6baf0c9647033ccb)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_amr/eddc89282011b9c2/out/field_amr-eddc89282011b9c2)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_amr/eddc89282011b9c2/out/field_amr-eddc89282011b9c2)
 
 running 21 tests
 test tests::coarse_fine_faces_detected ... ok
@@ -253,7 +253,7 @@ test tests::every_physical_face_is_emitted_exactly_once_on_a_multilevel_mesh ...
 
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/a9106313bbcbb631/out/field_core-a9106313bbcbb631)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/a9106313bbcbb631/out/field_core-a9106313bbcbb631)
 
 running 107 tests
 test component::tests::array_round_trip ... ok
@@ -366,7 +366,7 @@ test verify::tests::a_field_that_is_not_multilinear_misses_the_closed_form_visib
 
 test result: ok. 107 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
 
-[1m[92m     Running[0m tests/derive.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/75ead325d926b7d3/out/derive-75ead325d926b7d3)
+[1m[92m     Running[0m tests/derive.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/75ead325d926b7d3/out/derive-75ead325d926b7d3)
 
 running 6 tests
 test forward_is_overwrite ... ok
@@ -378,7 +378,7 @@ test zero_resets_only_zero_tagged_columns ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/face_accumulation_order.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/86536fb6604d223b/out/face_accumulation_order-86536fb6604d223b)
+[1m[92m     Running[0m tests/face_accumulation_order.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/86536fb6604d223b/out/face_accumulation_order-86536fb6604d223b)
 
 running 6 tests
 test the_reordering_changed_no_face_count_and_no_patch_tag ... ok
@@ -390,7 +390,7 @@ test cell_sums_are_bitwise_identical_at_1_2_4_and_8_ranks ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
 
-[1m[92m     Running[0m tests/geometry_cache_alloc.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/e9b5ffd05362bf39/out/geometry_cache_alloc-e9b5ffd05362bf39)
+[1m[92m     Running[0m tests/geometry_cache_alloc.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/e9b5ffd05362bf39/out/geometry_cache_alloc-e9b5ffd05362bf39)
 
 running 3 tests
 test a_reserved_cache_does_not_allocate_even_on_the_first_fill ... ok
@@ -399,7 +399,7 @@ test a_shrinking_mesh_reuses_the_allocation ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/geometry_revision.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/f6bc1d5b9bc6145d/out/geometry_revision-f6bc1d5b9bc6145d)
+[1m[92m     Running[0m tests/geometry_revision.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/f6bc1d5b9bc6145d/out/geometry_revision-f6bc1d5b9bc6145d)
 
 running 16 tests
 test a_cell_with_no_face_on_an_axis_reports_an_infinite_size ... ok
@@ -421,7 +421,7 @@ test mutating_paths_are_all_covered ... ok
 
 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/operators_closed_form.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/c4d88042188fbd7a/out/operators_closed_form-c4d88042188fbd7a)
+[1m[92m     Running[0m tests/operators_closed_form.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/c4d88042188fbd7a/out/operators_closed_form-c4d88042188fbd7a)
 
 running 19 tests
 test face_divergence_is_exact_for_a_quadratic_flux_across_a_two_to_one_interface ... ok
@@ -446,7 +446,7 @@ test non_orthogonality_is_zero_to_round_off_on_any_box_mesh ... ok
 
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m tests/periodic_halo_ladder.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/7c75218eb41eaa6a/out/periodic_halo_ladder-7c75218eb41eaa6a)
+[1m[92m     Running[0m tests/periodic_halo_ladder.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/7c75218eb41eaa6a/out/periodic_halo_ladder-7c75218eb41eaa6a)
 
 running 9 tests
 test a_periodic_axis_is_not_a_physical_boundary ... ok
@@ -461,20 +461,20 @@ test a_periodic_ghost_equals_its_owner_bitwise_at_every_rung ... ok
 
 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
-[1m[92m     Running[0m tests/solve_primitives.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/593566bac3f8765d/out/solve_primitives-593566bac3f8765d)
+[1m[92m     Running[0m tests/solve_primitives.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_core/593566bac3f8765d/out/solve_primitives-593566bac3f8765d)
 
 running 1 test
 test laplacian_apply_matches_hand_computed_case ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_geom/5588675dd117fcb0/out/field_geom-5588675dd117fcb0)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_geom/5588675dd117fcb0/out/field_geom-5588675dd117fcb0)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/sdf_verification.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_geom/707d083df3cc2c22/out/sdf_verification-707d083df3cc2c22)
+[1m[92m     Running[0m tests/sdf_verification.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_geom/707d083df3cc2c22/out/sdf_verification-707d083df3cc2c22)
 
 running 15 tests
 test analytical_sdf_accuracy_conical_hopper_pointed_cone ... ok
@@ -495,13 +495,13 @@ test bvh_matches_brute_force_on_all_four_shapes ... ok
 
 test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_mesh_derive/39f1fa3567a19860/out/field_mesh_derive-39f1fa3567a19860)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_mesh_derive/39f1fa3567a19860/out/field_mesh_derive-39f1fa3567a19860)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_transfer/4d0363169482fa76/out/field_transfer-4d0363169482fa76)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_transfer/4d0363169482fa76/out/field_transfer-4d0363169482fa76)
 
 running 21 tests
 test identity::tests::a_correct_pair_satisfies_all_four_identities_to_roundoff ... ok
@@ -528,7 +528,7 @@ test tests::scatter_density_conserves_volume_integral ... ok
 
 test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/coupling_reduction.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_transfer/9389bac1d7329e58/out/coupling_reduction-9389bac1d7329e58)
+[1m[92m     Running[0m tests/coupling_reduction.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_transfer/9389bac1d7329e58/out/coupling_reduction-9389bac1d7329e58)
 
 running 5 tests
 test default_hook_refuses_multi_rank - should panic ... ok
@@ -539,7 +539,7 @@ test iqn_ils_partitioned_matches_serial_at_1_to_4_ranks ... ok
 
 test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
 
-[1m[92m     Running[0m tests/precice_coupling.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_transfer/a5ad318190be86bb/out/precice_coupling-a5ad318190be86bb)
+[1m[92m     Running[0m tests/precice_coupling.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_transfer/a5ad318190be86bb/out/precice_coupling-a5ad318190be86bb)
 
 running 6 tests
 test iqn_ils_qr2_filter_drops_collinear_columns ... ok
@@ -551,15 +551,15 @@ test two_domain_coupled_cht_conservation_mismatched_grids ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_vtk/eee7bdd204ef5853/out/field_vtk-eee7bdd204ef5853)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_vtk/eee7bdd204ef5853/out/field_vtk-eee7bdd204ef5853)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m tests/mpi_multirank.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_vtk/9597a14eaab5f0f6/out/mpi_multirank-9597a14eaab5f0f6)
+[1m[92m     Running[0m tests/mpi_multirank.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_vtk/9597a14eaab5f0f6/out/mpi_multirank-9597a14eaab5f0f6)
 field_vtk MPI multi-rank test PASSED (1 rank(s), 192 cells, 3 particles)
-[1m[92m     Running[0m tests/roundtrip_and_diagnostics.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_vtk/207fd46f359f9191/out/roundtrip_and_diagnostics-207fd46f359f9191)
+[1m[92m     Running[0m tests/roundtrip_and_diagnostics.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/field_vtk/207fd46f359f9191/out/roundtrip_and_diagnostics-207fd46f359f9191)
 
 running 8 tests
 test base64_roundtrip_all_remainders ... ok
@@ -573,13 +573,13 @@ test simulated_multirank_vti_and_vtp_collections_roundtrip ... ok
 
 test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/lbm_poiseuille/9b25e3b57cfd6f47/out/lbm_poiseuille-9b25e3b57cfd6f47)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/lbm_poiseuille/9b25e3b57cfd6f47/out/lbm_poiseuille-9b25e3b57cfd6f47)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/lib.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/matrixfree_laplacian/53be78d21b8bb95e/out/matrixfree_laplacian-53be78d21b8bb95e)
+[1m[92m     Running[0m unittests src/lib.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/matrixfree_laplacian/53be78d21b8bb95e/out/matrixfree_laplacian-53be78d21b8bb95e)
 
 running 4 tests
 test tests::homogeneous_dirichlet_is_the_half_cell_boundary_flux ... ok
@@ -589,13 +589,13 @@ test tests::the_stretched_operator_is_consistent_where_the_two_point_form_is_not
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests src/main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/matrixfree_laplacian/6b393bbe05235de7/out/matrixfree_laplacian-6b393bbe05235de7)
+[1m[92m     Running[0m unittests src/main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/matrixfree_laplacian/6b393bbe05235de7/out/matrixfree_laplacian-6b393bbe05235de7)
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-[1m[92m     Running[0m unittests main.rs (/Users/suehr/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/mpm_elastic_bar/beeb91e6b98bf6c7/out/mpm_elastic_bar-beeb91e6b98bf6c7)
+[1m[92m     Running[0m unittests main.rs (~/compute/work/field-fleet-cfd-field-incomp-ns-gmg-les-crate/_gate_base/target/release/build/mpm_elastic_bar/beeb91e6b98bf6c7/out/mpm_elastic_bar-beeb91e6b98bf6c7)
 
 running 0 tests
 

@@ -71,15 +71,15 @@ met: the bench now consumes the promoted APIs and reproduces every committed
 number exactly, on three hosts across two architectures.
 
 ```
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 50 s / 2x   (elizabeth-hpc, build queue, x86_64)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 10 s        (mini-1, via mac-run, aarch64)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 20 s / 13 s (mini-2, via mac-run, aarch64, 2x)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 50 s / 2x   (linux-x86_64, build queue, x86_64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 10 s        (macos-arm64-a, via mac-run, aarch64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 20 s / 13 s (macos-arm64-b, via mac-run, aarch64, 2x)
 ```
 
-mini-1's figure is from the first of the two sweeps. Between that run and the
+macos-arm64-a's figure is from the first of the two sweeps. Between that run and the
 committed tree the only change under `crates/` outside a doc comment is one line
 inside a `#[cfg(test)]` unit test in `field_transfer`, which the bench binary
-does not compile, so it is the same program; elizabeth-hpc and mini-2 both
+does not compile, so it is the same program; linux-x86_64 and macos-arm64-b both
 re-ran on the committed tree.
 
 Identical summary line on all three — *196 halo cases (40 refused, 40 at the
@@ -112,12 +112,12 @@ against an equal-weight prolongation conserves both ways and is caught **only**
 by the adjointness test, which is the multigrid-killing case).
 
 ```
-cargo test --release                                         ->  exit 0, 87 passed, 0 failed, 7 ignored   (elizabeth-hpc; 64 before this change)
+cargo test --release                                         ->  exit 0, 87 passed, 0 failed, 7 ignored   (linux-x86_64; 64 before this change)
 P4EST_PREFIX=~/.local/p4est-validation cargo test --release --workspace
-                                                             ->  exit 0, 91 passed, 0 failed, 8 ignored   (elizabeth-hpc; 68 before)
-cargo test --release                                         ->  exit 0, 87 passed, 0 failed, 7 ignored   (mini-2, via mac-run)
+                                                             ->  exit 0, 91 passed, 0 failed, 8 ignored   (linux-x86_64; 68 before)
+cargo test --release                                         ->  exit 0, 87 passed, 0 failed, 7 ignored   (macos-arm64-b, via mac-run)
 cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition --all-targets -- -D warnings
-                                                             ->  exit 0                                   (elizabeth-hpc)
+                                                             ->  exit 0                                   (linux-x86_64)
 RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive -p field_transfer -p field_p4est --lib
                                                              ->  exit 0   (the docs-coverage missing_docs gate, over the new public surface)
 ```
@@ -148,9 +148,9 @@ is present on every multi-rank case and reaches deeper than the fixed
 the rank ladder runs on every push and PR. Run on **four** hosts:
 
 ```
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 28 s   (elizabeth-hpc, build queue, x86_64)
-python3 examples/bench_halo_partition/sweep.py   ->  ALL CHECKS PASSED, 7.27 s               (mini-1, via mac-run, aarch64)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 6.35 s  (mini-2, via mac-run, aarch64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 28 s   (linux-x86_64, build queue, x86_64)
+python3 examples/bench_halo_partition/sweep.py   ->  ALL CHECKS PASSED, 7.27 s               (macos-arm64-a, via mac-run, aarch64)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_EXIT=0, ALL CHECKS PASSED, 6.35 s  (macos-arm64-b, via mac-run, aarch64)
 CI step "Validation gate - bench_halo_partition" ->  green, ALL CHECKS PASSED   (GitHub Actions ubuntu-24.04, run 47474398474, 4 cores, over-subscribed)
 ```
 
@@ -168,10 +168,10 @@ convergence ladder so that it can never be the thing that runs out of wall
 clock.
 
 ```
-cargo clippy -p bench_mesh_identities --all-targets -- -D warnings   ->  exit 0       (elizabeth-hpc)
-cargo test --release                            CARGO_TEST_EXIT=0, 64 tests passed   (mini-1, via mac-run, aarch64-apple-darwin)
-python3 examples/bench_mesh_identities/sweep.py SWEEP_EXIT=0, ALL CHECKS PASSED, 1.19 s  (mini-1, via mac-run, aarch64, build cache warm)
-python3 examples/bench_mesh_identities/sweep.py RC=0,         ALL CHECKS PASSED         (elizabeth-hpc, build queue, x86_64)
+cargo clippy -p bench_mesh_identities --all-targets -- -D warnings   ->  exit 0       (linux-x86_64)
+cargo test --release                            CARGO_TEST_EXIT=0, 64 tests passed   (macos-arm64-a, via mac-run, aarch64-apple-darwin)
+python3 examples/bench_mesh_identities/sweep.py SWEEP_EXIT=0, ALL CHECKS PASSED, 1.19 s  (macos-arm64-a, via mac-run, aarch64, build cache warm)
+python3 examples/bench_mesh_identities/sweep.py RC=0,         ALL CHECKS PASSED         (linux-x86_64, build queue, x86_64)
 ```
 
 **Superseded 2026-12-05 by `auto/cfd-field-amr-face-geometry-defects`.** Those
@@ -186,11 +186,11 @@ violations pre-dated the `field_amr` fix, are in the gate entry below. The
 numbers as of that revision:
 
 ```
-cargo test --release                  139 tests passed, exit 0          (mini-1, via mac-run, aarch64-apple-darwin)
-cargo test -p field_amr               9 tests passed, exit 0            (elizabeth-hpc, x86_64; 3 of them new)
-python3 .../sweep.py  @ this branch   RC=1, 20 violations, forest arm clean, 21 s   (mini-1, via mac-run, aarch64)
-python3 .../sweep.py  @ this branch   RC=1, 20 violations, forest arm clean         (elizabeth-hpc, build queue, x86_64)
-python3 .../sweep.py  @ bf2cc65 (main, unmodified)  RC=1, the SAME 20 violations, forest pins all held  (mini-1, via mac-run)
+cargo test --release                  139 tests passed, exit 0          (macos-arm64-a, via mac-run, aarch64-apple-darwin)
+cargo test -p field_amr               9 tests passed, exit 0            (linux-x86_64, x86_64; 3 of them new)
+python3 .../sweep.py  @ this branch   RC=1, 20 violations, forest arm clean, 21 s   (macos-arm64-a, via mac-run, aarch64)
+python3 .../sweep.py  @ this branch   RC=1, 20 violations, forest arm clean         (linux-x86_64, build queue, x86_64)
+python3 .../sweep.py  @ bf2cc65 (main, unmodified)  RC=1, the SAME 20 violations, forest pins all held  (macos-arm64-a, via mac-run)
 ```
 
 **Identical across architectures, to the last printed digit.** The committed
@@ -201,12 +201,12 @@ residual agrees to all 12 printed digits on `aarch64-apple-darwin` and
 `x86_64-linux`, which is what one expects of identities whose arithmetic is a
 handful of exactly-representable products and one division, and is worth
 recording because FIELD's own guidance warns that f64 results can differ in the
-last bits between these two targets. The committed artifacts are the **mini-1**
-run; elizabeth-hpc is the confirming second host.
+last bits between these two targets. The committed artifacts are the **macos-arm64-a**
+run; linux-x86_64 is the confirming second host.
 
 **Re-verified 2026-12-05, and one derivation corrected.** The gate was re-run
 independently against this branch: `cargo test --release` (the default-member
-set) gives **64 tests passed, exit 0** on **mini-2** via `mac-run`. At the time
+set) gives **64 tests passed, exit 0** on **macos-arm64-b** via `mac-run`. At the time
 of that measurement `cargo test --release --workspace` exited **101** on either
 Mac, because `--workspace` pulls in `field_p4est`, whose build script panics
 where no p4est is installed — which is why that crate is outside
@@ -218,7 +218,7 @@ branch.
 > under `~/compute/opt/p4est-2.8.7` since 2026-12-04, and `~/compute/env.sh` now
 > exports `P4EST_PREFIX` for it, so `mac-run -- cargo test --release
 > --workspace` exits **0** on a mini with nothing set in the command. Measured
-> on **mini-2**: `MAC_WS_EXIT=0`, **134 passed, 0 failed**, 6 doctests passed
+> on **macos-arm64-b**: `MAC_WS_EXIT=0`, **134 passed, 0 failed**, 6 doctests passed
 > and 10 ignored. `field_p4est` stays outside `default-members` for the
 > unrelated reason that a bare `cargo build` in a fresh clone must work with no
 > p4est install at all.
@@ -226,7 +226,7 @@ branch.
 The re-verification also found the **sign of the `i2_rel` defect stated
 backwards** in this file, in the bench README and in `sweep.py`'s pin comment:
 the recovered volume is 25% **high**, not low. A sign-carrying probe (a
-throwaway binary over the same `ForestMesh`, run on elizabeth-hpc's `build`
+throwaway binary over the same `ForestMesh`, run on linux-x86_64's `build`
 queue) prints the signed deviation `(1/3)∮x·n / V − 1` as exactly `+1/4` on 16
 cells, `+1/6` on 8 and `−1/24` on 16, with 197 cells at 0 — the spectrum
 `+k/12` per fine leaf with `k` jump faces, `−m/24` per coarse cell with `m` jump
@@ -255,28 +255,28 @@ directly from the shell, never through a pipe:
 
 ```
                                                         before (d2dfa15)   after
-python3 tools/registry.py check                               exit 1       exit 0   (mini-2 via mac-run, python 3.9.6, toml reader: minitoml)
-FIELD_TOML_BACKEND=fallback python3 tools/registry.py check   exit 1       exit 0   (mini-2 — same reader either way, there being no tomllib)
-python3 tools/registry.py check                               exit 1       exit 0   (elizabeth-hpc, python 3.14.4, tomllib)
-FIELD_TOML_BACKEND=fallback python3 tools/registry.py check   exit 1       exit 0   (elizabeth-hpc, minitoml)
+python3 tools/registry.py check                               exit 1       exit 0   (macos-arm64-b via mac-run, python 3.9.6, toml reader: minitoml)
+FIELD_TOML_BACKEND=fallback python3 tools/registry.py check   exit 1       exit 0   (macos-arm64-b — same reader either way, there being no tomllib)
+python3 tools/registry.py check                               exit 1       exit 0   (linux-x86_64, python 3.14.4, tomllib)
+FIELD_TOML_BACKEND=fallback python3 tools/registry.py check   exit 1       exit 0   (linux-x86_64, minitoml)
 python3 tools/registry.py index                               exit 0       exit 0   (both hosts; after, a re-run leaves INDEX.md byte-identical)
 python3 tools/registry.py gates --only bench_mesh_identities  exit 1       exit 1   (before: "no gate named"; after: the gate runs, and FAILS — below)
-python3 tools/test_minitoml.py                             Ran 17, OK   Ran 17, OK  (elizabeth-hpc; mini-2 reports `OK (skipped=7)`, no tomllib)
+python3 tools/test_minitoml.py                             Ran 17, OK   Ran 17, OK  (linux-x86_64; macos-arm64-b reports `OK (skipped=7)`, no tomllib)
 ```
 
 **How the `before` column was taken on the Mac.** `mac-run` ships the worktree
 without `.git`, so there is no `git checkout` to make on the far side: the
 fragment was moved aside and `registry.py index` re-run, which reproduces
 pristine `main`'s index exactly — that file hashes `sha256 80bb7967…` on
-mini-2, byte-identical to the `examples/INDEX.md` committed on `main` at
+macos-arm64-b, byte-identical to the `examples/INDEX.md` committed on `main` at
 `d2dfa15`. Restoring the fragment and re-running the generator gives
-`sha256 fb95bf1d…`, which is the `INDEX.md` committed here. On elizabeth-hpc
+`sha256 fb95bf1d…`, which is the `INDEX.md` committed here. On linux-x86_64
 the same two states were produced with `git checkout origin/main --` instead,
 with the same exit codes.
 
 **Running it for the first time found it red, and the bench's own oracle is
-why.** Registering the gate is what made anything run it, and on `mini-2`
-(`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11,
+why.** Registering the gate is what made anything run it, and on `macos-arm64-b`
+(Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11,
 via `~/projects/fleet/bin/mac-run`) it exits 1 with **20 violations**, all of
 them the `stretched` family's two 4-rank arms: `mpi-r4` (`2,2,1`)
 `i3_vol = 3.225000e-01`, `i3_cellcent = 7.942712e-03`; `mpi-r4-122` (`1,2,2`)
@@ -315,17 +315,17 @@ substrate it gates, which is the one thing this repo's validation standard does
 not permit.
 
 **Added 2026-12-05.** The `bench_halo_partition` entry below was measured
-separately, on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
+separately, on **macos-arm64-b** (Apple M6,
 `aarch64-apple-darwin`, OpenMPI 5.0.11) via `~/projects/fleet/bin/mac-run`, from
 branch `auto/cfd-field-halo-partition-invariance`:
 
 ```
-python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (mini-2)
-python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (mini-1)
-python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (elizabeth-hpc)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (macos-arm64-b)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (macos-arm64-a)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (linux-x86_64)
 ```
 
-and again on elizabeth-hpc's `build` queue, where it also exits 0. `ALL CHECKS
+and again on linux-x86_64's `build` queue, where it also exits 0. `ALL CHECKS
 PASSED` is the sweep's own last line; the exit code is the shell's. Its one
 machine-dependent number — the advection digest — is only ever compared within a
 single sweep, never across machines. The 2026-11-28 figures above were not
@@ -339,28 +339,28 @@ rank's interior (`HaloPlanError::GhostBandWiderThanInterior`). The extended swee
 was run on **two** hosts:
 
 ```
-python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (elizabeth-hpc, sim queue)
-python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (mini-1, via mac-run, 13 s)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (linux-x86_64, sim queue)
+python3 examples/bench_halo_partition/sweep.py   ->  exit 0, ALL CHECKS PASSED   (macos-arm64-a, via mac-run, 13 s)
 ```
 
 Every count is identical on both, and the new `plots/halo_partition.svg`
 regenerates **byte-identically** on both (`sha256 a86a20a4…`); only the digests
-differ by architecture, as before. mini-2 had no free `mac-run` slot while the
-sweep was queued, so the sweep itself ran only on mini-1 and elizabeth-hpc.
-The unit tests were later also run on **mini-2** (`cargo test --release -p field_core
+differ by architecture, as before. macos-arm64-b had no free `mac-run` slot while the
+sweep was queued, so the sweep itself ran only on macos-arm64-a and linux-x86_64.
+The unit tests were later also run on **macos-arm64-b** (`cargo test --release -p field_core
 -p field_amr -p field_transfer -p field_derive`, exit 0, **64 passed**, of which
 `field_core` 43/43) — `cargo test --workspace` could not run on a Mac **at the
 time of that measurement**, because `field_p4est`'s build script needs a p4est
 install the Macs then lacked, so the 68-test workspace number below is from
-elizabeth-hpc.
+linux-x86_64.
 
 > **Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`).
 > `cargo test --workspace` **does** run on a Mac now: p4est 2.8.7 has been
 > installed on both minis under `~/compute/opt/p4est-2.8.7` since 2026-12-04 and
-> `~/compute/env.sh` exports `P4EST_PREFIX` for it. Re-measured on **mini-2**
+> `~/compute/env.sh` exports `P4EST_PREFIX` for it. Re-measured on **macos-arm64-b**
 > via `mac-run` with nothing set in the command: `cargo test --release
 > --workspace` → `MAC_WS_EXIT=0`, **134 passed, 0 failed** over 20 test
-> binaries, plus 6 doctests passed and 10 ignored. The elizabeth-hpc number is
+> binaries, plus 6 doctests passed and 10 ignored. The linux-x86_64 number is
 > still the Linux figure; it is a *different* number from the Mac one, not a
 > substitute for it, because the two hosts' default-member sets are the same but
 > their test counts have both moved since (68 → 76 → … → 134) as tests landed.
@@ -374,15 +374,15 @@ an MPI sweep. What was run, exit codes captured directly from each process with
 no pipe:
 
 ```
-# mini-1 (Apple M6, aarch64-apple-darwin), via mac-run
+# macos-arm64-a (Apple M6, aarch64-apple-darwin), via mac-run
 cargo test --release                    (default members)  mac-run exit 0   (51/51 field_core lib)
 cargo test --release -p field_core --lib -- --nocapture    mac-run exit 0   (printed the two
                                                                              before/after lines below)
 
-# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run, concurrently
+# macos-arm64-b (Apple M6, aarch64-apple-darwin), via mac-run, concurrently
 cargo test --release                    (default members)  mac-run exit 0   (51/51 field_core lib)
 
-# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
+# linux-x86_64, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
 # TMPDIR on disk (the default /tmp tmpfs was full and broke the mpi-sys cc build)
 cargo test --release --workspace                           TEST_WS_EXIT=0   (job 6539, 76 passed)
 cargo test --release -p field_core --lib -- --nocapture    NOCAP_EXIT=0     (job 6539)
@@ -394,16 +394,16 @@ RUSTFLAGS=-D warnings cargo build -p field_core \
 `cargo test --release --workspace` sums to **76 passed, 0 failed** over 20 test
 targets, of which `field_core`'s lib is 51 (43 before this change plus the 8 new
 tests). The Macs could not run `--workspace` at the time (`field_p4est` needed a
-p4est install neither mini then had), so the 76 is from elizabeth-hpc and the 51
+p4est install neither mini then had), so the 76 is from linux-x86_64 and the 51
 is reproduced on all three hosts. **Corrected 2026-12-05**: both minis have had
 p4est 2.8.7 since 2026-12-04 and `~/compute/env.sh` now names it, so
-`--workspace` runs on a Mac — `MAC_WS_EXIT=0`, 134 passed on mini-2. See the
+`--workspace` runs on a Mac — `MAC_WS_EXIT=0`, 134 passed on macos-arm64-b. See the
 corrections above and the `field_p4est` multi-rank entry below.
 
 The `sweep.py` gates were **not** re-run for this change (see the honest read in
 the section below). Instead `bench_halo_partition`'s own binary — measurement
 code written before the fix, which this change did not touch — was re-run
-directly on elizabeth-hpc (job 6540) as the independent confirmation: its serial
+directly on linux-x86_64 (job 6540) as the independent confirmation: its serial
 `amr` mode, and its `halo` mode under `mpirun --oversubscribe` at 2, 4 and 8
 ranks with `--stretch-y` and both halo topologies, **30 cases** in all (5 per
 invocation: ng = 1, 2, 3, the widest legal band, and the over-wide refusal
@@ -415,7 +415,7 @@ prolong_integral_rel=3.611703e-16 rpx_max_abs=1.776357e-15
 adjoint_rel=7.556895e-16`, agreeing with the unit test to every digit.
 
 `dev_field_efvm` was gated against this branch and, as a control, against
-unmodified `origin/main`, by reproducing its CI layout on elizabeth-hpc —
+unmodified `origin/main`, by reproducing its CI layout on linux-x86_64 —
 sibling `dev_field_efvm` (its `HEAD`), `field` (this branch / `origin/main`) and
 `grass` (`main`, `becbc61`) in a throwaway tree, with a `.cargo/config.toml`
 `[patch]` pointing the GRASS **git** URL that FIELD's crates declare at the same
@@ -620,9 +620,9 @@ Measured, both arms through the CI entry point `python3 tools/registry.py gates
 pipe:
 
 ```
-oracle as it stood (main @ 5c1dc20)   mini-2 / aarch64   exit 1   20 violations
-this branch                           mini-2 / aarch64   exit 0   117 rows, 6 cases
-this branch                           elizabeth-hpc / x86-64 (job 8245)  exit 0
+oracle as it stood (main @ 5c1dc20)   macos-arm64-b / aarch64   exit 1   20 violations
+this branch                           macos-arm64-b / aarch64   exit 0   117 rows, 6 cases
+this branch                           linux-x86_64 / x86-64 (job 8245)  exit 0
 ```
 
 `i3_vol` and `i3_cellcent` are now **`0.000000000000e0`** on every `stretched`
@@ -945,7 +945,7 @@ coarse cell's two y children differ in volume by the stretch ratio):
    including remainder-carrying ones; a one-coarse-cell / two-unequal-children
    case returns `1.75` where the plain mean returns `2.50`; and a uniform ladder
    still restricts to the plain mean.
-2. **`bench_halo_partition`'s own binary** (job 6540 on elizabeth-hpc) — code
+2. **`bench_halo_partition`'s own binary** (job 6540 on linux-x86_64) — code
    written to *record* these defects, untouched by this change.
    `ghost_geom_max_dev = 0.000000e0` in all 30 stretched `halo` cases (2/4/8
    ranks × `face_only`/`full26` × ng = 1, 2, 3, the widest legal band and the
@@ -971,7 +971,7 @@ coarse cell's two y children differ in volume by the stretch ratio):
   prints `RECORDED DEFECT CHANGED` and asks for this document to be updated).
   Only the bench's binary was re-run then, not its `sweep.py` gate.
   **Closed on 2026-12-05** by the geometric-edge promotion entry below: the full
-  `sweep.py` ladder was re-run on elizabeth-hpc, `plots/halo_partition.svg` was
+  `sweep.py` ladder was re-run on linux-x86_64, `plots/halo_partition.svg` was
   regenerated (`sha256 f1f94c4f…`, replacing the pre-fix `6752a720…`) and that
   README's stale rows were corrected. `sweep.py`'s own recorded-defect constant
   is still the pre-fix one, so it still prints `RECORDED DEFECT CHANGED`; that
@@ -1083,14 +1083,14 @@ physics: the inputs are a cell count, two bounds, a ratio and a coordinate.
 **How measured.**
 
 ```
-cargo test --release                                         ->  exit 0, 110 passed, 0 failed, 7 ignored   (elizabeth-hpc, job 6777; 99 / 0 / 7 on origin/main 91c4f53)
+cargo test --release                                         ->  exit 0, 110 passed, 0 failed, 7 ignored   (linux-x86_64, job 6777; 99 / 0 / 7 on origin/main 91c4f53)
 P4EST_PREFIX=~/.local/p4est-validation cargo test --release --workspace
-                                                             ->  exit 0, 114 passed, 0 failed, 8 ignored   (elizabeth-hpc, job 6777)
+                                                             ->  exit 0, 114 passed, 0 failed, 8 ignored   (linux-x86_64, job 6777)
 cargo clippy --release -p field_core -p field_transfer -p bench_halo_partition --all-targets -- -D warnings
-                                                             ->  exit 0                                   (elizabeth-hpc, job 6777 -- was exit 101 on main, see below)
+                                                             ->  exit 0                                   (linux-x86_64, job 6777 -- was exit 101 on main, see below)
 RUSTFLAGS='-D warnings' cargo build -p field_core -p field_amr -p field_derive -p field_transfer --lib
                                                              ->  exit 0   (the missing_docs docs-coverage gate, over the new public surface)
-python3 examples/bench_halo_partition/sweep.py               ->  exit 0, ALL CHECKS PASSED                 (elizabeth-hpc, job 6778; `git status` then shows no change to plots/)
+python3 examples/bench_halo_partition/sweep.py               ->  exit 0, ALL CHECKS PASSED                 (linux-x86_64, job 6778; `git status` then shows no change to plots/)
 ```
 
 `field_core`'s lib tests went 68 → **76** and its doctests 2 → **5** passing
@@ -1107,7 +1107,7 @@ records, so the new `field_core` surface and the `DecompositionError` return-typ
 change cost the consumer nothing (queue jobs 6732 and 6782).
 
 **Bit-identity, differenced rather than asserted.** The same `sweep.py` was run
-on elizabeth-hpc twice: once on this branch, and once on the pre-change tree
+on linux-x86_64 twice: once on this branch, and once on the pre-change tree
 (commit `73bb9ab`, extracted with `git archive` into a scratch directory so the
 real checkout was untouched). After stripping the shell's `set -x` trace lines
 and the two differing tree paths, the two outputs are **identical line for
@@ -1120,18 +1120,18 @@ The committed digests reproduce: `cc45a2eebc24d3f4` (upwind),
 `43036fef2c5774f6` (`box27` on `full26`), `6ae981b07bf5a8fd` (the face-only
 negative control).
 
-**And on the other architecture.** The same sweep was run on **mini-2**
-(`Elizabeths-Mac-Mini-2`, Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11) via
-`~/projects/fleet/bin/mac-run`: `exit=0 host=mini-2 wall=13s`, `SWEEP_EXIT=0`,
+**And on the other architecture.** The same sweep was run on **macos-arm64-b**
+(Apple M6, `aarch64-apple-darwin`, OpenMPI 5.0.11) via
+`~/projects/fleet/bin/mac-run`: `exit=0 host=macos-arm64-b wall=13s`, `SWEEP_EXIT=0`,
 `ALL CHECKS PASSED`, and all three of that architecture's committed digests
 reproduce exactly — `01fa499138cb92c0` (upwind), `0dadffa51ff61025` (`box27` on
 `full26`) and `ce6296fb3790a7a2` (the face-only negative control) — with the same
 summary line (196 / 50488 / 22 / 3510 / 492 / 3 / 4) and the same AMR rows
 (`hierarchy_stretch_1.12 restrict_integral_rel=6.025517e-16
 adjoint_rel=7.556895e-16`, geometry deviation `0.000e+00` both passes).
-`plots/halo_partition.svg` comes out **byte-identical to elizabeth-hpc's**
+`plots/halo_partition.svg` comes out **byte-identical to linux-x86_64's**
 (`sha256 f1f94c4f…`) — the figure deliberately draws no digest, which is why it
-can be. mini-1 was at its `mac-run` slot cap for the whole window, so only one
+can be. macos-arm64-a was at its `mac-run` slot cap for the whole window, so only one
 of the two Macs was used.
 
 **Both pre-existing failures this change had to deal with were already recorded
@@ -1139,10 +1139,10 @@ on `main`**, independently, by the `auto/cfd-field-corner-ghost-halo-26` entry
 further down this file ("Two pre-existing failures this run surfaced, and did not
 fix"): the `clippy::type_complexity` exit 101 and the stale committed plot. This
 entry closes both. That entry also records a **third** clippy failure which this
-one does **not** close: clippy 1.100.0 on mini-1 adds
+one does **not** close: clippy 1.100.0 on macos-arm64-a adds
 `clippy::manual_slice_fill` on `crates/field_core/src/operator.rs:191`, which
-clippy 1.96.0 on elizabeth-hpc does not emit. The clippy exit 0 claimed here is
-therefore elizabeth-hpc's toolchain only; the Macs' newer clippy is still red on
+clippy 1.96.0 on linux-x86_64 does not emit. The clippy exit 0 claimed here is
+therefore linux-x86_64's toolchain only; the Macs' newer clippy is still red on
 that second lint, and fixing it is a follow-up.
 
 **Both pre-existing failures this change had to deal with were already recorded
@@ -1150,10 +1150,10 @@ on `main`**, independently, by the `auto/cfd-field-corner-ghost-halo-26` entry
 further down this file ("Two pre-existing failures this run surfaced, and did not
 fix"): the `clippy::type_complexity` exit 101 and the stale committed plot. This
 entry closes both. That entry also records a **third** clippy failure which this
-one does **not** close: clippy 1.100.0 on mini-1 adds
+one does **not** close: clippy 1.100.0 on macos-arm64-a adds
 `clippy::manual_slice_fill` on `crates/field_core/src/operator.rs:191`, which
-clippy 1.96.0 on elizabeth-hpc does not emit. The clippy exit 0 claimed here is
-therefore elizabeth-hpc's toolchain only; the Macs' newer clippy is still red on
+clippy 1.96.0 on linux-x86_64 does not emit. The clippy exit 0 claimed here is
+therefore linux-x86_64's toolchain only; the Macs' newer clippy is still red on
 that second lint, and fixing it is a follow-up.
 
 **Three committed numbers did *not* reproduce, and none of them is this
@@ -1221,7 +1221,7 @@ forward Euler in time, taking `StructuredMesh::idx_raw` / `spacing` /
 and the mesh's `HaloPlan`, plus `field_transfer::gather` for point read-out and
 `MeshHierarchy::restrict`/`prolong` for the AMR transfer.
 
-| gate | tier | pass band | measured (`elizabeth-hpc`, x86_64-linux) | verdict |
+| gate | tier | pass band | measured (`linux-x86_64`, x86_64-linux) | verdict |
 |---|---|---|---|---|
 | analytic forms vs. the PDE + their own BC/IC, by 4th-order central differences | *Exact identity* | worst residual `< 1e-6` rel. | **5.134e-07** | **PASS** |
 | (a) semi-infinite slab, step surface temperature, `erfc`: spatial order, `nx = 128…1024`, `t = 0.008` | *Analytic solution* | `[1.85, 2.15]` | **2.0003**, R² 1.000000 | **PASS** |
@@ -1241,20 +1241,20 @@ and the mesh's `HaloPlan`, plus `field_transfer::gather` for point read-out and
 | 1/2/4/8-rank field digest | *Decomposition invariance* | same digest on one host | all four `e07d11d97d487c99`, **bitwise identical** | **PASS** |
 | cross-host agreement of every numeric field, `data/` vs `data_mac/` | *Cross-architecture reproducibility* | worst rel. dev. `< 1e-8` outside the unstable negative controls | **2.356e-09** over 1301 fields (`sweep.py --cross-host`) | **PASS** |
 
-**Also run in full on `mini-2` (aarch64-macos)** via `mac-run` (exit 0, 33 s),
+**Also run in full on `macos-arm64-b` (aarch64-macos)** via `mac-run` (exit 0, 33 s),
 alongside the release test suite. `cargo test --release` (the workspace's
 `default-members`, which is the project's own gate) is **108 passed, 0 failed**
-on `mini-1`, exit 0; restricting it to the four crates this bench touches —
+on `macos-arm64-a`, exit 0; restricting it to the four crates this bench touches —
 `bench_conduction_transient`, `field_core`, `field_amr`, `field_transfer` —
 gives the same 108, including the `erfc`-vs-`mpmath` table and the doctests.
 
 `cargo test --release --workspace` additionally pulls in `field_p4est`, which
 did **not** build on either host when this entry was measured: the Macs have no
-Homebrew `p4est` formula, and on `elizabeth-hpc` `P4EST_PREFIX` pointed at an
+Homebrew `p4est` formula, and on `linux-x86_64` `P4EST_PREFIX` pointed at an
 unrelated worktree's incomplete install. (**Corrected 2026-12-05** (`auto/cfd-field-p4est-tests-finalize-and-stale-mac-rows`): the minis carry a *source-built*
 p4est 2.8.7 under `~/compute/opt/p4est-2.8.7` and `~/compute/env.sh` exports
 `P4EST_PREFIX` for it, so `--workspace` does build and test on a mini now —
-`MAC_WS_EXIT=0`, 134 passed on mini-2. The Homebrew formula is still absent;
+`MAC_WS_EXIT=0`, 134 passed on macos-arm64-b. The Homebrew formula is still absent;
 that was never the only way in.) That is a pre-existing environment condition and not a consequence of
 this entry — `field_p4est` and `examples/p4est_crossrank_halo` are held outside
 `default-members` for exactly this reason, and this bench adds no p4est
@@ -1359,7 +1359,7 @@ wide enough that a genuine degradation from 2.0 to 1.6 would pass, so the printe
 number matters more than the verdict.
 
 Artifacts: `examples/bench_conduction_transient/` — `README.md`, `RESULTS.md`,
-`sweep.py`, `data/*.json` (elizabeth-hpc), `data_mac/*.json` (mini-2),
+`sweep.py`, `data/*.json` (linux-x86_64), `data_mac/*.json` (macos-arm64-b),
 `plots/*.png` regenerated from the committed JSON by `sweep.py --plot`.
 `sweep.py --check` re-asserts all 20 bands from the committed JSON without
 re-running anything; `sweep.py --cross-host` re-asserts the two-host claim.
@@ -1468,18 +1468,18 @@ have been fooled by it — and the reduced residual must not move with the rank
 count (`1e-9` relative).
 
 **Current result — measured, by running it** on **2026-12-05**. The original
-face-only ladder was run on **three** hosts: mini-2 and mini-1
-(`aarch64-apple-darwin`, OpenMPI 5.0.11, via `mac-run`) and elizabeth-hpc
+face-only ladder was run on **three** hosts: macos-arm64-b and macos-arm64-a
+(`aarch64-apple-darwin`, OpenMPI 5.0.11, via `mac-run`) and linux-x86_64
 (`x86_64-unknown-linux-gnu`, `build` queue) — exit `0` and `ALL CHECKS PASSED`
 on all three, with `plots/halo_partition.svg` byte-identical on all three
 (`sha256 5389ed3c…`). The **extended** ladder (both halo topologies, the refusal
 rows, the refusal matrix, the 27-point stencil and its negative control) was run
-on **two** of those hosts — elizabeth-hpc (`sim` queue) and mini-1 — with exit
+on **two** of those hosts — linux-x86_64 (`sim` queue) and macos-arm64-a — with exit
 `0` and `ALL CHECKS PASSED` on both, every count identical, and that revision's
-figure (`sha256 a86a20a4…`) byte-identical across the two architectures; mini-2
+figure (`sha256 a86a20a4…`) byte-identical across the two architectures; macos-arm64-b
 was at 4/4 `mac-run` slots throughout that session. The **third** revision (the
 widest-legal-band rows, plus the CI gate) was run on **all three** —
-elizabeth-hpc (`build` queue, `SWEEP_EXIT=0`, 28 s), mini-1 (7.27 s) and mini-2
+linux-x86_64 (`build` queue, `SWEEP_EXIT=0`, 28 s), macos-arm64-a (7.27 s) and macos-arm64-b
 (7.25 s) — with `ALL CHECKS PASSED` on all three, every count identical, and the
 current figure (`sha256 6752a720…`) byte-identical on all three. Host-dependent
 quantities are the digests alone: upwind `cc45a2eebc24d3f4` (x86-64) / `01fa499138cb92c0`
@@ -1598,7 +1598,7 @@ byte-identity means a decomposition changed nothing. Its limits:
 - **Periodic axes are untested because they are unimplemented.** A D3Q27 lattice
   Boltzmann would want a 26-neighbour plan on a periodic grid; `UniformMesh` has
   no periodic axis, so no link ever wraps.
-- **Bitwise claims are per-machine.** The same ladder on elizabeth-hpc
+- **Bitwise claims are per-machine.** The same ladder on linux-x86_64
   (x86-64 Linux) is internally consistent but yields digest `cc45a2eebc24d3f4`;
   `sin`/`cos` and FMA contraction differ. Digests are only ever compared within
   one sweep, never recorded as a golden value.
@@ -1611,7 +1611,7 @@ byte-identity means a decomposition changed nothing. Its limits:
   A GitHub runner has 4 cores, though, so every rung above `-np 2` runs
   over-subscribed (the sweep supplies `--oversubscribe` itself, and falls back to
   the OpenMPI 5.x `--map-by :OVERSUBSCRIBE` spelling). The digests match
-  elizabeth-hpc exactly, so nothing numerical is affected, but a defect needing
+  linux-x86_64 exactly, so nothing numerical is affected, but a defect needing
   genuine concurrency would not reproduce reliably there. And
   `field_core`'s own `CommPlugin` line that selects `MpiCommBackend` over
   `SingleProcessComm` on the `mpi_backend` feature is still covered by nothing,
@@ -1685,7 +1685,7 @@ actually crossed. But:
   MCA environment variables because `sweep.py` hard-codes `mpirun -np 2`).
   Measured green on GitHub run 47457017284: `recv 22, changed 22, AMR faces
   14, max_abs_err 0.000e+00` — identical to the numbers measured on
-  elizabeth-hpc. The caveat is the runner pin: `ubuntu-latest` became
+  linux-x86_64. The caveat is the runner pin: `ubuntu-latest` became
   ubuntu-26.04 on 2026-11-28 and `mpi` 0.8.0 does not compile there, so the
   workflow pins `ubuntu-24.04`. The gate is enforced, but only on an image
   that will eventually be retired.
@@ -1798,11 +1798,11 @@ additions only, and no behaviour moved.
 which predates several later additions):
 
 ```
-cargo test -p field_core --lib                   ->  exit 0, 68 passed, 0 failed    (elizabeth-hpc, build queue, debug)
+cargo test -p field_core --lib                   ->  exit 0, 68 passed, 0 failed    (linux-x86_64, build queue, debug)
 cargo test --release                             ->  exit 0, field_core 68/68, 0 failed
-                                                     (mini-2 / Elizabeths-Mac-Mini-2, Apple M6, aarch64-apple-darwin, via mac-run)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_RC=0, ALL CHECKS PASSED  (mini-2, aarch64-apple-darwin, OpenMPI 5.0.11)
-python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_RC=0, ALL CHECKS PASSED  (mini-1, aarch64-apple-darwin, OpenMPI 5.0.11)
+                                                     (macos-arm64-b, Apple M6, aarch64-apple-darwin, via mac-run)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_RC=0, ALL CHECKS PASSED  (macos-arm64-b, aarch64-apple-darwin, OpenMPI 5.0.11)
+python3 examples/bench_halo_partition/sweep.py   ->  SWEEP_RC=0, ALL CHECKS PASSED  (macos-arm64-a, aarch64-apple-darwin, OpenMPI 5.0.11)
 ```
 
 Every count in the sweep's summary line is identical on the two Macs.
@@ -1825,7 +1825,7 @@ link is reached only by the diagonal directions.
 `[patch]` this box needs, recorded above) builds **all targets in release**
 (`BUILD_RC=0`, 32.5 s) and passes `validation/run.sh smoke` →
 `ALL VALIDATIONS PASSED (mode=smoke)`, `SMOKE_RC=0`, with the MUSCL leg's fitted
-order **2.064** (design 2.0) — elizabeth-hpc build queue, because `mac-run` ships
+order **2.064** (design 2.0) — linux-x86_64 build queue, because `mac-run` ships
 the current worktree and cannot ship an out-of-worktree scratch tree.
 
 **Two pre-existing failures this run surfaced, and did not fix** (neither is in
@@ -1835,7 +1835,7 @@ this branch's diff; both are on `origin/main` as of `73bb9ab`):
   --all-targets -- -D warnings` exits **101**, not 0, on *both* hosts:
   `clippy::type_complexity` on `crates/field_core/src/hierarchy.rs:550`
   (`restrict: &dyn Fn(&MeshHierarchy, usize, &[f64], &mut [f64])`, in the lib
-  test target), under clippy 1.96.0 on elizabeth-hpc and 1.100.0 on mini-1; the
+  test target), under clippy 1.96.0 on linux-x86_64 and 1.100.0 on macos-arm64-a; the
   Mac's newer clippy adds a second, `clippy::manual_slice_fill` on
   `crates/field_core/src/operator.rs:191`. The exit-0 figure recorded further up
   this file predates `hierarchy.rs`'s current test helper.
@@ -1996,7 +1996,7 @@ per-index `spacing(axis, i)` accessor that exists for it are untested.
 
 | Workflow | What it gates | Honest read |
 |---|---|---|
-| `.github/workflows/ci.yml` | takes GRASS as a git dependency (no sibling checkout), installs OpenMPI + `libp4est-dev`, builds and tests the default members from a bare clone, then `P4EST_PREFIX=/usr cargo build --workspace --all-targets` and `cargo test --workspace`, then `tools/registry.py check` and `tools/registry.py gates` | All five gates run on every push and PR as of 2026-12-05, `p4est_crossrank_halo` and the `bench_halo_partition` rank ladder included (the p4est gate carries the mpirun environment the runner needs; the ladder builds its own mpirun line and over-subscribes itself, since it goes to 8 ranks on a 4-core runner). **As of 2026-12-05 the gates are no longer one hand-written step each**: the runner discovers them from the `[gate]` block of each `examples/*/bench.toml` and applies that example's declared environment and per-gate timeout, so adding a benchmark no longer edits this workflow. It still names the gate that broke — a `::group::` per gate, a `::error::` annotation, and a `N passed, N failed, N skipped` summary — and a gate declaring `needs_p4est` with no p4est install is a *failure*, not a silent skip, unless `--allow-skip-p4est` is passed (it is not, in CI). Verified on **2026-12-05** on elizabeth-hpc (`build` queue, `P4EST_PREFIX=$HOME/.local/p4est-validation`): `registry.py gates` ran all five and reported `5 passed, 0 failed, 0 skipped of 5`, with each gate's stdout identical to invoking its `sweep.py` directly. Two caveats: the job is pinned to **`ubuntu-24.04`**, because `mpi` 0.8.0 does not compile on the ubuntu-26.04 image `ubuntu-latest` now points at — so CI runs against OpenMPI 4.1.6 while this machine measures on 5.0.10 — and `--features mpi_backend` is still never built explicitly (the gates get the real backend only through `grass_mpi`'s default feature). |
+| `.github/workflows/ci.yml` | takes GRASS as a git dependency (no sibling checkout), installs OpenMPI + `libp4est-dev`, builds and tests the default members from a bare clone, then `P4EST_PREFIX=/usr cargo build --workspace --all-targets` and `cargo test --workspace`, then `tools/registry.py check` and `tools/registry.py gates` | All five gates run on every push and PR as of 2026-12-05, `p4est_crossrank_halo` and the `bench_halo_partition` rank ladder included (the p4est gate carries the mpirun environment the runner needs; the ladder builds its own mpirun line and over-subscribes itself, since it goes to 8 ranks on a 4-core runner). **As of 2026-12-05 the gates are no longer one hand-written step each**: the runner discovers them from the `[gate]` block of each `examples/*/bench.toml` and applies that example's declared environment and per-gate timeout, so adding a benchmark no longer edits this workflow. It still names the gate that broke — a `::group::` per gate, a `::error::` annotation, and a `N passed, N failed, N skipped` summary — and a gate declaring `needs_p4est` with no p4est install is a *failure*, not a silent skip, unless `--allow-skip-p4est` is passed (it is not, in CI). Verified on **2026-12-05** on linux-x86_64 (`build` queue, `P4EST_PREFIX=$HOME/.local/p4est-validation`): `registry.py gates` ran all five and reported `5 passed, 0 failed, 0 skipped of 5`, with each gate's stdout identical to invoking its `sweep.py` directly. Two caveats: the job is pinned to **`ubuntu-24.04`**, because `mpi` 0.8.0 does not compile on the ubuntu-26.04 image `ubuntu-latest` now points at — so CI runs against OpenMPI 4.1.6 while this machine measures on 5.0.10 — and `--features mpi_backend` is still never built explicitly (the gates get the real backend only through `grass_mpi`'s default feature). |
 | `.github/workflows/docs-coverage.yml` | flips `#![warn(missing_docs)]` to `-D warnings` and builds `field_core`, `field_amr`, `field_derive`, `field_transfer` **and `field_p4est`** with `--lib`; installs `libp4est-dev` and sets no `P4EST_PREFIX`, so it also gates the build script's prefix discovery | All five library crates are now gated (`field_p4est` joined on 2026-12-05 with the prefix-discovery change; it had been excluded because its build script needed a hand-set `P4EST_PREFIX`). **This job was red on every branch from 2026-11-28 to 2026-12-05** for the same rsmpi/ubuntu-26.04 reason as `ci.yml` — it still said `runs-on: ubuntu-latest`, so it failed inside `mpi` 0.8.0 before compiling any FIELD crate (run 47464712958 on this branch is one instance), which means neither the old four-crate gate nor the new five-crate one was actually gating anything. Pinned to `ubuntu-24.04` here, matching `ci.yml`: with that one-line change run **47468923662** is green and its log shows `field_p4est: p4est from standard prefix /usr (libs: static=p4est, static=sc)` — the gate and the discovery both demonstrably run now. Still `--lib` only: nothing gates the documentation of the example binaries. The equivalent gate was also replicated locally (cases K and L below). |
 
 **Honest read.** Both workflows run on `push` to `main` and on `pull_request`,
@@ -2013,7 +2013,7 @@ rsmpi will not compile, so the job died before any gate; the workflow is
 pinned to `ubuntu-24.04` to get around that, which is a workaround with an
 expiry date, not a fix. Second, this document still records measured numbers
 and exit codes rather than pointing at the badge, because the numbers here were
-taken on elizabeth-hpc and CI's are taken on a different OpenMPI. They agree
+taken on linux-x86_64 and CI's are taken on a different OpenMPI. They agree
 exactly for the p4est halo gate (recv 22 / changed 22 / 14 faces / 0.000e+00
 on both). Note also that CI builds
 `field_p4est` against a distro `libp4est-dev` (headers in `/usr/include`,
@@ -2033,7 +2033,7 @@ Added 2026-12-05 with the build-script probe-order change. Tier: **API contract*
 (build plumbing, no numerics). Exit codes below were captured directly from each
 process, never through a pipe.
 
-**elizabeth-hpc** (Linux x86_64, rustc 1.96.1, `build` queue; cases A-L re-run
+**linux-x86_64** (Linux x86_64, rustc 1.96.1, `build` queue; cases A-L re-run
 end to end as job 6171 and case C2 as job 6183, both after the change was
 rebased on `main`, and cases A-L re-measured a third time from scratch as job
 **6342** — `A=0 B=0 D=101 E=101 F=0 G=0 H1=0 H2=0 K=0 L=101`, every line of
@@ -2056,7 +2056,7 @@ present):
 | K | `RUSTFLAGS="-D warnings"` over all five libs incl. `field_p4est`, after `cargo clean -p` of each | the new docs gate passes from clean | rc 0, 5 units compiled |
 | L | same gate with an undocumented `pub fn` appended to `field_p4est` | gate must **fail** | rc 101, `error: missing documentation for a function` (file restored byte-identically afterwards) |
 
-**mini-1 and mini-2** (`Elizabeths-Mac-Mini`, `Elizabeths-Mac-Mini-2`,
+**macos-arm64-a and macos-arm64-b** (`macos-arm64-a`, `macos-arm64-b`,
 aarch64-apple-darwin, rustc 1.100.1, via `mac-run`), both with `P4EST_PREFIX`
 unset and **no p4est installed at all**:
 
@@ -2064,11 +2064,11 @@ unset and **no p4est installed at all**:
 |---|---|---|
 | M1 | `cargo build` (default members) unaffected | rc 0 |
 | M2 | `cargo test` (default members) unaffected | rc 0, 14 test binaries ok |
-| M3 | `cargo build -p field_p4est` fails with the ordered probe list | rc 101; the list names, in order, `P4EST_PREFIX: unset`, the failed `pkg-config p4est` call, `/usr/local`, `/usr`, `/Users/suehr/.local`, `/opt/homebrew`, `/opt/local`, both `brew --prefix` forms, and the toy-cfd path resolved absolutely to `/Users/suehr/compute/work/toy-cfd/third_party/p4est-install` — then the three install recipes |
-| M4 | with a placeholder prefix at `$HOME/.local`, the probe selects it | rc 101 *after* selecting it: `p4est from standard prefix /Users/suehr/p4est-probe-fake-home/.local (libs: static=p4est, sc)`, then `shim.c:7:10: fatal error: 'mpi.h' file not found` — the pre-existing MPI defect below, not a discovery failure |
+| M3 | `cargo build -p field_p4est` fails with the ordered probe list | rc 101; the list names, in order, `P4EST_PREFIX: unset`, the failed `pkg-config p4est` call, `/usr/local`, `/usr`, `~/.local`, `/opt/homebrew`, `/opt/local`, both `brew --prefix` forms, and the toy-cfd path resolved absolutely to `~/compute/work/toy-cfd/third_party/p4est-install` — then the three install recipes |
+| M4 | with a placeholder prefix at `$HOME/.local`, the probe selects it | rc 101 *after* selecting it: `p4est from standard prefix ~/p4est-probe-fake-home/.local (libs: static=p4est, sc)`, then `shim.c:7:10: fatal error: 'mpi.h' file not found` — the pre-existing MPI defect below, not a discovery failure |
 
-Measured on both hosts in this form: `MAC SUMMARY Elizabeths-Mac-Mini: M1=0
-M2=0 M3=101 M4=101` and `MAC SUMMARY Elizabeths-Mac-Mini-2: M1=0 M2=0 M3=101
+Measured on both hosts in this form: `MAC SUMMARY macos-arm64-a: M1=0
+M2=0 M3=101 M4=101` and `MAC SUMMARY macos-arm64-b: M1=0 M2=0 M3=101
 M4=101` — re-measured on both minis a second time on 2026-12-05 (two
 concurrent `mac-run --host` jobs), byte-identical summaries, and each run also
 recorded `pkg-config: NONE  brew-on-PATH: NOT-ON-PATH  brew-file:
@@ -2144,10 +2144,10 @@ the build fails before the probe is ever reached.
 | `mpm_elastic_bar` | particle↔mesh mass, momentum, density-integral, affine gather | exact identity, 3 of 4 self-consistent | all four ≤ 1.0e-12, three rungs | **PASS**; worst 8.921e-15 / 8.674e-19 / 8.921e-15 / 2.220e-16 | ran it, `MPM_EXIT=0` | gates nothing on the elastic bar (`E_elastic` printed, ungated); conservation compares the operator to its own input |
 | `field_amr` / `field_p4est` flux scatter | AMR face list telescopes; coarse/fine seams conserve | exact identity | `< 1e-9` | **PASS**; 6/6 and 4/4 tests | ran it, `TEST_EXIT=0` | no accuracy claim; **no reflux gate**; one refinement pattern each |
 | `MeshHierarchy` / `field_amr` transfer | `R(P(x)) = x`; odd-axis rejection; injection | exact identity (+ one fitted band) | 1e-14; `P(R(u))` max < 2.2e-02, rms < 1.3e-02 | **PASS** | ran it, `TEST_EXIT=0` | `P(R(u))` band is hand-fitted, not the stated analytical bound; no V-cycle or solver on the ladder |
-| Stretched ghost geometry + volume-weighted restriction (added 2026-12-05) | a ghost cell's geometry is bitwise its owner's on a stretched mesh; `MeshHierarchy::restrict` conserves `Σ V u` and is the adjoint of `prolong` | exact identity (bitwise / to round-off), self-consistent | ghost centroid and volume bitwise equal to the owner's; both restriction identities `< 1e-14` | **PASS**; ghost deviation `4.037e-02 → 0.0` (stretched) and `2.220e-16 → 0.0` (uniform); cell integral `2.09e-04 → 6.03e-16`; adjointness `4.36e-04 → 7.56e-16` | 8 new unit tests, `TEST_WS_EXIT=0` (job 6539, 76 passed) and `mac-run` exit 0 on mini-1 and mini-2; independently re-confirmed by `bench_halo_partition`'s own binary, 30 stretched `halo` cases at 2/4/8 ranks plus serial `amr` (job 6540) | references are FIELD's own edge array and cell volumes; `bench_halo_partition`'s committed README numbers and plot showed the pre-fix values until the geometric-edge entry below re-ran its `sweep.py` on 2026-12-05 (`sweep.py`'s own recorded-defect constant is still the pre-fix one, by design); no solver runs a stretched MPI mesh or a V-cycle |
-| One geometric-stretch generator, a face-snapping guard, a named zero-cell-axis error (added 2026-12-05) | the four hand-rolled geometric edge generators become one `UniformMeshConfig::geometric_edges`; a geometry feature can be snapped onto a cell face with the displacement reported in cells; a zero-cell `y`/`z` axis returns `DecompositionError::ZeroCellAxis` instead of panicking | API contract + differential bit-identity, self-consistent | `ratio == 1.0` bitwise uniform; endpoints exact; strictly monotone; snap never more than half a cell; zero-cell axis returns an error on all 3 axes and for a `decomp` finer than the cell count (including `ng = 0`); **and** `sweep.py` output identical to the pre-change tree | **PASS**; 8 new unit tests + 3 doctests (`cargo test --release` 110/0/7, `--workspace` 114/0/8), clippy and `missing_docs` gates exit 0, `sweep.py` exit 0 `ALL CHECKS PASSED`, 308 output lines and `plots/halo_partition.svg` byte-identical to commit `73bb9ab` | queue job 6777 (clippy, docs gate, both test runs), 6778 and 6737 (the two sweeps diffed against each other); downstream `dev_field_efvm` scratch copy repointed at this branch: release build of all targets exit 0, `validation/run.sh smoke` → `ALL VALIDATIONS PASSED (mode=smoke)` exit 0, MUSCL fitted order 2.064 (jobs 6732, 6782) | the edge generator's reference is the code it replaces; `snap_to_face` has **no consumer in this repo yet** (`dev_field_efvm` is not switched over here); the zero-cell error is a refusal, not a repair, and both its tests are serial; the aarch64 run is one host (mini-2) only, and clippy's second lint is still red under the Macs' newer toolchain |
-| `bench_halo_partition` | `UniformMesh` halo exactness at both halo topologies, partition invariance for an axis-only and a 27-point stencil, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) + API contract | `forward_max_err == 0.0`, every owned ghost the topology promises bitwise exact, byte-identical gathered field, refusals exactly where required, AMR identities ≤ 1e-13 | **PASS** | ran it on elizabeth-hpc and in CI; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; neither invariance stencil is real physics; refusal matrix is serial; the CI rungs above 4 ranks are over-subscribed on a 4-core runner |
-| `bench_conduction_transient` | transient conduction vs. three closed-form solutions: spatial + temporal order, maximum principle at the stability limit, insulated enthalpy conservation, AMR restriction of a solver-produced field, 1/2/4/8-rank bitwise invariance | analytic solution + exact identity + self-convergence + decomposition invariance | see the entry's table (orders in `[1.85, 2.15]`, enthalpy `< 1e-12`, `R(P(x))=x < 1e-14`, restriction cell integral `< 1e-13` on **both** meshes, same digest at 1/2/4/8 ranks on one host) | **PASS**, 20/20 gates; spatial order 2.0003 / 2.0005 / 1.9228 (uniform) and 1.9682 (stretched), temporal 1.0293, maximum principle 0.000e+00 at the limit with the first violation at ×2.0, enthalpy 4.253e-15, `R(P(x))=x` 1.110e-16, stretched restriction cell integral 2.293e-14, digest `e07d11d97d487c99` at all four rank counts | full sweep on **both** hosts: `elizabeth-hpc` (queue job 6785) and `mini-2` via `mac-run` (exit 0, 33 s); `sweep.py --check` re-asserts every band from the committed JSON and `--cross-host` re-asserts the two-host agreement (worst 2.356e-09 over 1301 fields) | **no primary-source page citation** (C&J equation numbers unverified everywhere, section number secondary-attribution only for case (a); substitution into the PDE stands in); forward Euler only; constant `α`; AMR is the uniform hierarchy, not a forest; `x` never stretched; stretched order band is wide; bitwise digest is per-architecture |
+| Stretched ghost geometry + volume-weighted restriction (added 2026-12-05) | a ghost cell's geometry is bitwise its owner's on a stretched mesh; `MeshHierarchy::restrict` conserves `Σ V u` and is the adjoint of `prolong` | exact identity (bitwise / to round-off), self-consistent | ghost centroid and volume bitwise equal to the owner's; both restriction identities `< 1e-14` | **PASS**; ghost deviation `4.037e-02 → 0.0` (stretched) and `2.220e-16 → 0.0` (uniform); cell integral `2.09e-04 → 6.03e-16`; adjointness `4.36e-04 → 7.56e-16` | 8 new unit tests, `TEST_WS_EXIT=0` (job 6539, 76 passed) and `mac-run` exit 0 on macos-arm64-a and macos-arm64-b; independently re-confirmed by `bench_halo_partition`'s own binary, 30 stretched `halo` cases at 2/4/8 ranks plus serial `amr` (job 6540) | references are FIELD's own edge array and cell volumes; `bench_halo_partition`'s committed README numbers and plot showed the pre-fix values until the geometric-edge entry below re-ran its `sweep.py` on 2026-12-05 (`sweep.py`'s own recorded-defect constant is still the pre-fix one, by design); no solver runs a stretched MPI mesh or a V-cycle |
+| One geometric-stretch generator, a face-snapping guard, a named zero-cell-axis error (added 2026-12-05) | the four hand-rolled geometric edge generators become one `UniformMeshConfig::geometric_edges`; a geometry feature can be snapped onto a cell face with the displacement reported in cells; a zero-cell `y`/`z` axis returns `DecompositionError::ZeroCellAxis` instead of panicking | API contract + differential bit-identity, self-consistent | `ratio == 1.0` bitwise uniform; endpoints exact; strictly monotone; snap never more than half a cell; zero-cell axis returns an error on all 3 axes and for a `decomp` finer than the cell count (including `ng = 0`); **and** `sweep.py` output identical to the pre-change tree | **PASS**; 8 new unit tests + 3 doctests (`cargo test --release` 110/0/7, `--workspace` 114/0/8), clippy and `missing_docs` gates exit 0, `sweep.py` exit 0 `ALL CHECKS PASSED`, 308 output lines and `plots/halo_partition.svg` byte-identical to commit `73bb9ab` | queue job 6777 (clippy, docs gate, both test runs), 6778 and 6737 (the two sweeps diffed against each other); downstream `dev_field_efvm` scratch copy repointed at this branch: release build of all targets exit 0, `validation/run.sh smoke` → `ALL VALIDATIONS PASSED (mode=smoke)` exit 0, MUSCL fitted order 2.064 (jobs 6732, 6782) | the edge generator's reference is the code it replaces; `snap_to_face` has **no consumer in this repo yet** (`dev_field_efvm` is not switched over here); the zero-cell error is a refusal, not a repair, and both its tests are serial; the aarch64 run is one host (macos-arm64-b) only, and clippy's second lint is still red under the Macs' newer toolchain |
+| `bench_halo_partition` | `UniformMesh` halo exactness at both halo topologies, partition invariance for an axis-only and a 27-point stencil, halo-plan refusal, AMR transfer conservation | exact identity (bitwise) + decomposition invariance (bitwise) + API contract | `forward_max_err == 0.0`, every owned ghost the topology promises bitwise exact, byte-identical gathered field, refusals exactly where required, AMR identities ≤ 1e-13 | **PASS** | ran it on linux-x86_64 and in CI; see the entry above for the measured numbers | halo oracle shares FIELD's indexing convention; neither invariance stencil is real physics; refusal matrix is serial; the CI rungs above 4 ranks are over-subscribed on a 4-core runner |
+| `bench_conduction_transient` | transient conduction vs. three closed-form solutions: spatial + temporal order, maximum principle at the stability limit, insulated enthalpy conservation, AMR restriction of a solver-produced field, 1/2/4/8-rank bitwise invariance | analytic solution + exact identity + self-convergence + decomposition invariance | see the entry's table (orders in `[1.85, 2.15]`, enthalpy `< 1e-12`, `R(P(x))=x < 1e-14`, restriction cell integral `< 1e-13` on **both** meshes, same digest at 1/2/4/8 ranks on one host) | **PASS**, 20/20 gates; spatial order 2.0003 / 2.0005 / 1.9228 (uniform) and 1.9682 (stretched), temporal 1.0293, maximum principle 0.000e+00 at the limit with the first violation at ×2.0, enthalpy 4.253e-15, `R(P(x))=x` 1.110e-16, stretched restriction cell integral 2.293e-14, digest `e07d11d97d487c99` at all four rank counts | full sweep on **both** hosts: `linux-x86_64` (queue job 6785) and `macos-arm64-b` via `mac-run` (exit 0, 33 s); `sweep.py --check` re-asserts every band from the committed JSON and `--cross-host` re-asserts the two-host agreement (worst 2.356e-09 over 1301 fields) | **no primary-source page citation** (C&J equation numbers unverified everywhere, section number secondary-attribution only for case (a); substitution into the PDE stands in); forward Euler only; constant `α`; AMR is the uniform hierarchy, not a forest; `x` never stretched; stretched order band is wide; bitwise digest is per-architecture |
 | `p4est_crossrank_halo` | cross-rank p4est forward ghost exchange across an AMR seam | decomposition correctness | ranks = 2, changed == recv, ≥ 1 cross-rank AMR face, `max_abs_err ≤ 1e-12` | **PASS**; recv 22, changed 22, AMR faces 14, err **0.000e+00** | ran it, `P4EST_EXIT=0`; also green in CI, run 47457017284 | err is exactly 0 so the band is decorative; forward only; `np = 2` only; in CI only on a pinned `ubuntu-24.04` runner |
 | `UniformMesh` decomposition | process-grid factoring, link shapes, over-subscription refusal, halo topology, ghost-width refusal | API contract | exact | **PASS**; 43/43 field_core | ran it, `cargo test --release --workspace` exit 0, 68 passed | **serial metadata only** — no `UniformMesh` data ever crosses a rank in `cargo test`; multi-rank coverage is `bench_halo_partition` |
 | `PartitionDirectory` / `ForestPartitionDirectory` | coupling ownership, half-open seams, exact partition edges | API contract | exact | **PASS**; 3 + 2 tests | ran it, `TEST_EXIT=0` | the p4est directory tests are written for multi-rank but `cargo test` runs them at size 1; the cross-rank half is the `np = 1/2/4` gate in the `owner_rank_at` section below. The two directories deliberately **disagree** about the global upper boundary (`field_core` closed, `field_p4est` half-open) — see that section |
@@ -2157,7 +2157,7 @@ the build fails before the probe is ever reached.
 | `CellVector` reductions | `dot`/`norm` exclude ghosts | API contract | `dot = 25` exact, `norm` 1e-14 | **PASS** | ran it, `TEST_EXIT=0` | one rank, 2 owned cells; the distributed all-reduce lives in `grass_linalg` |
 | `UniformMesh` geometry | `idx`/`idx_raw`, neighbours, volumes, faces, location | API contract | exact | **PASS**; 14 tests | ran it, `TEST_EXIT=0` | uniform spacing only; `y_edges`/`z_edges` untested |
 | Reproducibility | — | — | — | **NONE** | n/a | no determinism, restart, or digest gate exists; `field_print` does not exist |
-| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on elizabeth-hpc, 4 on each mini, plus the `/usr` path on a CI runner | ran them all, exit codes captured directly, no pipes (queue jobs 6171, 6183 and 6342; `mac-run --host mini-1` / `--host mini-2`, `MAC SUMMARY ... M1=0 M2=0 M3=101 M4=101` on both, twice); the distro case read off GitHub run 47468923662, whose log says `p4est from standard prefix /usr` with no `P4EST_PREFIX` set | macOS discovery was proven for *selection* only when these cases ran (neither mini then had p4est, and the MPI half of the script failed on `mpi.h` — a separate defect, since fixed by `cfd-field-p4est-mpi-include-discovery-retry`); **corrected 2026-12-05**: both minis have carried a source-built p4est 2.8.7 since 2026-12-04 and `field_p4est` now compiles, links and passes on a mini, so the cases above remain placeholder-file measurements but their stated conclusion about macOS no longer stands; `brew --prefix` never met a reachable Homebrew |
+| p4est prefix discovery (`field_p4est/build.rs`) | an install is found without any hand-set environment variable, and absence fails loudly | API contract (build plumbing) | exit 0 on each discovery path; non-zero plus the ordered probe list when p4est is absent | **PASS**; 11 cases on linux-x86_64, 4 on each mini, plus the `/usr` path on a CI runner | ran them all, exit codes captured directly, no pipes (queue jobs 6171, 6183 and 6342; `mac-run --host macos-arm64-a` / `--host macos-arm64-b`, `MAC SUMMARY ... M1=0 M2=0 M3=101 M4=101` on both, twice); the distro case read off GitHub run 47468923662, whose log says `p4est from standard prefix /usr` with no `P4EST_PREFIX` set | macOS discovery was proven for *selection* only when these cases ran (neither mini then had p4est, and the MPI half of the script failed on `mpi.h` — a separate defect, since fixed by `cfd-field-p4est-mpi-include-discovery-retry`); **corrected 2026-12-05**: both minis have carried a source-built p4est 2.8.7 since 2026-12-04 and `field_p4est` now compiles, links and passes on a mini, so the cases above remain placeholder-file measurements but their stated conclusion about macOS no longer stands; `brew --prefix` never met a reachable Homebrew |
 | CI build + docs gates | workspace builds and tests; all four `sweep.py` gates; `missing_docs` denied on all 5 libs | build gate | `-D warnings`; non-zero exit | **PASS** on this branch — CI run 47468923709 and `docs-coverage` run 47468923662, both green on commit c6f9b4a; **`docs-coverage` FAILS on `main`** (and failed on every branch from 2026-11-28) because it still ran on `ubuntu-latest` = ubuntu-26.04, where `mpi` 0.8.0 will not compile | ran both workflows, read the logs | both runners now pinned to `ubuntu-24.04` to dodge the rsmpi/26.04 break, and must be unpinned together; `mpi_backend` never built explicitly; `--lib` only, so example-binary docs are ungated |
 
 ## What is not verified
@@ -2218,7 +2218,7 @@ the build fails before the probe is ever reached.
 - **The rank ladder on dedicated cores.** `bench_halo_partition` is now a CI
   gate, but a GitHub runner has 4 cores, so its 6- and 8-rank rungs run
   **over-subscribed** (the sweep passes `--oversubscribe` itself). The digests
-  come out identical to elizabeth-hpc, so nothing numerical is affected, but a
+  come out identical to linux-x86_64, so nothing numerical is affected, but a
   defect that needs genuine concurrency to appear would not reproduce reliably
   there.
 - **Performance of any kind.** No benchmark, no framework-overhead measurement,
@@ -2274,8 +2274,8 @@ anything outside this repo.
 | run | result |
 |---|---|
 | `cargo test --release` (field, x86-64, queue job 6912) | `TEST_EXIT=0`; `field_core` 80 unit tests + 7 new `periodic_halo_ladder` integration tests + 6 doctests, all pass |
-| `python3 examples/bench_periodic_halo/sweep.py` (x86-64, elizabeth-hpc, job 6912) | `PERIODIC_SWEEP_EXIT=0`, `CHECKS PASSED: 288 halo rows bitwise exact, 39 relaxation runs partition-invariant, controls hold` |
-| the same sweep on **mini-1** (Apple M6, aarch64, via `mac-run`) | `exit=0`, same verdict: `288 halo rows bitwise exact, 39 relaxation runs partition-invariant` |
+| `python3 examples/bench_periodic_halo/sweep.py` (x86-64, linux-x86_64, job 6912) | `PERIODIC_SWEEP_EXIT=0`, `CHECKS PASSED: 288 halo rows bitwise exact, 39 relaxation runs partition-invariant, controls hold` |
+| the same sweep on **macos-arm64-a** (Apple M6, aarch64, via `mac-run`) | `exit=0`, same verdict: `288 halo rows bitwise exact, 39 relaxation runs partition-invariant` |
 | `python3 examples/bench_halo_partition/sweep.py` (x86-64, job 6918) | `HALO_PARTITION_SWEEP_EXIT=0`, `ALL CHECKS PASSED` — the non-periodic plan is unaffected by the change |
 | `cargo clippy --all-targets -- -D warnings` (job 6921) | `CLIPPY_EXIT=0`; the same job's `cargo test --release` → `TEST_EXIT=0` |
 | `cargo build --release --workspace --all-targets` and `cargo test --release --workspace`, with `P4EST_PREFIX=$HOME/.local/p4est-validation` (job 6936) | `WS_BUILD_EXIT=0`, `WS_TEST_EXIT=0` — the `field_p4est` forest backend, whose own `HaloPlan` producer was left untouched, still builds and passes |
@@ -2289,8 +2289,8 @@ hosts' digests differ from each other (`28ee110767036c42` on x86-64 versus
 one host** every rung of the ladder agrees bit for bit with rung one, which is
 the host-independent statement. The committed figure deliberately draws no
 digest for the same reason. The committed figure itself **is** cross-host
-byte-identical: it was pulled back from the mini-1 run, and regenerating it on
-elizabeth-hpc afterwards (job 6919, `RESWEEP_EXIT=0`) left
+byte-identical: it was pulled back from the macos-arm64-a run, and regenerating it on
+linux-x86_64 afterwards (job 6919, `RESWEEP_EXIT=0`) left
 `git status --porcelain examples/bench_periodic_halo/plots` empty. That is by
 construction — every number the figure draws is an integer count or an exactly
 zero error.
@@ -2511,7 +2511,7 @@ flagged ("the only possible definition of the truth outside the domain").
   integration, no Riemann solve.
 - `field_p4est`'s forest is not covered (no p4est on the Macs, which are this
   track's first-choice compute). `bench_mesh_identities` found the same
-  coarse/fine centroid defect on a real p4est forest on `elizabeth-hpc`, so the
+  coarse/fine centroid defect on a real p4est forest on `linux-x86_64`, so the
   defect is not `field_amr`-specific — the *orders* measured here are.
 - One refinement pattern, two levels only (`ForestMesh` is two-level by
   construction); one graded map, and only two of three axes graded because
@@ -2523,10 +2523,10 @@ flagged ("the only possible definition of the truth outside the domain").
   number a solver on FIELD actually gets.
 
 **How it was obtained.** `python3 examples/bench_mesh_operators/sweep.py --jobs 6`
-on 2026-12-05, 18 cases on `Elizabeths-Mac-Mini-2` (Apple M6,
+on 2026-12-05, 18 cases on `macos-arm64-b` (Apple M6,
 `aarch64-apple-darwin`) through `~/projects/fleet/bin/mac-run`, exit 0 with the
 five pinned misses reported; `cargo clippy -p bench_mesh_operators --all-targets
--- -D warnings` exit 0 on `elizabeth-hpc` (x86_64, rustc 1.96.1). Every residual,
+-- -D warnings` exit 0 on `linux-x86_64` (x86_64, rustc 1.96.1). Every residual,
 every successive-pair order and every per-rung mesh statistic is in
 `examples/bench_mesh_operators/results/operators.json`; the figure is
 `plots/mesh_operators.svg`. Full write-up, derivations and pre-registration
@@ -2587,8 +2587,8 @@ exiting or it will be considered an "abnormal termination"
 LIBTEST_MPI_EXIT=1
 ```
 
-Reproduced on **elizabeth-hpc** (x86_64, OpenMPI 4.1.6 wrappers, rustc 1.96.1,
-`build` queue job 7275) and on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6,
+Reproduced on **linux-x86_64** (x86_64, OpenMPI 4.1.6 wrappers, rustc 1.96.1,
+`build` queue job 7275) and on **macos-arm64-b** (Apple M6,
 `aarch64-apple-darwin`, Darwin 27.2.0, OpenMPI 5.0.11, rustc 1.100.1, via
 `mac-run`): `LIBTEST_MPI_EXIT=1` / `MAC_LIBTEST_MPI_EXIT=1`, with two green
 `test result: ok` blocks above it in both logs. **Any CI step or sweep that gates
@@ -2611,7 +2611,7 @@ complaints, and a non-empty list prints `status=FAIL` and exits; `mpirun` then
 tears the job down promptly and the `prterun` message above becomes the *correct*
 signal instead of a false one.
 
-| | elizabeth-hpc (job 7275) | mini-2 (via `mac-run`) |
+| | linux-x86_64 (job 7275) | macos-arm64-b (via `mac-run`) |
 |---|---|---|
 | `cargo test --release --workspace` | `WS_EXIT=0`, 134 passed, 0 failed, 6 doctests passed / 10 ignored | `MAC_WS_EXIT=0`, **134 passed, 0 failed**, 6 doctests passed / 10 ignored |
 | libtest binary under `mpirun -np 2` (the defect) | `LIBTEST_MPI_EXIT=1` | `MAC_LIBTEST_MPI_EXIT=1` |
@@ -2619,16 +2619,16 @@ signal instead of a false one.
 | `tests/mpi_two_rank_gate.py` | `GATE_EXIT=0`, `ALL CHECKS PASSED` | `MAC_GATE_EXIT=0`, `ALL CHECKS PASSED` |
 | `cargo clippy --release -p field_p4est --all-targets -- -D warnings` | `CLIPPY_EXIT=0` | `MAC_CLIPPY_EXIT=101`, and **not on this change**: clippy 1.100.1 stops at `clippy::manual_slice_fill` in `crates/field_core/src/operator.rs:191` — the pre-existing lint recorded twice above — before it reaches any `field_p4est` target |
 
-**Which tree each number is from.** The elizabeth-hpc column is build-queue job
+**Which tree each number is from.** The linux-x86_64 column is build-queue job
 **7309**, run on this change before it was rebased onto `ae5cec4`; job 7275 is
 the same five sections one revision earlier, before a clippy fix, and is the
-source of the `prterun` transcript above. The mini-2 column was re-run **after**
+source of the `prterun` transcript above. The macos-arm64-b column was re-run **after**
 the rebase and is unchanged: `MAC_WS_EXIT=0`, 134 libtest passed / 0 failed, 6
 doctests passed / 10 ignored, `MAC_GATE_EXIT=0`,
 `RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296
 checks_failed=0 status=PASS`. The rebase brought in another agent's
 `bench_mesh_operators`, which adds a 21st test binary and **no** libtest cases,
-which is why the total did not move. A third elizabeth-hpc run on the rebased
+which is why the total did not move. A third linux-x86_64 run on the rebased
 tree was submitted as job **7343** and was still queued behind eight other
 builds when this entry was written; it is a confirmation, not the evidence.
 
@@ -2703,19 +2703,19 @@ worth recording because the partition itself is p4est's choice, not this gate's.
   reasoned from `MPI_Finalize` being collective; it was not *provoked* by making
   one rank fail asymmetrically on purpose.
 - **clippy on the Macs' newer toolchain is not a gate, and could not be.** The
-  `-D warnings` run above is elizabeth-hpc's clippy 1.96.0. On mini-2, clippy
+  `-D warnings` run above is linux-x86_64's clippy 1.96.0. On macos-arm64-b, clippy
   1.100.1 exits 101 on `clippy::manual_slice_fill` in
   `crates/field_core/src/operator.rs:191` — the pre-existing lint this document
   already records twice — and `field_core` is a dependency, so the run never
   reaches a `field_p4est` target at all. The new test target is therefore
   **unlinted by 1.100.1**, not lint-clean under it.
-- **mini-1 was unreachable for the whole session.** `mac-run --status` reported
-  `mini-1 BAD cargo -V failed/hung: timeout` on every attempt over ~100 minutes,
+- **macos-arm64-a was unreachable for the whole session.** `mac-run --status` reported
+  `macos-arm64-a BAD cargo -V failed/hung: timeout` on every attempt over ~100 minutes,
   including after its load average had fallen from 34 to 1.5; `ssh` answers and
   `/usr/bin/true` runs, but `cargo -V` hangs past 150 s. That is the
   wedged-launcher mode the `mac-fleet` skill documents (stuck
   `amfid`/`syspolicyd`), which needs a local login or reboot and cannot be fixed
-  by an agent. The aarch64 half of this entry is therefore **mini-2 only**, not
+  by an agent. The aarch64 half of this entry is therefore **macos-arm64-b only**, not
   both minis, and the goal's "verify on both minis" is only half met.
 
 ---
@@ -2826,7 +2826,7 @@ regenerated by cargo so it carries both benches. Job ids from the two earlier
 attempts are deliberately not quoted: they measured different trees.
 
 ```
-elizabeth-hpc (x86-64 Linux, rustc 1.96.1 (31fca3adb 2026-06-26))
+linux-x86_64 (x86-64 Linux, rustc 1.96.1 (31fca3adb 2026-06-26))
   cargo test --release --workspace                job 7336, WS_TEST_EXIT=101
     *** p4est not installed on this box — see the second pre-existing red
         below. Proven pre-existing: the same build of `field_p4est` on a
@@ -2860,16 +2860,16 @@ elizabeth-hpc (x86-64 Linux, rustc 1.96.1 (31fca3adb 2026-06-26))
                                                   job 7381, CLIPPY_EXIT=0
   dev_field_efvm two-arm control                  job 7371, all four exits 0
 
-mini-2 (Apple M6, aarch64-apple-darwin), via mac-run — WITHHELD this sitting
-  Requested with `mac-run --host mini-2` and left queued for 1 h 45 min; it
-  never got a slot. `mac-run --status` the whole time: mini-1 `BAD cargo -V
+macos-arm64-b (Apple M6, aarch64-apple-darwin), via mac-run — WITHHELD this sitting
+  Requested with `mac-run --host macos-arm64-b` and left queued for 1 h 45 min; it
+  never got a slot. `mac-run --status` the whole time: macos-arm64-a `BAD cargo -V
   failed/hung: timeout` (the known wedged-launcher mode, needs a local login
-  by Liz), mini-2 `OK active=4/4` — saturated by other fleet workers. The
+  by Liz), macos-arm64-b `OK active=4/4` — saturated by other fleet workers. The
   job was killed rather than left to start unattended.
 ```
 
 **What the missing Mac arm does and does not cost.** The *previous* sitting,
-whose tree carried byte-identical Rust, did run both arms on mini-2:
+whose tree carried byte-identical Rust, did run both arms on macos-arm64-b:
 `python3 examples/bench_stretched_ghost_geometry/sweep.py` `MAC_SWEEP_EXIT=0`
 with the same `RESULT:` line to every digit (414 live rows, worst centre
 deviation `5.921e-16`, worst volume/area deviation `3.857e-14`) and
@@ -2956,7 +2956,7 @@ committed figure reproducible rather than host-specific.
 green on the tree that lands (job 7381, `CLIPPY_EXIT=0`) — it is worth
 mentioning only because an earlier run of the same command caught two
 `needless_range_loop`s in the new binary, which are fixed. `cargo fmt --check` is **red, and not
-because of this branch**: on elizabeth-hpc's rustfmt 1.9.0-stable (job 7381,
+because of this branch**: on linux-x86_64's rustfmt 1.9.0-stable (job 7381,
 `FMT_TOUCHED_EXIT=1`) the first diffs it reports are in
 `crates/field_core/src/field_data.rs` — a file this branch does not touch — and
 `rustfmt --check` on a pristine `git archive origin/main` tree is red on the same
@@ -3009,7 +3009,7 @@ either gate. The full comparison is a table in this bench's README.
   surface, i.e. exactly this defect's worst case.
 
 **A second pre-existing red, found this sitting.**
-`cargo test --release --workspace` fails on elizabeth-hpc with
+`cargo test --release --workspace` fails on linux-x86_64 with
 `no p4est install found` from `crates/field_p4est/build.rs`, because the box
 has no p4est on any path that build script probes: there *is* an install at
 `~/.local/p4est-validation`, which is not one of the probed prefixes, and the
@@ -3057,7 +3057,7 @@ owner.
 **The rank disagreement does not reproduce, and the function cannot produce
 one.** A standalone C probe that includes `csrc/shim.c` directly, so it can call
 `p8est_comm_find_owner` with a chosen initial guess, was run at `np = 1, 2, 3, 4,
-5` on elizabeth-hpc (queue jobs 7425–7441) over the same forest the gate builds
+5` on linux-x86_64 (queue jobs 7425–7441) over the same forest the gate builds
 (4×4×1 brick, `min_level = 1`, refined to level 3 inside a sphere of radius
 0.30). At all five rank counts, for all eight corners, all six face centres and
 their inward-nudged counterparts: **0 rank disagreements, and 0 cases where the
@@ -3175,12 +3175,12 @@ any rank count's does — strictly more comparison than before, not less.
 
 ### Results
 
-| | elizabeth-hpc (x86_64, OpenMPI 4.1.6, rustc 1.96.1) | mini-2 (`Elizabeths-Mac-Mini-2`, Apple M6, aarch64-apple-darwin, OpenMPI 5.0.11) |
+| | linux-x86_64 (x86_64, OpenMPI 4.1.6, rustc 1.96.1) | macos-arm64-b (Apple M6, aarch64-apple-darwin, OpenMPI 5.0.11) |
 |---|---|---|
 | `cargo test --release -p field_p4est` | `CARGO_TEST_EXIT=0`, 2 + 2 + 1 passed (job 7452) | see below |
-| `cargo test --release --workspace` | `WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** over 21 test binaries (job 7512) | `MAC_WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** — identical to elizabeth-hpc, on rustc 1.100.1 |
+| `cargo test --release --workspace` | `WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** over 21 test binaries (job 7512) | `MAC_WS_EXIT=0`, **141 passed, 0 failed, 10 ignored** — identical to linux-x86_64, on rustc 1.100.1 |
 | `tests/mpi_two_rank_gate.py` at `np = 1, 2, 4` | `GATE_EXIT=0`, `RESULT np1_leaves=2256 np1_ghosts=0 np2_leaves=2256 np2_ghosts=296 np4_leaves=2256 np4_ghosts=624 checks_failed=0 status=PASS`, `ALL CHECKS PASSED` (job 7455) | `MAC_GATE_EXIT=0`, the **same `RESULT` line to the digit**, `ALL CHECKS PASSED` |
-| `cargo clippy --release -p field_p4est --all-targets` | `CLIPPY_EXIT=0` with `-D warnings` (job 7498) | `MAC_CLIPPY_STRICT_EXIT=101`, and **not on this change**: clippy 1.100.1's only complaint is `clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191` — the pre-existing lint this document already records — and `field_core` is a dependency, so the run never reaches a `field_p4est` target. Lint locations were counted on the Mac: exactly one, in `field_core`. elizabeth-hpc's clippy 1.96.0 run above is the one that is a gate |
+| `cargo clippy --release -p field_p4est --all-targets` | `CLIPPY_EXIT=0` with `-D warnings` (job 7498) | `MAC_CLIPPY_STRICT_EXIT=101`, and **not on this change**: clippy 1.100.1's only complaint is `clippy::manual_slice_fill` at `crates/field_core/src/operator.rs:191` — the pre-existing lint this document already records — and `field_core` is a dependency, so the run never reaches a `field_p4est` target. Lint locations were counted on the Mac: exactly one, in `field_core`. linux-x86_64's clippy 1.96.0 run above is the one that is a gate |
 | `dev_field_efvm` (sibling-path downstream): build, test, `validation/run.sh smoke` | `BUILD_EXIT=0`, `TEST_EXIT=0` (9 passed, 0 failed), `SMOKE_EXIT=0` — `ALL VALIDATIONS PASSED (mode=smoke)`, which is the isentropic-vortex Godunov and MUSCL order gates plus plane-Poiseuille (job 7511) | not run there (see weaknesses) |
 
 Two further notes on the downstream check, both of which cost real time and
@@ -3198,7 +3198,7 @@ should save the next worker some:
   `grass_app` — verified by counting entries in the resolved `Cargo.lock`: 2
   before, 1 after. `field`'s own `Cargo.toml` documents the other route, a
   `[patch]` in a git-ignored `.cargo/config.toml`.
-- **`/home/suehr/projects/field` and `/home/suehr/projects/grass` are stale
+- **`~/projects/field` and `~/projects/grass` are stale
   working copies.** `projects/field`'s `main` is old enough to still path-dep
   GRASS, and `projects/grass`'s `main` carries `grass_app` 0.1.0 against 0.1.1
   at the git source. A "baseline" built from them looks green for the wrong
@@ -3222,7 +3222,7 @@ architectures is worth having on the record.
   stayed silent (both sides false). "A complaint on rank 1 saying owner 1, and
   nothing from rank 0" reads very easily as "rank 0 says 0". That is a
   reconstruction, not a measurement: the original run's logs are gone and this
-  branch could not re-run the pre-fix binary on mini-2 (see below). What *is*
+  branch could not re-run the pre-fix binary on macos-arm64-b (see below). What *is*
   measured is the post-hoc probe at `np = 1..5` showing no rank-dependence and no
   guess-dependence.
 - **The wrong-rank defect was found by accident, not by the gate that now covers
@@ -3246,19 +3246,19 @@ architectures is worth having on the record.
   processors"), not timed. On a brick with many trees the new query is
   measurably more work per point than the old binary search, and nothing here
   measures that or gates against a regression in it.
-- **mini-1 was unreachable and mini-2 was saturated.** `mac-run --status`
-  reported `mini-1 BAD cargo -V failed/hung: timeout` throughout — the
-  wedged-launcher mode the `mac-fleet` skill documents — and mini-2 showed
+- **macos-arm64-a was unreachable and macos-arm64-b was saturated.** `mac-run --status`
+  reported `macos-arm64-a BAD cargo -V failed/hung: timeout` throughout — the
+  wedged-launcher mode the `mac-fleet` skill documents — and macos-arm64-b showed
   `active=5/4`, so the first `mac-run` attempt waited ~55 minutes for a slot
   before dying unrun, and the real one went through `qsub -q agent` with a
-  bounded `--wait`. The aarch64 column is mini-2 only, so "both minis" is again
+  bounded `--wait`. The aarch64 column is macos-arm64-b only, so "both minis" is again
   only half met, for the same reason as the entry above.
 - **clippy under `-D warnings` is not gated on the Macs' toolchain, and still
   could not be.** Same pre-existing `field_core` lint as the entry above, now
   re-measured on this branch: one lint, `clippy::manual_slice_fill` at
   `crates/field_core/src/operator.rs:191`, which stops the run inside a
   dependency. The new boundary test is therefore **unlinted** by clippy 1.100.1,
-  not lint-clean under it. It *is* clean under elizabeth-hpc's 1.96.0 with
+  not lint-clean under it. It *is* clean under linux-x86_64's 1.96.0 with
   `-D warnings`.
 - **The downstream check has no clean A/B.** `dev_field_efvm` builds, tests and
   smoke-gates green against **this branch**; the matching run against this
@@ -3270,11 +3270,11 @@ architectures is worth having on the record.
   `dev_field_efvm`'s gated crates do not link at all — it sits behind the
   optional `mpi_backend` feature — so a regression from here would have had to
   arrive through `field_core`, which this change does not touch.
-- **`dev_field_efvm` was checked on elizabeth-hpc, not on a Mac.** It depends on
+- **`dev_field_efvm` was checked on linux-x86_64, not on a Mac.** It depends on
   `field` as a *sibling path dependency* (`path = "../field/crates/field_core"`),
   and `mac-run` ships one worktree; proving the downstream build on a Mac would
   need both trees there. It was built and gated against this branch in a scratch
-  clone with a symlinked sibling layout on elizabeth-hpc instead.
+  clone with a symlinked sibling layout on linux-x86_64 instead.
 
 ---
 
@@ -3324,10 +3324,10 @@ is why it is fixed in the substrate rather than worked around in
 
 ### Measured — `field`
 
-Run through `qsub -q build` on **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1).
-`mac-run` was tried first and never got a slot: `mini-1` was `BAD cargo -V
+Run through `qsub -q build` on **`linux-x86_64`** (x86-64 Linux, rustc 1.96.1).
+`mac-run` was tried first and never got a slot: `macos-arm64-a` was `BAD cargo -V
 failed/hung: timeout` (the documented wedged-launcher state) for the whole
-session and `mini-2` sat at its 4-job slot limit with other agents' work, so
+session and `macos-arm64-b` sat at its 4-job slot limit with other agents' work, so
 `mac-run --host auto --wait 2400` was still queueing when this entry was
 written. **This entry is therefore one host and one architecture**, which is the
 honest weakness below.
@@ -3385,7 +3385,7 @@ three of them that miss it are pinned at the same post-hoc derived orders, with
 the same derivation, as the `corrected` arm. A two-sided pin is designed to go
 red when the defect is fixed; acting on that is what the convention asks for.
 
-| arm | before the fix (mini-2, aarch64) | after (elizabeth-hpc, x86-64) |
+| arm | before the fix (macos-arm64-b, aarch64) | after (linux-x86_64, x86-64) |
 |---|---:|---:|
 | `forest/div/stored/all/linf` | `−0.014` | **`+0.884`** |
 | `forest/div/stored/all/l2` | `+0.500` | **`+1.589`** |
@@ -3411,8 +3411,8 @@ and is carried as a FOLLOWUP.
 
 `field_amr` is substrate `dev_field_efvm` consumes, so "field's tests pass" is
 only half the question. A scratch copy of `dev_field_efvm` at `da60f9e` with its
-`../field` path deps repointed at this branch, on **`elizabeth-hpc`** (job
-**7484**, `P4EST_PREFIX=/home/suehr/.local/p4est-validation`):
+`../field` path deps repointed at this branch, on **`linux-x86_64`** (job
+**7484**, `P4EST_PREFIX=~/.local/p4est-validation`):
 
 ```
 cargo build --release --all-targets        ->  EFVM_BUILD_EXIT=0
@@ -3437,8 +3437,8 @@ file, and is not worked around in either repo.
 ### Honest weaknesses
 
 - **One host, one architecture.** Both Macs were unusable for the whole session
-  (mini-1 wedged launcher, mini-2 at its slot limit), so every number above is
-  `elizabeth-hpc` / x86-64 / rustc 1.96.1. The identity residuals are a handful
+  (macos-arm64-a wedged launcher, macos-arm64-b at its slot limit), so every number above is
+  `linux-x86_64` / x86-64 / rustc 1.96.1. The identity residuals are a handful
   of exactly-representable products and one division, and the committed
   artifacts reproduce byte for byte, so an architecture difference is unlikely —
   but it is not measured on this tree. The one cross-architecture datum is the
@@ -3538,7 +3538,7 @@ benchmark asserts, so the check cannot quietly become vacuous.
 
 #### Result — PASS, all nine gates
 
-`Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`), release, 2026-12-05. Worst
+`macos-arm64-b` (`aarch64-apple-darwin`), release, 2026-12-05. Worst
 over the three transfers and both fields, relative:
 
 | case | spread (L0/L1/L2) | cell integral: unweighted → **weighted** | adjointness: unweighted → **weighted** | vs closed form: unweighted → **weighted** |
@@ -3574,19 +3574,19 @@ unweighted one is off by more than `1e-5`.
 **Verified by running it**, exit codes captured directly (`echo $?` on the next
 line, never through a pipe), against this branch's final base (`origin/main`
 `5c1dc20`, after a rebase that moved 30 commits under this work). The three
-`field` commands ran on `Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`) via
-`mac-run`; `mini-1` failed its health probe this sitting, so both arms of the
-cross-architecture comparison below are mini-2 plus elizabeth-hpc rather than
+`field` commands ran on `macos-arm64-b` (`aarch64-apple-darwin`) via
+`mac-run`; `macos-arm64-a` failed its health probe this sitting, so both arms of the
+cross-architecture comparison below are macos-arm64-b plus linux-x86_64 rather than
 the two minis.
 
 | command | host | exit | what it reported |
 |---|---|---|---|
-| `cargo build --release` | mini-2 | `0` | the default-member set |
-| `cargo test --release` | mini-2 | `0` | 22 test binaries, **143 passed, 0 failed, 9 ignored** (the 9 ignored are doctests) |
-| `cargo test --release -p field_core hierarchy::` | mini-2 | `0` | **9 passed, 75 filtered out** — the whole `hierarchy::tests` module, the new four-level test among them |
-| `python3 examples/bench_hierarchy_restrict/sweep.py` | mini-2 | `0` | `ALL CHECKS PASSED`, all nine gates |
-| `cargo run -q -p bench_hierarchy_restrict` (debug) | elizabeth-hpc | `0` | the x86_64 arm of the comparison below |
-| `python3 tools/registry.py check` | elizabeth-hpc | `0` | `registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh` |
+| `cargo build --release` | macos-arm64-b | `0` | the default-member set |
+| `cargo test --release` | macos-arm64-b | `0` | 22 test binaries, **143 passed, 0 failed, 9 ignored** (the 9 ignored are doctests) |
+| `cargo test --release -p field_core hierarchy::` | macos-arm64-b | `0` | **9 passed, 75 filtered out** — the whole `hierarchy::tests` module, the new four-level test among them |
+| `python3 examples/bench_hierarchy_restrict/sweep.py` | macos-arm64-b | `0` | `ALL CHECKS PASSED`, all nine gates |
+| `cargo run -q -p bench_hierarchy_restrict` (debug) | linux-x86_64 | `0` | the x86_64 arm of the comparison below |
+| `python3 tools/registry.py check` | linux-x86_64 | `0` | `registry check OK: 12 example directories, 12 fragments, 11 gates, INDEX.md fresh` |
 
 `rustfmt --check` on `crates/field_core/src/hierarchy.rs` is red, and was
 already red before this branch: three diffs at lines 434, 458 and 509, all
@@ -3598,7 +3598,7 @@ already records; this branch neither fixes nor worsens it.
 
 **The downstream CFD tier was checked too**, since `field_core` is substrate it
 consumes. A scratch copy of `dev_field_efvm` with its `../field` path deps
-repointed at this branch, on mini-2:
+repointed at this branch, on macos-arm64-b:
 
 | command | exit | what it reported |
 |---|---|---|
@@ -3622,8 +3622,8 @@ directory inside this worktree (so `mac-run` would ship it to the Mac), has been
 deleted, and is not part of the diff.
 
 **Cross-architecture: 96 of the 97 records the benchmark binary prints are
-byte-identical** between `aarch64-apple-darwin` (release, mini-2) and
-`x86_64-unknown-linux-gnu` (debug, elizabeth-hpc). One is not, and it is the
+byte-identical** between `aarch64-apple-darwin` (release, macos-arm64-b) and
+`x86_64-unknown-linux-gnu` (debug, linux-x86_64). One is not, and it is the
 informative one: the `y1.06` L1 weighted-transcendental adjointness residual is
 exactly `0.000000e0` on x86_64 and `1.844927e-16` on aarch64 — one rounding of a
 sum that otherwise cancels exactly, which is what FMA contraction does, and
@@ -3707,7 +3707,7 @@ Neumaier-compensated.
 | **evidence tier** | **Exact identity** — a closed box conserves mass and energy to round-off in any conservative discretisation; no external reference, no convergence argument. Plus an **unrefined-forest control** and an independent `UniformMesh` control at the same finest h. Partly *self-consistent*: `audit_telescope` and `audit_restrict_*` walk the same `for_each_face` / `restrict_to_base` they check. |
 | **bands** | `energy_drift`, `mom_resid`, `div_resid` ≤ **1e-11**; `mass_drift`, `wall_mass_leak`, `wall_energy_leak`, `audit_area_closure`, `audit_telescope` ≤ **1e-12**; `audit_restrict_integral_rel`, `audit_rpx_max_abs` ≤ **1e-13**; `audit_aliased_ghosts` == **0** (integer); `min_rho > 0`, `min_p > 0`; refined-leg `energy_drift` / `noref` control at the same h ≤ **10×** |
 | **result** | **PASS**, all 14 gates, all 12 cases, re-measured on the merged tree (see *Re-verification on the merged tree* below). Worst `energy_drift` **1.687e-16**, worst `mass_drift` **2.570e-16**, worst `div_resid` **2.570e-16**, worst `wall_energy_leak` **7.434e-18**, `audit_area_closure` ≤ **4.337e-19**, `audit_telescope` ≤ **2.878e-15**, `audit_restrict_integral_rel` **0.0 exactly** on all **9** forest cases, `audit_rpx_max_abs` ≤ **4.441e-16**, aliased ghosts **0** everywhere. Refined-vs-control ratio **1.10×** (was **8.2e+13×**). |
-| **hosts** | **Three machines, two architectures, two toolchains.** Both Mac minis (Apple M6, 12 cores, `aarch64-apple-darwin`, Darwin 27.2.0, `rustc 1.100.1`, via `mac-run`): the committed `out/` is mini-2's run, mini-1 ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed. elizabeth-hpc (AMD Ryzen 9 9955HX, `x86_64-unknown-linux-gnu`, `rustc 1.96.1`, queue job 7308): the committed `out_x86/`, **bit-identical to `out/` over all 924 numeric fields** of all 12 cases, comparing every numeric key of every sample and ignoring only `host`, `arch` and `wall_seconds`. `sweep.py` prints that comparison every run and never gates it. `out_prefix/` is mini-1's. **Where this is now weaker:** the committed `out/` and `out_x86/` were both re-run on the merged tree and are still bit-identical over all 924 fields, but the **mini-1 leg was not re-run** — `mac-run --status` reported mini-1 `BAD` (`cargo -V` timing out) for this whole sitting, so the cross-mini byte-identity claim stands on the pre-merge tree only. Finest rung on the merged tree: 574,600 cells, 700 steps — **27.2 s** (mini-2), **256.1 s** (elizabeth-hpc under fleet load, six cases concurrent). Those are not comparable with the pre-merge 81/121/645 s: the face dedup that `origin/main` landed under this branch cut that leg's face work exactly 4×. |
+| **hosts** | **Three machines, two architectures, two toolchains.** Both Mac minis (Apple M6, 12 cores, `aarch64-apple-darwin`, Darwin 27.2.0, `rustc 1.100.1`, via `mac-run`): the committed `out/` is macos-arm64-b's run, macos-arm64-a ran the same ladder and all twelve case JSONs are **byte-identical** with `host` and `wall_seconds` removed. linux-x86_64 (AMD Ryzen 9 9955HX, `x86_64-unknown-linux-gnu`, `rustc 1.96.1`, queue job 7308): the committed `out_x86/`, **bit-identical to `out/` over all 924 numeric fields** of all 12 cases, comparing every numeric key of every sample and ignoring only `host`, `arch` and `wall_seconds`. `sweep.py` prints that comparison every run and never gates it. `out_prefix/` is macos-arm64-a's. **Where this is now weaker:** the committed `out/` and `out_x86/` were both re-run on the merged tree and are still bit-identical over all 924 fields, but the **macos-arm64-a leg was not re-run** — `mac-run --status` reported macos-arm64-a `BAD` (`cargo -V` timing out) for this whole sitting, so the cross-mini byte-identity claim stands on the pre-merge tree only. Finest rung on the merged tree: 574,600 cells, 700 steps — **27.2 s** (macos-arm64-b), **256.1 s** (linux-x86_64 under fleet load, six cases concurrent). Those are not comparable with the pre-merge 81/121/645 s: the face dedup that `origin/main` landed under this branch cut that leg's face work exactly 4×. |
 
 ### The defect, localised by measurement
 
@@ -3777,7 +3777,7 @@ that leaks enthalpy is this defect with a different conserved variable).
   distance-weighted reconstruction would.
 - **Two architectures, one compiler family.** The ladder is **bit-identical**
   across `aarch64-apple-darwin` (both minis, `rustc 1.100.1`) and
-  `x86_64-unknown-linux-gnu` (elizabeth-hpc, `rustc 1.96.1`) — two different
+  `x86_64-unknown-linux-gnu` (linux-x86_64, `rustc 1.96.1`) — two different
   rustc releases (2026-06-26 and 2026-11-25) over all **924
   numeric fields** of all 12 cases — `out_x86/` is committed and `sweep.py`
   reports the comparison on every run. Still uncovered: no other codegen
@@ -3789,7 +3789,7 @@ that leaks enthalpy is this defect with a different conserved variable).
   `tools/registry.py gates` discovers it and the workflow runs it — but no
   GitHub-runner execution of this ladder exists yet. The `noref` leg at n = 64
   is 574,600 cells x 700 steps single-threaded (121 s on an M6; **645 s on a
-  loaded elizabeth-hpc with six cases at once**, the full ladder 11 min there).
+  loaded linux-x86_64 with six cases at once**, the full ladder 11 min there).
   On a 4-core runner that leg is the long pole, and the fragment's
   `timeout_minutes = 30` now has ~3x headroom over the one loaded-x86
   measurement — still an estimate for the runner, not a measurement on it.
@@ -3799,7 +3799,7 @@ that leaks enthalpy is this defect with a different conserved variable).
 All of it on the branch tip after merging `origin/main` (commit `7f3b56c`).
 
 ```
-# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run
+# macos-arm64-b (Apple M6, aarch64-apple-darwin), via mac-run
 python3 tools/registry.py check                         exit 0  OK: 10 example directories,
                                                                 10 fragments, 9 gates, INDEX.md
                                                                 fresh (python 3.9.6, minitoml)
@@ -3807,20 +3807,20 @@ python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED
                                                                 (12 cases, 14 gates); this run is
                                                                 what out/ holds
 
-# mini-1 (Apple M6, aarch64-apple-darwin), via mac-run
+# macos-arm64-a (Apple M6, aarch64-apple-darwin), via mac-run
 python3 examples/bench_amr_conservation/sweep.py        exit 0  ALL GATES PASSED; all 12 case
-                                                                JSONs byte-identical to mini-2's
+                                                                JSONs byte-identical to macos-arm64-b's
                                                                 with host and wall_seconds removed
 cargo test --release            (default members)       exit 0  138 passed, 0 failed
                                                                 (no p4est on the minis)
 
-# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
+# linux-x86_64, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation,
 # TMPDIR on disk (/tmp is tmpfs here)
 cargo test --release --workspace                        TEST_WS_EXIT=0   (job 7246)
                                                                 142 passed, 0 failed; the 4 extra
                                                                 over the minis are field_p4est's
 
-# elizabeth-hpc, build queue, job 7247: a throwaway tree with sibling
+# linux-x86_64, build queue, job 7247: a throwaway tree with sibling
 # dev_field_efvm (da60f9e), field (this branch, 7f3b56c) and grass (main,
 # 7b38507), plus a .cargo/config.toml [patch] pointing the GRASS git URL that
 # FIELD's crates declare at the same sibling path dev_field_efvm uses -- without
@@ -3848,7 +3848,7 @@ ladder was extended to a second architecture (which is why the "one
 architecture" weakness above is gone).
 
 ```
-# elizabeth-hpc, local, at 2d34f37
+# linux-x86_64, local, at 2d34f37
 python3 tools/registry.py check                         exit 0  OK: 10 example directories,
                                                                 10 fragments, 9 gates, INDEX.md fresh
                                                                 (python 3.14.4, tomllib)
@@ -3857,7 +3857,7 @@ python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED
                                                                 plots/amr_conservation.svg regenerated
                                                                 byte-identically (git status clean)
 
-# mini-2 (Apple M6, Darwin 27.2.0 arm64, rustc 1.100.1), via mac-run
+# macos-arm64-b (Apple M6, Darwin 27.2.0 arm64, rustc 1.100.1), via mac-run
 cargo build --release -p bench_amr_conservation
 python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
                                                                 re-run from scratch, every drift,
@@ -3865,10 +3865,10 @@ python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES 
                                                                 equal to the committed out/ at every
                                                                 printed digit. 83 s wall (warm target).
 
-# elizabeth-hpc, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation
+# linux-x86_64, build queue, P4EST_PREFIX=$HOME/.local/p4est-validation
 cargo test --release --workspace        (job 7307)      TEST_WS_EXIT=0
 
-# elizabeth-hpc, build queue, job 7308: the x86-64 leg, 12 cases at -P 6
+# linux-x86_64, build queue, job 7308: the x86-64 leg, 12 cases at -P 6
 cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
 <12 x bench_amr_conservation --leg .. --n ..>           LADDER_EXIT=0
                                                                 10 min 58 s wall; committed as out_x86/;
@@ -3878,7 +3878,7 @@ cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
 # the gate script itself, on all three Python versions the fleet actually runs
 python3 examples/.../sweep.py --no-run  (3.14.4, hpc)   exit 0  ALL GATES PASSED
                       "          "     (3.12.13, hpc)   exit 0  ALL GATES PASSED
-                      "          "     (3.9.6, mini-2)  SWEEP_NORUN_EXIT=0  ALL GATES PASSED
+                      "          "     (3.9.6, macos-arm64-b)  SWEEP_NORUN_EXIT=0  ALL GATES PASSED
                                                                 3.9.6 is the version CI-adjacent hosts
                                                                 and the minis have; the cross-arch
                                                                 comparator prints the same
@@ -3899,7 +3899,7 @@ The downstream check was re-run too, on the pushed branch rather than the
 working tree:
 
 ```
-# elizabeth-hpc, build queue, job 7342: a throwaway tree with sibling
+# linux-x86_64, build queue, job 7342: a throwaway tree with sibling
 # dev_field_efvm (da60f9e), field (this branch at edb09e6, cloned from the
 # pushed ref) and grass (main, 7b38507), plus the .cargo/config.toml [patch]
 # that points the GRASS git URL FIELD's crates declare at the same sibling path
@@ -3921,11 +3921,11 @@ cargo test                                              EFVM_TEST_EXIT=0
 
 So nothing in this entry rests on the first pass's word: every exit code above
 was captured by the second pass, directly, with no pipe between the command and
-`$?`. The one claim that could **not** be re-measured is mini-1's run of the
-ladder — mini-1 was unreachable all through the second pass (`mac-run --status`:
+`$?`. The one claim that could **not** be re-measured is macos-arm64-a's run of the
+ladder — macos-arm64-a was unreachable all through the second pass (`mac-run --status`:
 `BAD cargo -V failed/hung: timeout`, the wedged-launcher failure mode). Its
 contribution is still partly checkable from committed data, though: `out_prefix/`
-was written on mini-1 and `out/` on mini-2, and 9 of those 12 case pairs are
+was written on macos-arm64-a and `out/` on macos-arm64-b, and 9 of those 12 case pairs are
 bit-identical, so the cross-mini claim is independently confirmed for every leg
 except `ref_boundary`, which is the one the fix changes.
 
@@ -3940,7 +3940,7 @@ conflicts, all in shared registry files (`examples/INDEX.md`,
 parent section stays last in this file and nothing upstream wrote was reordered.
 
 ```
-# elizabeth-hpc, build queue, job 7422, P4EST_PREFIX=$HOME/.local/p4est-validation
+# linux-x86_64, build queue, job 7422, P4EST_PREFIX=$HOME/.local/p4est-validation
 python3 tools/registry.py check                         REGISTRY_EXIT=0
                                                                 OK: 11 example directories,
                                                                 11 fragments, 10 gates, INDEX.md
@@ -3961,7 +3961,7 @@ python3 examples/.../sweep.py --no-run                  GATE_EXIT=0  ALL GATES P
                                                                 plots/amr_conservation.svg regenerated
                                                                 byte-identically (git status clean)
 
-# mini-2 (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
+# macos-arm64-b (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
 python3 tools/registry.py check                         REGISTRY_EXIT=0  (minitoml reader on 3.9.6)
 cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
 python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
@@ -3973,7 +3973,7 @@ python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES 
                                                                 bit-for-bit on the merged tree, and the
                                                                 churn was reverted. 126 s wall.
 
-# elizabeth-hpc, build queue, job 7423: the downstream scratch tree again, now
+# linux-x86_64, build queue, job 7423: the downstream scratch tree again, now
 # against the merged tip (dev_field_efvm da60f9e, grass main 7b38507, field 8e65089)
 cargo build --all-targets                               EFVM_BUILD_EXIT=0
 cargo test                                              EFVM_TEST_EXIT=0
@@ -3982,17 +3982,17 @@ cargo test                                              EFVM_TEST_EXIT=0
                                                                 fitted orders 0.889 and 2.064, unchanged
 ```
 
-**One timing datum worth keeping.** This mini-2 run was made while the fleet had
+**One timing datum worth keeping.** This macos-arm64-b run was made while the fleet had
 ~10 other agents working, and the `noref_n64` long pole took **124.5 s** against
-**80.7 s** on an idle mini-2. That is the same case, same binary, same host, a
+**80.7 s** on an idle macos-arm64-b. That is the same case, same binary, same host, a
 1.5x spread from load alone — a reminder that none of the wall times quoted in
 [`bench_amr_conservation/README.md`](bench_amr_conservation/README.md) is a
 clean hardware measurement, and that the `timeout_minutes = 30` CI estimate is
 still an estimate.
 
-`mini-1` remained unreachable for this pass too (`mac-run --status`:
-`mini-1 BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry is
-again **mini-2 only**.
+`macos-arm64-a` remained unreachable for this pass too (`mac-run --status`:
+`macos-arm64-a BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry is
+again **macos-arm64-b only**.
 
 ### Re-verified on current `origin/main`, 2026-12-05, branch tip `704b264`
 
@@ -4006,7 +4006,7 @@ was taken verbatim instead. `examples/INDEX.md` was regenerated by
 `registry.py index`.
 
 ```
-# elizabeth-hpc, build queue, job 7470, P4EST_PREFIX=$HOME/.local/p4est-validation,
+# linux-x86_64, build queue, job 7470, P4EST_PREFIX=$HOME/.local/p4est-validation,
 # TMPDIR on disk (/tmp is tmpfs here)
 python3 tools/registry.py check                         REGISTRY_EXIT=0
                                                                 OK: 11 example directories,
@@ -4030,7 +4030,7 @@ python3 examples/.../sweep.py --no-run                  GATE_EXIT=0  ALL GATES P
                                                                 plots/amr_conservation.svg
                                                                 regenerated byte-identically
 
-# mini-2 (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
+# macos-arm64-b (Apple M6, Darwin 27.2.1 arm64, rustc 1.100.1, python 3.9.6), via mac-run
 python3 tools/registry.py check                         REGISTRY_EXIT=0  (minitoml reader on 3.9.6)
 cargo build --release -p bench_amr_conservation         BUILD_EXIT=0
 python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES PASSED; all 12 cases
@@ -4044,19 +4044,19 @@ python3 examples/.../sweep.py                           SWEEP_EXIT=0  ALL GATES 
                                                                 wall_seconds churn was reverted.
                                                                 91 s mac-run wall.
 
-# elizabeth-hpc, build queue, job 7473: the gate again after the G13 change below
+# linux-x86_64, build queue, job 7473: the gate again after the G13 change below
 python3 examples/.../sweep.py --no-run                  GATE2_EXIT=0  ALL GATES PASSED; the
                                                                 refined/control ratio still reads
                                                                 worst 1.10x (ref_interior_n16), and
                                                                 plots/ is unchanged
 ```
 
-`mini-1` was unreachable for this pass as well (`mac-run --status`:
-`mini-1 BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry
-remains **mini-2 only** for the third pass running.
+`macos-arm64-a` was unreachable for this pass as well (`mac-run --status`:
+`macos-arm64-a BAD cargo -V failed/hung: timeout`), so the aarch64 half of this entry
+remains **macos-arm64-b only** for the third pass running.
 
 **Another load datum, same case, same binary, same host.** `noref_n64` took
-**89.1 s** on this run (mini-2 at 4/4 mac-run slots) against the **80.7 s**
+**89.1 s** on this run (macos-arm64-b at 4/4 mac-run slots) against the **80.7 s**
 recorded in `out/` and the **124.5 s** of the previous pass — three
 measurements of one case spanning 1.5x, entirely from load. Nothing in this
 entry or in
@@ -4067,7 +4067,7 @@ still an estimate.
 ### Downstream, re-measured — and one thing the earlier passes over-claimed
 
 ```
-# elizabeth-hpc, build queue, job 7471: a throwaway tree with sibling
+# linux-x86_64, build queue, job 7471: a throwaway tree with sibling
 # dev_field_efvm (da60f9e), field (this branch at 704b264, cloned from the
 # pushed ref) and grass (main, a92f4f3 -- moved on from the 7b38507 the earlier
 # passes used), plus the .cargo/config.toml [patch] that points the GRASS git
@@ -4099,7 +4099,7 @@ maintained validation set and passed with both fitted orders unchanged.
 So the real workspace suite was run separately, to close that gap:
 
 ```
-# elizabeth-hpc, build queue, job 7488, same throwaway tree, warm target dir
+# linux-x86_64, build queue, job 7488, same throwaway tree, warm target dir
 cargo test --workspace                                  EFVM_TEST_WS_EXIT=0
                                                                 EFVM_WS_PASSED=41 EFVM_WS_FAILED=0
                                                                 (1 ignored), 21 test binaries --
@@ -4160,7 +4160,7 @@ modified**, and its output went to a scratch directory, not to the example's
 `out/`.
 
 ```
-# elizabeth-hpc, build queue, job 7508: throwaway tree, dev_field_efvm at
+# linux-x86_64, build queue, job 7508: throwaway tree, dev_field_efvm at
 # 2309a2e (auto/cfd-efvm-sedov-locator-and-n800), field at this branch
 # (d77581e), grass main (a92f4f3), with a .cargo/config.toml [patch] pointing
 # BOTH the FIELD and the GRASS git URLs at the sibling checkouts
@@ -4214,8 +4214,8 @@ Three honest riders on that table:
 ### Final state of the branch, re-confirmed after every edit above
 
 The documentation edits of this pass landed after the test runs recorded
-earlier in it, so the whole set was run once more on the final tree (elizabeth-
-hpc, build queue, jobs 7536, 7546 and 7552, `P4EST_PREFIX` set):
+earlier in it, so the whole set was run once more on the final tree (linux-x86_64,
+build queue, jobs 7536, 7546 and 7552, `P4EST_PREFIX` set):
 
 ```
 cargo test --release --workspace        LAST_WS_EXIT=0   WS_PASSED=142 WS_FAILED=0
@@ -4278,7 +4278,7 @@ dedup is flux-neutral, measured by a gate that was not built to test it:
 | `ref_boundary_n32` `n_faces` | 124,416 | 62,448 | same-level records deduplicated |
 | `ref_boundary_n32` `n_boundary_faces` | 12,288 | 4,320 | |
 | `noref_n64` `n_faces` | 6,389,760 | 1,597,440 | exactly 4x — `noref` is *all* same-level faces |
-| `noref_n64` wall (mini-2) | 117.2 s | 27.2 s | 4x less face work, not a hardware result |
+| `noref_n64` wall (macos-arm64-b) | 117.2 s | 27.2 s | 4x less face work, not a hardware result |
 | `uniform_n64` `n_faces` | 1,597,440 | 1,597,440 | `UniformMesh` does not use the forest face walk |
 
 The last two rows are the useful ones: an unrefined `ForestMesh` and a
@@ -4288,23 +4288,23 @@ which this benchmark gets for free from carrying both controls.
 **What was run.**
 
 ```
-# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run, merged tree
+# macos-arm64-b (Apple M6, aarch64-apple-darwin), via mac-run, merged tree
 cargo build --release -p bench_amr_conservation          exit 0
 python3 examples/bench_amr_conservation/sweep.py         exit 0  ALL GATES PASSED
                                                          12 cases, 33 s wall
-# elizabeth-hpc, build queue, job 7666,
+# linux-x86_64, build queue, job 7666,
 # P4EST_PREFIX=$HOME/.local/p4est-validation
 cargo test --release --workspace                         WS_EXIT=0       149 passed, 0 failed
 cargo test --release        (default members)            DEFAULT_EXIT=0  144 passed, 0 failed
 # the two differ by field_p4est's 5 tests, which need p4est
 
-# elizabeth-hpc, build queue, job 7667: the x86-64 leg, 12 cases at -P 6
+# linux-x86_64, build queue, job 7667: the x86-64 leg, 12 cases at -P 6
 examples/bench_amr_conservation/out_x86/                 X86_LADDER_EXIT=0
 python3 examples/bench_amr_conservation/sweep.py --no-run
     cross-architecture: 12/12 cases, 924 numeric fields,
     worst relative difference 0.000e+00 -- bit-identical
 
-# elizabeth-hpc, build queue, job 7689: downstream scratch tree -- siblings
+# linux-x86_64, build queue, job 7689: downstream scratch tree -- siblings
 # dev_field_efvm (da60f9e, which declares field by *path*), field (this branch),
 # grass (becbc61 via the git source both sides resolve to), plus a
 # .cargo/config.toml [patch] unifying the GRASS git URL with the sibling path
@@ -4317,10 +4317,10 @@ cargo build --release                                    EFVM_BUILD_EXIT=0
 
 **Where this re-verification is weak, named.**
 
-- **The mini-1 leg was not re-run.** `mac-run --status` reported mini-1 `BAD`
+- **The macos-arm64-a leg was not re-run.** `mac-run --status` reported macos-arm64-a `BAD`
   (`cargo -V` timing out) for the whole sitting, so the cross-mini
   byte-identity claim in the table above rests on the pre-merge tree. The
-  cross-*architecture* claim (mini-2 vs elizabeth-hpc) *was* re-established on
+  cross-*architecture* claim (macos-arm64-b vs linux-x86_64) *was* re-established on
   the merged tree and is bit-identical over all 924 fields.
 - **`out_prefix/` is now two changes behind `out/`,** not one: it predates both
   this branch's fix and the face-geometry fix. An earlier revision of the bench
@@ -4408,7 +4408,7 @@ which is what `2d9e56c` changed. The re-run below confirms that prediction
 rather than discovering it.
 
 ```
-# elizabeth-hpc, local, at c899a6c
+# linux-x86_64, local, at c899a6c
 python3 tools/registry.py check                         exit 0  OK: 13 example directories,
                                                                 13 fragments, 12 gates, INDEX.md fresh
                                                                 (python 3.14.4, tomllib)
@@ -4416,7 +4416,7 @@ python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED
                                                                 committed out/; plot regenerated
                                                                 byte-identically (git status clean)
 
-# elizabeth-hpc, build queue, jobs 7822 and 7830,
+# linux-x86_64, build queue, jobs 7822 and 7830,
 # P4EST_PREFIX=$HOME/.local/p4est-validation, TMPDIR on disk (/tmp is tmpfs here)
 cargo test --release --workspace                        WS_TEST_EXIT=0   150 passed, 0 failed,
                                                                 10 ignored, 28 harness suites
@@ -4426,13 +4426,13 @@ cargo test --release  (default members, no p4est)       DM_TEST_EXIT=0   145 pas
                                                                 field_p4est's (1 unit + 2 forest_mesh
                                                                 + 2 partition_directory)
 
-# mini-2 (Apple M6, aarch64-apple-darwin), via mac-run
+# macos-arm64-b (Apple M6, aarch64-apple-darwin), via mac-run
 cargo test --release --workspace                        exit 0  150 passed, 0 failed, 10 ignored,
                                                                 28 harness suites -- the same totals
-                                                                elizabeth-hpc reports, so the suite
+                                                                linux-x86_64 reports, so the suite
                                                                 agrees across both architectures.
                                                                 p4est from
-                                                                /Users/suehr/compute/opt/p4est,
+                                                                ~/compute/opt/p4est,
                                                                 OpenMPI 5.0.11; field_p4est's
                                                                 harness=false tests/mpi_two_rank
                                                                 printed status=PASS
@@ -4496,20 +4496,20 @@ which `rustfmt --check` passes when checked file-scoped. Anyone re-running
 The final tree was then re-measured rather than assumed:
 
 ```
-# mini-2, via mac-run, at the scoped tree
+# macos-arm64-b, via mac-run, at the scoped tree
 cargo test --release --workspace                        exit 0  150 passed, 0 failed, 10 ignored,
                                                                 28 harness suites -- the same totals
                                                                 as every earlier run in this section
-# elizabeth-hpc, local
+# linux-x86_64, local
 python3 examples/.../sweep.py --no-run                  exit 0  ALL GATES PASSED (14/14); plot
                                                                 regenerated byte-identically
                                                                 (git status clean)
 ```
 
-**What this pass does not cover.** `mini-1` was `BAD` (`cargo -V failed/hung:
+**What this pass does not cover.** `macos-arm64-a` was `BAD` (`cargo -V failed/hung:
 timeout`, the wedged-launcher mode) for its whole duration, so the two-mini
-cross-check in the section above was **not** repeated — this pass is mini-2 plus
-elizabeth-hpc only. The committed `out_x86/` cross-architecture comparison is
+cross-check in the section above was **not** repeated — this pass is macos-arm64-b plus
+linux-x86_64 only. The committed `out_x86/` cross-architecture comparison is
 re-read and re-reported by every gate run (12/12 cases, 924 numeric fields,
 worst relative difference 0.000e+00) but was not itself regenerated.
 ### The volume-integral cluster promoted into `field_core::verify` (`volume_integral`, `volume_dot`, `interior_max_abs`, `analytic_multilinear`, `MeshHierarchy::child_volume_spread`)
@@ -4655,7 +4655,7 @@ evidence rather than as a smoke test:
 **(3) `examples/bench_conduction_transient`.** Both of its private copies are
 gone: `stepper::local_enthalpy` (its enthalpy-conservation gate) and
 `main::cell_integral` (its AMR-restriction gate) are now `volume_integral` at
-the call site. Its `sweep.py --run` was re-executed on mini-2 and the resulting
+the call site. Its `sweep.py --run` was re-executed on macos-arm64-b and the resulting
 `data/` compared **field by field against the committed `data_mac/` record** —
 both aarch64 runs of the same benchmark, so the only thing that could move a
 number is this change:
@@ -4676,7 +4676,7 @@ moved back at their recorded values: **enthalpy drift `4.253e-15`** uniform /
 uniform / `2.293e-14` stretched, `R(P(x)) = x` `1.110e-16` / `1.665e-16`. Those
 are the numbers `VERIFICATION.md`'s summary row already carries.
 
-**(4) `examples/bench_halo_partition`.** Re-run on mini-2 against this branch:
+**(4) `examples/bench_halo_partition`.** Re-run on macos-arm64-b against this branch:
 `ALL CHECKS PASSED`, the committed summary line (196 halo cases, 50488 diagonal
 ghosts, 22 decomposition runs, 3510 negative-control cells, 492 refusal
 combinations), the committed **aarch64** digests `01fa499138cb92c0` /
@@ -4702,9 +4702,9 @@ the sums.
 
 #### Verified by running it — exit codes read directly, never through a pipe
 
-Primary host **`Elizabeths-Mac-Mini-2`** (Apple M6, `aarch64-apple-darwin`,
+Primary host **`macos-arm64-b`** (Apple M6, `aarch64-apple-darwin`,
 OpenMPI 5.0.11) via `mac-run`, with an independent **x86-64 Linux** arm on
-elizabeth-hpc (`build` queue, job 7854). `mini-1` failed its health probe this
+linux-x86_64 (`build` queue, job 7854). `macos-arm64-a` failed its health probe this
 sitting (`BAD cargo -V failed/hung: timeout`, the wedged-launcher mode the
 `mac-fleet` skill documents), so there is no second-Mac arm.
 
@@ -4720,12 +4720,12 @@ sitting (`BAD cargo -V failed/hung: timeout`, the wedged-launcher mode the
 | field-by-field bit comparison of the re-run `data/` against committed `data_mac/` | `0` | **1301/1301 bit-identical** |
 | `python3 examples/bench_halo_partition/sweep.py` | `0` | `ALL CHECKS PASSED`, committed summary line and aarch64 digests |
 
-And on **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, `build` queue job 7854,
+And on **linux-x86_64** (`x86_64-unknown-linux-gnu`, `build` queue job 7854,
 `P4EST_PREFIX=$HOME/.local/p4est-validation` so `field_p4est` is in scope):
 
 | command | exit | what it reported |
 |---|---|---|
-| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — the same counts as on mini-2 |
+| `cargo test --release --workspace` | `0` | 27 test binaries, **156 passed, 0 failed, 10 ignored** — the same counts as on macos-arm64-b |
 | `cargo test --release --workspace --features field_core/mpi_backend` | `0` | 27 binaries, **156 passed, 0 failed, 10 ignored** |
 | `python3 examples/bench_hierarchy_restrict/sweep.py` | `0` | `ALL CHECKS PASSED`; **all nine gate figures identical to the aarch64 run and to the committed entry**, `analytic_domain_integral=9.35836611328124901e-1`, `child_vol_spread=1.000000e0` on every uniform rung |
 | `cargo build --release -p bench_conduction_transient` (job 7883) | `0` | the `[[bin]]` job 7854 had not built — see below |
@@ -4769,7 +4769,7 @@ its `../field` path deps repointed at this branch, and its `grass_*` path deps
 repointed at the **same git source `field` itself pins** so the build resolves
 one `grass_app` instance rather than two (two make every shared trait mismatch;
 the local `grass` checkout is an ancestor of that git source, so this is a strict
-superset of what the path deps resolved to). On mini-2, `wall=86s`:
+superset of what the path deps resolved to). On macos-arm64-b, `wall=86s`:
 
 | command | exit | what it reported |
 |---|---|---|
@@ -4779,7 +4779,7 @@ superset of what the path deps resolved to). On mini-2, `wall=86s`:
 #### Lints
 
 `cargo clippy -p field_core --all-targets` is **clean (0 warnings)** on
-elizabeth-hpc. `bench_conduction_transient` carries 25 pre-existing clippy
+linux-x86_64. `bench_conduction_transient` carries 25 pre-existing clippy
 warnings, all in `specfun.rs` / `analytic.rs` / untouched regions of
 `stepper.rs`; this branch adds none and removes one function's worth of code
 from the lint surface.
@@ -4833,8 +4833,8 @@ only forwards to `grass_mpi/mpi_backend`, which the gates already get through
 - **`child_volume_spread` is `O(cells)` and recomputed per call.** Harmless for
   a gate, but a solver tier that reads it per V-cycle (one of the stated
   motivations) will want it cached. Nothing stops that misuse.
-- **No second Mac.** `mini-1` was wedged all sitting, so there is no
-  Mac-to-Mac arm. Both architectures are covered (mini-2 and elizabeth-hpc) but
+- **No second Mac.** `macos-arm64-a` was wedged all sitting, so there is no
+  Mac-to-Mac arm. Both architectures are covered (macos-arm64-b and linux-x86_64) but
   each by one machine.
 - **The two record comparisons are not the same comparison.** aarch64 is
   field-by-field over numeric leaves with `wall_seconds`/`host`/`arch` excluded;
@@ -4945,11 +4945,11 @@ carried as a FOLLOWUP. This entry supplies the quantified alternative.
 
 **Run provenance.** All 41 cases on the Mac minis (Apple M6, aarch64), six at a
 time through `mac-run --host auto`, split across both hosts: 23 on
-`Elizabeths-Mac-Mini.local` and 18 on `Elizabeths-Mac-Mini-2.local`. No case ran
-on elizabeth-hpc. The full matrix was **re-run from a clean gate invocation**
-after an earlier single-host sitting (`mini-1` wedged, `mac-run` exit 75); the
+`macos-arm64-a` and 18 on `macos-arm64-b`. No case ran
+on linux-x86_64. The full matrix was **re-run from a clean gate invocation**
+after an earlier single-host sitting (`macos-arm64-a` wedged, `mac-run` exit 75); the
 regenerated results JSON is **byte-identical to the single-host run except for
-the `hosts` array**, and the x86_64 reproduction on elizabeth-hpc agrees to
+the `hosts` array**, and the x86_64 reproduction on linux-x86_64 agrees to
 `≤ 1.30e-07` in every one of 1680 fitted exponents. Three host assignments, one
 set of numbers.
 
@@ -5045,7 +5045,7 @@ cross-target pair, a stale baseline.
 
 ### Refactor neutrality of the three switched benchmarks
 
-Job **7979** and job **7989** on elizabeth-hpc (x86_64 Linux). One job per pass
+Job **7979** and job **7989** on linux-x86_64 (x86_64 Linux). One job per pass
 built the three binaries **once**, then ran each benchmark's sweep **twice
 against those same binaries**: once from `git show caf0e40:examples/<b>/sweep.py`
 and once from this branch. Same build, same host, same job — so every difference
@@ -5077,16 +5077,16 @@ rather than against a fixture:
 
 | Benchmark | cases | fields compared | run_id | result |
 |---|---|---|---|---|
-| `bench_mesh_identities` | 6 | 3 980 | `elizabeth-hpc/x86_64/a46cae5dc7ec` | identical to the recorded baseline over 6 cases, 3980 fields |
-| `bench_periodic_halo` | 3 | 9 727 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 3 cases, 9727 fields |
-| `bench_stretched_ghost_geometry` | 1 | 14 256 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 1 cases, 14256 fields |
+| `bench_mesh_identities` | 6 | 3 980 | `linux-x86_64/x86_64/a46cae5dc7ec` | identical to the recorded baseline over 6 cases, 3980 fields |
+| `bench_periodic_halo` | 3 | 9 727 | `linux-x86_64/x86_64/1195e29049e4` | identical to the recorded baseline over 3 cases, 9727 fields |
+| `bench_stretched_ghost_geometry` | 1 | 14 256 | `linux-x86_64/x86_64/1195e29049e4` | identical to the recorded baseline over 1 cases, 14256 fields |
 
 **27 963 fields**, every one reproduced exactly by a second run of the same
 binaries on the same host.
 
 ### The cross-architecture arm, measured
 
-Job **8008** on elizabeth-hpc after `results_arm64/` was produced on **mini-1**
+Job **8008** on linux-x86_64 after `results_arm64/` was produced on **macos-arm64-a**
 (aarch64 Darwin, `mac-run --host auto`) by running the same three sweeps there
 and copying each `results/` aside. `results/` is x86-64 Linux, the platform CI
 gates on, so the second architecture is aarch64 Darwin and the directory is
@@ -5132,14 +5132,14 @@ across the two architectures.
   benchmarks gained is a comparator they did not have; the de-duplication this
   module exists for still has to happen, in the two branches that own those
   files, and is carried as a FOLLOWUP.
-- **The cross-architecture arm is one machine per architecture.** mini-1 and
-  elizabeth-hpc. A defect that depends on a *particular* host rather than on an
-  architecture would not show up, and mini-2 was not used.
+- **The cross-architecture arm is one machine per architecture.** macos-arm64-a and
+  linux-x86_64. A defect that depends on a *particular* host rather than on an
+  architecture would not show up, and macos-arm64-b was not used.
 - **x86-64 only for the recorded-baseline arm, for a measured reason.** The
   `mac-run` copy of a worktree is **not a git repository** (`fatal: not a git
-  repository`, measured on mini-1), and the recorded baseline is read with
+  repository`, measured on macos-arm64-a), and the recorded baseline is read with
   `git show`. So the git-backed arm cannot run on the Macs at all, and the
-  numbers above are elizabeth-hpc's. That is a limitation of where the
+  numbers above are linux-x86_64's. That is a limitation of where the
   comparison can run, not of the comparator.
 - **`bench_mesh_identities` exits 1, and did before this branch.** 20 gate
   violations on the `mpi-r4-122` stretched cases (`i3_vol = 6.327160e-01`,
@@ -5224,7 +5224,7 @@ three benchmarks measure — and three added lines in
 files was touched on main, so the rebase conflicted only in this document, where
 both sides had appended a section at the end; both are kept, main's first.
 
-Job **8063** on elizabeth-hpc (x86_64 Linux), `BASE_REV=origin/main`, the same
+Job **8063** on linux-x86_64 (x86_64 Linux), `BASE_REV=origin/main`, the same
 `proof/run_sweeps.sh` harness: one build of the three binaries
 (`cargo build --release`, rc **0**), then each benchmark's sweep run twice
 against those same binaries — once from `git show origin/main:examples/<b>/sweep.py`,
@@ -5242,9 +5242,9 @@ refactor neutrality is unchanged by the newer base, and separately:
 
 | Benchmark | cases | fields | run_id | against the committed baseline |
 |---|---|---|---|---|
-| `bench_mesh_identities` | 6 | 3 980 | `elizabeth-hpc/x86_64/a46cae5dc7ec` | identical to the recorded baseline over 6 cases, 3980 fields |
-| `bench_periodic_halo` | 3 | 9 727 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 3 cases, 9727 fields |
-| `bench_stretched_ghost_geometry` | 1 | 14 256 | `elizabeth-hpc/x86_64/1195e29049e4` | identical to the recorded baseline over 1 cases, 14256 fields |
+| `bench_mesh_identities` | 6 | 3 980 | `linux-x86_64/x86_64/a46cae5dc7ec` | identical to the recorded baseline over 6 cases, 3980 fields |
+| `bench_periodic_halo` | 3 | 9 727 | `linux-x86_64/x86_64/1195e29049e4` | identical to the recorded baseline over 3 cases, 9727 fields |
+| `bench_stretched_ghost_geometry` | 1 | 14 256 | `linux-x86_64/x86_64/1195e29049e4` | identical to the recorded baseline over 1 cases, 14256 fields |
 
 **27 963 fields, every one still bit-identical to records committed before the
 rebase** — so the `x_edges` work landed on main without moving a digit of these
@@ -5257,10 +5257,10 @@ rebased tree: **66 tests, OK**. `python3 -I tools/registry.py check`: **rc 0**,
 `14 example directories, 14 fragments, 13 gates, INDEX.md fresh`.
 
 The one thing the re-run *did* change is the three `crosscheck.json` files, and
-only their `run_id` field — `elizabeth-hpc/x86_64/9708381d8529` →
-`elizabeth-hpc/x86_64/1195e29049e4`, because the rebase moved the commit
+only their `run_id` field — `linux-x86_64/x86_64/9708381d8529` →
+`linux-x86_64/x86_64/1195e29049e4`, because the rebase moved the commit
 (`bench_mesh_identities/crosscheck.json` was subsequently restamped to
-`elizabeth-hpc/x86_64/a46cae5dc7ec` in commit `a46cae5` after its oracle fix,
+`linux-x86_64/x86_64/a46cae5dc7ec` in commit `a46cae5` after its oracle fix,
 which is what the `run_id` column in the tables above now cites). Every
 `summary`, `fields` and `target` in them is byte-identical. That is the
 stale-record mechanism working in the direction it is built for: the numbers did
@@ -5350,7 +5350,7 @@ in `bench_mesh_operators`. An `assert_eq!` against a closed form does.
 `examples/bench_mesh_operators` is switched to the crate and its local copies are
 deleted, so its 18-case ladder is the consumer under test. The record it has to
 reproduce is the one committed on `main` at `5c26fda`. Both arms ran
-`sweep.py --local` on **`elizabeth-hpc`** (x86_64-unknown-linux-gnu, rustc
+`sweep.py --local` on **`linux-x86_64`** (x86_64-unknown-linux-gnu, rustc
 1.96.1), the host those artefacts were recorded on — one host for the cases *and*
 the fit, which is the tightest form that bench's reproducibility claim can take.
 
@@ -5368,7 +5368,9 @@ eight pins, same empty `failures` and `withheld` lists, and all 5 106 scalars in
 the JSON — every residual at every rung, every fitted order, every
 successive-pair order, every precondition — identical. **No digit moved, and
 nothing was re-baselined.** The middle row is what makes the bottom row evidence
-about the refactor rather than about the environment.
+about the refactor rather than about the environment. The hashes are of the files
+at those commits; the `host` labels were made neutral later, and the current
+hashes are in `bench_mesh_operators/RESULTS.md`.
 
 #### Two findings, recorded rather than smoothed over
 
@@ -5394,25 +5396,25 @@ about the refactor rather than about the environment.
 
 ```
 cargo test --workspace && cargo test --release --workspace
-                                       (mini-1, aarch64-apple-darwin, rustc 1.100.1, mac-run)
+                                       (macos-arm64-a, aarch64-apple-darwin, rustc 1.100.1, mac-run)
   -> MAC_FIELD_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored each
        (74 suites / 446 passed concatenated), on base `5057636`, wall=23s.
        `tests/operators_closed_form.rs`: 19/19 in both.
 P4EST_PREFIX=~/.local/p4est-validation cargo test --workspace
-                                       (elizabeth-hpc, x86_64, rustc 1.96.1, build queue)
+                                       (linux-x86_64, x86_64, rustc 1.96.1, build queue)
   -> LOCAL_WS_EXIT=0; 37 suites, 223 passed, 0 failed, 10 ignored
   tests/operators_closed_form.rs: 19 tests, 19 passed, in every arm
-python3 examples/bench_mesh_operators/sweep.py --local   (elizabeth-hpc, x86_64, build queue)
+python3 examples/bench_mesh_operators/sweep.py --local   (linux-x86_64, x86_64, build queue)
   -> LOCAL_SWEEP_EXIT=0; 22/30 bands met, both artefacts byte-identical to the committed record,
        and `git status --porcelain examples/bench_mesh_operators/` empty afterwards
 cargo clippy -p field_core -p bench_mesh_operators --all-targets -- -D warnings
-                                       (elizabeth-hpc, x86_64, build queue)  -> LOCAL_CLIPPY_EXIT=0
+                                       (linux-x86_64, x86_64, build queue)  -> LOCAL_CLIPPY_EXIT=0
 RUSTFLAGS='-D missing-docs' cargo check -p field_core
-                                       (mini-2 and elizabeth-hpc)  -> 0
+                                       (macos-arm64-b and linux-x86_64)  -> 0
 python3 tools/registry.py check        -> 0; 16 directories, 16 fragments, 15 gates, 3 crosschecks (6 citations)
 
 Downstream dev_field_efvm (gitea/main 4426387, patched to this FIELD branch via .cargo/config.toml,
-                           elizabeth-hpc, x86_64, rustc 1.96.1, P4EST_PREFIX=~/.local/p4est-validation):
+                           linux-x86_64, x86_64, rustc 1.96.1, P4EST_PREFIX=~/.local/p4est-validation):
   cargo metadata --format-version 1 --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend \
     | python3 -I .github/scripts/assert-single-copy.py  -> 0
   cargo build --workspace --all-targets --features dev_field_efvm/mpi_backend,test_cfd/mpi_backend -> 0
@@ -5431,7 +5433,7 @@ Downstream dev_field_efvm (gitea/main 4426387, patched to this FIELD branch via 
 #### Honest weaknesses
 
 - **The record comparison is one architecture.** Both arms ran on
-  `elizabeth-hpc`/x86_64, deliberately, because a byte-identical claim about
+  `linux-x86_64`/x86_64, deliberately, because a byte-identical claim about
   summation order is only meaningful on one host and toolchain. The `--workspace`
   test arms cover `aarch64-apple-darwin` as well, and agree on the same
   34/208/0/10, but the *ladder* has no aarch64 arm in this pass.
@@ -5499,8 +5501,8 @@ only those two tags; a free float would make the band's citation a fiction.
 
 **Result — the convergence factor FAILS on all 48 cases of the main matrix and
 PASSES on 6 of the 24 cases of the Jacobi-weight arm, and the split between them
-is the finding.** Measured 2026-12-05 on `elizabeth-hpc` (x86-64 / Linux / rustc
-1.96.1) and reproduced to all 17 printed digits on `Elizabeths-Mac-Mini`
+is the finding.** Measured 2026-12-05 on `linux-x86_64` (x86-64 / Linux / rustc
+1.96.1) and reproduced to all 17 printed digits on `macos-arm64-a`
 (aarch64 / macOS), 64², `ng = 1`, `HaloTopology::Full26`, over 2 geometries × 3
 level counts × 2 schedules × 2 smoothers × 2 prolongations, plus the Jacobi half
 of that matrix again at `ω = 4/5`. **No band was widened anywhere.** The headline
@@ -5586,7 +5588,7 @@ conduction solve**, both of which need a decomposed ladder with per-level halo
 plans, and both of which need a convergence-rate claim before choosing a
 smoother. The Laplacian, the cycle and both smoothers stay in `examples/`.
 
-**What was run.** On the `build` queue on `elizabeth-hpc`, from this branch
+**What was run.** On the `build` queue on `linux-x86_64`, from this branch
 **merged with `origin/main` `80dbaaf`** (job ids are this box's queue). The whole
 set below was then re-checked after a second merge, with `origin/main` at
 `3f42048`: `cargo test --release` 181 passed / 0 failed / 9 ignored,
@@ -5595,7 +5597,7 @@ cross-host comparisons, `tools/registry.py check` clean and `INDEX.md` unchanged
 (job 8234). That second merge touched no file in this branch's diff:
 
 ```
-                                                                   elizabeth-hpc
+                                                                   linux-x86_64
                                                                    x86_64 / Linux
                                                                    rustc 1.96.1
 bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0   (job 8097)
@@ -5610,11 +5612,11 @@ bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0   (job
      (at omega = 2/3: 0 of 24)"
 ```
 
-and on **`Elizabeths-Mac-Mini-2`** (`mini-2`, aarch64 / macOS, current stable)
+and on **`macos-arm64-b`** (aarch64 / macOS, current stable)
 via `mac-run --host auto`, also on the merged tree:
 
 ```
-                                                                   mini-2
+                                                                   macos-arm64-b
                                                                    aarch64 / macOS
 bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0, 10 s wall
   same 11 + 4 unit tests, same 66 pinned misses,
@@ -5626,19 +5628,19 @@ bash examples/bench_multigrid_vcycle/run_all.sh                    exit 0, 10 s 
 `wall_secs`):
 
 ```
-  96 cases compared: elizabeth-hpc (x86_64) vs Elizabeths-Mac-Mini-2 (aarch64)
+  96 cases compared: linux-x86_64 (x86_64) vs macos-arm64-b (aarch64)
   worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
 ```
 
-Three machines, two architectures: the pre-merge `mini-1` aarch64 set this
-replaced differs from `mini-2`'s post-merge set in exactly `host` and
+Three machines, two architectures: the pre-merge `macos-arm64-a` aarch64 set this
+replaced differs from `macos-arm64-b`'s post-merge set in exactly `host` and
 `wall_secs`, so **the merge is known to have moved no number**, not inferred to
-have. Re-running on `elizabeth-hpc` also leaves the four committed SVGs
+have. Re-running on `linux-x86_64` also leaves the four committed SVGs
 **byte-identical** and changes exactly one key — `wall_secs` — in all 96
 committed `results/*.json` (checked mechanically: `git diff --unified=0
 results/` touches only that key).
 
-Lint, registry and downstream, all on `elizabeth-hpc` and all on the merged tree:
+Lint, registry and downstream, all on `linux-x86_64` and all on the merged tree:
 
 ```
 RUSTFLAGS=-D warnings cargo clippy --release --all-targets
@@ -5693,15 +5695,15 @@ bench's `RESULTS.md`, *Promotion of the control into `field_core`*.
 #### Honest weaknesses
 
 - **Three machines and two architectures, but one *machine class*.** Every
-  number above was produced on `elizabeth-hpc` (x86-64, Linux, rustc 1.96.1) and
+  number above was produced on `linux-x86_64` (x86-64, Linux, rustc 1.96.1) and
   reproduced on **both** Mac minis (aarch64, macOS, current stable):
-  `Elizabeths-Mac-Mini` (`mini-1`) before the merge with `origin/main` `80dbaaf`
-  and `Elizabeths-Mac-Mini-2` (`mini-2`) after it. All three agree to **all 17
+  `macos-arm64-a` before the merge with `origin/main` `80dbaaf`
+  and `macos-arm64-b` after it. All three agree to **all 17
   printed digits on every field** — every residual history, every
   `partition_digest`, every factor, every window, every verdict, every
   model-problem error. The committed JSON sets differ only in `host`, `arch` and
   `wall_secs`, and `sweep.py` gates that at `rtol = 0` over **96 comparisons**
-  (`results/` = elizabeth-hpc vs `results_aarch64/` = mini-2, both post-merge).
+  (`results/` = linux-x86_64 vs `results_aarch64/` = macos-arm64-b, both post-merge).
   The two aarch64 runs differ from each other in exactly `host` and `wall_secs`,
   which is why the merge is known to have moved no number rather than inferred
   to have. What is still untested is a *different* machine class: all three hosts
@@ -5921,8 +5923,8 @@ sweep fails any multi-rank row that reports zero ghosts.
   it. Nothing here changes that, and `x_edges` makes it reachable on x too.
 
 **Cross-architecture agreement, measured not assumed.** The two raw files were
-diffed line by line: **7 of 32 lines differ** between the elizabeth-hpc
-(`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1) and the mini-2
+diffed line by line: **7 of 32 lines differ** between the linux-x86_64
+(`x86_64-unknown-linux-gnu`, rustc 1.96.1, OpenMPI 4.1) and the macos-arm64-b
 (`aarch64-apple-darwin`, rustc 1.100.1, OpenMPI 5.0.11) run, and masking the
 single field `digest_u` makes them **byte-identical**. So every `CLOSURE`,
 `LEGACY`, `SPACING` and `LADDER` number agrees to the printed digit, and so
@@ -5969,12 +5971,12 @@ worth stating:
   what this bench's `ladder` mode exercises, so that re-measurement is
   load-bearing.
 
-It came back inert, and that is measured rather than inferred: the **mini-2 raw
-record on dbff790 is byte-identical, all 32 lines, to the mini-2 record measured
+It came back inert, and that is measured rather than inferred: the **macos-arm64-b raw
+record on dbff790 is byte-identical, all 32 lines, to the macos-arm64-b record measured
 on 3f42048**, which was itself byte-identical to the 80dbaaf run. A decomposed
 `MeshHierarchy` landing underneath this bench moved no gated number on it.
 
-- **elizabeth-hpc** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, python 3.14.4),
+- **linux-x86_64** (`x86_64-unknown-linux-gnu`, rustc 1.96.1, python 3.14.4),
   through the local build queue. `python3 tools/registry.py gates --only
   bench_graded_x_axis` — the exact command CI runs — **PASS, exit 0** (job 8391,
   52 s wall for a whole-workspace `cargo build --release` plus the gate), and
@@ -5990,22 +5992,22 @@ on 3f42048**, which was itself byte-identical to the 80dbaaf run. A decomposed
   `hierarchy::tests::the_transfer_pair_is_conservative_and_adjoint_on_an_x_graded_ladder`,
   the in-crate identity test this bench is the examples-side counterpart of
   (job 8398).
-- **mini-1**, `MAC_RUN_HOST=Elizabeths-Mac-Mini` (Apple M6, 12 cores,
+- **macos-arm64-a**, `MAC_RUN_HOST=macos-arm64-a` (Apple M6, 12 cores,
   `aarch64-apple-darwin`, Darwin 27.2.0 arm64, rustc 1.100.1, OpenMPI 5.0.11,
-  python 3.9.6), through `~/projects/fleet/bin/mac-run --host mini-1` —
+  python 3.9.6), through `~/projects/fleet/bin/mac-run --host macos-arm64-a` —
   **CHECKS PASSED**, `sweep.py` exit 0, `mac-run` exit 0. Host, arch and
   toolchain are in the raw file's header, per the fleet rule.
-- **mini-2**, `MAC_RUN_HOST=Elizabeths-Mac-Mini-2` (same hardware and
-  toolchain), through `mac-run --host mini-2` — **CHECKS PASSED**, `sweep.py`
+- **macos-arm64-b**, `MAC_RUN_HOST=macos-arm64-b` (same hardware and
+  toolchain), through `mac-run --host macos-arm64-b` — **CHECKS PASSED**, `sweep.py`
   exit 0, `mac-run` exit 0.
 
-**The two Macs reproduce each other exactly, in both artefacts**: the mini-1 and
-mini-2 raw files are byte-identical in all 32 lines, `digest_u` included, and so
+**The two Macs reproduce each other exactly, in both artefacts**: the macos-arm64-a and
+macos-arm64-b raw files are byte-identical in all 32 lines, `digest_u` included, and so
 is the SVG each regenerates (sha256 `3a6b6a1c2dc5536b…` on both; the committed
 Linux figure is `4062c6c6daf50ef3…`). That is stronger than "both passed" — it
 makes the ladder's gathered-field digests, and the plot delta below, properties
 of the architecture and toolchain rather than of one machine, so a future
-single-host disagreement is a real signal. (An earlier sitting recorded mini-1
+single-host disagreement is a real signal. (An earlier sitting recorded macos-arm64-a
 as WITHHELD because every slot was held by other fleet agents. It was earned by
 giving `mac-run` `MAC_RUN_WAIT=2700` and letting it queue through ~9 minutes of
 `active=5/4` contention rather than retrying by hand; the withholding is
@@ -6047,7 +6049,7 @@ byte. `git status` cannot be used on a `mac-run` host to test any of this —
 `mac-run` does not ship `.git` — so the Mac deltas were obtained by capturing
 the regenerated bytes inside the same remote invocation and diffing locally.
 
-Also green on dbff790, all on elizabeth-hpc (job 8398 and job 8400):
+Also green on dbff790, all on linux-x86_64 (job 8398 and job 8400):
 `cargo build --release` over the whole workspace exit 0;
 `cargo clippy --release -p bench_graded_x_axis --all-targets -- -D warnings`
 exit 0 (and on an earlier sitting that was earned on a run which genuinely
@@ -6068,8 +6070,8 @@ obligation belongs to the substrate PR and is written up in
 `crates/field_core/MIGRATING-x_edges.md`.
 
 Raw output: `examples/bench_graded_x_axis/results/graded_x_axis.txt` (Linux,
-and the run the committed plot is from), `results/graded_x_axis-mini-1.txt` and
-`results/graded_x_axis-mini-2.txt` (both macOS, each header naming its
+and the run the committed plot is from), `results/graded_x_axis-macos-arm64-a.txt` and
+`results/graded_x_axis-macos-arm64-b.txt` (both macOS, each header naming its
 `MAC_RUN_HOST`, and byte-identical to each other);
 figure: `plots/graded_x_axis.svg`; full write-up, bands and weaknesses:
 [`bench_graded_x_axis/README.md`](bench_graded_x_axis/README.md).
@@ -6164,7 +6166,7 @@ owner queries against each other **and** the map's tree against p4est's own
 | 8 | 512 | 22 464 | 21.7 | 7 676.7 | 353.0× | 2 991.8 | 12 722.3 | 4.3× | 0 |
 | 10 | 1 000 | 43 000 | 20.9 | 14 313.6 | **686.5×** | 5 554.2 | 23 615.1 | 4.3× | 0 |
 
-Host: **elizabeth-hpc** (x86_64, `rustc 1.96.1`, build queue job 8139, release),
+Host: **linux-x86_64** (x86_64, `rustc 1.96.1`, build queue job 8139, release),
 p4est **2.8.7** via `P4EST_PREFIX=$HOME/.local/p4est-validation`, OpenMPI from
 `mpicc` on `PATH`, serial (mpisize = 1). The shapes are the claim: the map-based
 owner query is **flat** in the tree count (32.8 → 20.9 ns as the brick grows
@@ -6180,8 +6182,8 @@ map buys it is pruning a non-target root tree in three integer compares instead
 of two `p8est_qcoord_to_vertex` calls and a bbox build.
 
 **The same table on aarch64.** `mac-run --host auto` landed on
-**`Elizabeths-Mac-Mini-2`** (mini-2, Apple M6, `arm64`, `rustc 1.100.1`, p4est
-from `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`, OpenMPI 5.0.11), same
+**`macos-arm64-b`** (Apple M6, `arm64`, `rustc 1.100.1`, p4est
+from `P4EST_PREFIX=~/compute/opt/p4est`, OpenMPI 5.0.11), same
 command, same 50 000-point sample, `COST_EXIT=0`, 0 disagreements:
 
 | trees/axis | trees | leaves | `owner_rank_at` ns/pt | partition walk ns/pt | speedup | `find_leaf_at` ns/pt | vertex-bbox ns/pt | speedup |
@@ -6201,7 +6203,7 @@ map lookup, which is why its speedup ratio is larger at the same brick size.
 
 The table above is `mpisize = 1`, so it says nothing about the rank count. The
 same example was therefore run under `mpirun --oversubscribe` at
-np = **1, 2, 4, 8 and 16** (elizabeth-hpc, job 8237, 20 000 points per rank per
+np = **1, 2, 4, 8 and 16** (linux-x86_64, job 8237, 20 000 points per rank per
 row), which does two things.
 
 **It makes the owner cross-check strong.** Serially the comparison between
@@ -6261,7 +6263,7 @@ bit per axis and *is* the lexicographic index).
 ### What was actually run
 
 ```
-# elizabeth-hpc, build queue, x86_64, rustc 1.96.1,
+# linux-x86_64, build queue, x86_64, rustc 1.96.1,
 # P4EST_PREFIX=$HOME/.local/p4est-validation (p4est 2.8.7)
 cargo clippy --release -p field_p4est --all-targets, RUSTFLAGS='-D warnings'
                                           ->  CLIPPY_P4EST_EXIT=0        (job 8222)
@@ -6298,7 +6300,7 @@ this file — both sides append a section to it — and it was resolved by keepi
 no line of `crates/field_p4est/` conflicted, so the code this branch adds is
 byte-identical across all three bases.
 
-elizabeth-hpc build queue job **8360**, `HEAD=db86a36`, `BASE=dbff790`,
+linux-x86_64 build queue job **8360**, `HEAD=db86a36`, `BASE=dbff790`,
 `rustc 1.96.1`, `clippy 0.1.96`, p4est 2.8.7 via
 `P4EST_PREFIX=$HOME/.local/p4est-validation`:
 
@@ -6405,26 +6407,26 @@ itself exits **1** at every rank count for the documented
 > quoted here is the one obtained deterministically.
 
 **The aarch64 arm on this base: both minis, through `mac-run`, exit codes read
-directly.** p4est 2.8.7 found at `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
+directly.** p4est 2.8.7 found at `P4EST_PREFIX=~/compute/opt/p4est`
 exactly as `~/compute/env.sh` exports it, `rustc 1.100.1`, OpenMPI 5.0.11:
 
 | host | `-p field_p4est` | `-p field_amr/transfer/derive` | `--workspace --all-targets` | `mpi_two_rank_gate.py` | `point_query_cost` |
 |---|---|---|---|---|---|
-| `Elizabeths-Mac-Mini-2` (mini-2) | `M_P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `=0` | `M_WORKSPACE_BUILD_EXIT=0` | `=0`, `ALL CHECKS PASSED` | `M_COST_EXIT=0`, 0 disagreements |
-| `Elizabeths-Mac-Mini` (mini-1) | `M_P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `=0` | `M_WORKSPACE_BUILD_EXIT=0` | `=0`, `ALL CHECKS PASSED` | `M_COST_EXIT=0`, 0 disagreements |
+| `macos-arm64-b` | `M_P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `=0` | `M_WORKSPACE_BUILD_EXIT=0` | `=0`, `ALL CHECKS PASSED` | `M_COST_EXIT=0`, 0 disagreements |
+| `macos-arm64-a` | `M_P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `=0` | `M_WORKSPACE_BUILD_EXIT=0` | `=0`, `ALL CHECKS PASSED` | `M_COST_EXIT=0`, 0 disagreements |
 
-`mac-run` reported `exit=0 host=mini-2 wall=15s` and `exit=0 host=mini-1
+`mac-run` reported `exit=0 host=macos-arm64-b wall=15s` and `exit=0 host=macos-arm64-a
 wall=14s`. The workspace build is **new on this base** and green on both minis,
 for the same upstream `x_edges` reason as on x86_64. Both report the MPI gate's
-rank-summed line identically to each other and to elizabeth-hpc:
+rank-summed line identically to each other and to linux-x86_64:
 `np1_leaves=2256 np1_ghosts=0 np2_ghosts=296 np4_ghosts=624 checks_failed=0
 status=PASS`, and every rank's `boundary_owners` list is bit-identical across
 all three hosts.
 
 The cost table on this base from **both** minis — unlike the earlier bases,
-where only mini-2 was reached:
+where only macos-arm64-b was reached:
 
-| trees/axis | trees | mini-1 `owner_rank_at` | mini-1 walk | mini-1 speedup | mini-2 `owner_rank_at` | mini-2 walk | mini-2 speedup |
+| trees/axis | trees | macos-arm64-a `owner_rank_at` | macos-arm64-a walk | macos-arm64-a speedup | macos-arm64-b `owner_rank_at` | macos-arm64-b walk | macos-arm64-b speedup |
 |---|---|---|---|---|---|---|---|
 | 2 | 8 | 7.9 | 122.6 | 15.5× | 10.5 | 135.3 | 12.9× |
 | 4 | 64 | 6.1 | 722.0 | 117.5× | 6.9 | 762.4 | 111.2× |
@@ -6441,7 +6443,7 @@ than of their shape alone. Both show `owner_rank_at` **flat** (6–10 ns across 
 **Re-confirmed on the branch tip after a second rebase.** `origin/main` moved
 from `80dbaaf` to **`3f42048`** mid-sitting (the `benchcompare.py` comparators
 landed), so the branch was rebased onto it and the whole gate set re-run — this
-is the record that matters. elizabeth-hpc build queue job **8284**,
+is the record that matters. linux-x86_64 build queue job **8284**,
 `HEAD=e43fab9`, `BASE=3f42048`:
 
 ```
@@ -6494,7 +6496,7 @@ three files the branch *adds* are formatted, and they are clean.
 **The brick-map gate under `mpirun`, at the rank counts where the defect bit.**
 The original routing defect only appeared from np = 4 up, so the `brick_tree_map`
 binary was run under `mpirun --oversubscribe` at np = **1, 2, 4 and 8** (job
-8222, elizabeth-hpc): **every one of the 15 rank-instances reports `running 5
+8222, linux-x86_64): **every one of the 15 rank-instances reports `running 5
 tests` and `test result: ok. 5 passed; 0 failed`, with 0 panics and 0 `FAILED`**
 (at np = 8 one rank's result line is split by output interleaving, so a literal
 grep counts 7 of 8; the `running 5 tests` count is 8 and the panic count is 0). `mpirun` itself still
@@ -6504,9 +6506,9 @@ precisely why `tests/mpi_two_rank.rs` uses `harness = false` and why
 `mpi_two_rank_gate.py` exists.
 
 **The aarch64 arm, through `mac-run`, exit codes read directly** (host
-`Elizabeths-Mac-Mini-2`, `arm64`, `rustc 1.100.1`, p4est 2.8.7 from
-`P4EST_PREFIX=/Users/suehr/compute/opt/p4est` as `~/compute/env.sh` exports it,
-OpenMPI 5.0.11; `mac-run ... exit=0 host=mini-2`):
+`macos-arm64-b`, `arm64`, `rustc 1.100.1`, p4est 2.8.7 from
+`P4EST_PREFIX=~/compute/opt/p4est` as `~/compute/env.sh` exports it,
+OpenMPI 5.0.11; `mac-run ... exit=0 host=macos-arm64-b`):
 
 ```
 cargo test --release -p field_p4est                   ->  P4EST_TEST_EXIT=0
@@ -6515,7 +6517,7 @@ cargo test --release -p field_amr -p field_transfer -p field_derive
                                                       ->  OTHER_TEST_EXIT=0
 python3 crates/field_p4est/tests/mpi_two_rank_gate.py ->  MPI_GATE_EXIT=0
      np1_leaves=2256 np2_ghosts=296 np4_ghosts=624 checks_failed=0 ALL CHECKS PASSED
-     every rank's boundary_owners list bit-identical to elizabeth-hpc's
+     every rank's boundary_owners list bit-identical to linux-x86_64's
 mpirun --oversubscribe -np {1,2,4,8} <brick_tree_map>
                                      ->  every one of the 15 rank-instances
                                          `test result: ok. 5 passed`, 0 FAILED;
@@ -6525,17 +6527,17 @@ cargo run --release -p field_p4est --example point_query_cost -- 50000 3
 ```
 
 **Both minis**, against the final tree, each with p4est 2.8.7 found at
-`P4EST_PREFIX=/Users/suehr/compute/opt/p4est` as `~/compute/env.sh` exports it:
+`P4EST_PREFIX=~/compute/opt/p4est` as `~/compute/env.sh` exports it:
 
 | host | `cargo test -p field_p4est` | `mpi_two_rank_gate.py` | `brick_tree_map` under `mpirun` at np = 1, 2, 4, 8 |
 |---|---|---|---|
-| `Elizabeths-Mac-Mini-2` (mini-2) | `P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `MPI_GATE_EXIT=0`, `ALL CHECKS PASSED` | 15/15 rank-instances `5 passed`, 0 `FAILED` |
-| `Elizabeths-Mac-Mini` (mini-1) | `P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `MPI_GATE_EXIT=0`, `ALL CHECKS PASSED` | 15/15 rank-instances `5 passed`, 0 `FAILED` |
+| `macos-arm64-b` | `P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `MPI_GATE_EXIT=0`, `ALL CHECKS PASSED` | 15/15 rank-instances `5 passed`, 0 `FAILED` |
+| `macos-arm64-a` | `P4EST_TEST_EXIT=0`, 1+5+2+2 passed | `MPI_GATE_EXIT=0`, `ALL CHECKS PASSED` | 15/15 rank-instances `5 passed`, 0 `FAILED` |
 
 Both report the gate's rank-summed line identically —
 `np1_leaves=2256 np2_ghosts=296 np4_ghosts=624 checks_failed=0 status=PASS` —
-and identically to elizabeth-hpc. The **cost table** above is mini-2 only: by
-the time mini-1 had a free slot the remaining budget was better spent on the
+and identically to linux-x86_64. The **cost table** above is macos-arm64-b only: by
+the time macos-arm64-a had a free slot the remaining budget was better spent on the
 correctness legs than on a second timing arm, and a timing number from a Mac
 that had four other fleet jobs on it would be worth little anyway. Getting even
 these legs took five attempts across ~50 minutes; both minis were at or over
@@ -6551,8 +6553,8 @@ reaches dependencies, so clippy dies before it sees `field_p4est`. Moving the
 flag to the crate-scoped form, `-p field_p4est --all-targets -- -D warnings`,
 does **not** help: `clippy-driver` applies its `--` arguments to every path
 dependency cargo drives it for, not only the selected package, so the same
-`field_core` lint fires (measured: `CLIPPY_P4EST_ONLY_EXIT=101`, mini-2). The
-crate's clippy status is therefore recorded on **elizabeth-hpc only**
+`field_core` lint fires (measured: `CLIPPY_P4EST_ONLY_EXIT=101`, macos-arm64-b). The
+crate's clippy status is therefore recorded on **linux-x86_64 only**
 (`CLIPPY_P4EST_EXIT=0`, clippy 0.1.96, job 8139); under the Macs' newer clippy
 it is **unmeasured**, and that is a gap, not a pass. Fixing the `operator.rs`
 lint is a follow-up, not made here.
@@ -6569,7 +6571,7 @@ owns the documented tie point — rank 0 serially, where `cargo test` runs it.
 
 A scratch `dev_field_efvm` (`git archive HEAD`, `da60f9e`) with its `../field`
 path deps repointed at this worktree and the GRASS-unifying `[patch]` this box
-needs (`~/projects/grass`, `a92f4f3`), elizabeth-hpc build queue jobs 8123 and
+needs (`~/projects/grass`, `a92f4f3`), linux-x86_64 build queue jobs 8123 and
 — re-run after the rebase onto `3f42048`, against `FIELD_HEAD=6695f05` — **8287**
 (`mac-run` ships the current worktree and cannot ship an out-of-worktree scratch
 tree, so this leg is x86_64 only). Both runs agree line for line:
@@ -6658,7 +6660,7 @@ scratch tree, so this leg stays x86_64 only on every base.
   2.0× rise (on `3f42048`) and a 1.05× rise (on `dbff790`) for a 16× rise in
   `P`. That the two disagree by 2× is itself the point: neither is a fitted
   logarithm. np = 8 and np = 16 over-subscribe
-  elizabeth-hpc's 32 threads while other fleet jobs are running, and the
+  linux-x86_64's 32 threads while other fleet jobs are running, and the
   partition walk's cost rises over the same ladder from contention alone. So the
   ladder rules out a blow-up in `P`; it does not measure the logarithm. What *is*
   cleanly measured is the `O(T)` → `O(1)` change in the **tree** count, which is
@@ -6673,7 +6675,7 @@ scratch tree, so this leg stays x86_64 only on every base.
   `harness = false` binary like `mpi_two_rank.rs`, so the constraint cannot be
   forgotten, is a follow-up.
 - **And `mpirun`'s exit code on that leg is `1` even when every test passes** —
-  measured on mini-2 (see the fourth-base section): at np = 2 and np = 4,
+  measured on macos-arm64-b (see the fourth-base section): at np = 2 and np = 4,
   serialized, every rank printed `test result: ok. 5 passed; 0 failed`, and
   `mpirun` still exited **1** with OpenMPI 5.0.11's "exiting improperly"
   notice, because libtest's harness returns from `main` without calling
@@ -6713,7 +6715,7 @@ before this branch's diff, which touches only `crates/field_p4est/`. The
 `x_edges` field added to `field_core::UniformMeshConfig` by `1de1a47` is a
 non-defaulted public struct field, and four struct literals in the repo were not
 migrated with it. Measured on a pristine `git archive origin/main` tree
-(elizabeth-hpc build queue, jobs 8105 and 8113, `CARGO_TARGET_DIR` in scratch):
+(linux-x86_64 build queue, jobs 8105 and 8113, `CARGO_TARGET_DIR` in scratch):
 
 ```
 cargo build --release --workspace --all-targets --keep-going  ->  101, four sites:
@@ -6755,15 +6757,15 @@ was in this file — both sides append a section to it — resolved by keeping
 this entry is about, and **no line of `crates/field_p4est/` conflicted on any of
 the four bases**, so the code is byte-identical across all of them.
 
-The previous three bases were verified on **elizabeth-hpc** with the aarch64
+The previous three bases were verified on **linux-x86_64** with the aarch64
 minis used only for the cost table. On this base the ordering is reversed: the
 whole gate set ran on the **two Mac minis** (which is the track rule), with
-elizabeth-hpc keeping only the `dev_field_efvm` leg, which `mac-run` cannot ship
+linux-x86_64 keeping only the `dev_field_efvm` leg, which `mac-run` cannot ship
 because the scratch downstream tree lives outside the worktree.
 
-**mini-1** (`Elizabeths-Mac-Mini`, Apple M6, `arm64`, `rustc 1.100.1`,
-`clippy 0.1.100`, p4est 2.8.7 via `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`,
-OpenMPI 5.0.11), `mac-run --host mini-1`, exit **0**:
+**macos-arm64-a** (Apple M6, `arm64`, `rustc 1.100.1`,
+`clippy 0.1.100`, p4est 2.8.7 via `P4EST_PREFIX=~/compute/opt/p4est`,
+OpenMPI 5.0.11), `mac-run --host macos-arm64-a`, exit **0**:
 
 ```
 cargo test --release -p field_p4est                ->  A_P4EST_TEST_EXIT=0
@@ -6782,8 +6784,8 @@ RUSTFLAGS='-D warnings' cargo clippy --release -p field_p4est --all-targets
                                                    ->  A_CLIPPY_EXIT=101  (inherited, see below)
 ```
 
-**mini-2** (`Elizabeths-Mac-Mini-2`, same hardware and toolchain),
-`mac-run --host mini-2`, exit **0**:
+**macos-arm64-b** (same hardware and toolchain),
+`mac-run --host macos-arm64-b`, exit **0**:
 
 ```
 cargo build --release --workspace --all-targets     ->  B_WORKSPACE_BUILD_EXIT=0
@@ -6810,10 +6812,10 @@ error: manually filling a slice
     = note: `-D clippy::manual-slice-fill` implied by `-D warnings`
 ```
 
-`clippy::manual_slice_fill` is **new in clippy 1.100**; elizabeth-hpc runs
+`clippy::manual_slice_fill` is **new in clippy 1.100**; linux-x86_64 runs
 `clippy 0.1.96`, where the lint does not exist, which is why the three earlier
 bases recorded `CLIPPY_EXIT=0` for the same source. Two measurements pin it as
-inherited rather than introduced, both on mini-2 at `clippy 0.1.100`:
+inherited rather than introduced, both on macos-arm64-b at `clippy 0.1.100`:
 
 | command | exit |
 |---|---|
@@ -6828,7 +6830,7 @@ crate is clippy-clean on the newer toolchain; `field_core` has one pre-existing
 touched here because `field_core` is outside this change's scope. Carried as a
 follow-up.
 
-#### The cost table on mini-2, this base
+#### The cost table on macos-arm64-b, this base
 
 `cargo run --release -p field_p4est --example point_query_cost -- 50000 3`,
 serial (`mpisize = 1`), `B_COST_EXIT=0`, `disagree = 0` in every row:
@@ -6841,7 +6843,7 @@ serial (`mpisize = 1`), `B_COST_EXIT=0`, `disagree = 0` in every row:
 | 8 | 512 | 22 464 | 10.3 | 6 261.4 | 610.6× | 2 748.9 | 10 235.3 | 3.7× | 0 |
 | 10 | 1 000 | 43 000 | 9.5 | 11 865.0 | **1 248.9×** | 5 271.0 | 19 371.3 | 3.7× | 0 |
 
-Compare the mini-2 table on the `dbff790` base (8.3, 6.5, 6.1, 9.1, 8.7 ns/point
+Compare the macos-arm64-b table on the `dbff790` base (8.3, 6.5, 6.1, 9.1, 8.7 ns/point
 for the map query; 114.4 → 10 654.3 for the walk): the same host reproduces its
 own absolute numbers to within ~13% on the map column and ~12% on the walk
 column, across two bases and two sittings. That is the first *repeat* of these
@@ -6859,7 +6861,7 @@ factor **93.9** for that factor 125.
 Serially the comparison between `owner_rank_at` and the partition walk is weak:
 every in-domain point answers rank 0 either way, so a wrong *tree* would still
 agree. The example was therefore run under `mpirun --oversubscribe` on
-**mini-1** at np = **1, 2, 4, 8 and 12** (12 = the M6's core count; the earlier
+**macos-arm64-a** at np = **1, 2, 4, 8 and 12** (12 = the M6's core count; the earlier
 x86_64 ladder went to 16 on a 32-thread box), 20 000 points per rank per row:
 
 | np | `mpirun` exit | ranks printing `RESULT: all sampled points agree` | `RESULT: FAIL` lines | rows with `disagree != 0` |
@@ -6891,7 +6893,7 @@ leaves.
 
 #### The brick-map gate itself under `mpirun`
 
-`brick_tree_map` run directly as an MPI binary on mini-2, `--test-threads=1`:
+`brick_tree_map` run directly as an MPI binary on macos-arm64-b, `--test-threads=1`:
 
 | np | `test result: ok` lines | `test result: FAILED` lines | `mpirun` exit |
 |---|---|---|---|
@@ -6912,7 +6914,7 @@ Same scratch copy and same GRASS-unification as on `dbff790` (`dev_field_efvm`
 its `grass_*` path deps repointed at the git rev `field` itself pins, and
 `crates/field_core/DOWNSTREAM-x_edges.patch` applied — still needed, because
 `50f5497` migrated the sites inside `field`, not the eleven inside
-`dev_field_efvm`). elizabeth-hpc build queue job **8440**,
+`dev_field_efvm`). linux-x86_64 build queue job **8440**,
 `FIELD_HEAD=9b619e2`, `FIELD_BASE=50f5497`:
 
 | | |
@@ -6971,8 +6973,8 @@ derived, so they cannot drift apart.
 ### Measured, 2026-12-05 — three hosts, exit codes read directly
 
 Base `95e7e9d`. The whole arm set below was re-run on all three hosts **after**
-rebasing onto that commit (minis: `mac-run --host mini-1` / `mini-2`;
-elizabeth-hpc: queue job 8524), so no cell is inherited from an earlier base —
+rebasing onto that commit (minis: `mac-run --host macos-arm64-a` / `macos-arm64-b`;
+linux-x86_64: queue job 8524), so no cell is inherited from an earlier base —
 `main` moved twice while this branch was open and the table is the state of the
 last base, not of the first.
 
@@ -6982,7 +6984,7 @@ read through a pipe. `CFLAGS`, `CPPFLAGS`, `CXXFLAGS`, `LDFLAGS`,
 `<unset>` everywhere. On both minis `pkg-config` answered
 `command not found`, so no arm there can have come from pkg-config.
 
-| arm | expected | mini-1 `Elizabeths-Mac-Mini` (aarch64-apple-darwin, rustc 1.100.1) | mini-2 `Elizabeths-Mac-Mini-2` (same) | elizabeth-hpc (x86_64-linux, rustc 1.96.1) |
+| arm | expected | macos-arm64-a (aarch64-apple-darwin, rustc 1.100.1) | macos-arm64-b (same) | linux-x86_64 (x86_64-linux, rustc 1.96.1) |
 |---|---|---|---|---|
 | `cargo test --release --workspace --features mpi_backend` | 0 | **0**, 191 passed / 0 failed over 34 test binaries | **0**, same | **0**, same |
 | gate `p4est_crossrank_halo` | 0 | **0**, `1 passed, 0 failed, 0 skipped of 1` | **0**, same | **0**, same |
@@ -6990,18 +6992,18 @@ read through a pipe. `CFLAGS`, `CPPFLAGS`, `CXXFLAGS`, `LDFLAGS`,
 | `OMPI_HOME=<prefix>`, `MPI_HOME` unset | 0 | **0**, via `$OMPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, `OMPI_HOME=/usr` → `$OMPI_HOME/bin/mpicc --showme:*` → `/usr/lib/x86_64-linux-gnu/openmpi/…` |
 | `OMPI_HOME=/nonexistent/ompi`, `MPI_HOME` unset | non-zero, naming `OMPI_HOME` | **101**, `$OMPI_HOME is set, but no usable MPI install can be derived` + three tried lines | **101**, same | **101**, same |
 | `MPICC` = wrapper supporting only `-show` | 0 | **0**, parsed `-I`/`-L` out of its `gcc …` line → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, → `/usr/lib/x86_64-linux-gnu/openmpi/include:/usr/lib/x86_64-linux-gnu/openmpi/include/openmpi` and `…/openmpi/lib` |
-| default environment, no override set | 0 | **0**, `$MPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, `mpicc (PATH) --showme:*` → `/usr/lib/x86_64-linux-gnu/openmpi/…` — **byte-identical to the pre-change line**, which is the "elizabeth-hpc keeps working unchanged" check |
+| default environment, no override set | 0 | **0**, `$MPI_HOME/bin/mpicc --showme:*` → `~/compute/opt/openmpi-5.0.11/{include,lib}` | **0**, same | **0**, `mpicc (PATH) --showme:*` → `/usr/lib/x86_64-linux-gnu/openmpi/…` — **byte-identical to the pre-change line**, which is the "linux-x86_64 keeps working unchanged" check |
 
-p4est resolved as `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`
+p4est resolved as `P4EST_PREFIX=~/compute/opt/p4est`
 (`P4EST_PACKAGE_VERSION "2.8.7"`, exported by `~/compute/env.sh`) on both minis
-and as `P4EST_PREFIX=$HOME/.local/p4est-validation` on elizabeth-hpc, linking
+and as `P4EST_PREFIX=$HOME/.local/p4est-validation` on linux-x86_64, linking
 `static=p4est, static=sc` on all three.
 
 **The `mpi.h` acceptance check demonstrably bites, by accident.** The first
 version of the `-show` arm had its stand-in wrapper print
 `gcc -I<prefix>/include -L<prefix>/lib -lmpi` for `<prefix>` =
 `dirname(dirname($(command -v mpicc)))`. On the minis that is
-`~/compute/opt/openmpi` and the arm passed; on elizabeth-hpc it is `/usr`, and
+`~/compute/opt/openmpi` and the arm passed; on linux-x86_64 it is `/usr`, and
 Debian keeps `mpi.h` under `/usr/lib/x86_64-linux-gnu/openmpi/include`, not
 `/usr/include`. The build script **rejected** that candidate — exit 101, naming
 `$MPICC` — rather than compiling the shim against an include path with no
@@ -7014,7 +7016,7 @@ evidence for the acceptance check than any arm written to test it.
 **Second consumer: `field_p4est` builds, the tier above it does not — and did
 not before this change either.** `dev_field_efvm`'s `mpi_backend` feature pulls
 `dep:field_p4est`, so it compiles this build script. Two disposable clones of
-`dev_field_efvm` (local HEAD `da60f9e`) were built on elizabeth-hpc with
+`dev_field_efvm` (local HEAD `da60f9e`) were built on linux-x86_64 with
 `--release --features mpi_backend`, differing in exactly one thing — the
 `../field/crates/*` path dependencies pointed at **this branch** (`e44360e`,
 this work before the final rebase onto `95e7e9d`; `git diff` of
@@ -7060,7 +7062,7 @@ is WITHHELD; there was nothing to run.
   which `grass_mpi` enables by default. The arm proves the real MPI backend
   builds and its tests pass; it does **not** prove the feature flag switches
   anything, and it is not evidence about a no-MPI build.
-- **The `-show` arm used a stand-in, not MPICH.** Both minis and elizabeth-hpc
+- **The `-show` arm used a stand-in, not MPICH.** Both minis and linux-x86_64
   run Open MPI, whose wrapper answers `--showme:` and therefore never reaches
   the `-show` parser. It was exercised by pointing `$MPICC` at a throwaway script
   that exits 1 on `--showme:*` and echoes the host's real `mpicc -show` line on
@@ -7072,7 +7074,7 @@ is WITHHELD; there was nothing to run.
 - **The two Mac arms ran on a warm remote `target/`.** `mac-run` keeps
   `~/compute/work/<worktree>/target/`, so the workspace arm recompiled only the
   crates the build-script change invalidates; the whole seven-arm job finished
-  in **8 s** of wall clock on mini-1. The build script itself
+  in **8 s** of wall clock on macos-arm64-a. The build script itself
   re-ran on every arm — each one changes an environment variable the script
   declares in `rerun-if-env-changed`, and the chosen include/lib directories are
   echoed per arm — so the *discovery* is freshly measured each time even though
@@ -7082,7 +7084,7 @@ is WITHHELD; there was nothing to run.
   with no MPI at all, because all three fleet hosts have one. The text of that
   branch is reviewed code, not a measurement.
 - **`pkg-config ompi` and the Homebrew Cellar path are still unmeasured.** They
-  are probes 3 and 4 and no fleet host reaches them: elizabeth-hpc has
+  are probes 3 and 4 and no fleet host reaches them: linux-x86_64 has
   `pkg-config` but `mpicc` on `PATH` wins first, and the minis have no
   `pkg-config` binary at all. They are kept for hosts unlike ours and remain
   untested here.
@@ -7096,7 +7098,7 @@ is WITHHELD; there was nothing to run.
 
 ## Full-workspace clippy gate across clippy 0.1.96 and 0.1.100 (`auto/cfd-field-clippy-manual-slice-fill`, 2026-12-09)
 
-**What this closes.** Earlier entries in this document recorded that `crates/field_core/src/operator.rs:191` tripped `clippy::manual_slice_fill` under the Mac minis' `clippy 0.1.100` (blocking `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est` and downstream `field_core` consumers on aarch64), while `elizabeth-hpc`'s `clippy 0.1.96` did not emit that lint. On base `5c26fda`, `crates/field_core/src/operator.rs:191` was already fixed by commit `3bbed52` ("Use slice fill for FIELD cell vectors", 2026-12-05), leaving all five library crates (`field_core`, `field_mesh_derive`, `field_amr`, `field_p4est`, `field_transfer`) clippy-clean on both toolchains.
+**What this closes.** Earlier entries in this document recorded that `crates/field_core/src/operator.rs:191` tripped `clippy::manual_slice_fill` under the Mac minis' `clippy 0.1.100` (blocking `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est` and downstream `field_core` consumers on aarch64), while `linux-x86_64`'s `clippy 0.1.96` did not emit that lint. On base `5c26fda`, `crates/field_core/src/operator.rs:191` was already fixed by commit `3bbed52` ("Use slice fill for FIELD cell vectors", 2026-12-05), leaving all five library crates (`field_core`, `field_mesh_derive`, `field_amr`, `field_p4est`, `field_transfer`) clippy-clean on both toolchains.
 
 Sweeping the full workspace (`--workspace --all-targets --keep-going`) on both toolchains exposed remaining lints in six example packages:
 
@@ -7113,24 +7115,24 @@ Sweeping the full workspace (`--workspace --all-targets --keep-going`) on both t
 
 | Host & toolchain | Command | Before | After |
 |---|---|---|---|
-| `elizabeth-hpc` (`x86_64`, `rustc 1.96.1`, `clippy 0.1.96`, `P4EST_PREFIX=$HOME/.local/p4est-validation`) | `RUSTFLAGS='-D warnings' cargo clippy --workspace --all-targets` | **101** | **0** |
-| `elizabeth-hpc` (`x86_64`, `clippy 0.1.96`) | `cargo clippy --workspace --all-targets -- -D warnings` | **101** | **0** |
-| `elizabeth-hpc` (`x86_64`, `clippy 0.1.96`) | `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est --all-targets` | — | **0** |
-| `mini-2` (`Elizabeths-Mac-Mini-2`, `arm64`, `rustc 1.100.1`, `clippy 0.1.100`, `P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) | `RUSTFLAGS='-D warnings' cargo clippy --workspace --all-targets` | **101** | **0** |
-| `mini-2` (`arm64`, `clippy 0.1.100`) | `cargo clippy --workspace --all-targets -- -D warnings` | **101** | **0** |
-| `mini-2` (`arm64`, `clippy 0.1.100`) | `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est --all-targets` | — | **0** |
+| `linux-x86_64` (`x86_64`, `rustc 1.96.1`, `clippy 0.1.96`, `P4EST_PREFIX=$HOME/.local/p4est-validation`) | `RUSTFLAGS='-D warnings' cargo clippy --workspace --all-targets` | **101** | **0** |
+| `linux-x86_64` (`x86_64`, `clippy 0.1.96`) | `cargo clippy --workspace --all-targets -- -D warnings` | **101** | **0** |
+| `linux-x86_64` (`x86_64`, `clippy 0.1.96`) | `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est --all-targets` | — | **0** |
+| `macos-arm64-b` (`arm64`, `rustc 1.100.1`, `clippy 0.1.100`, `P4EST_PREFIX=~/compute/opt/p4est`) | `RUSTFLAGS='-D warnings' cargo clippy --workspace --all-targets` | **101** | **0** |
+| `macos-arm64-b` (`arm64`, `clippy 0.1.100`) | `cargo clippy --workspace --all-targets -- -D warnings` | **101** | **0** |
+| `macos-arm64-b` (`arm64`, `clippy 0.1.100`) | `RUSTFLAGS='-D warnings' cargo clippy -p field_p4est --all-targets` | — | **0** |
 
 ### Regression & downstream checks
 
-- `cargo test --workspace` on `elizabeth-hpc` (job 11036) and `mini-2` (`mac-run`): **exit 0** on both (33 suites, 186 passed, 0 failed, 10 ignored — identical to baseline job 10992).
+- `cargo test --workspace` on `linux-x86_64` (job 11036) and `macos-arm64-b` (`mac-run`): **exit 0** on both (33 suites, 186 passed, 0 failed, 10 ignored — identical to baseline job 10992).
 - `bench_conduction_transient selfcheck`: **exit 0**, every numeric JSON field bit-identical to pre-change baseline (only `wall_seconds` differed).
 - `dev_field_efvm` (`origin/main` `78e221a`, `--features mpi_backend`, pinned GRASS `3e00781`) via `tools/check_efvm_downstream.sh`: **exit 0** (job 11036).
 - `python3 tools/registry.py check`: **exit 0** (`16 example directories, 16 fragments, 15 gates, INDEX.md fresh`).
 
 ### Where this is weak
 
-- `.github/workflows/ci.yml` widens the cold-cache clippy gate to `--workspace --all-targets --no-deps -- -D warnings` and records the two measured toolchains (`clippy 0.1.96` on `elizabeth-hpc` and `clippy 0.1.100` on `mini-2`), but runs against rolling `dtolnay/rust-toolchain@stable`, so a future Rust release introducing new lints may require a follow-up sweep.
-- The `mini-2` runs used the warm remote `target/` and shared `sccache` on `mini-2`; all touched crates and workspace targets were rechecked, and `field_core` was already clean from `3bbed52`.
+- `.github/workflows/ci.yml` widens the cold-cache clippy gate to `--workspace --all-targets --no-deps -- -D warnings` and records the two measured toolchains (`clippy 0.1.96` on `linux-x86_64` and `clippy 0.1.100` on `macos-arm64-b`), but runs against rolling `dtolnay/rust-toolchain@stable`, so a future Rust release introducing new lints may require a follow-up sweep.
+- The `macos-arm64-b` runs used the warm remote `target/` and shared `sccache` on `macos-arm64-b`; all touched crates and workspace targets were rechecked, and `field_core` was already clean from `3bbed52`.
 ## The multi-rank p4est forest, in CI, over a rank ladder, with values (added 2026-12-05)
 
 ### The multi-rank p4est gate, in CI, over a rank ladder, with values (`bench_p4est_mpi`)
@@ -7143,8 +7145,8 @@ so this is not validation. Full write-up, bands and weaknesses:
 
 #### The verification hole this closes
 
-`crates/field_p4est/tests/mpi_two_rank_gate.py` existed, passed on elizabeth-hpc
-and on mini-2 (recorded above), and **was run automatically by nothing**. CI
+`crates/field_p4est/tests/mpi_two_rank_gate.py` existed, passed on linux-x86_64
+and on macos-arm64-b (recorded above), and **was run automatically by nothing**. CI
 discovers gates from the `[gate]` block of each `examples/*/bench.toml` — one
 step, `python3 tools/registry.py gates` — and a python script next to a crate
 test has no fragment to be discovered from. A worker reported that hole twice.
@@ -7157,12 +7159,12 @@ so the gate is an `examples/bench_<name>/` benchmark now:
 | `crates/field_p4est/tests/mpi_two_rank_gate.py`, discovered by nothing | `examples/bench_p4est_mpi/sweep.py`, discovered by `tools/registry.py gates` |
 | `[[test]]` block in `crates/field_p4est/Cargo.toml` | gone; the comment there records why |
 
-**The discovery actually happening**, elizabeth-hpc, 2026-12-05 — this is the
+**The discovery actually happening**, linux-x86_64, 2026-12-05 — this is the
 same command `.github/workflows/ci.yml`'s "Validation gates" step runs, with no
 `--only`, so the group line below is the CI step picking the new gate up:
 
 ```
-$ time python3 tools/registry.py gates            # elizabeth-hpc, job 7458
+$ time python3 tools/registry.py gates            # linux-x86_64, job 7458
 ::: PASS bench_conduction_transient (exit 0)
 ::: PASS bench_halo_partition (exit 0)
 ::: FAIL bench_mesh_identities (exit 1)
@@ -7189,7 +7191,7 @@ honestly-recorded FAIL on `main`, so the gates step is red on `main` already and
 for that reason. Every other gate, including the new one, passes.
 
 **The new gate costs the CI step almost nothing.** All ten gates together are
-**2 m 40 s** of wall clock on elizabeth-hpc with a warm `target/`, against the
+**2 m 40 s** of wall clock on linux-x86_64 with a warm `target/`, against the
 step's `timeout-minutes: 30`; `bench_p4est_mpi` alone is **3 s** for the whole
 six-rung ladder once its release binary exists (job 7443, 11:47:21 → 11:47:24).
 Its `bench.toml` declares `timeout_minutes = 15` as a cap on a cold build, not a
@@ -7210,18 +7212,18 @@ future non-p4est benchmark. The convention it encodes — *a benchmark that link
 p4est is named `bench_p4...`* — is written down in that file and in the root
 `Cargo.toml`.
 
-#### Measured: the rank ladder, elizabeth-hpc
+#### Measured: the rank ladder, linux-x86_64
 
 `python3 examples/bench_p4est_mpi/sweep.py`, re-measured on the **rebased**
 branch: build-queue jobs **8367** and **8385** (base `dbff790`) and **8451**
-(after a second rebase, onto `50f5497`), elizabeth-hpc,
+(after a second rebase, onto `50f5497`), linux-x86_64,
 x86_64-linux, OpenMPI 5.0.x `mpirun` (PRRTE), rustc 1.96.1,
 `P4EST_PREFIX=$HOME/.local/p4est-validation`. `ALL CHECKS PASSED`,
 `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS`; job 8367 also shows
 `::: PASS bench_p4est_mpi (exit 0)` from `tools/registry.py gates`, which is the
 one command `.github/workflows/ci.yml` invokes.
 
-The same ladder ran on **`mini-1`** (`MAC_RUN_HOST=Elizabeths-Mac-Mini`,
+The same ladder ran on **`macos-arm64-a`** (`MAC_RUN_HOST=macos-arm64-a`,
 `arm64`, macOS, p4est 2.8.7 at `$HOME/compute/opt/p4est`, Open MPI 5.0.11) via
 `mac-run --host auto`, and **every gated integer below is identical on both
 hosts**, as is the full `RESULT` line and all six `boundary_owners` strings. The
@@ -7274,7 +7276,7 @@ closes `field-p4est-reverse-and-registry-halo-gate` (VALIDATION.md).
 
 #### Measured: everything else that had to stay true
 
-elizabeth-hpc, build-queue jobs **7472** and **7505**, x86_64-linux, rustc
+linux-x86_64, build-queue jobs **7472** and **7505**, x86_64-linux, rustc
 1.96.1. Every exit code read with `echo $?` on the line after the command or
 through `${PIPESTATUS[0]}`, never from a pipe's tail.
 
@@ -7313,7 +7315,7 @@ stops being useful. Both are `src/` issues reported as follow-ups.
    `partition_point_owner_cb` in `crates/field_p4est/csrc/shim.c` to use
    `[qlo, qhi)` on every axis, the same half-open rule `search_point_qf` uses.
    Re-measured on the rebased branch at all six rungs on both hosts (jobs 8367 /
-   8385 and `mini-1`): the biconditional
+   8385 and `macos-arm64-a`): the biconditional
    `owner_rank_at(p) == Some(r) <=> rank r's find_leaf_at(p) is Some(_)` holds
    for every one of the 15 `BOUNDARY_PROBES`, including that point and including
    `[1.0, 1.0, 0.25]` (the closed-boundary case recorded earlier), and every
@@ -7342,7 +7344,7 @@ stops being useful. Both are `src/` issues reported as follow-ups.
   draft recorded both as "coded and reasoned, not provoked". Half of that is now
   closed, and closing it turned up a defect — see the next item.
 
-  Neither host has to over-subscribe on its own: elizabeth-hpc has 32 cores and
+  Neither host has to over-subscribe on its own: linux-x86_64 has 32 cores and
   a Mac mini 12, so `-np 8` fits in physical cores and `sweeplib.mpirun`'s
   first, flagless attempt succeeds. So the host was constrained instead, by
   **environment alone** — a `PRTE_MCA_prte_default_hostfile` naming
@@ -7368,7 +7370,7 @@ stops being useful. Both are `src/` issues reported as follow-ups.
 - **A `sweeplib` defect this provocation found, affecting every rank-ladder gate
   in the repo, now fixed.** `sweeplib.launch_complaint()` decided "did the
   launcher refuse?" by looking for `"not enough slots"`, `"slots"` or
-  `"oversubscribe"` in the output. On elizabeth-hpc, PRRTE's install is missing
+  `"oversubscribe"` in the output. On linux-x86_64, PRRTE's install is missing
   its help-text files, so a refusal prints only its *topic name*:
 
       Sorry!  You were supposed to get help about:
@@ -7419,11 +7421,11 @@ stops being useful. Both are `src/` issues reported as follow-ups.
   p4est and `mpirun` — a bare `cargo test` no longer touches them.
 - **The aarch64 arm is now MEASURED — the earlier WITHHELD is withdrawn — but
   one launcher is still a single point of failure.** The first draft of this
-  entry recorded aarch64 as WITHHELD after `mac-run --host mini-2 --wait 4200`
-  spent 104 minutes without a slot (`mini-2 active=4/4`, at times `5/4`, while
-  `mini-1` was `BAD cargo -V failed/hung`). On this run both minis answered `OK`
-  and `mac-run --host auto --wait 6600` got a slot on **`mini-1`**
-  (`MAC_RUN_HOST=Elizabeths-Mac-Mini`, `arm64`, `slot=2/4`), where the full
+  entry recorded aarch64 as WITHHELD after `mac-run --host macos-arm64-b --wait 4200`
+  spent 104 minutes without a slot (`macos-arm64-b active=4/4`, at times `5/4`, while
+  `macos-arm64-a` was `BAD cargo -V failed/hung`). On this run both minis answered `OK`
+  and `mac-run --host auto --wait 6600` got a slot on **`macos-arm64-a`**
+  (`MAC_RUN_HOST=macos-arm64-a`, `arm64`, `slot=2/4`), where the full
   six-rung ladder passed: `rungs_run=6 rungs_withheld=0 checks_failed=0
   status=PASS`, `SWEEP_EXIT=0`, `mac-run exit=0`. So the four rungs above
   np = 2, the bit-exactness of all 25,190 ghost columns, the reverse
@@ -7478,7 +7480,7 @@ For the record, the commits:
 | commit on `origin/main` | what it does |
 |---|---|
 | `ed57cf2` *field_p4est: owner_rank_at answers about the same cell find_leaf_at does* | rewrites `amr_forest_owner_rank` in `crates/field_p4est/csrc/shim.c` to use the **same half-open `[qlo, qhi)` containment rule** as the leaf search, plus `ForestGrid::cell_size_at_level`, and documents the convention on `ForestPartitionDirectory::owner_rank` / `overlapping_ranks` |
-| `ad84df8` *field_p4est: the mini-2 numbers, and the gate docstring's rank ladder* | the measured numbers for the above |
+| `ad84df8` *field_p4est: the macos-arm64-b numbers, and the gate docstring's rank ladder* | the measured numbers for the above |
 
 Between them they add **113 lines to `crates/field_p4est/tests/mpi_two_rank.rs`**
 (a `BOUNDARY_PROBES` list of the eight domain corners and six face centres, an
@@ -7510,9 +7512,9 @@ since **2026-12-04**: both minis carry a source-built p4est 2.8.7 under
 `field_p4est`'s build script reports exactly that when it runs there.
 
 **This is now measured rather than argued.** The full six-rung ladder ran on
-`mini-1` through `mac-run --host auto`, with **nothing set on the `mac-run`
+`macos-arm64-a` through `mac-run --host auto`, with **nothing set on the `mac-run`
 command line**, and the job's own first lines were
-`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`, a `lib/` listing showing
+`P4EST_PREFIX=~/compute/opt/p4est`, a `lib/` listing showing
 `libp4est.a` and `libsc.a`, and `mpirun (Open MPI) 5.0.11`. The gate then
 passed every rung. So the skill's parenthetical does not merely look stale: a
 worker who follows it sends p4est work to `qsub` and loses the aarch64 arm of
@@ -7552,21 +7554,21 @@ So this is a two-way cross-check, and both directions came out clean:
   sides of it rather than the walk-and-bbox pair. That is the check that would
   have caught a Morton-vs-row-major slip in the new map, and it is green.
 
-Evidence, elizabeth-hpc (`x86_64`, `P4EST_PREFIX=$HOME/.local/p4est-validation`)
+Evidence, linux-x86_64 (`x86_64`, `P4EST_PREFIX=$HOME/.local/p4est-validation`)
 and both minis (`arm64`, p4est 2.8.7 from `~/compute/env.sh`, nothing set on the
 `mac-run` line):
 
 | what | where | result |
 |---|---|---|
-| `tools/registry.py gates --only bench_p4est_mpi` | elizabeth-hpc, job **8511** | `::: PASS bench_p4est_mpi (exit 0)`, `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS` |
-| same | `mini-1`, `mac-run --host mini-1`, `slot=2/4` | same, `ALL CHECKS PASSED` |
-| `tools/registry.py gates` (the whole suite, exactly as CI runs it) | `mini-2`, `mac-run --host mini-2` | **16 passed, 0 failed, 0 skipped of 16** |
-| `tools/registry.py check` | elizabeth-hpc job 8513 (`tomllib`, py 3.12) and `mini-2` (`minitoml`, py **3.9.6**) | *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* from both readers |
-| `cargo test -p field_p4est` | `mini-2` and job 8513 | **10 passed, 0 failed** (1 lib + 5 `brick_tree_map` + 2 `forest_mesh` + 2 `partition_directory`) |
-| `cargo test --workspace` | elizabeth-hpc, job **8518** | **191 passed, 0 failed, 10 ignored** over 35 test-result lines |
-| `cargo clippy -p bench_p4est_mpi --all-targets -- -D warnings` | elizabeth-hpc, job **8518** | exit **0** |
-| `cargo build` and `cargo test`, `P4EST_PREFIX` **unset** | elizabeth-hpc, job **8519** | exit **0** and exit **0**, 28 green test-result lines |
-| committed plot regenerated by the gate | `mini-1`, pulled back with `mac-run --pull` | `git diff` on `plots/` **empty** — byte-identical |
+| `tools/registry.py gates --only bench_p4est_mpi` | linux-x86_64, job **8511** | `::: PASS bench_p4est_mpi (exit 0)`, `rungs_run=6 rungs_withheld=0 checks_failed=0 status=PASS` |
+| same | `macos-arm64-a`, `mac-run --host macos-arm64-a`, `slot=2/4` | same, `ALL CHECKS PASSED` |
+| `tools/registry.py gates` (the whole suite, exactly as CI runs it) | `macos-arm64-b`, `mac-run --host macos-arm64-b` | **16 passed, 0 failed, 0 skipped of 16** |
+| `tools/registry.py check` | linux-x86_64 job 8513 (`tomllib`, py 3.12) and `macos-arm64-b` (`minitoml`, py **3.9.6**) | *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* from both readers |
+| `cargo test -p field_p4est` | `macos-arm64-b` and job 8513 | **10 passed, 0 failed** (1 lib + 5 `brick_tree_map` + 2 `forest_mesh` + 2 `partition_directory`) |
+| `cargo test --workspace` | linux-x86_64, job **8518** | **191 passed, 0 failed, 10 ignored** over 35 test-result lines |
+| `cargo clippy -p bench_p4est_mpi --all-targets -- -D warnings` | linux-x86_64, job **8518** | exit **0** |
+| `cargo build` and `cargo test`, `P4EST_PREFIX` **unset** | linux-x86_64, job **8519** | exit **0** and exit **0**, 28 green test-result lines |
+| committed plot regenerated by the gate | `macos-arm64-a`, pulled back with `mac-run --pull` | `git diff` on `plots/` **empty** — byte-identical |
 
 **The cross-arch claim is stronger on this base than the wording it replaces.**
 Earlier bases claimed "every gated integer is identical". What was actually
@@ -7603,7 +7605,7 @@ that redirect to a file and read `$?` from the command itself. Nothing was
 reported green on the strength of the bad script, but it would have been.
 
 **What this base does *not* extend.** It is still two OpenMPI 5.0.11 launchers
-(5.0.x on elizabeth-hpc, 5.0.11 on the minis); the WITHHELD branch is still
+(5.0.x on linux-x86_64, 5.0.11 on the minis); the WITHHELD branch is still
 unreachable here for the two reasons recorded in the weaknesses above (an
 explicit `--oversubscribe` beats a `:NOOVERSUBSCRIBE` mapping policy, and a
 hostfile `max_slots` segfaults this `mpirun` instead of declining); and the
@@ -7621,14 +7623,14 @@ merge, and re-verified on both architectures:
 
 | what | where | result |
 |---|---|---|
-| `tools/registry.py check` | `elizabeth-hpc` (job **10971**) and `Elizabeths-Mac-Mini-2` (`mac-run`) | *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* (`RC=0`) |
-| `tools/registry.py gates --only bench_p4est_mpi` | `elizabeth-hpc` (job **10971**) | `::: PASS bench_p4est_mpi (exit 0)`, all 6 rungs `np = 1, 2, 3, 4, 6, 8`, all 24 rank lines `status=PASS` |
-| `tools/registry.py gates` (full CI suite) | `Elizabeths-Mac-Mini-2` (`arm64-Darwin`, `P4EST_PREFIX=/Users/suehr/compute/opt/p4est` from `~/compute/env.sh`, nothing set on CLI) | **16 passed, 0 failed, 0 skipped of 16**, including `::: PASS bench_p4est_mpi (exit 0)` |
-| cross-arch per-rank diff (`x86_64-Linux` vs `arm64-Darwin`) | `elizabeth-hpc` job **10971** vs `Elizabeths-Mac-Mini-2` | **24/24 `P4EST_MPI` lines byte-identical** |
-| regenerated plot pulled from `mini-2` | `mac-run --pull examples/bench_p4est_mpi/plots/p4est_mpi_ladder.svg` | `git diff` empty — byte-identical |
-| `cargo clippy -p field_p4est -p bench_p4est_mpi --all-targets -- -D warnings` | `elizabeth-hpc` (job **10983**) | exit **0** |
-| `cargo test --workspace` | `elizabeth-hpc` (job **10971**) and `Elizabeths-Mac-Mini-2` | **186 passed, 0 failed, 10 ignored** (libtest) + `brick_tree_map` and `empty_rank_owner` custom harnesses passing (186 vs 191 above because `10ba19e` converted `brick_tree_map.rs`'s 5 tests to `harness = false`) |
-| `env -u P4EST_PREFIX cargo build` & `cargo test` | `elizabeth-hpc` (job **10971**) and `Elizabeths-Mac-Mini-2` (build) | exit **0** |
+| `tools/registry.py check` | `linux-x86_64` (job **10971**) and `macos-arm64-b` (`mac-run`) | *17 example directories, 17 fragments, 16 gates, INDEX.md fresh* (`RC=0`) |
+| `tools/registry.py gates --only bench_p4est_mpi` | `linux-x86_64` (job **10971**) | `::: PASS bench_p4est_mpi (exit 0)`, all 6 rungs `np = 1, 2, 3, 4, 6, 8`, all 24 rank lines `status=PASS` |
+| `tools/registry.py gates` (full CI suite) | `macos-arm64-b` (`arm64-Darwin`, `P4EST_PREFIX=~/compute/opt/p4est` from `~/compute/env.sh`, nothing set on CLI) | **16 passed, 0 failed, 0 skipped of 16**, including `::: PASS bench_p4est_mpi (exit 0)` |
+| cross-arch per-rank diff (`x86_64-Linux` vs `arm64-Darwin`) | `linux-x86_64` job **10971** vs `macos-arm64-b` | **24/24 `P4EST_MPI` lines byte-identical** |
+| regenerated plot pulled from `macos-arm64-b` | `mac-run --pull examples/bench_p4est_mpi/plots/p4est_mpi_ladder.svg` | `git diff` empty — byte-identical |
+| `cargo clippy -p field_p4est -p bench_p4est_mpi --all-targets -- -D warnings` | `linux-x86_64` (job **10983**) | exit **0** |
+| `cargo test --workspace` | `linux-x86_64` (job **10971**) and `macos-arm64-b` | **186 passed, 0 failed, 10 ignored** (libtest) + `brick_tree_map` and `empty_rank_owner` custom harnesses passing (186 vs 191 above because `10ba19e` converted `brick_tree_map.rs`'s 5 tests to `harness = false`) |
+| `env -u P4EST_PREFIX cargo build` & `cargo test` | `linux-x86_64` (job **10971**) and `macos-arm64-b` (build) | exit **0** |
 
 The `mac-fleet` skill (`~/.claude/skills/mac-fleet/SKILL.md`, line 33) still
 carries the stale `"no p4est on the Macs yet"` parenthetical and needs a
@@ -7644,7 +7646,7 @@ fleet-side edit.
 - **Independent references & pass bands:**
   1. **Stiff added-mass FSI oscillator** (25 Backward-Euler steps, $m_a / m_s \in \{2, 10, 25, 100\}$): explicit coupling ($\omega = 1$) must diverge ($|d| > 10^4$ after 10 iterations for $m_a / m_s \ge 10$); Aitken and IQN-ILS must converge on every step with $\max |d - d_{\text{mono}}| < 10^{-10}$, and IQN-ILS with reuse must average $\le 4$ iterations/step.
   2. **Two-domain coupled CHT across coprime mismatched grids** ($N_{y,1} = 13$ vs $N_{y,2} = 19$, conductivity ratio $k_1 / k_2 = 10$ where unrelaxed Dirichlet–Neumann diverges, non-uniform left wall $T_L(y) = 400 + 40 \cos(\pi y / H)$, right wall $T_R = 300$): interface heat-rate conservation relative error $< 10^{-12}$, global two-domain energy balance $< 10^{-11}$, and mean heat rate within $1\%$ of exact 1D CHT.
-- **Measured results (elizabeth-hpc, `x86_64-unknown-linux-gnu`, `python3 examples/bench_precice_coupling/sweep.py`):**
+- **Measured results (linux-x86_64, `x86_64-unknown-linux-gnu`, `python3 examples/bench_precice_coupling/sweep.py`):**
 
 | Case | Parameter / Mapper | Explicit / Iters | Error / Conservation | Verdict |
 |---|---|---|---|---|
@@ -7725,7 +7727,7 @@ number moves**.
 
 ### Pass bands, stated before running, and results
 
-Executed on **mini-2** (`Elizabeths-Mac-Mini-2`, Apple M6, 12 cores,
+Executed on **macos-arm64-b** (Apple M6, 12 cores,
 `arm64-Darwin`) via `mac-run`, `cargo test --release --workspace` and
 `cargo test --release -p field_core --test face_accumulation_order -- --nocapture`,
 on 2026-12-09 (rebased onto `main` at `5c26fda`).
@@ -7755,7 +7757,7 @@ reordering, so two controls are part of the file:
 
 The gate was also run against `origin/main`'s pre-fix `for_each_face` (a
 `git archive` of `origin/main` in a scratch tree, with this test file dropped in;
-job **8291** on elizabeth-hpc, `cargo test -p field_core --test
+job **8291** on linux-x86_64, `cargo test -p field_core --test
 face_accumulation_order`): **4 of 6 tests fail**, with
 
 ```
@@ -7805,12 +7807,12 @@ tests are the two that do not depend on it.
 
 ### Side effects and downstream consumer verification (rebased onto `5c26fda`, 2026-12-09)
 
-- **`field` workspace tests and clippy** (`mini-2`, `arm64-Darwin`):
+- **`field` workspace tests and clippy** (`macos-arm64-b`, `arm64-Darwin`):
   `cargo test --release --workspace` passed with 0 failures (including all 6
   tests in `face_accumulation_order`), and
   `cargo clippy -p field_core --all-targets -- -D warnings` passed with 0
   warnings.
-- **`bench_mesh_identities`** (`mini-2`, `arm64-Darwin`):
+- **`bench_mesh_identities`** (`macos-arm64-b`, `arm64-Darwin`):
   `OMPI_MCA_mpi_yield_when_idle=1 python3 examples/bench_mesh_identities/sweep.py`
   exited **0** (`ALL CHECKS PASSED: 117 rows over 6 cases; round-off band
   1e-14, defect band 1e-09; no pinned expected failures`). Cross-rank ghost/face
@@ -7820,14 +7822,14 @@ tests are the two that do not depend on it.
   and `grass` `3e00781`), patched to this FIELD branch via `.cargo/config.toml`:
   - `cargo metadata --format-version 1 | python3 -I .github/scripts/assert-single-copy.py`:
     **PASS** (`24 GRASS/FIELD crates`, single GRASS and FIELD copy).
-  - `cargo test --release --examples` (`mini-2`, `arm64-Darwin`): **PASS** (0
+  - `cargo test --release --examples` (`macos-arm64-b`, `arm64-Darwin`): **PASS** (0
     failed).
-  - `python3 examples/ci_validation.py smoke` (`mini-2`, `arm64-Darwin`):
+  - `python3 examples/ci_validation.py smoke` (`macos-arm64-b`, `arm64-Darwin`):
     **PASS** (`ALL VALIDATIONS PASSED (mode=smoke)`).
-  - `cargo test --release --workspace` (`mini-1`, `arm64-Darwin`): 484 passed,
+  - `cargo test --release --workspace` (`macos-arm64-a`, `arm64-Darwin`): 484 passed,
     1 failed (`test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation`,
     `solid cell count 160 off`). A controlled unpatched run of the same test on
-    stock `dev_field_efvm` `78e221a` (`field` `5c26fda`) on `mini-2` failed
+    stock `dev_field_efvm` `78e221a` (`field` `5c26fda`) on `macos-arm64-b` failed
     identically (`exit 101`, `solid cell count 160 off`), confirming this is a
     pre-existing `dev_field_efvm` defect unrelated to `for_each_face`.
 
@@ -7862,7 +7864,7 @@ iterate and residual over 4 windows × 40 iterations, both `a6c78d6a05938be6`).
 Second consumers: `dev_couple_peri_cfd` and `dev_couple_sph_cfd`, whose
 coupling interfaces are distributed by SOIL's domain decomposition.
 
-**Bands and results** (`mini-2`, arm64-Darwin, OpenMPI 5.0.11; `N = 4096`,
+**Bands and results** (`macos-arm64-b`, arm64-Darwin, OpenMPI 5.0.11; `N = 4096`,
 uneven slices, 3 time windows, 1/2/3/4 ranks): iterate parity vs serial
 ≤ 1e-12 (measured ≤ 3.4e-15 Aitken, ≤ 2.1e-13 IQN-ILS; exactly 0 at 1 rank);
 vs closed form ≤ 1e-8 (8.4e-11, 1.6e-11); iteration counts and IQN-ILS QR
@@ -7905,8 +7907,8 @@ and broke `dev_field_efvm`, which path-depends on this tree.
 
 **Those four lines were already fixed before this branch started**, by
 `8c22281` on a pending branch that has since landed on `main`. Re-measured here
-from a pristine `git archive origin/main dbff790` tree, on **mini-1**
-(`Elizabeths-Mac-Mini`, Apple M6, `aarch64-apple-darwin`, `cargo 1.100.1`), via
+from a pristine `git archive origin/main dbff790` tree, on **macos-arm64-a**
+(Apple M6, `aarch64-apple-darwin`, `cargo 1.100.1`), via
 `mac-run`:
 
 ```
@@ -7936,7 +7938,7 @@ naming `None` for an axis it does not use now ends with `..Default::default()`:
 Measured rather than asserted. A stand-in field `pub w_edges: Option<Vec<f64>>`
 was injected into `UniformMeshConfig` (declaration plus its `Default` entry,
 byte-identically in both trees) and `cargo check --all-targets` run in each, on
-`elizabeth-hpc`, x86-64 Linux, `cargo 1.96.1`, queue job **8427**:
+`linux-x86_64`, x86-64 Linux, `cargo 1.96.1`, queue job **8427**:
 
 | tree | exit | `E0063` errors | distinct sites |
 |---|---|---|---|
@@ -8007,7 +8009,7 @@ over three axes equals the maximum over two. Confirmed by running the whole
 suite on both trees, on two different Macs:
 
 ```
-                                        BEFORE (mini-1)      AFTER (mini-2)
+                                        BEFORE (macos-arm64-a)      AFTER (macos-arm64-b)
 cargo test --release --workspace        186 passed, 0 failed  187 passed, 0 failed
   suites reporting                      32                    32
 cargo test --release (default members)  RC=0                  RC=0
@@ -8027,7 +8029,7 @@ passing on aarch64/macOS**; the predecessor entry had to withhold it.
 **No new lint.** `cargo clippy --all-targets -- -D warnings` over the fourteen
 packages this branch touches plus their substrate (every default member except
 `bench_conduction_transient`, whose 8 pre-existing lints are recorded in the
-predecessor entry), both trees, `elizabeth-hpc`, `cargo 1.96.1`, queue job
+predecessor entry), both trees, `linux-x86_64`, `cargo 1.96.1`, queue job
 **8468**:
 
 ```
@@ -8053,7 +8055,7 @@ instead.
 What the patch was papering over is **not fixed by deleting it**, and is
 recorded rather than claimed:
 
-| scratch graft, `elizabeth-hpc`, `cargo 1.96.1` | result |
+| scratch graft, `linux-x86_64`, `cargo 1.96.1` | result |
 |---|---|
 | `dev_field_efvm` `da60f9e` vs field `dbff790`, unpatched (job **8421**) | `cargo check --workspace --all-targets` exits **101** -- `E0063 missing field x_edges` at `crates/cfd_output/src/lib.rs:169`, `crates/cfd_solver/src/tests.rs:14` and `:263` |
 | `dev_field_efvm` + the `..Default::default()` migration (14 sites) vs **this branch** (jobs **8430**, **8449**) | `cargo check --workspace --all-targets` exits **0**; `cargo test --release --workspace` exits **0** with **41 passed, 0 failed** over 29 suites -- the same 41 the predecessor entry recorded for that tier |
@@ -8069,12 +8071,10 @@ measured (`cfd-field-graded-x-axis-ladder-bench` landed, adding
 `examples/bench_graded_x_axis` and a fifteenth gate). The branch was rebased and
 **every claim above was re-run from scratch on the new base**, both halves on
 the same day with the same toolchain, on the two Macs in parallel: BEFORE is a
-pristine `git archive origin/main 50f5497` tree on **mini-1**
-(`Elizabeths-Mac-Mini`), AFTER is this branch on **mini-2**
-(`Elizabeths-Mac-Mini-2`), both `aarch64-apple-darwin`, `cargo 1.100.1`, p4est
+pristine `git archive origin/main 50f5497` tree on **macos-arm64-a**, AFTER is this branch on **macos-arm64-b**, both `aarch64-apple-darwin`, `cargo 1.100.1`, p4est
 at `$HOME/compute/opt/p4est`.
 
-| check | BEFORE (`50f5497`, mini-1) | AFTER (this branch, mini-2) |
+| check | BEFORE (`50f5497`, macos-arm64-a) | AFTER (this branch, macos-arm64-b) |
 |---|---|---|
 | `cargo check --workspace --all-targets` | **0** | **0** |
 | `cargo test --release --workspace` | **0** — 186 passed, 0 failed, 33 suites | **0** — **187** passed, 0 failed, 33 suites |
@@ -8112,11 +8112,11 @@ the check on that.
 ### Re-earned on the third base (`5c26fda`, `v0.1.0`)
 
 Rebased onto `origin/main` `5c26fda` (2026-12-09) and re-run from scratch on
-**mini-2** (`Elizabeths-Mac-Mini-2`, `aarch64-apple-darwin`, `cargo 1.100.1`,
-`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) via `mac-run`: BEFORE is a
+**macos-arm64-b** (`aarch64-apple-darwin`, `cargo 1.100.1`,
+`P4EST_PREFIX=~/compute/opt/p4est`) via `mac-run`: BEFORE is a
 pristine `git archive origin/main 5c26fda` tree; AFTER is this rebased branch.
 
-| check | BEFORE (`5c26fda`, mini-2) | AFTER (this branch, mini-2) |
+| check | BEFORE (`5c26fda`, macos-arm64-b) | AFTER (this branch, macos-arm64-b) |
 |---|---|---|
 | `cargo check --workspace --all-targets` | **0** | **0** |
 | `cargo test --release --workspace` | **0** — 186 passed, 0 failed, 33 suites | **0** — **187** passed, 0 failed, 33 suites |
@@ -8128,7 +8128,7 @@ pristine `git archive origin/main 5c26fda` tree; AFTER is this rebased branch.
 Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
 the repo's own `tools/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`
 (with GRASS `3e00781` `v0.1.2` matching `5c26fda`'s pin and
-`P4EST_PREFIX=$HOME/.local/p4est-validation`, `elizabeth-hpc`, queue job
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, `linux-x86_64`, queue job
 **10984**): unpatched `dev_field_efvm` exits **101** (`E0063: missing field
 x_edges`); with only the 14-site `..Default::default()` migration applied in a
 scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits **0**
@@ -8138,12 +8138,11 @@ scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits **0**
 
 Rebased onto `origin/main` `351a632` (2026-12-09, after `cfd-field-stl-sdf-geometry-loader`,
 `cfd-field-clippy-manual-slice-fill`, and `cfd-field-p4est-mpi-gate-ci-rank-ladder`
-landed) and re-run from scratch on **mini-2** (`Elizabeths-Mac-Mini-2`,
-`aarch64-apple-darwin`, `cargo 1.100.1`, `clippy 0.1.100`,
-`P4EST_PREFIX=/Users/suehr/compute/opt/p4est`) via `mac-run`: BEFORE is a
+landed) and re-run from scratch on **macos-arm64-b** (`aarch64-apple-darwin`, `cargo 1.100.1`, `clippy 0.1.100`,
+`P4EST_PREFIX=~/compute/opt/p4est`) via `mac-run`: BEFORE is a
 pristine `git archive origin/main 351a632` tree; AFTER is this rebased branch.
 
-| check | BEFORE (`351a632`, mini-2) | AFTER (this branch, mini-2) |
+| check | BEFORE (`351a632`, macos-arm64-b) | AFTER (this branch, macos-arm64-b) |
 |---|---|---|
 | `cargo check --workspace --all-targets` | **0** | **0** |
 | `cargo test --release --workspace` | **0** — 201 passed, 0 failed, 10 ignored, 37 suites | **0** — **202** passed, 0 failed, 10 ignored, 37 suites |
@@ -8156,7 +8155,7 @@ pristine `git archive origin/main 351a632` tree; AFTER is this rebased branch.
 Downstream `dev_field_efvm` `da60f9e` re-checked against this rebased tree using
 `tools/check_efvm_downstream.sh --workspace --cargo-arg --all-targets` (with GRASS
 `3e00781` `v0.1.2` and `P4EST_PREFIX=$HOME/.local/p4est-validation`,
-`elizabeth-hpc`, queue job **11094**): unpatched `dev_field_efvm` exits **101**
+`linux-x86_64`, queue job **11094**): unpatched `dev_field_efvm` exits **101**
 (`E0063: missing field x_edges`); with only the 14-site `..Default::default()`
 migration applied in a scratch copy (no `DOWNSTREAM-x_edges.patch`), it exits
 **0** (`Downstream EFVM check passed`).
@@ -8171,7 +8170,7 @@ rebased cleanly under this branch's two new steps). Three pristine trees, run
 concurrently via `mac-run`, `aarch64-apple-darwin`, `cargo 1.100.1`,
 `P4EST_PREFIX=$HOME/compute/opt/p4est` except where stated:
 
-| check | RED (`3f42048`, mini-1) | BEFORE (`67b8701`, mini-2) | AFTER (this branch, mini-2) |
+| check | RED (`3f42048`, macos-arm64-a) | BEFORE (`67b8701`, macos-arm64-b) | AFTER (this branch, macos-arm64-b) |
 |---|---|---|---|
 | `cargo check --workspace --all-targets` | **101** | **0** | **0** |
 | `cargo test -p field_core --no-run` | **101** | — | — |
@@ -8193,7 +8192,7 @@ of it against this branch -- `crates/field_core/DOWNSTREAM-x_edges.patch`
 deleted, nothing applied -- through
 `.github/scripts/check_efvm_downstream.sh --workspace --cargo-arg --all-targets`
 (GRASS `3e00781` = this tree's `Cargo.lock` pin,
-`P4EST_PREFIX=$HOME/.local/p4est-validation`, `elizabeth-hpc`, queue job
+`P4EST_PREFIX=$HOME/.local/p4est-validation`, `linux-x86_64`, queue job
 **11244**) exits **0**: `Downstream EFVM check passed`. This supersedes the
 "red against field main" statements in the sections above, which were true of
 `da60f9e`. Its literals are still exhaustive, so they will break on the next
@@ -8301,8 +8300,7 @@ directly and never touch the face list the cached path sweeps.
 `tools/` → `.github/scripts/` move) and everything below the earlier sitting was
 re-run on that base. Exit codes captured directly, never through a pipe.
 
-Benchmark, `mac-run --host auto` on `Elizabeths-Mac-Mini` (mini-1,
-`aarch64-apple-darwin`, release), `sweep.py --local`, **exit 0**; the committed
+Benchmark, `mac-run --host auto` on `macos-arm64-a` (`aarch64-apple-darwin`, release), `sweep.py --local`, **exit 0**; the committed
 figure is from this run:
 
 ```
@@ -8315,15 +8313,14 @@ g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)          P
 ```
 
 Before/after on the fixed case `stretched_n32` (32³, geometric y/z grading, the
-quietest case of the sitting at `face_ns_ratio = 1.031`), per step on mini-1:
+quietest case of the sitting at `face_ns_ratio = 1.031`), per step on macos-arm64-a:
 obtaining `h_i` **620,146 ns → 4,877 ns** (127×); one RK3-shaped face sweep
 3,824,394 → 3,942,696 ns (unchanged code; +3.1% is the noise floor of a Mac
 whose four slots were all busy); `h_i` as a fraction of the face sweep
 **0.1622 → 0.00124**. Per-case table in the bench README.
 
 **Earlier sitting: base `5c26fda`** (kept as an independent second measurement).
-Benchmark, through `mac-run --host auto` on `Elizabeths-Mac-Mini-2` (mini-2,
-`aarch64-apple-darwin`, release):
+Benchmark, through `mac-run --host auto` on `macos-arm64-b` (`aarch64-apple-darwin`, release):
 
 ```
 g_complete        6/6 cases complete                                        PASS
@@ -8335,7 +8332,7 @@ g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)        PAS
 CHECKS PASSED                                       SWEEP_MAC_SINGLE_EXIT=0
 ```
 
-Per-step cost on `stretched_n48` (mini-2, the quietest case of this sitting —
+Per-step cost on `stretched_n48` (macos-arm64-b, the quietest case of this sitting —
 `face_ns_ratio = 0.9932` — so the numbers are not read through timing noise):
 obtaining `h_i` falls from **2,303,108 ns to 25,594 ns**, a factor of 90 (and
 **106×** on `stretched_n32`, 484,380 → 4,579 ns, `face_ns_ratio = 0.9715`),
@@ -8345,7 +8342,7 @@ term goes from **0.1972 to 0.00221** (and `h_i` + reduction from **0.2717 to
 0.0703**). The followup's figure was "about a third", measured in
 dev_field_efvm's RK3; FIELD's own kernel puts the sweep alone at 0.197 and
 sweep + reduction at 0.272, which reproduces the *shape* of the claim and not
-its digit. The local x86_64 run on `elizabeth-hpc` (`sweep.py --local`) also
+its digit. The local x86_64 run on `linux-x86_64` (`sweep.py --local`) also
 exits 0 (`6/6 PASS`, worst cost ratio 0.0538 at `adapting_n32`, least
 `recompute/face` 0.1830 at `stretched_n64`).
 
@@ -8367,23 +8364,23 @@ would report the pipe's status and has already produced one false green in this
 project). Current base `67b8701`:
 
 ```
-cargo test --release --workspace        mini-2, aarch64-apple-darwin (mac-run)
+cargo test --release --workspace        macos-arm64-b, aarch64-apple-darwin (mac-run)
                                         276 passed / 0 failed / 10 ignored over 49 targets
                                         TEST_EXIT=0
-cargo test --release --workspace        elizabeth-hpc, x86_64, rustc 1.96.1 (qsub)
+cargo test --release --workspace        linux-x86_64, x86_64, rustc 1.96.1 (qsub)
                                         276 passed / 0 failed / 10 ignored over 49 targets
                                         WS_TEST_EXIT=0
 cargo test --release -p field_p4est --test geometry_revision
-                                        elizabeth-hpc, with p4est (not a default member)
+                                        linux-x86_64, with p4est (not a default member)
                                         3 passed / 0 failed            P4EST_EXIT=0
 cargo clippy --release -p field_core -p field_amr -p field_transfer
              -p bench_geometry_revision --all-targets -- -D warnings
-                                        mini-1, aarch64-apple-darwin   EXIT=0
+                                        macos-arm64-a, aarch64-apple-darwin   EXIT=0
 ```
 
 **Final rebase onto `0a022ff`** (main moved again while the above ran; the
 rebase touched only `examples/INDEX.md` — regenerated with `registry.py index` —
-and this file, no Rust conflicts). Re-checked on that base on `elizabeth-hpc`:
+and this file, no Rust conflicts). Re-checked on that base on `linux-x86_64`:
 
 ```
 cargo check --workspace --all-targets   P4EST_PREFIX set     CHECK_EXIT=0
@@ -8394,17 +8391,17 @@ registry.py check / crosscheck                               OK / OK
 ```
 
 The base-vs-branch gate comparison below was made on `67b8701` and was not
-repeated on `0a022ff`. On mini-1 (`aarch64-apple-darwin`, `mac-run`), same base:
+repeated on `0a022ff`. On macos-arm64-a (`aarch64-apple-darwin`, `mac-run`), same base:
 `cargo test --release --workspace` 282 passed / 0 failed / 10 ignored over 51
 targets (`TEST_EXIT=0`); `cargo clippy --release -p field_core -p field_amr
 -p field_transfer -p bench_geometry_revision --all-targets -- -D warnings`
 (`CLIPPY_EXIT=0`); `bench_geometry_revision/sweep.py --local` 6/6 PASS
 (`SWEEP_EXIT=0`; worst cost ratio 0.0503 at `adapting_n32`, least
 `recompute/face` 0.0849 at `stretched_n64`, 9 identical rebuilds → 10 sweeps).
-The committed figure is still the earlier `67b8701` mini-1 run.
+The committed figure is still the earlier `67b8701` macos-arm64-a run.
 
 **The enumeration gate caught a real miss after the rebase.** The first
-post-rebase workspace run on mini-2 failed exactly one test,
+post-rebase workspace run on macos-arm64-b failed exactly one test,
 `mutating_paths_are_all_covered`: `crates/field_core/tests/operators_closed_form.rs`
 (on main since `b73df0f`) defines two `FvMesh` fixtures, `TwoCellMesh` and
 `TwoLevelMesh`, that did not override `geometry_revision()`. That is the
@@ -8418,7 +8415,7 @@ assertions changed. The green numbers above are after that fix.
 
 **One honest red, pre-existing and not touched.**
 `cargo clippy --release --workspace --all-targets -- -D warnings` exits 101 on
-mini-2 at `crates/field_geom/src/bvh.rs:568` (`needless_range_loop`), a file
+macos-arm64-b at `crates/field_geom/src/bvh.rs:568` (`needless_range_loop`), a file
 this change does not touch; clippy stops at that crate, so the touched crates
 were linted by name instead (above). On base `5c26fda` the same command was red
 on four lints in `examples/bench_conduction_transient/` instead. Recorded rather
@@ -8429,7 +8426,7 @@ than quietly narrowed.
 **Current base `67b8701`.** Two clean exports were made with `git archive` —
 `base` = the merge base `67b8701`, `head` = this branch — and every registered
 gate (`.github/scripts/registry.py gates`) was run in each, on the **same host**
-(`elizabeth-hpc`, x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`).
+(`linux-x86_64`, x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`).
 The two gates that default to `mac-run` (`bench_ghost_band_bc_order`,
 `bench_mesh_operators`) were run with `--local` in *both* trees, so no
 comparison crosses an architecture. Exit codes captured directly:
@@ -8489,7 +8486,7 @@ the previous base (15 gates, 15 green) found the same three classes of
 timing/id-only difference; the details follow.
 
 
-All 15 other example gates were re-run on this branch on `elizabeth-hpc`
+All 15 other example gates were re-run on this branch on `linux-x86_64`
 (x86_64, Linux, release, `P4EST_PREFIX=$HOME/.local/p4est-validation`,
 `OMPI_ALLOW_RUN_AS_ROOT=1`), with each sweep's exit code captured directly —
 re-verified after rebasing onto `5c26fda`:
@@ -8513,7 +8510,7 @@ diffs that *did* appear are accounted for:
 
 | what differed | files | cause |
 |---|---|---|
-| `host`, `arch`, `wall_seconds` only | `bench_amr_conservation/out/*.json` (12) | main's copies were recorded on mini-2 (aarch64); this run was on elizabeth-hpc. Every physics field byte-identical. |
+| `host`, `arch`, `wall_seconds` only | `bench_amr_conservation/out/*.json` (12) | main's copies were recorded on macos-arm64-b (aarch64); this run was on linux-x86_64. Every physics field byte-identical. |
 | `wall_secs` only | `bench_multigrid_vcycle/results/*.json` (96) | wall clock. Every iteration count, residual and factor byte-identical. |
 | `run_id` only | `bench_mesh_identities`, `bench_periodic_halo`, `bench_stretched_ghost_geometry` `crosscheck.json` | the run id is a content hash of the run, not of the result. |
 | last-bits numeric | `bench_ghost_band_bc_order/results/*.json`, `plots/*.svg` | main's copies were recorded on aarch64; **this is the one case re-run on the merge base on the same x86_64 host to attribute it** — see below. |
@@ -8543,7 +8540,7 @@ change, and that is a measurement rather than an argument from "the diff only
 adds a struct field".
 
 **Downstream consumers, current base.** `.github/scripts/check_downstream_matrix.sh`
-was run twice on `elizabeth-hpc`, once with `--branch 67b8701` and once with
+was run twice on `linux-x86_64`, once with `--branch 67b8701` and once with
 `--branch` = this branch, everything else identical (`--fem` pointed at a
 `git archive` of `dev_field_fem`'s `origin/main`; other consumers cloned from
 GitHub `main`):
@@ -8604,7 +8601,7 @@ which is the correct outcome for a mesh that has not opted in.
    `adapting_n32` emulates adaptation by *replacing* the mesh.
    `field_p4est::ForestMesh::{refine, coarsen, rebuild}` are the genuinely
    in-place paths and are gated in `crates/field_p4est/tests/geometry_revision.rs`,
-   which needs p4est and therefore runs only on elizabeth-hpc.
+   which needs p4est and therefore runs only on linux-x86_64.
 5. **The source enumeration is textual.** `mutating_paths_are_all_covered`
    greps for `fn …(&mut self` in files containing `impl FvMesh for`. A mutator
    reached through a `&mut` accessor returning an inner type, or an `impl` whose
@@ -8616,7 +8613,7 @@ which is the correct outcome for a mesh that has not opted in.
 7. **`g_cost` is loose by ~50×** and would not notice a cache that had become
    30× slower while still being a cache. `g_sweeps` is the gate that would.
 
-Raw output: `/home/suehr/scratch/fleet-tmp/cfd-field-fvmesh-geometry-revision-counter/logs/`
+Raw output: `~/scratch/fleet-tmp/cfd-field-fvmesh-geometry-revision-counter/logs/`
 is scratch and not committed; the committed record is
 `examples/bench_geometry_revision/plots/geometry_revision.svg` plus the full
 write-up, bands and weaknesses in
@@ -8648,12 +8645,12 @@ All other sweeps already use `.github/scripts`.
 
 | host | result | rows |
 |---|---|---|
-| `mini-1` (Apple M6, macOS, via `mac-run`) | **PASS** (exit 0) | 294/294 green across 6 meshes (`two_level`, `three_level`, `four_level`, `jump41`, `jump41_pair`, `jump81`, 49 each) |
-| `elizabeth-hpc` (x86_64 Linux, `qsub`, clean `git archive` export) | **PASS** (exit 0) | 294/294 green |
-| `mini-2` (Apple M6, macOS, via `mac-run`) | **PASS** (exit 0) | 294/294 green; regenerated artefacts hash to the same sha256 as the committed ones |
+| `macos-arm64-a` (Apple M6, macOS, via `mac-run`) | **PASS** (exit 0) | 294/294 green across 6 meshes (`two_level`, `three_level`, `four_level`, `jump41`, `jump41_pair`, `jump81`, 49 each) |
+| `linux-x86_64` (x86_64 Linux, `qsub`, clean `git archive` export) | **PASS** (exit 0) | 294/294 green |
+| `macos-arm64-b` (Apple M6, macOS, via `mac-run`) | **PASS** (exit 0) | 294/294 green; regenerated artefacts hash to the same sha256 as the committed ones |
 
 The committed `plots/forest_multilevel_faces.svg` and `results/serial.txt` were
-regenerated on mini-1 and pulled back (and hashed on mini-2); they are **byte-identical** to the
+regenerated on macos-arm64-a and pulled back (and hashed on macos-arm64-b); they are **byte-identical** to the
 previously committed files (sha256 `8ffe16dc…` and `59171b72…`), so the plot and
 transcript in the tree were already the correct output and are unchanged in this
 diff. The Linux regeneration is byte-identical too.
@@ -8688,7 +8685,7 @@ through its public API only, the way that consumer does. Downstream gate:
 `field_*` dependency redirected to it, base `a83887d` vs candidate, on both
 architectures: FIELD 276 → 281 tests passed (+5 `field_gmg`), efvm build green,
 efvm tests identical to base (aarch64/mini: 499 passed, 1 pre-existing failure
-in `test_cfd`; x86_64/elizabeth-hpc: the same 1 pre-existing failure in
+in `test_cfd`; x86_64/linux-x86_64: the same 1 pre-existing failure in
 `field_efvm_noneq` stops cargo after 239 passed, at base and candidate alike);
 logs and table in `bench_gmg_poisson/gates/SUMMARY.md`.
 
@@ -8696,9 +8693,9 @@ logs and table in `bench_gmg_poisson/gates/SUMMARY.md`.
 conservation, algebraic symmetry, a falsification).
 
 **Gate:** `python3 examples/bench_gmg_poisson/sweep.py`. **Result: PASS** on
-`elizabeth-hpc` (x86_64, `qsub`) and `mini-1` (Apple M6, `mac-run`), identical
+`linux-x86_64` (x86_64, `qsub`) and `macos-arm64-a` (Apple M6, `mac-run`), identical
 iteration counts and orders on both. Re-run at the landing commit on
-`elizabeth-hpc` and `mini-2`: every gated value bitwise identical.
+`linux-x86_64` and `macos-arm64-b`: every gated value bitwise identical.
 
 | check | band | measured |
 |---|---|---|
@@ -8771,15 +8768,15 @@ unchanged is shown by the gate comparison below, not by these tests.
 
 Both trees were run with one script (`cargo test --release` on the default
 members, then every `examples/*/sweep.py` except the two p4est ones) through
-`mac-run`, concurrently: base on mini-1, branch on mini-2, exit codes read
+`mac-run`, concurrently: base on macos-arm64-a, branch on macos-arm64-b, exit codes read
 directly (`mac-run` exit 0 on both).
 
-| | base `origin/main` `a83887d` (mini-1) | this branch (mini-2) |
+| | base `origin/main` `a83887d` (macos-arm64-a) | this branch (macos-arm64-b) |
 |---|---|---|
 | `cargo test --release` | exit 0, 276 passed, 0 failed, 9 ignored | exit 0, 285 passed, 0 failed, 9 ignored |
 | test names | -- | base set + exactly the 9 new (8 `uniform::tests::*` + 1 doctest); the other doctests differ only in their line number |
 | sweeps (19, p4est skipped) | all 19 exit 0 | all 19 exit 0 |
-| records (`out/`, `results*/` JSON) | -- | 117 files differ in bytes; the **only** differing keys are `host` (mini-1 vs mini-2), `wall_seconds` / `wall_secs`, and `jacobi_omega`, which is `NaN` on both sides (`NaN != NaN`) |
+| records (`out/`, `results*/` JSON) | -- | 117 files differ in bytes; the **only** differing keys are `host` (macos-arm64-a vs macos-arm64-b), `wall_seconds` / `wall_secs`, and `jacobi_omega`, which is `NaN` on both sides (`NaN != NaN`) |
 | PASS/FAIL/CASE lines in sweep stdout | -- | identical in 17 of 19 logs; `bench_multigrid_vcycle` identical once the absolute output path (which embeds the remote worktree name) is stripped; `bench_geometry_revision` identical in every digest, bit pattern and verdict once its nanosecond timings are stripped |
 
 No digit of any geometry, solution or verdict quantity moved, so there is
@@ -8796,7 +8793,7 @@ records.
 
 ### Downstream (the two named second consumers)
 
-Both were built and tested on elizabeth-hpc (`qsub`, x86_64) against base and
+Both were built and tested on linux-x86_64 (`qsub`, x86_64) against base and
 branch with the same override, so any difference would be this change.
 
 - **A conduction consumer** (only the outcome is recorded here), with a scratch
@@ -8836,7 +8833,7 @@ FIELD). The efvm source and lock are untouched. The serial (non-`mpi_backend`)
 graph was tested, since the Macs have no p4est.
 
 **Test suite** (`cargo test --release --workspace --no-fail-fast`, base on
-mini-2, branch on mini-1, run at the same time, exit codes read directly):
+macos-arm64-b, branch on macos-arm64-a, run at the same time, exit codes read directly):
 
 | | base `a83887d` | this branch |
 |---|---|---|
@@ -8846,7 +8843,7 @@ mini-2, branch on mini-1, run at the same time, exit codes read directly):
 
 The failure is **not caused by this change**: it fails identically on base, and
 it also failed in an earlier run of efvm `ac0886d` against its *own* pinned
-FIELD `67b8701` with no patch at all (mini-1, same message). It is recorded
+FIELD `67b8701` with no patch at all (macos-arm64-a, same message). It is recorded
 as a follow-up for efvm, not fixed here.
 
 **Gates.** The 25 gates `examples/ci_validation.py` runs in `full` mode

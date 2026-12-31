@@ -48,7 +48,7 @@ def record(case="ref_boundary_n64", ranks=1, energy=1.0984e-12):
         "ranks": ranks,
         "decomp": "auto",
         # provenance: the declared volatile set, which must be ignored
-        "host": "mini-2",
+        "host": "macos-arm64-b",
         "arch": "arm64-Darwin",
         "wall_seconds": 41.7,
         # scalars
@@ -97,17 +97,17 @@ class TestArchIdentical(unittest.TestCase):
 
     def test_volatile_keys_are_the_only_thing_ignored(self):
         a, b = pair()
-        b["c0"]["host"] = "mini-1"
+        b["c0"]["host"] = "macos-arm64-a"
         b["c0"]["arch"] = "x86_64-Linux"
         b["c0"]["wall_seconds"] = 103.4
         self.assertTrue(compare_arch(a, b).bit_identical)
         # ...and a key that merely looks like provenance is not ignored.
-        b["c0"]["hostname"] = "mini-1"
+        b["c0"]["hostname"] = "macos-arm64-a"
         self.assertFalse(compare_arch(a, b).bit_identical)
 
     def test_a_narrowed_volatile_set_sees_the_host(self):
         a, b = pair()
-        b["c0"]["host"] = "mini-1"
+        b["c0"]["host"] = "macos-arm64-a"
         r = compare_arch(a, b, volatile=("wall_seconds",))
         self.assertFalse(r.bit_identical)
         self.assertEqual(r.worst.path, "c0/host")
@@ -411,10 +411,10 @@ class TestCitation(unittest.TestCase):
     def setUp(self):
         a, b = pair()
         self.rep = compare_baseline(a, b, target_keys=TARGET)
-        self.rec = self.rep.as_record("mini-2/arm64/caf0e4057")
+        self.rec = self.rep.as_record("macos-arm64-b/arm64/caf0e4057")
 
     def test_cites_a_record_from_this_run(self):
-        line = cite_comparison(self.rec, "mini-2/arm64/caf0e4057")
+        line = cite_comparison(self.rec, "macos-arm64-b/arm64/caf0e4057")
         self.assertIn("identical to the recorded baseline", line)
         self.assertEqual(line, self.rep.summary_line())
 
@@ -422,7 +422,7 @@ class TestCitation(unittest.TestCase):
         """The defect: the record was rewritten by a later run and the document
         beside it still quotes the earlier one's numbers."""
         with self.assertRaises(StaleRecord) as cm:
-            cite_comparison(self.rec, "mini-1/arm64/deadbeef0000")
+            cite_comparison(self.rec, "macos-arm64-a/arm64/deadbeef0000")
         msg = str(cm.exception)
         self.assertIn("stale", msg)
         self.assertIn("caf0e4057", msg)          # the run that made the record
@@ -433,7 +433,7 @@ class TestCitation(unittest.TestCase):
         rec = dict(self.rec)
         del rec["run_id"]
         with self.assertRaises(StaleRecord) as cm:
-            cite_comparison(rec, "mini-2/arm64/caf0e4057")
+            cite_comparison(rec, "macos-arm64-b/arm64/caf0e4057")
         self.assertIn("no run identity", str(cm.exception))
 
     def test_refuses_an_empty_or_blank_stamp(self):
@@ -446,7 +446,7 @@ class TestCitation(unittest.TestCase):
             p = os.path.join(d, "crosscheck.json")
             with open(p, "w") as fh:
                 json.dump(self.rec, fh)
-            self.assertTrue(cite_comparison(p, "mini-2/arm64/caf0e4057"))
+            self.assertTrue(cite_comparison(p, "macos-arm64-b/arm64/caf0e4057"))
             with self.assertRaises(StaleRecord):
                 cite_comparison(p, "another/run/0000")
 
@@ -636,8 +636,8 @@ class TestGlue(unittest.TestCase):
     def test_the_header_falls_back_to_host_then_says_unrecorded(self):
         a, b = pair()
         del a["c0"]["arch"]
-        a["c0"]["host"] = "elizabeth-hpc/x86_64"
-        self.assertIn("elizabeth-hpc/x86_64", compare_arch(a, b).report())
+        a["c0"]["host"] = "linux-x86_64/x86_64"
+        self.assertIn("linux-x86_64/x86_64", compare_arch(a, b).report())
         del a["c0"]["host"]
         self.assertIn("unrecorded", compare_arch(a, b).report())
         self.assertNotIn("? vs ?", compare_arch(a, b).report())
@@ -645,7 +645,7 @@ class TestGlue(unittest.TestCase):
     def test_a_present_arch_dir_is_compared_and_reported(self):
         arch = os.path.join(self.repo, "examples", "b", "results_x86")
         other = copy.deepcopy(self.records)
-        other["c0"]["host"] = "elizabeth-hpc"
+        other["c0"]["host"] = "linux-x86_64"
         other["c0"]["arch"] = "x86_64-Linux"
         other["c0"]["samples"][1]["energy_drift"] = 6.1e-13 * (1 + 2.2e-16)
         bc.write_records(arch, other)

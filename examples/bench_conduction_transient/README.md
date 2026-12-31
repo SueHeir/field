@@ -263,7 +263,7 @@ Matching the structure of [`VALIDATION.md`](../VALIDATION.md) /
 | `ranks` | *Decomposition invariance* | 1/2/4/8 ranks give the **same** field digest, on one host |
 
 Measured results, the host they ran on, and the arch are in `data/*.json`
-(`elizabeth-hpc`, `x86_64-linux`) and `data_mac/*.json` (`mini-2`,
+(`linux-x86_64`, `x86_64-linux`) and `data_mac/*.json` (`macos-arm64-b`,
 `aarch64-macos`) — `host`, `arch` and `wall_seconds` on every record — and are
 re-asserted without re-running anything by
 
@@ -495,11 +495,11 @@ ascending traversal, the same mask and the same multiplication grouping the
 copies used, and that was checked rather than assumed — `sweep.py --run` was
 re-executed on both hosts:
 
-- **aarch64** (`Elizabeths-Mac-Mini-2`): all **1301** numeric fields of the
+- **aarch64** (`macos-arm64-b`): all **1301** numeric fields of the
   resulting `data/` compared field-by-field against the committed `data_mac/`
   record — **1301/1301 identical, 0 differ**, `--cross-host` worst relative
   deviation `0.000e+00`, rank digest unchanged at `2edc5cc3492cacd6`.
-- **x86-64** (`elizabeth-hpc`, queue job 7883): the regenerated `data/` is
+- **x86-64** (`linux-x86_64`, queue job 7883): the regenerated `data/` is
   **byte-identical** to the committed x86-64 record except for the 16
   `wall_seconds` fields (13 files, 16 changed lines, and `data/` contains exactly
   16 `wall_seconds` lines), rank digest `e07d11d97d487c99`.

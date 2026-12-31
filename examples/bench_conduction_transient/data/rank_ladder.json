@@ -38,7 +38,7 @@
       "l2_vs_analytic": 0.0002456362529024848,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "elizabeth-hpc",
+      "host": "linux-x86_64",
       "arch": "x86_64-linux",
       "wall_seconds": 0.094231236,
       "max_secs": 300.0
@@ -64,7 +64,7 @@
       "l2_vs_analytic": 0.0002456362529024848,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "elizabeth-hpc",
+      "host": "linux-x86_64",
       "arch": "x86_64-linux",
       "wall_seconds": 0.128930968,
       "max_secs": 300.0
@@ -90,7 +90,7 @@
       "l2_vs_analytic": 0.0002456362529024848,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "elizabeth-hpc",
+      "host": "linux-x86_64",
       "arch": "x86_64-linux",
       "wall_seconds": 0.092315053,
       "max_secs": 300.0
@@ -116,7 +116,7 @@
       "l2_vs_analytic": 0.0002456362529024848,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "elizabeth-hpc",
+      "host": "linux-x86_64",
       "arch": "x86_64-linux",
       "wall_seconds": 0.098191091,
       "max_secs": 300.0

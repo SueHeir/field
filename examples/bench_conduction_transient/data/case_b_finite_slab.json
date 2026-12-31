@@ -100,7 +100,7 @@
       "series_tail_bound": 1.25765730988711827e-26
     }
   ],
-  "host": "elizabeth-hpc",
+  "host": "linux-x86_64",
   "arch": "x86_64-linux",
   "wall_seconds": 1.76825811500000007e0,
   "max_secs": 3.00000000000000000e2

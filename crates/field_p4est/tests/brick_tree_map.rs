@@ -438,7 +438,7 @@ fn point_reduction_is_half_open_on_every_axis() {
 /// return `Some`, i.e. on the rank that owns the leaf. It is therefore asserted
 /// by exactly one rank — the owner of the `TIE_POINT_AXIS` face documented below
 /// — which is rank 0 serially, where `cargo test` runs this. Measured on
-/// elizabeth-hpc at np = 1, 2, 4 and 8: before this guard was scoped, every
+/// linux-x86_64 at np = 1, 2, 4 and 8: before this guard was scoped, every
 /// rank *but* that one failed it while every invariant passed.
 fn exact_leaf_face_is_a_tie_between_adjacent_cells() {
     let mut grid = refined_grid();

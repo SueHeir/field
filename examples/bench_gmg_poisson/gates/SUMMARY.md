@@ -13,13 +13,13 @@ The candidate is the landing tree of branch `auto/cfd-field-gmg-poisson-substrat
 
 ## aarch64-apple-darwin (Apple M6 Mac minis, `mac-run`, rustc 1.100.1)
 
-| step | base `a83887d`, mini-1 | candidate, mini-2 | attributable? |
+| step | base `a83887d`, macos-arm64-a | candidate, macos-arm64-b | attributable? |
 |---|---|---|---|
 | FIELD `cargo test --release` (workspace default-members) | exit 0, **276** passed, 0 failed | exit 0, **281** passed, 0 failed (+5 = `field_gmg` unit tests) | — (green) |
 | `dev_field_efvm` `cargo build --workspace --release` | exit 0 | exit 0 | — (green) |
 | `dev_field_efvm` `cargo test --workspace --release` | exit 101: **499** passed, **1** failed (`test_cfd::tests::cylinder_in_flow_is_stable_with_stagnation`, `crates/test_cfd/src/lib.rs:432`) | exit 101: **499** passed, **1** failed, same test, same line | **No**: the base fails identically |
 
-## x86_64-unknown-linux-gnu (`elizabeth-hpc`, `qsub`, rustc 1.96.1)
+## x86_64-unknown-linux-gnu (`linux-x86_64`, `qsub`, rustc 1.96.1)
 
 | step | base `a83887d` | candidate | attributable? |
 |---|---|---|---|
@@ -37,7 +37,7 @@ tripped by roundoff. It passes on aarch64. FIELD does not cause it.
 branch adds `field_gmg` as a new leaf crate and changes no other FIELD crate, so
 identical results are expected, and both hosts show them.
 
-Logs: `base/` (aarch64, mini-1), `cand/` (aarch64, mini-2), `base_x86/` and
-`cand_x86/` (elizabeth-hpc). Each holds `field_test.log`, `efvm_update.log`,
+Logs: `base/` (aarch64, macos-arm64-a), `cand/` (aarch64, macos-arm64-b), `base_x86/` and
+`cand_x86/` (linux-x86_64). Each holds `field_test.log`, `efvm_update.log`,
 `efvm_build.log` and `efvm_test.log`. The re-run directories also hold
 `gate.log`, the script's own summary output.

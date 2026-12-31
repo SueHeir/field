@@ -7,8 +7,8 @@ Two hosts, the full sweep on each, **20 gates PASS and 0 FAIL on both**:
 
 | | host | how | wall |
 |---|---|---|---|
-| `data/` | **`elizabeth-hpc`** (`x86_64-linux`) | `build` queue, job **6785** | 71 s |
-| `data_mac/` | **`mini-2`** (`Elizabeths-Mac-Mini-2`, `aarch64-macos`) | `mac-run --host auto`, exit **0** | 33 s |
+| `data/` | **`linux-x86_64`** (`x86_64-linux`) | `build` queue, job **6785** | 71 s |
+| `data_mac/` | **`macos-arm64-b`** (`aarch64-macos`) | `mac-run --host auto`, exit **0** | 33 s |
 
 Both directories are committed. Every number in this document is read back out of
 them, and all of it can be re-asserted without re-running anything:
@@ -24,7 +24,7 @@ negative-control rows (see `maxprinciple`), the worst relative disagreement
 between the two architectures is **2.36e-09**, and that single worst case is an
 `L∞` *diagnostic*, not a gate; every **gated** figure agrees to the last digit
 printed here. The one genuine difference is the rank-ladder digest:
-`e07d11d97d487c99` on `elizabeth-hpc`, `2edc5cc3492cacd6` on `mini-2`. That is
+`e07d11d97d487c99` on `linux-x86_64`, `2edc5cc3492cacd6` on `macos-arm64-b`. That is
 the expected FMA-contraction / libm difference, and it is why the
 decomposition-invariance claim is stated as **"the same digest at 1, 2, 4 and 8
 ranks *on one host*"** rather than "the same digest everywhere". Nothing in the
@@ -58,14 +58,14 @@ column above, which names its host.
 | `amr` `R(P(x)) = x`, stretched | exact identity | `< 1e-14` | **1.665e-16** | **PASS** |
 | `amr` cell integral, uniform | exact identity | `< 1e-13` | **1.420e-14** | **PASS** |
 | `amr` cell integral, **stretched** | exact identity | `< 1e-13` | **2.293e-14** | **PASS** |
-| `ranks` ladder | decomposition invariance | same digest at 1/2/4/8 on one host | all four `e07d11d97d487c99` (hpc) / `2edc5cc3492cacd6` (mini-2), **bitwise identical** within each host | **PASS** |
+| `ranks` ladder | decomposition invariance | same digest at 1/2/4/8 on one host | all four `e07d11d97d487c99` (linux-x86_64) / `2edc5cc3492cacd6` (macos-arm64-b), **bitwise identical** within each host | **PASS** |
 
 Two quantities are **reported, not gated**: the `case-a` and `case-b`
 temporal/spatial error ratios (−0.46 and −0.43). They exist to justify fitting
 the spatial order from the time-Richardson field rather than from the raw ladder;
 see `case-a` below.
 
-Total wall clock on `elizabeth-hpc`: **~71 s** (`case-c` 44.0 s, `case-a` 10.4 s,
+Total wall clock on `linux-x86_64`: **~71 s** (`case-c` 44.0 s, `case-a` 10.4 s,
 `case-b` 3.4 s, `time-ladder` 2.1 s, `maxprinciple` 0.9 s, `amr` 0.8 s,
 `enthalpy` 0.4 s, `selfcheck` 0.004 s, rank ladder ~0.4 s total).
 
@@ -318,7 +318,7 @@ That is a gate being strengthened, not widened.
 `t_end = 6.18e-03`, `HaloTopology::FaceOnly`, `ng = 1`, one
 `halo_exchange_forward_all` per step.
 
-| ranks | `decomp` | ghost-spacing max rel. dev. | total enthalpy | L2 vs. analytic | digest (hpc) |
+| ranks | `decomp` | ghost-spacing max rel. dev. | total enthalpy | L2 vs. analytic | digest (linux-x86_64) |
 |---:|---|---|---|---|---|
 | 1 | `[1,1,1]` | 1.3663e-14 | 2.148911843173836e-01 | 2.45636e-04 | `e07d11d97d487c99` |
 | 2 | `[2,1,1]` | 1.3663e-14 | 2.148911843173854e-01 | 2.45636e-04 | `e07d11d97d487c99` |
@@ -327,7 +327,7 @@ That is a gate being strengthened, not widened.
 
 **Bitwise identical across 1, 2, 4 and 8 ranks** — stated plainly: the gathered
 global field is byte-for-byte the same, not merely close. The same holds on
-`mini-2`, at its own digest `2edc5cc3492cacd6`.
+`macos-arm64-b`, at its own digest `2edc5cc3492cacd6`.
 
 Note that the *digest* is bitwise identical while the reported `total_enthalpy`
 differs in its last two digits between rank counts. That is not a contradiction:

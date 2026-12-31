@@ -247,9 +247,10 @@ def prebuild(local: bool) -> None:
         )
         return host, p.returncode, p.stdout, p.stderr
 
-    print("+ prebuild on mini-1 and mini-2 (concurrently)", flush=True)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-        for host, rc, out, err in ex.map(one, ("mini-1", "mini-2")):
+    hosts = sweeplib.mac_run_hosts()
+    print(f"+ prebuild on {' and '.join(hosts)} (concurrently)", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(hosts)) as ex:
+        for host, rc, out, err in ex.map(one, hosts):
             print(f"  prebuild {host} rc={rc}", flush=True)
             if rc != 0:
                 sys.stdout.write(out[-1500:])

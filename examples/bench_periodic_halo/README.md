@@ -351,7 +351,7 @@ later run cannot pass silently.
 **What the cross-architecture arm measured, 2026-12-05.** 9 736 fields, 6/6…
 3/3 cases: **28 differ, and all 28 are digests** — `relax/rows[*]/digest` and
 the control's two. Every other field, including every residual and every ghost
-count, is bit-identical between elizabeth-hpc (x86-64 Linux) and mini-1
+count, is bit-identical between linux-x86_64 (x86-64 Linux) and macos-arm64-a
 (aarch64 Darwin).
 
 That is the expected result and not a defect: the digest is a hash of the

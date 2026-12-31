@@ -3,7 +3,7 @@
 #
 # This fragment is the whole point of this directory existing. The gate it
 # declares used to be `crates/field_p4est/tests/mpi_two_rank_gate.py`: it
-# existed, it passed on elizabeth-hpc and on mini-2, and **nothing ran it**,
+# existed, it passed on linux-x86_64 and on macos-arm64-b, and **nothing ran it**,
 # because CI discovers gates from the `[gate]` block of `examples/*/bench.toml`
 # and a crate test has no fragment. A gate nobody runs cannot stop the defect
 # it was written for from coming back. Now `tools/registry.py gates` -- the one

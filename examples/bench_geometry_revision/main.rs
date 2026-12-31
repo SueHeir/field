@@ -467,7 +467,7 @@ fn main() {
     let stop_reason = if !complete { "wall_clock_cap" } else { "complete" };
 
     // Provenance first: every timing below belongs to one host and one arch,
-    // and a Mac number must never be read as an elizabeth-hpc number.
+    // and a Mac number must never be read as a linux-x86_64 number.
     println!(
         "HOST host={} arch={} os={} slot={}",
         std::env::var("MAC_RUN_HOST").unwrap_or_else(|_| hostname()),

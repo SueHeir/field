@@ -46,7 +46,7 @@ Converged when `relative_residual_l2_reduced < 1e-10`, cap 200 iterations.
 
 ## Pass bands (stated in `sweep.py`) and results
 
-Run: `python3 examples/bench_coupling_mpi/sweep.py` on `mini-2`
+Run: `python3 examples/bench_coupling_mpi/sweep.py` on `macos-arm64-b`
 (Apple M6, arm64-Darwin, OpenMPI 5.0.11), 2026-12-09, at 1, 2, 3, 4 ranks.
 All quantities relative to `max |x_exact|`.
 
@@ -84,7 +84,7 @@ A throwaway harness (not committed) ran Aitken and IQN-ILS
 exercised) for 4 windows × 40 iterations on a 40-DOF version of this map through
 `accelerate` and `relative_residual_l2`, FNV-hashing the bits of every iterate
 and residual. Built from `origin/main` `67b8701` and from this branch on
-`elizabeth-hpc` (x86_64), both printed `HASH a6c78d6a05938be6`.
+`linux-x86_64` (x86_64), both printed `HASH a6c78d6a05938be6`.
 
 ## Also gated without a launcher
 
@@ -98,20 +98,20 @@ default `accelerate_reduced` on more than one rank. It runs under plain
 ## Clippy and downstream consumers (2026-12-09)
 
 - **Cold-cache** `cargo clippy --workspace --all-targets --keep-going -- -D warnings`
-  on `elizabeth-hpc` (x86_64, clippy 0.1.96, fresh `CARGO_TARGET_DIR`, no
+  on `linux-x86_64` (x86_64, clippy 0.1.96, fresh `CARGO_TARGET_DIR`, no
   sccache): this branch's **only** error is
   `crates/field_core/tests/face_accumulation_order.rs:670`
   (`needless_range_loop`). The same cold run on an `origin/main` `67b8701`
   export fails with that exact error, so it is pre-existing and this branch adds
   no lints. (A first run did catch two lints in this branch's new code; both
   are fixed.)
-- `mini-2` (arm64, clippy 0.1.100): the workspace run stops on a
+- `macos-arm64-b` (arm64, clippy 0.1.100): the workspace run stops on a
   separate, pre-existing `crates/field_geom/src/bvh.rs:568` lint (`field_geom`
   is untouched here), which blocks the crates that depend on it.
   `cargo clippy -p field_transfer -p bench_coupling_mpi --all-targets --no-deps
   -- -D warnings` there: exit 0.
-- `cargo test --release --workspace` (`elizabeth-hpc`): exit 0.
-- `.github/scripts/check_downstream_matrix.sh` on `mini-1` against this branch:
+- `cargo test --release --workspace` (`linux-x86_64`): exit 0.
+- `.github/scripts/check_downstream_matrix.sh` on `macos-arm64-a` against this branch:
   `dev_field_efvm` (`--workspace --features mpi_backend`), `dev_couple_dem_cfd`,
   `dev_couple_sph_cfd` build **PASS**; `dev_field_fem` WITHHELD (clone failed
   on the Mac). `dev_field_efvm`'s
@@ -144,7 +144,7 @@ default `accelerate_reduced` on more than one rank. It runs under plain
   as the serial MGS forms them. That is correct but not latency-optimal; a
   batched (vector all-reduce) classical Gram–Schmidt would need a vector
   reduction in `IdentityReduction` and would change serial round-off. No
-  timing is claimed (the `wall_s` field is informational, on `mini-2`).
+  timing is claimed (the `wall_s` field is informational, on `macos-arm64-b`).
 - Contiguous slices only. Interface ownership in a real consumer is arbitrary;
   the reductions do not depend on ordering, but no permuted layout is run.
 - Up to 4 ranks, oversubscription-free on a 12-core Mac.

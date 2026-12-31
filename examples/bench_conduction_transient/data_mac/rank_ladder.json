@@ -38,7 +38,7 @@
       "l2_vs_analytic": 0.00024563625290248035,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "Elizabeths-Mac-Mini-2",
+      "host": "macos-arm64-b",
       "arch": "aarch64-macos",
       "wall_seconds": 0.027686917,
       "max_secs": 300.0
@@ -64,7 +64,7 @@
       "l2_vs_analytic": 0.00024563625290248035,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "Elizabeths-Mac-Mini-2",
+      "host": "macos-arm64-b",
       "arch": "aarch64-macos",
       "wall_seconds": 0.025479667,
       "max_secs": 300.0
@@ -90,7 +90,7 @@
       "l2_vs_analytic": 0.00024563625290248035,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "Elizabeths-Mac-Mini-2",
+      "host": "macos-arm64-b",
       "arch": "aarch64-macos",
       "wall_seconds": 0.03085825,
       "max_secs": 300.0
@@ -116,7 +116,7 @@
       "l2_vs_analytic": 0.00024563625290248035,
       "interior_spacing_max_rel_dev": 1.9081958235744914e-15,
       "ghost_spacing_max_rel_dev": 1.3662715239591364e-14,
-      "host": "Elizabeths-Mac-Mini-2",
+      "host": "macos-arm64-b",
       "arch": "aarch64-macos",
       "wall_seconds": 0.036173958,
       "max_secs": 300.0

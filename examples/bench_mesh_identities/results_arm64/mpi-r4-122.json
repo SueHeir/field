@@ -1,7 +1,7 @@
 {
  "case": "mpi-r4-122",
  "decomp": "1,2,2",
- "host": "Elizabeths-Mac-Mini-2/aarch64",
+ "host": "macos-arm64-b/aarch64",
  "mode": "mpi",
  "ranks": 4,
  "rows": [

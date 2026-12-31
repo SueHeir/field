@@ -1,7 +1,7 @@
 {
   "leg": "noref",
   "mesh": "ForestMesh",
-  "host": "Elizabeths-Mac-Mini-2.local",
+  "host": "macos-arm64-b",
   "arch": "aarch64",
   "n_coarse_base": 16,
   "h_fine": 3.750000000000e-2,

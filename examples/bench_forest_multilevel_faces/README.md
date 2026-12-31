@@ -223,7 +223,7 @@ extents rather than from either level.
 ## Result
 
 **PASS — 294/294 gated rows green across all 6 meshes** (49/49 per mesh), run on
-`Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`) via `sweep.py`. Raw transcript
+`macos-arm64-b` (`aarch64-apple-darwin`) via `sweep.py`. Raw transcript
 in [`results/serial.txt`](results/serial.txt), summary figure in
 [`plots/forest_multilevel_faces.svg`](plots/forest_multilevel_faces.svg).
 
@@ -310,7 +310,7 @@ substrate:
 
 ## Measured results
 
-Measured on `Elizabeths-Mac-Mini-2` (`aarch64-apple-darwin`) by
+Measured on `macos-arm64-b` (`aarch64-apple-darwin`) by
 `python3 examples/bench_forest_multilevel_faces/sweep.py`, against FIELD `main`
 at `5c26fda` (with ghost-band refinement mirroring extended to arbitrary depth).
 

@@ -593,7 +593,7 @@
       ]
     }
   ],
-  "host": "Elizabeths-Mac-Mini-2",
+  "host": "macos-arm64-b",
   "arch": "aarch64-macos",
   "wall_seconds": 4.84612758399999954e0,
   "max_secs": 3.00000000000000000e2

@@ -61,7 +61,7 @@ println!("phi = {}, closest = {:?}, n = {:?}", q.signed_distance, q.closest_poin
 
 ## Measured Benchmarks (`cargo bench -p field_geom`)
 
-Measured on `elizabeth-hpc` (`x86_64`, `linux`, `--release`):
+Measured on `linux-x86_64` (`x86_64`, `linux`, `--release`):
 
 | Mesh | Triangles | BVH Nodes | Build (ms) | BVH (ns/query) | Brute-Force (ns/query) | Speedup |
 |---|---:|---:|---:|---:|---:|---:|

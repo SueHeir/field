@@ -444,7 +444,7 @@
   },
   "failures": [],
   "hosts": [
-   "elizabeth-hpc"
+   "linux-x86_64"
   ],
   "withheld": []
  },
@@ -461,11 +461,11 @@
   "dispatch": {
    "path": "mac-run",
    "probe_rc": 0,
-   "reason": "probe job ran (mac-run --status: OK on mini-2)"
+   "reason": "probe job ran (mac-run --status: OK on macos-arm64-b)"
   },
   "failures": [],
   "hosts": [
-   "Elizabeths-Mac-Mini-2"
+   "macos-arm64-b"
   ],
   "withheld": []
  },
@@ -1091,6 +1091,6 @@
    "forest/8": "0.000000000000e0"
   }
  },
- "what": "Cross-check of the bench_mesh_operators gate run through mac-run on a Mac mini, against the committed results/operators.json, which is the same 18-case ladder forced local on elizabeth-hpc. Both runs are the FULL ladder: 18 of 18 cases rc=0, nothing withheld, no band, precondition or fit window different between them. Produced 2026-12-05 on branch auto/cfd-field-mesh-operators-mac-run-fallback; the procedure is in RESULTS.md, 'The ladder re-run both ways'.",
+ "what": "Cross-check of the bench_mesh_operators gate run through mac-run on a Mac mini, against the committed results/operators.json, which is the same 18-case ladder forced local on linux-x86_64. Both runs are the FULL ladder: 18 of 18 cases rc=0, nothing withheld, no band, precondition or fit window different between them. Produced 2026-12-05 on branch auto/cfd-field-mesh-operators-mac-run-fallback; the procedure is in RESULTS.md, 'The ladder re-run both ways'.",
  "why_not_the_full_artefact": "The full remote operators.json differs from the committed one in the last 2-3 digits of 594 residuals (cross-architecture FMA/libm), which is 1388 diff lines of pure last-bit churn and unreviewable. What matters -- that every fitted order and every gate verdict is the same -- is recorded here exactly."
 }

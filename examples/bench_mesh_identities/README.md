@@ -205,8 +205,8 @@ on regression" bought.
 
 Two architectures, by the convention `tools/benchcompare.py` fixes for this
 directory: `results/*.json`, `plots/mesh_identities.svg` and `crosscheck.json`
-come from **`elizabeth-hpc`** (x86-64 Linux, rustc 1.96.1, `build` queue) — the
-platform CI gates on — and `results_arm64/*.json` from **`mini-2`**
+come from **`linux-x86_64`** (x86-64 Linux, rustc 1.96.1, `build` queue) — the
+platform CI gates on — and `results_arm64/*.json` from **`macos-arm64-b`**
 (aarch64 Darwin, current stable rustc) via `mac-run`. Both arms ran the CI entry
 point, `python3 tools/registry.py gates --only bench_mesh_identities`, so what is
 recorded here is the gate and not a hand-driven invocation of `sweep.py`. The
@@ -214,14 +214,14 @@ whole sweep is seconds-cheap by design — six processes, the largest four ranks
 so it can never be the arm of a goal that runs out of wall clock.
 
 **One host short of what was intended, and said rather than hidden.**
-`results_arm64/` previously came from `mini-1`; it now comes from `mini-2`
-because `mini-1` was at its `mac-run` slot limit with other agents' jobs for the
+`results_arm64/` previously came from `macos-arm64-a`; it now comes from `macos-arm64-b`
+because `macos-arm64-a` was at its `mac-run` slot limit with other agents' jobs for the
 whole measurement window (`mac-run --status` → `OK active=4/4`, repeatedly, over
 about an hour) and never got a slot. So this revision has **two** hosts and two
-architectures, not three, and the aarch64 arm is one machine. `mini-2` ran the
+architectures, not three, and the aarch64 arm is one machine. `macos-arm64-b` ran the
 full six-case sweep twice, before and after the final doc edits, and reproduced
 `results_arm64/` byte for byte the second time; four of its six files differ
-from `mini-1`'s previous copy in the `host` string alone.
+from `macos-arm64-a`'s previous copy in the `host` string alone.
 
 **The gate passes on both architectures and the two records are bit-identical**
 over every compared field; the cross-architecture comparator reports that rather
@@ -321,9 +321,9 @@ bench_mesh_identities`) rather than `sweep.py` directly:
 
 | tree | host | gate exit | result |
 |---|---|---:|---|
-| the oracle as it stood (`main` at `5c1dc20`) | `mini-2` / aarch64 | **1** | `CHECKS FAILED: 20 gate violation(s)` |
-| this branch | `mini-2` / aarch64 | **0** | `ALL CHECKS PASSED: 117 rows over 6 cases` |
-| this branch | `elizabeth-hpc` / x86-64 | **0** | `ALL CHECKS PASSED: 117 rows over 6 cases` |
+| the oracle as it stood (`main` at `5c1dc20`) | `macos-arm64-b` / aarch64 | **1** | `CHECKS FAILED: 20 gate violation(s)` |
+| this branch | `macos-arm64-b` / aarch64 | **0** | `ALL CHECKS PASSED: 117 rows over 6 cases` |
+| this branch | `linux-x86_64` / x86-64 | **0** | `ALL CHECKS PASSED: 117 rows over 6 cases` |
 
 The 20 before-violations were exactly the ten `stretched` variants × two metrics
 on the two grids, at the magnitudes derived below:
@@ -589,7 +589,7 @@ than inside `dev_field_efvm`:
 | not covered | why |
 |---|---|
 | **order of accuracy of any operator** | the follow-on rung, above. These identities are necessary, not sufficient |
-| **`field_p4est`'s forest** | p4est is a C dependency the Macs do not have, and the Macs are this track's first-choice compute. This bench has no p4est arm and does not claim one. **One correction to the previous revision of this row:** it said the predecessor branch found "the *same* coarse/fine centroid defect" on a real p4est forest, so the finding was not `field_amr`-specific. Reading today's `crates/field_p4est/src/mesh.rs`, that does not look right — `make_face` is handed the **finer** cell's `size` and `center` on both sides of a 2:1 interface (the `Coarser` arm passes the local fine cell's, the `Finer` arm explicitly passes `fine.size` / `fine.center`) and sets `centroid[axis] += sign * 0.5 * size[axis]`, which is exactly the corrected `field_amr` rule; and it emits one record per face, so it has no byte-duplicate defect either. That is **code inspection, not a measurement**: it was not re-run, because p4est is absent from the Macs and `elizabeth-hpc`'s build queue was saturated. Treat the old claim as unsupported and this one as a lead, and see the `FOLLOWUP` for a real p4est arm |
+| **`field_p4est`'s forest** | p4est is a C dependency the Macs do not have, and the Macs are this track's first-choice compute. This bench has no p4est arm and does not claim one. **One correction to the previous revision of this row:** it said the predecessor branch found "the *same* coarse/fine centroid defect" on a real p4est forest, so the finding was not `field_amr`-specific. Reading today's `crates/field_p4est/src/mesh.rs`, that does not look right — `make_face` is handed the **finer** cell's `size` and `center` on both sides of a 2:1 interface (the `Coarser` arm passes the local fine cell's, the `Finer` arm explicitly passes `fine.size` / `fine.center`) and sets `centroid[axis] += sign * 0.5 * size[axis]`, which is exactly the corrected `field_amr` rule; and it emits one record per face, so it has no byte-duplicate defect either. That is **code inspection, not a measurement**: it was not re-run, because p4est is absent from the Macs and `linux-x86_64`'s build queue was saturated. Treat the old claim as unsupported and this one as a lead, and see the `FOLLOWUP` for a real p4est arm |
 | **non-axis-aligned meshes** | every identity here is specialised to boxes (I3 compares against a `CellBox`). A general polyhedral mesh would satisfy I1, I2, I4 and I5 unchanged but needs a different I3 |
 | **more than two refinement levels** | `ForestMesh` is two-level by construction. A 4:1 interface is untested anywhere in FIELD |
 | **dynamic regridding** | nothing here rebuilds a mesh mid-run |

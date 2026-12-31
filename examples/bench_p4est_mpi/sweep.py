@@ -77,7 +77,7 @@ or exactly as CI does:
 
 It needs a p4est install the build script can find; `bench.toml` declares
 `needs_p4est = true`, so the runner refuses rather than silently skipping
-unless it is given `--allow-skip-p4est`. On elizabeth-hpc that means
+unless it is given `--allow-skip-p4est`. On linux-x86_64 that means
 `P4EST_PREFIX=$HOME/.local/p4est-validation`; on the Mac minis `~/compute/env.sh`
 exports it already (p4est 2.8.7 under `~/compute/opt/p4est`), so a `mac-run`
 command line needs nothing.

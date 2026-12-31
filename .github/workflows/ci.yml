@@ -27,7 +27,7 @@ jobs:
     # 47457017284 green on ubuntu-24.04 with the identical commit otherwise,
     # and run 47457568062 red again on ubuntu-26.04 with `clang libclang-dev`
     # installed, which rules out a stale-libclang explanation. It is not the
-    # OpenMPI version as such: elizabeth-hpc is also Ubuntu 26.04 with
+    # OpenMPI version as such: linux-x86_64 is also Ubuntu 26.04 with
     # libopenmpi-dev 5.0.10-1 and rsmpi builds and runs there.
     #
     # ubuntu-24.04 has OpenMPI 4.1.6 and libp4est-dev 2.3.6-1build2, and all
@@ -64,7 +64,7 @@ jobs:
       # An explicit version, not `@stable`: a floating stable made CI's
       # clippy (0.1.100) diverge from the local gates and turned the
       # cold-cache clippy step red on a lint (`needless_range_loop` in
-      # field_geom's bvh.rs) that elizabeth-hpc's clippy 0.1.96 does not
+      # field_geom's bvh.rs) that linux-x86_64's clippy 0.1.96 does not
       # report. `@master` + `toolchain:` is dtolnay's documented form for a
       # pinned version.
       - uses: dtolnay/rust-toolchain@master
@@ -157,9 +157,9 @@ jobs:
       #
       # Measured clippy versions (2026-12-09, branch
       # `auto/cfd-field-clippy-manual-slice-fill`):
-      #   * elizabeth-hpc (x86_64-unknown-linux-gnu):
+      #   * linux-x86_64 (x86_64-unknown-linux-gnu):
       #       rustc 1.96.1 / clippy 0.1.96 (31fca3adb2 2026-06-26) -> exit 0
-      #   * mini-2 (Elizabeths-Mac-Mini-2, aarch64-apple-darwin):
+      #   * macos-arm64-b (aarch64-apple-darwin):
       #       rustc 1.100.1 / clippy 0.1.100 (20ddd01716 2026-11-25) -> exit 0
       - name: Cold-cache workspace clippy (--workspace --all-targets --no-deps, -D warnings)
         env:
@@ -252,7 +252,7 @@ jobs:
       #     and the same MCA set plus `mpi_yield_when_idle`. Its ladder goes to
       #     8 ranks on a 4-core runner, so np = 6 and np = 8 are genuinely
       #     over-subscribed *here* and nowhere else the gate has run (a Mac
-      #     mini has 12 cores, elizabeth-hpc 32) -- this runner is the only
+      #     mini has 12 cores, linux-x86_64 32) -- this runner is the only
       #     machine that exercises `sweeplib.mpirun`'s over-subscribe retry
       #     ladder at all. A rung the launcher still refuses is recorded
       #     WITHHELD rather than passed or band-widened, except at np = 1 and

@@ -78,7 +78,7 @@ def toml_backend():
     """Return `(name, module)` for reading fragments: `tomllib` or the 3.9 fallback.
 
     `auto` (the default) prefers `tomllib` and falls back silently, which is
-    what makes the same command work on elizabeth-hpc (3.14) and on the Macs
+    what makes the same command work on linux-x86_64 (3.14) and on the Macs
     (Apple's 3.9.6, no `tomllib`). The two explicit settings exist so a test
     or a CI step can pin one: `fallback` on a 3.11+ interpreter is how the
     path the Macs take gets exercised where `tomllib` is also available.

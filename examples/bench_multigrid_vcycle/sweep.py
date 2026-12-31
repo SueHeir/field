@@ -143,7 +143,7 @@ RANK_RTOL = 1.0e-11
 # on both geometries and still degrades monotonically as levels are added, so the
 # weight is excluded as the explanation for the injection miss.
 #
-# Recorded 2026-12-05 from the elizabeth-hpc / x86_64 run (see RESULTS.md).
+# Recorded 2026-12-05 from the linux-x86_64 / x86_64 run (see RESULTS.md).
 #
 # (geometry, levels, schedule, smoother, prolongation) -> (rho_asym, rho_table)
 OMEGA_MISSES = {
@@ -183,7 +183,7 @@ OMEGA_MISSES = {
 # derived from the run that produced it is weaker evidence than one registered in
 # advance, and re-registering these against an independent run is a FOLLOWUP.
 #
-# Recorded on 2026-12-05 from the elizabeth-hpc / x86_64 run in RESULTS.md.
+# Recorded on 2026-12-05 from the linux-x86_64 / x86_64 run in RESULTS.md.
 #
 # (geometry, levels, schedule, smoother, prolongation) -> (rho_asym, rho_table)
 PIN_RTOL = 0.20

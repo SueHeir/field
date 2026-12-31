@@ -1,5 +1,5 @@
-warning: patch `field_transfer v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_transfer)` was not used in the crate graph
-warning: patch `field_vtk v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_vtk)` was not used in the crate graph
+warning: patch `field_transfer v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_transfer)` was not used in the crate graph
+warning: patch `field_vtk v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/field/crates/field_vtk)` was not used in the crate graph
 help: Check that the patched package version and available features are compatible
       with the dependency requirements. If the patch has a different version from
       what is locked in the Cargo.lock file, run `cargo update` to use the new
@@ -8,26 +8,26 @@ help: Check that the patched package version and available features are compatib
    Compiling serde_json v1.0.154
    Compiling itoa v1.0.19
    Compiling memchr v2.8.2
-   Compiling field_efvm_solver v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_solver)
-   Compiling field_efvm_ibm v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_ibm)
-   Compiling test_cfd v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/test_cfd)
-   Compiling dev_field_efvm v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm)
-   Compiling field_efvm_turbulence v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_turbulence)
-   Compiling field_efvm_steady v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_steady)
-   Compiling field_efvm_output v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_output)
-   Compiling field_efvm_erosion v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_erosion)
-   Compiling field_efvm_diag v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_diag)
-   Compiling field_efvm_surface v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_surface)
-   Compiling field_efvm_axisym v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_axisym)
-   Compiling field_efvm_noneq v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_noneq)
-   Compiling field_efvm_riemann v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_riemann)
-   Compiling field_efvm_boundary v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_boundary)
-   Compiling field_efvm_eos v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_eos)
-   Compiling field_efvm_state v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_state)
-   Compiling cfd_test_harness v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/cfd_test_harness)
-   Compiling field_efvm_verify v0.1.0 (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_verify)
+   Compiling field_efvm_solver v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_solver)
+   Compiling field_efvm_ibm v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_ibm)
+   Compiling test_cfd v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/test_cfd)
+   Compiling dev_field_efvm v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm)
+   Compiling field_efvm_turbulence v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_turbulence)
+   Compiling field_efvm_steady v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_steady)
+   Compiling field_efvm_output v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_output)
+   Compiling field_efvm_erosion v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_erosion)
+   Compiling field_efvm_diag v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_diag)
+   Compiling field_efvm_surface v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_surface)
+   Compiling field_efvm_axisym v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_axisym)
+   Compiling field_efvm_noneq v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_noneq)
+   Compiling field_efvm_riemann v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_riemann)
+   Compiling field_efvm_boundary v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_boundary)
+   Compiling field_efvm_eos v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_eos)
+   Compiling field_efvm_state v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_state)
+   Compiling cfd_test_harness v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/cfd_test_harness)
+   Compiling field_efvm_verify v0.1.0 (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/dev_field_efvm/crates/field_efvm_verify)
     Finished `release` profile [optimized] target(s) in 1m 13s
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/cfd_test_harness-2f11aca811bdee24)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/cfd_test_harness-2f11aca811bdee24)
 
 running 3 tests
 test tests::control_flag_is_recognised_and_defaults_to_on ... ok
@@ -36,7 +36,7 @@ test tests::gate_is_exclusive_and_released_on_drop ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_axisym-d31ba32a8b50a4f9)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_axisym-d31ba32a8b50a4f9)
 
 running 12 tests
 test tests::axis_bc_reflects_radial_and_azimuthal_momentum ... ok
@@ -54,7 +54,7 @@ test tests::uniform_state_has_zero_residual_including_the_axis_row ... ok
 
 test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_boundary-9b345fa43c36948f)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_boundary-9b345fa43c36948f)
 
 running 24 tests
 test tests::a_decomposed_mesh_whose_halo_wraps_the_periodic_axis_is_accepted ... ok
@@ -84,7 +84,7 @@ test tests::structured_plugin_rejects_xlo_only_before_stepping - should panic ..
 
 test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_diag-ef7867c899ae07af)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_diag-ef7867c899ae07af)
 
 running 2 tests
 test vortex::tests::vortex_translates_at_mean_velocity ... ok
@@ -92,7 +92,7 @@ test vortex::tests::far_field_approaches_unit_freestream_and_core_is_isentropic 
 
 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/convergence.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/convergence-eed7711410e5ee8d)
+     Running tests/convergence.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/convergence-eed7711410e5ee8d)
 
 running 28 tests
 test a_clean_ladder_keeps_every_rung ... ok
@@ -126,7 +126,7 @@ test too_few_surviving_rungs_is_withheld_not_failed ... ok
 
 test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/locators.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/locators-879456b59c174665)
+     Running tests/locators.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/locators-879456b59c174665)
 
 running 29 tests
 test a_nan_peak_is_no_front_not_a_nan_position ... ok
@@ -161,7 +161,7 @@ test refinement_buys_the_geometric_roughness_and_not_the_locator_noise ... ok
 
 test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running tests/wall_flux.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/wall_flux-e6e4a183631c2d90)
+     Running tests/wall_flux.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/wall_flux-e6e4a183631c2d90)
 
 running 11 tests
 test conduction_stretched_mesh_exact_heat_flux ... ok
@@ -178,7 +178,7 @@ test ibm_face_flux_eos_stretched_cartesian_variable_cp ... ok
 
 test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_eos-e13e9839d3a36e82)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_eos-e13e9839d3a36e82)
 
 running 42 tests
 test equilibrium_air::tests::density_boundary_interpolation_is_continuous ... ok
@@ -226,7 +226,7 @@ test thermally_perfect::tests::t_inversion_accuracy_le_1e12_across_full_nasa9_ra
 
 test result: ok. 41 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_erosion-04fc5d7c9d1c2e4b)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_erosion-04fc5d7c9d1c2e4b)
 
 running 10 tests
 test field::tests::crater_depth_integrates_rate_times_time_and_conserves_mass ... ok
@@ -242,7 +242,7 @@ test law::tests::zero_gas_speed_erodes_nothing_instead_of_dividing_by_zero ... o
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_ibm-e2bd4327a04c53e4)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_ibm-e2bd4327a04c53e4)
 
 running 62 tests
 test coupling::tests::schiller_naumann_reduces_to_stokes_at_low_re ... ok
@@ -310,7 +310,7 @@ test wall_flux::tests::impermeable_wall_inviscid_flux_zero_mass_and_energy_flux 
 
 test result: ok. 62 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.06s
 
-     Running tests/blowing_wall_conservation.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/blowing_wall_conservation-32b7933c219d7387)
+     Running tests/blowing_wall_conservation.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/blowing_wall_conservation-32b7933c219d7387)
 
 running 3 tests
 test blowing_wall_radiative_equilibrium_coupled_solve ... ok
@@ -319,21 +319,21 @@ test blowing_wall_closed_cavity_transient_mass_and_energy_conservation ... ok
 
 test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
 
-     Running tests/blowing_wall_mpi_invariance.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/blowing_wall_mpi_invariance-cc3fc8be3c3c245b)
+     Running tests/blowing_wall_mpi_invariance.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/blowing_wall_mpi_invariance-cc3fc8be3c3c245b)
 
 running 1 test
 test blowing_wall_3d_mpi_rank_invariance ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-     Running tests/moving_nozzle_subcell_mpi_invariance.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/moving_nozzle_subcell_mpi_invariance-edb04f9592e256e6)
+     Running tests/moving_nozzle_subcell_mpi_invariance.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/moving_nozzle_subcell_mpi_invariance-edb04f9592e256e6)
 
 running 1 test
 test moving_nozzle_subcell_3d_mpi_rank_invariance ... ok
 
 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
 
-     Running unittests src/lib.rs (/home/suehr/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_noneq-2165cf190f59c5a7)
+     Running unittests src/lib.rs (~/scratch/fleet-tmp/cfd-field-gmg-poisson-substrate/gate_base_x86/target/release/deps/field_efvm_noneq-2165cf190f59c5a7)
 
 running 13 tests
 test tests::frozen_gamma_exact_across_high_enthalpy_temperatures ... ok

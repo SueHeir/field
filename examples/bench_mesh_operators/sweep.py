@@ -389,9 +389,10 @@ def prebuild(local: bool) -> None:
     # Both hosts at once. Serially, each prebuild would sit in the slot queue
     # behind whatever else the fleet is running, and two slot waits before the
     # first case starts is wall clock spent on nothing.
-    print("+ prebuild on mini-1 and mini-2 (concurrently)", flush=True)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-        for host, rc, out, err in ex.map(one, ("mini-1", "mini-2")):
+    hosts = sweeplib.mac_run_hosts()
+    print(f"+ prebuild on {' and '.join(hosts)} (concurrently)", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(hosts)) as ex:
+        for host, rc, out, err in ex.map(one, hosts):
             print(f"  prebuild {host} rc={rc}", flush=True)
             if rc != 0:
                 sys.stdout.write(out[-1500:])

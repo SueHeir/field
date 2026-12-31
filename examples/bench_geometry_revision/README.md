@@ -103,7 +103,7 @@ disagreement rather than a silent one.
 
 Run **2026-12-09** from this branch rebased onto `origin/main` at `67b8701`
 (which includes `UniformMesh`'s new axis-major face emission order), through
-`mac-run --host auto` on `Elizabeths-Mac-Mini` (mini-1, `aarch64-apple-darwin`,
+`mac-run --host auto` on `macos-arm64-a` (`aarch64-apple-darwin`,
 release build) with `sweep.py --local`. Exit code `0`, captured directly. This
 is the run the committed figure is from.
 
@@ -118,15 +118,15 @@ g_adapting        9 identical rebuilds forced 10 sweeps (expected 10)          P
 
 | case | sizes, recompute | sizes, cached | cost ratio | recompute / face | face_ns_ratio | face sweeps | host |
 |---|---|---|---|---|---|---|---|
-| `uniform_n32` | 636,267 | 4,706 | 0.00740 | 0.1475 | 1.093 | 200 → 1 | mini-1 |
-| `stretched_n32` | 620,146 | 4,877 | 0.00786 | 0.1622 | 1.031 | 200 → 1 | mini-1 |
-| `stretched_n48` | 2,267,797 | 15,337 | 0.00676 | 0.1428 | 0.856 | 120 → 1 | mini-1 |
-| `stretched_n64` | 5,297,223 | 108,084 | 0.02040 | 0.1084 | 0.854 | 60 → 1 | mini-1 |
-| `forest_amr` | 26,272 | 270 | 0.01028 | 0.1278 | 1.388 | 120 → 1 | mini-1 |
-| `adapting_n32` | 546,597 | 25,272 | 0.04623 | 0.1439 | 0.969 | 200 → 10 | mini-1 |
+| `uniform_n32` | 636,267 | 4,706 | 0.00740 | 0.1475 | 1.093 | 200 → 1 | macos-arm64-a |
+| `stretched_n32` | 620,146 | 4,877 | 0.00786 | 0.1622 | 1.031 | 200 → 1 | macos-arm64-a |
+| `stretched_n48` | 2,267,797 | 15,337 | 0.00676 | 0.1428 | 0.856 | 120 → 1 | macos-arm64-a |
+| `stretched_n64` | 5,297,223 | 108,084 | 0.02040 | 0.1084 | 0.854 | 60 → 1 | macos-arm64-a |
+| `forest_amr` | 26,272 | 270 | 0.01028 | 0.1278 | 1.388 | 120 → 1 | macos-arm64-a |
+| `adapting_n32` | 546,597 | 25,272 | 0.04623 | 0.1439 | 0.969 | 200 → 10 | macos-arm64-a |
 
 **Before / after on the fixed case.** `stretched_n32` is the quietest case of
-this sitting (`face_ns_ratio = 1.031`), per step on mini-1:
+this sitting (`face_ns_ratio = 1.031`), per step on macos-arm64-a:
 
 | term | before (recompute every step) | after (cached against the revision) |
 |---|---|---|
@@ -137,15 +137,14 @@ this sitting (`face_ns_ratio = 1.031`), per step on mini-1:
 
 127× less time on the term that changed; the face sweep itself moved 3.1%,
 which is this sitting's noise floor. The face-sweep times are higher than the
-earlier sitting's below because mini-1 was shared with other fleet jobs (all
+earlier sitting's below because macos-arm64-a was shared with other fleet jobs (all
 four slots busy when this run was admitted); the gated *ratios* are what is
 compared, and they sit in the same place.
 
 ### Earlier sitting (base `5c26fda`, before the rebase)
 
 Run **2026-12-09** from this branch rebased onto `origin/main` at `5c26fda`,
-through `mac-run --host auto` on `Elizabeths-Mac-Mini-2` (mini-2,
-`aarch64-apple-darwin`, release build). `sweep.py` exited 0. Kept as a second
+through `mac-run --host auto` on `macos-arm64-b` (`aarch64-apple-darwin`, release build). `sweep.py` exited 0. Kept as a second
 independent sitting; the figure is no longer from this run.
 
 ```
@@ -161,20 +160,20 @@ Per case (ns per step; `aarch64-apple-darwin`):
 
 | case | sizes, recompute | sizes, cached | cost ratio | recompute / face | face sweeps | host |
 |---|---|---|---|---|---|---|
-| `uniform_n32` | 630,302 | 2,576 | 0.00409 | 0.1974 | 200 → 1 | mini-2 |
-| `stretched_n32` | 484,380 | 4,579 | 0.00945 | 0.1474 | 200 → 1 | mini-2 |
-| `stretched_n48` | 2,303,108 | 25,594 | 0.01111 | 0.1972 | 120 → 1 | mini-2 |
-| `stretched_n64` | 5,519,057 | 52,954 | 0.00959 | 0.2045 | 60 → 1 | mini-2 |
-| `forest_amr` | 28,911 | 255 | 0.00882 | 0.0930 | 120 → 1 | mini-2 |
-| `adapting_n32` | 581,455 | 32,849 | 0.05649 | 0.1886 | 200 → 10 | mini-2 |
+| `uniform_n32` | 630,302 | 2,576 | 0.00409 | 0.1974 | 200 → 1 | macos-arm64-b |
+| `stretched_n32` | 484,380 | 4,579 | 0.00945 | 0.1474 | 200 → 1 | macos-arm64-b |
+| `stretched_n48` | 2,303,108 | 25,594 | 0.01111 | 0.1972 | 120 → 1 | macos-arm64-b |
+| `stretched_n64` | 5,519,057 | 52,954 | 0.00959 | 0.2045 | 60 → 1 | macos-arm64-b |
+| `forest_amr` | 28,911 | 255 | 0.00882 | 0.0930 | 120 → 1 | macos-arm64-b |
+| `adapting_n32` | 581,455 | 32,849 | 0.05649 | 0.1886 | 200 → 10 | macos-arm64-b |
 
-The same six cases, run on `elizabeth-hpc` (x86_64, Linux, release) via
+The same six cases, run on `linux-x86_64` (x86_64, Linux, release) via
 `sweep.py --local`, are 6/6 `verdict=PASS` as well (worst cost ratio 0.0538 at
 `adapting_n32`, least `recompute/face` 0.1830 at `stretched_n64`).
 
 #### Before / after, in the terms the followup used (earlier sitting)
 
-`stretched_n48` on mini-2 (`face_ns_ratio = 0.9932`, the quietest case of this
+`stretched_n48` on macos-arm64-b (`face_ns_ratio = 0.9932`, the quietest case of this
 sitting, so the numbers below are not being read through timing noise), per
 step:
 

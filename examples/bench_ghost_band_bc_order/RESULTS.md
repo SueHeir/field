@@ -1,15 +1,15 @@
 # `bench_ghost_band_bc_order` — results
 
 **Run:** 41/41 cases, six at a time through `mac-run --host auto`, split across
-**both** Mac minis — 23 cases on `Elizabeths-Mac-Mini.local` (`mini-1`) and 18
-on `Elizabeths-Mac-Mini-2.local` (`mini-2`), both Apple M6, aarch64. No case ran
-on elizabeth-hpc.
+**both** Mac minis — 23 cases on `macos-arm64-a` and 18
+on `macos-arm64-b`, both Apple M6, aarch64. No case ran
+on linux-x86_64.
 
 The committed `results/ghost_band_bc_order.json` and
 `plots/ghost_band_bc_order.svg` are from that two-host run. An earlier sitting
-had `mini-1` in the wedged-launcher state throughout (`mac-run` exit 75,
-`cargo -V failed/hung: timeout`) and so landed all 41 cases on `mini-2` alone;
-re-running the full matrix once `mini-1` recovered reproduced that run
+had `macos-arm64-a` in the wedged-launcher state throughout (`mac-run` exit 75,
+`cargo -V failed/hung: timeout`) and so landed all 41 cases on `macos-arm64-b` alone;
+re-running the full matrix once `macos-arm64-a` recovered reproduced that run
 **byte-for-byte except for the `hosts` list** — see "Host-to-host
 reproduction" below.
 
@@ -251,7 +251,7 @@ cross-check                 5.121576e-01 vs 5.122e-01    ok
 withheld rungs               3  (family `fixed`, mesh spread above 1e8)
 ```
 
-The 41 cases were run twice on `mini-2`, before and after the three precondition
+The 41 cases were run twice on `macos-arm64-b`, before and after the three precondition
 amendments and the pin table were written, and every `ARM` number is identical
 between the two runs — the binary is deterministic arithmetic on one host, so
 the second run re-gates the first run's numbers rather than producing new ones.
@@ -260,11 +260,11 @@ Both logs are in the branch history; the committed
 
 ## Host-to-host reproduction
 
-The full 41-case matrix was re-run from a clean gate invocation once `mini-1`
-came back, with the work distributed across both Macs (23 cases on `mini-1`, 18
-on `mini-2`) instead of pinned to one. The regenerated
+The full 41-case matrix was re-run from a clean gate invocation once `macos-arm64-a`
+came back, with the work distributed across both Macs (23 cases on `macos-arm64-a`, 18
+on `macos-arm64-b`) instead of pinned to one. The regenerated
 `results/ghost_band_bc_order.json` differs from the single-host run in **exactly
-one field** — the `hosts` array, which gained `Elizabeths-Mac-Mini.local`. Every
+one field** — the `hosts` array, which gained `macos-arm64-a`. Every
 per-rung error norm, every successive-pair order, every fitted exponent, every
 mesh statistic, every withheld rung and every gate verdict is **byte-identical**,
 and the gate reported `PASS` with gate A at 84 rows / 0 outside band and gate B
@@ -303,12 +303,12 @@ orders quietly shifting.
 
 ## Cross-architecture reproduction
 
-The whole 41-case matrix was additionally re-run on **elizabeth-hpc
+The whole 41-case matrix was additionally re-run on **linux-x86_64
 (x86_64)** against the same source, and all **1680** fitted exponents agree
 with the aarch64 Mac run to **`≤ 1.30e-07`**, with every gate verdict and the
 `5.121576265656942e-01` cross-check identical to the last digit printed. The
 committed `results/ghost_band_bc_order.json` and
-`plots/ghost_band_bc_order.svg` are the **mini-2 (aarch64)** run; the x86_64 run
+`plots/ghost_band_bc_order.svg` are the **macos-arm64-b (aarch64)** run; the x86_64 run
 is a reproduction check and is not committed.
 
 That also closes a question the clippy pass raised: three lint fixes
@@ -319,13 +319,13 @@ says the lint fixes changed no arithmetic.
 
 ### Lint and test status, stated precisely
 
-`cargo test --release -p field_core` passes, re-confirmed on `mini-1`: 6 passed,
+`cargo test --release -p field_core` passes, re-confirmed on `macos-arm64-a`: 6 passed,
 0 failed, 8 ignored (the MPI-only doctests).
 
 On clippy the record needs a correction. An earlier revision of this file
 claimed `cargo clippy --release -p bench_ghost_band_bc_order -- -D warnings` is
 clean. Re-run against a cold `target/` on both Macs (clippy 0.1.100 / rustc
-1.100.1, identical on `mini-1` and `mini-2`) that command **fails**, rc 101:
+1.100.1, identical on `macos-arm64-a` and `macos-arm64-b`) that command **fails**, rc 101:
 
 ```
 error: manually filling a slice

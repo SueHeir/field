@@ -58,8 +58,8 @@ per-case output, all 96 rows, is committed:
 [`promotion/compare_aarch64.txt`](promotion/compare_aarch64.txt).
 
 ```
-x86-64  (elizabeth-hpc, queue job 11297): 96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
-aarch64 (mini-2 via mac-run, exit 0):        96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
+x86-64  (linux-x86_64, queue job 11297): 96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
+aarch64 (macos-arm64-b via mac-run, exit 0):        96 cases compared on every field but ['arch', 'host', 'wall_secs']: 0 moved (0 fields), 0 missing
 cross-host gate, new results/ vs new results_aarch64/: 96 cases, worst relative disagreement 0.000e+00 (exact equality everywhere)
 ```
 
@@ -107,7 +107,7 @@ cases the goal names are the `l4` / `l5` rows: `rho_asym` 1.59 → 0.43 and
 stretched one, where the L2 error goes from `4.8e+18` to `4.4e-05`.
 
 Same branch, also verified: `cargo test --release` over field's default
-members on `mini-2` via `mac-run` — **256 passed, 0 failed, 9 ignored**, including
+members on `macos-arm64-b` via `mac-run` — **256 passed, 0 failed, 9 ignored**, including
 the four new `multilinear_prolongation_*` tests — and `cargo clippy --release -p
 field_core -p bench_multigrid_vcycle --all-targets -- -D warnings`,
 `TEST_EXIT=0 CLIPPY_EXIT=0`, mac-run exit 0; `dev_field_efvm` `origin/main`
@@ -124,8 +124,8 @@ promotion moves where the operator lives, not what it measures.
 
 | | |
 |---|---|
-| hosts | `elizabeth-hpc` (x86-64, Linux, `build` queue) and both Mac minis (aarch64, macOS, via `mac-run`). The committed `results_aarch64/` is **`Elizabeths-Mac-Mini-2`** (`mini-2`), measured on the merged tree; `Elizabeths-Mac-Mini` (`mini-1`) ran the same matrix pre-merge and agreed on every field but `host` and `wall_secs`. Three machines, two architectures — see *Re-verification on the merged tree*. |
-| toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on elizabeth-hpc; current stable on the Macs |
+| hosts | `linux-x86_64` (x86-64, Linux, `build` queue) and both Mac minis (aarch64, macOS, via `mac-run`). The committed `results_aarch64/` is **`macos-arm64-b`**, measured on the merged tree; `macos-arm64-a` ran the same matrix pre-merge and agreed on every field but `host` and `wall_secs`. Three machines, two architectures — see *Re-verification on the merged tree*. |
+| toolchain | cargo 1.96.1 / rustc 1.96.1 (31fca3adb 2026-06-26) on linux-x86_64; current stable on the Macs |
 | date | 2026-12-05 |
 | branch | `auto/cfd-field-multigrid-vcycle-gate`, merged with `origin/main` `80dbaaf` (re-verified on that merge: see *Re-verification on the merged tree* below) |
 | command | `bash examples/bench_multigrid_vcycle/run_all.sh` on each host |
@@ -147,7 +147,7 @@ this benchmark and in `matrixfree_laplacian` gained `x_edges: None` — which
 `field_core`'s own
 `a_non_graded_x_axis_is_bitwise_what_it_was_before_x_edges_existed` asserts is
 bitwise the previous behaviour — and the whole x86-64 matrix was then re-run on
-`elizabeth-hpc` (queue job 8097):
+`linux-x86_64` (queue job 8097):
 
 * `run_all.sh` exit 0; 11 + 4 unit tests, 0 failed;
 * `CHECKS PASSED WITH 66 PINNED BAND MISSES: 48 factor cases, 24 omega-arm cases,
@@ -162,17 +162,17 @@ bitwise the previous behaviour — and the whole x86-64 matrix was then re-run o
 **The aarch64 set was then re-measured post-merge too, on a third machine.**
 Both Macs were at or over their 4-slot limit with other fleet jobs for most of
 this window; `mac-run --host auto --wait 3600` held the request and took the
-first slot that opened, which was on **`Elizabeths-Mac-Mini-2`** (`mini-2`):
+first slot that opened, which was on **`macos-arm64-b`**:
 `run_all.sh` exit 0, 10 s wall, same 11 + 4 unit tests, same 66 pinned misses,
 same 6 band passes, same 8 rank arms. The committed `results_aarch64/` is now
-that run, and it differs from the pre-merge `mini-1` set it replaced in exactly
+that run, and it differs from the pre-merge `macos-arm64-a` set it replaced in exactly
 **two** keys — `host` and `wall_secs`. Every residual history, every
 `partition_digest`, every iterate sum, every factor, every window boundary,
-every verdict and every model-problem error is byte-for-byte what `mini-1`
+every verdict and every model-problem error is byte-for-byte what `macos-arm64-a`
 produced before the merge.
 
 So the agreement now spans **three machines and two architectures**:
-`elizabeth-hpc` (x86-64, post-merge), `mini-1` (aarch64, pre-merge) and `mini-2`
+`linux-x86_64` (x86-64, post-merge), `macos-arm64-a` (aarch64, pre-merge) and `macos-arm64-b`
 (aarch64, post-merge), all identical on every physical field. The committed
 cross-host gate compares the first and the last:
 
@@ -180,11 +180,11 @@ cross-host gate compares the first and the last:
 CROSS-HOST AGREEMENT  (results/ x86-64 vs results_aarch64/ aarch64; every field but host, arch and wall_secs)
 ========================================================================
   results/ (this machine) vs results_aarch64/ (the other architecture)
-  96 cases compared: elizabeth-hpc (x86_64) vs Elizabeths-Mac-Mini-2 (aarch64)
+  96 cases compared: linux-x86_64 (x86_64) vs macos-arm64-b (aarch64)
   worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
 ```
 
-Also on the merged tree, `elizabeth-hpc`: `cargo test --release` over field's
+Also on the merged tree, `linux-x86_64`: `cargo test --release` over field's
 default members **181 passed, 0 failed, 9 ignored** (job 8125); clippy with
 `-D warnings` over `bench_multigrid_vcycle`, `matrixfree_laplacian` and
 `field_core` exit 0 (job 8120); `dev_field_efvm` built against this worktree
@@ -202,13 +202,13 @@ current stable rust) via `mac-run`, exit 0 each time, 7–10 s wall, with the sa
 15 unit tests passing, the same 66 pinned misses, the same 6 band passes and the
 same 8 rank arms.
 
-**Three machines, two architectures.** `Elizabeths-Mac-Mini` (`mini-1`) ran the
+**Three machines, two architectures.** `macos-arm64-a` ran the
 matrix before this branch was merged with `origin/main` `80dbaaf`;
-`Elizabeths-Mac-Mini-2` (`mini-2`) ran it after. The committed
-`results_aarch64/` is **mini-2's post-merge run**, and it differs from the
-mini-1 set it replaced in exactly two keys, `host` and `wall_secs` — so all
+`macos-arm64-b` ran it after. The committed
+`results_aarch64/` is **macos-arm64-b's post-merge run**, and it differs from the
+macos-arm64-a set it replaced in exactly two keys, `host` and `wall_secs` — so all
 three machines agree on every physical field. The agreement statement below is
-between `elizabeth-hpc` and `mini-2`, both on the merged tree.
+between `linux-x86_64` and `macos-arm64-b`, both on the merged tree.
 
 **The two architectures agree to all 17 printed digits on every field.** Not
 "within tolerance" — the committed JSON for a case differs between
@@ -223,7 +223,7 @@ the comparison cannot be misread:
 CROSS-HOST AGREEMENT  (results/ x86-64 vs results_aarch64/ aarch64; every field but host, arch and wall_secs)
 ========================================================================
   results_aarch64/ (this machine) vs results/ (the other architecture)
-  96 cases compared: Elizabeths-Mac-Mini (aarch64) vs elizabeth-hpc (x86_64)
+  96 cases compared: macos-arm64-a (aarch64) vs linux-x86_64 (x86_64)
   worst relative disagreement on any numeric field: 0.000e+00 (exact equality everywhere)
 ```
 
@@ -241,10 +241,10 @@ but it is worth gating, because it is also the cheapest possible detector for an
 uninitialised read or an iteration-order dependence that happens to be stable on
 one platform.
 
-`mini-1` had been unusable earlier in this work (wedged launcher: every
+`macos-arm64-a` had been unusable earlier in this work (wedged launcher: every
 non-system binary hung at `_dyld_start`, `mac-run --status` reported `BAD cargo
 -V failed/hung`). It recovered, ran the matrix, and its numbers are what the
-post-merge `mini-2` run reproduces exactly. That history is worth writing down
+post-merge `macos-arm64-b` run reproduces exactly. That history is worth writing down
 rather than quietly fixing the host name: an earlier version of this file said
 there was no third host, and there is.
 
@@ -521,7 +521,7 @@ window (latest end, longest at that end).
 
 ## Reproducibility of the committed artifacts
 
-Re-running `run_all.sh` on `elizabeth-hpc` leaves the four committed SVGs
+Re-running `run_all.sh` on `linux-x86_64` leaves the four committed SVGs
 **byte-identical** (`git status` shows no change under `plots/`), so a figure in
 this directory can be reviewed as a function of the committed data.
 
