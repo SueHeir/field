@@ -335,9 +335,10 @@ cut-cell geometry query or a distance-weighted reconstruction would.
 
 ### Why this is a FIELD change and not a `dev_field_efvm` change
 
-Under Liz's FIELD rule, this is generic mesh-substrate AMR transfer machinery,
-and it cannot be fixed from outside: a consumer cannot add ghost leaves to a
-`ForestMesh` it did not build. Named second consumers:
+FIELD takes code that is useful to more than one solver. This is generic
+mesh-substrate AMR transfer machinery, and it cannot be fixed from outside: a
+consumer cannot add ghost leaves to a `ForestMesh` it did not build. Named second
+consumers:
 
 - **`dev_field_lbm`'s AMR path** — the same coarse/fine flux matching and the
   same owner-only wall fill; a D3Q27 stream reading an aliased ghost gets another

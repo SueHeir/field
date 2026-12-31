@@ -2859,8 +2859,8 @@ linux-x86_64 (x86-64 Linux, rustc 1.96.1 (31fca3adb 2026-06-26))
 macos-arm64-b (Apple M6, aarch64-apple-darwin), via mac-run — WITHHELD this sitting
   Requested with `mac-run --host macos-arm64-b` and left queued for 1 h 45 min; it
   never got a slot. `mac-run --status` the whole time: macos-arm64-a `BAD cargo -V
-  failed/hung: timeout` (the known wedged-launcher mode, needs a local login
-  by Liz), macos-arm64-b `OK active=4/4` — saturated by other fleet workers. The
+  failed/hung: timeout` (the known wedged-launcher mode, needs a login at the
+  machine), macos-arm64-b `OK active=4/4` — saturated by other fleet workers. The
   job was killed rather than left to start unattended.
 ```
 
