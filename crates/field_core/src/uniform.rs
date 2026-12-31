@@ -63,7 +63,7 @@ pub struct UniformMeshConfig {
     pub ny: usize,
     /// Interior cell count along z.
     pub nz: usize,
-    /// Number of ghost-cell layers on each side.
+    /// Number of ghost-cell layers on each side (at least one).
     pub ng: usize,
     /// Lower corner of the domain bounding box.
     pub bounds_lo: Vec3,
@@ -302,8 +302,8 @@ impl UniformMeshConfig {
     /// straight over it), then strict increase of edges, then centre validation.
     ///
     /// An axis with **no** explicit array is always `Ok`: the uniform split of
-    /// the bounding box is not this function's business (`bounds_hi <= bounds_lo`
-    /// is a separate defect, deliberately not changed here).
+    /// the bounding box is not this function's business. The mesh builder checks the
+    /// bounds, and that the end edges match them.
     ///
     /// # Errors
     ///
@@ -360,6 +360,50 @@ impl UniformMeshConfig {
                 return Err(EdgeArrayError::InvalidCentre { axis, index, value });
             }
             previous = value;
+        }
+        Ok(())
+    }
+
+    /// Check global mesh inputs before deriving local geometry or ownership.
+    ///
+    /// Not checked: a box without explicit edges whose cells have no usable width in `f64`,
+    /// such as `-1.7e308..1.7e308`, or 100 cells in `1e16..1e16 + 2`.
+    pub(crate) fn validate_mesh_inputs(&self) -> Result<(), DecompositionError> {
+        if self.ng == 0 {
+            return Err(DecompositionError::ZeroGhostLayers);
+        }
+        self.validate_edges()?;
+        for axis in 0..3 {
+            let (lo, hi) = (self.bounds_lo[axis], self.bounds_hi[axis]);
+            if !lo.is_finite() || !hi.is_finite() {
+                return Err(DecompositionError::NonFiniteBounds { axis, lo, hi });
+            }
+            if hi <= lo {
+                return Err(DecompositionError::InvalidBounds { axis, lo, hi });
+            }
+            // An axis without cells has no end cell; the mesh builder names it.
+            if let Some(edges) = self.explicit_axis_edges(axis).filter(|e| e.len() > 1) {
+                let last = edges.len() - 1;
+                let scale = (hi - lo).min(f64::MAX).max(lo.abs()).max(hi.abs());
+                for (index, bound, cell) in [
+                    (0, lo, edges[1] - edges[0]),
+                    (last, hi, edges[last] - edges[last - 1]),
+                ] {
+                    // Edges summed cell by cell carry the round-off of every sum, and the
+                    // end cell bounds what may slip through. No cell count here: coarser
+                    // levels keep the ends but have fewer cells.
+                    let tolerance = (1e-12 * scale)
+                        .min(1e-3 * cell)
+                        .max(4.0 * f64::EPSILON * scale)
+                        .max(f64::from_bits(4));
+                    let edge = edges[index];
+                    if (edge - bound).abs() > tolerance {
+                        return Err(DecompositionError::EdgeBoundsMismatch {
+                            axis, index, edge, bound,
+                        });
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -745,7 +789,9 @@ impl UniformMesh {
     /// ([`DecompositionError::HaloPlan`]), when an axis has no cells at all
     /// ([`DecompositionError::ZeroCellAxis`]), or when an explicit
     /// `x_edges` / `y_edges` / `z_edges` is not a usable mesh
-    /// ([`DecompositionError::EdgeArray`]).
+    /// ([`DecompositionError::EdgeArray`]). Bounds must be finite and increasing,
+    /// explicit end edges must match them to the round-off of a running sum, and `ng`
+    /// must be positive.
     ///
     /// Under MPI this is the entry point to prefer: the refusal is a *local*
     /// property (remainder partitions give ranks different extents), so a caller
@@ -809,6 +855,8 @@ impl UniformMesh {
         topology: HaloTopology,
         periodicity: HaloPeriodicity,
     ) -> Result<Self, DecompositionError> {
+        // Checked on the global config, so every rank refuses the same input alike.
+        cfg.validate_mesh_inputs()?;
         let global_n = [cfg.nx, cfg.ny, cfg.nz];
         let lo = cfg.bounds_lo;
         let hi = cfg.bounds_hi;
@@ -833,15 +881,6 @@ impl UniformMesh {
             }
         }
 
-        // An explicit edge array has to describe a mesh before any geometry is
-        // derived from it. This used to check only the **length**, by assertion,
-        // which let a decreasing array, a repeated edge or a `NaN` through to
-        // produce zero, negative or `NaN` cell widths — and therefore volumes
-        // and face areas — with nothing raised anywhere. It is checked here, on
-        // the *global* config, rather than on the local slice, so every rank
-        // refuses the same config identically and the reported index is the one
-        // the user typed. See `UniformMeshConfig::validate_axis_edges`.
-        cfg.validate_edges()?;
         for axis in 0..3 {
             if periodicity.axis(axis) {
                 if let Some(edges) = cfg.explicit_axis_edges(axis) {
@@ -858,7 +897,7 @@ impl UniformMesh {
         let build_global_edges =
             |n: usize, emin: f64, emax: f64, user: &Option<Vec<f64>>| -> Vec<f64> {
                 if let Some(e) = user {
-                    // `cfg.validate_edges()` above already refused any other
+                    // `cfg.validate_mesh_inputs()` above already refused any other
                     // length with `DecompositionError::EdgeArray`; this only
                     // keeps the contract readable at the point of use.
                     debug_assert_eq!(e.len(), n + 1, "edges must have length n+1 = {}", n + 1);
@@ -1874,6 +1913,37 @@ pub enum DecompositionError {
     /// every rank refuses the same config identically, so under MPI there is
     /// nothing to reduce.
     EdgeArray(EdgeArrayError),
+    /// At least one ghost layer is required for boundary indexing.
+    ZeroGhostLayers,
+    /// A domain endpoint is not finite.
+    NonFiniteBounds {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Lower domain bound.
+        lo: f64,
+        /// Upper domain bound.
+        hi: f64,
+    },
+    /// The upper domain bound must exceed the lower bound.
+    InvalidBounds {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Lower domain bound.
+        lo: f64,
+        /// Upper domain bound.
+        hi: f64,
+    },
+    /// An explicit endpoint disagrees with its domain bound beyond round-off.
+    EdgeBoundsMismatch {
+        /// Axis (0 = x, 1 = y, 2 = z).
+        axis: usize,
+        /// Endpoint index in the explicit array.
+        index: usize,
+        /// Supplied edge coordinate.
+        edge: f64,
+        /// Corresponding domain bound.
+        bound: f64,
+    },
     /// A periodic ghost has a non-positive or non-finite width or centre gap.
     InvalidPeriodicGhost {
         /// Axis (0 = x, 1 = y, 2 = z).
@@ -1906,6 +1976,18 @@ impl fmt::Display for DecompositionError {
             // Forward verbatim: `from_config_decomposed`'s panic message, and
             // every caller that already prints this, must not change wording.
             DecompositionError::EdgeArray(e) => write!(f, "{e}"),
+            DecompositionError::ZeroGhostLayers => write!(f, "mesh requires ng >= 1, got 0"),
+            DecompositionError::NonFiniteBounds { axis, lo, hi } => write!(
+                f, "non-finite bounds on axis {axis}: {lo}..{hi}"
+            ),
+            DecompositionError::InvalidBounds { axis, lo, hi } => write!(
+                f, "bounds on axis {axis} must be strictly increasing, got {lo}..{hi}"
+            ),
+            DecompositionError::EdgeBoundsMismatch { axis, index, edge, bound } => write!(
+                f,
+                "edge {index} on axis {axis} is {edge}, but the domain bound is {bound}: \
+                 set the end edge to the bound"
+            ),
             DecompositionError::InvalidPeriodicGhost { axis, index } => write!(
                 f,
                 "periodic ghost cell {index} on axis {axis} needs a finite positive width and centre gap"
@@ -2289,10 +2371,12 @@ mod tests {
                 "position {p} owns no cells"
             );
         }
-        // Same on z, and with ng = 0 — the case the halo-plan refusal cannot
-        // catch, because a zero-wide ghost band never mis-packs, so before this
-        // variant it built a silently degenerate zero-cell mesh.
-        let c0 = UniformMeshConfig { nx: 8, ny: 8, nz: 3, ng: 0, ..cfg() };
+        let mut c0 = UniformMeshConfig { nx: 8, ny: 8, nz: 3, ng: 0, ..cfg() };
+        assert_eq!(
+            UniformMesh::try_from_config_decomposed(&c0, [1, 1, 5], [0, 0, 4]).err(),
+            Some(DecompositionError::ZeroGhostLayers)
+        );
+        c0.ng = 1;
         assert_eq!(
             UniformMesh::try_from_config_decomposed(&c0, [1, 1, 5], [0, 0, 4]).err(),
             Some(DecompositionError::ZeroCellAxis {
@@ -3798,6 +3882,267 @@ mod tests {
         let (idx, t) = m.locate(p).expect("brackets");
         assert_eq!(idx[0], 3 + c.ng);
         assert!((t[0] - 0.5).abs() < 1e-12, "{}", t[0]);
+    }
+
+    fn rejected_input(c: UniformMeshConfig) -> DecompositionError {
+        UniformMesh::try_from_config_decomposed(&c, [1; 3], [0; 3])
+            .err()
+            .expect("accepted invalid mesh input")
+    }
+
+    #[test]
+    fn mesh_input_reversed_bounds() {
+        let mut c = UniformMeshConfig::default();
+        c.bounds_lo[0] = 1.0;
+        c.bounds_hi[0] = 0.0;
+        let err = rejected_input(c);
+        assert!(matches!(err, DecompositionError::InvalidBounds { axis: 0, .. }));
+        assert!(err.to_string().contains("axis 0"));
+    }
+
+    #[test]
+    fn mesh_input_nan_bounds() {
+        let mut c = UniformMeshConfig::default();
+        c.bounds_hi[1] = f64::NAN;
+        let err = rejected_input(c);
+        assert!(matches!(err, DecompositionError::NonFiniteBounds { axis: 1, .. }));
+        assert!(err.to_string().contains("axis 1"));
+    }
+
+    #[test]
+    fn mesh_input_zero_ghosts() {
+        let c = UniformMeshConfig { ng: 0, ..Default::default() };
+        let err = rejected_input(c);
+        assert!(matches!(err, DecompositionError::ZeroGhostLayers));
+        assert!(err.to_string().contains("ng"));
+    }
+
+    #[test]
+    fn mesh_input_mismatched_edges() {
+        let c = UniformMeshConfig { x_edges: Some(vec![0.0, 2.0]), ..Default::default() };
+        let err = rejected_input(c);
+        assert!(matches!(err, DecompositionError::EdgeBoundsMismatch { axis: 0, index: 1, .. }));
+        let message = err.to_string();
+        assert!(message.contains("axis 0") && message.contains("set the end edge to the bound"));
+    }
+
+    #[test]
+    fn mesh_input_zero_cells_with_one_edge_names_the_empty_axis() {
+        for axis in 0..3 {
+            let err = rejected_input(config_with_axis_edges(axis, 0, vec![0.0]));
+            assert!(
+                matches!(err, DecompositionError::ZeroCellAxis { axis: a, .. } if a == axis),
+                "axis {axis}: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn mesh_input_equal_bounds_and_small_box_lower_edge() {
+        let mut c = UniformMeshConfig::default();
+        c.bounds_hi[2] = 0.0;
+        assert!(matches!(rejected_input(c.clone()), DecompositionError::InvalidBounds { axis: 2, .. }));
+        c.bounds_hi[2] = 1e-9;
+        c.z_edges = Some(vec![1e-18, 1e-9]);
+        assert!(matches!(
+            rejected_input(c),
+            DecompositionError::EdgeBoundsMismatch { axis: 2, index: 0, .. }
+        ));
+    }
+
+    /// Edges as a caller computes them, `lo + i * dx`.
+    fn computed_edges(n: usize, lo: f64, length: f64) -> Vec<f64> {
+        let dx = length / n as f64;
+        (0..=n).map(|i| lo + i as f64 * dx).collect()
+    }
+
+    fn with_edges(axis: usize, lo: f64, hi: f64, edges: Vec<f64>) -> UniformMeshConfig {
+        let mut c = config_with_axis_edges(axis, edges.len() - 1, edges);
+        c.bounds_lo[axis] = lo;
+        c.bounds_hi[axis] = hi;
+        c
+    }
+
+    fn build(c: &UniformMeshConfig) -> Result<UniformMesh, DecompositionError> {
+        UniformMesh::try_from_config_decomposed(c, [1; 3], [0; 3])
+    }
+
+    #[test]
+    fn computed_edges_of_a_shifted_box_are_accepted() {
+        // Boxes whose last edge is further off than round-off of the box length.
+        let mut off = 0;
+        for shift in [0.0, 0.1, -0.3, 1.0, 1e3, -1e3, 1e6, -1e6, 1e9] {
+            for length in [1e-3, 0.1, 1.0 / 3.0, 1.0, 7.3, 1e4] {
+                for n in [1, 3, 7, 10, 49] {
+                    // Where the cells are still many representable steps wide.
+                    if length / n as f64 <= 64.0 * f64::EPSILON * f64::abs(shift) {
+                        continue;
+                    }
+                    let half = 0.5 * length;
+                    for (lo, hi) in [(shift, shift + length), (shift - half, shift + half)] {
+                        let edges = computed_edges(n, lo, length);
+                        off += usize::from((edges[n] - hi).abs() > 4.0 * f64::EPSILON * length);
+                        for axis in 0..3 {
+                            let built = build(&with_edges(axis, lo, hi, edges.clone()));
+                            assert_eq!(built.err(), None, "{lo}..{hi}, {n} cells");
+                        }
+                    }
+                }
+            }
+        }
+        assert!(off > 20, "only {off} boxes test the round-off of the coordinates");
+    }
+
+    #[test]
+    fn a_wrong_end_edge_is_refused_wherever_round_off_can_tell() {
+        let mut checked = 0;
+        for shift in [0.0, 0.1, -0.3, 1.0, 1e3, -1e3, 1e5, -1e5] {
+            for len in [0.1, 1.0, 7.3, 1e4] {
+                let (lo, hi) = (shift, shift + len);
+                let error = 1e-9 * len;
+                // Not far enough above the round-off that running sums are allowed.
+                if error <= 2e-12 * f64::max(f64::abs(lo), f64::abs(hi)) {
+                    continue;
+                }
+                checked += 1;
+                for (index, sign) in [(0, -1.0), (0, 1.0), (10, -1.0), (10, 1.0)] {
+                    let mut edges = computed_edges(10, lo, len);
+                    edges[index] += sign * error;
+                    let err = build(&with_edges(1, lo, hi, edges)).err();
+                    assert!(
+                        matches!(err, Some(DecompositionError::EdgeBoundsMismatch { axis: 1, index: i, .. }) if i == index),
+                        "shift {shift}, length {len}, edge {index}: {err:?}"
+                    );
+                }
+            }
+        }
+        assert!(checked > 16, "only {checked} boxes checked");
+    }
+
+    /// Boxes from 1 um to 150 m, at and away from the origin.
+    const SUM_BOXES: [(f64, f64); 10] = [
+        (0.0, 1.0),
+        (0.0, 1e-6),
+        (-0.05, 0.15),
+        (0.1, 0.4),
+        (-3.7e-3, 1.21e-2),
+        (0.0, 152.4),
+        (999.95, 1000.05),
+        (-1000.0, -999.0),
+        (1e6, 1e6 + 5.0),
+        (-1e6, -1e6 + 5.0),
+    ];
+
+    /// Edges as a caller sums them, cell by cell, with widths in the ratio `ratio`.
+    fn summed_edges(n: usize, lo: f64, hi: f64, ratio: f64) -> Vec<f64> {
+        let widths: Vec<f64> = (0..n).map(|i| ratio.powi(i as i32)).collect();
+        let total: f64 = widths.iter().sum();
+        let mut edges = vec![lo];
+        for w in widths {
+            edges.push(edges[edges.len() - 1] + w / total * (hi - lo));
+        }
+        edges
+    }
+
+    #[test]
+    fn running_sums_are_accepted() {
+        let (mut accepted, mut beyond_four_eps) = (0, 0);
+        for (lo, hi) in SUM_BOXES {
+            let scale = f64::max(hi - lo, f64::max(lo.abs(), hi.abs()));
+            for n in [10, 37, 100, 500, 1000, 5000] {
+                for ratio in [1.0, 1.001, 1.02, 1.12, 1.0 / 1.001, 1.0 / 1.02, 1.0 / 1.12] {
+                    let edges = summed_edges(n, lo, hi, ratio);
+                    let error = (edges[n] - hi).abs();
+                    let end_cell = edges[n] - edges[n - 1];
+                    for axis in 0..3 {
+                        let c = with_edges(axis, lo, hi, edges.clone());
+                        if c.validate_edges().is_err() {
+                            continue; // Cells too thin to be told apart: no mesh.
+                        }
+                        let result = c.validate_mesh_inputs();
+                        // Only a very thin last cell is refused: the sum misses the bound
+                        // by more than a thousandth of that cell.
+                        if error > 1e-3 * end_cell && error > 4.0 * f64::EPSILON * scale {
+                            assert!(result.is_err(), "{lo}..{hi}, {n} cells, ratio {ratio}");
+                            assert!(ratio < 1.0, "{lo}..{hi}, {n} cells, ratio {ratio}");
+                            continue;
+                        }
+                        assert_eq!(result, Ok(()), "{lo}..{hi}, {n} cells, ratio {ratio}");
+                        if n <= 100 {
+                            assert_eq!(build(&c).err(), None);
+                        }
+                        accepted += 1;
+                        beyond_four_eps += usize::from(error > 4.0 * f64::EPSILON * scale);
+                    }
+                }
+            }
+        }
+        println!("{accepted} accepted, {beyond_four_eps} of them beyond four eps");
+        assert!(beyond_four_eps > 100, "only {beyond_four_eps} sums need the wider tolerance");
+    }
+
+    #[test]
+    fn coarser_levels_accept_what_the_finest_accepts() {
+        let mut accepted = 0;
+        for (lo, hi) in SUM_BOXES {
+            let scale = f64::max(hi - lo, f64::max(lo.abs(), hi.abs()));
+            for n in [64, 1024] {
+                for ratio in [1.0, 1.01, 1.0 / 1.01] {
+                    // End edges up to and beyond what the finest level accepts.
+                    for off in [0.0, 1e-15, 1e-14, 1e-13, 9e-13, -9e-13, 2e-12] {
+                        for axis in 0..3 {
+                            let mut edges = summed_edges(n, lo, hi, ratio);
+                            edges[n] = hi + off * scale;
+                            let c = with_edges(axis, lo, hi, edges);
+                            if c.validate_mesh_inputs().is_err() {
+                                continue;
+                            }
+                            // Panics if a level is refused; the last one has one cell.
+                            let levels = n.ilog2() as usize + 1;
+                            crate::hierarchy::MeshHierarchy::from_base(&c, levels);
+                            accepted += usize::from(off != 0.0);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(accepted > 300, "only {accepted} meshes had an end edge off the bound");
+    }
+
+    #[test]
+    fn an_end_edge_off_by_one_percent_of_its_cell_is_refused() {
+        for (lo, hi) in SUM_BOXES {
+            for n in [1, 10, 100, 5000] {
+                for ratio in [1.0, 1.002, 1.0 / 1.002] {
+                    for (index, sign) in [(0, -1.0), (0, 1.0), (n, -1.0), (n, 1.0)] {
+                        let mut edges = summed_edges(n, lo, hi, ratio);
+                        edges[n] = hi;
+                        let neighbour = if index == 0 { 1 } else { n - 1 };
+                        edges[index] += sign * 0.01 * (edges[index] - edges[neighbour]).abs();
+                        let err = with_edges(2, lo, hi, edges).validate_mesh_inputs().err();
+                        assert!(
+                            matches!(err, Some(DecompositionError::EdgeBoundsMismatch { axis: 2, index: i, .. }) if i == index),
+                            "{lo}..{hi}, {n} cells, ratio {ratio}, edge {index}: {err:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_smallest_boxes_keep_a_few_representable_steps() {
+        let step = f64::from_bits(1);
+        let (lo, hi) = (0.0, 1000.0 * step);
+        for off in [0.0, 1.0, 2.0] {
+            let c = with_edges(2, lo, hi, vec![0.0, 500.0 * step, hi + off * step]);
+            assert_eq!(c.validate_mesh_inputs(), Ok(()), "{off} steps off");
+        }
+        let c = with_edges(2, lo, hi, vec![0.0, 500.0 * step, hi + 10.0 * step]);
+        assert!(matches!(
+            c.validate_mesh_inputs(),
+            Err(DecompositionError::EdgeBoundsMismatch { axis: 2, index: 2, .. })
+        ));
     }
 
     #[test]

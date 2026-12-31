@@ -1069,7 +1069,7 @@ so `halo.rs` remains the single owner of that variant and its fields. The wrappe
 | property gated | test | result |
 |---|---|---|
 | `ny = 0` / `nz = 0` / `nx = 0` in the config | `a_zero_cell_config_axis_is_a_named_error_not_a_panic` | `Err(ZeroCellAxis { axis, .. })` for each of the three axes; **no panic** |
-| `decomp` finer than the cell count | `a_decomp_finer_than_the_cell_count_is_a_named_error_not_a_panic` | 3 cells over 5 ranks: positions 0–2 build, positions 3–4 return `ZeroCellAxis { axis: 1, .. }`; the same on `z`; and with `ng = 0`, the case the halo-plan refusal *cannot* catch (a zero-wide ghost band never mis-packs, so it used to build a silently degenerate zero-cell mesh) |
+| `decomp` finer than the cell count | `a_decomp_finer_than_the_cell_count_is_a_named_error_not_a_panic` | 3 cells over 5 ranks: positions 0–2 build, positions 3–4 return `ZeroCellAxis { axis: 1, .. }`; the same on `z`. `ng = 0` is refused before that, as `ZeroGhostLayers` |
 | the message names the axis and the grid | same | `Display` contains `zero-cell axis 1` and `[1, 5, 1]` |
 
 **The second consumer, named** (the FIELD rule). `dev_field_fem` grades elements

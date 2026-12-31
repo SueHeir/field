@@ -77,17 +77,19 @@ impl PartitionDirectory {
             (0..3).all(|axis| decomp[axis] as usize <= global_n[axis]),
             "decomposition cannot create zero-cell partitions"
         );
+        cfg.validate_mesh_inputs().unwrap_or_else(|e| panic!("invalid uniform edges or mesh: {e}"));
         let edges = [0, 1, 2].map(|axis| {
+            if let Some(edges) = cfg.explicit_axis_edges(axis) {
+                return edges.clone();
+            }
             let mut edges = cfg.axis_edges(axis);
             // Reconstructing the last uniform edge can round to either side of the global high.
-            if cfg.explicit_axis_edges(axis).is_none() {
-                edges[global_n[axis]] = cfg.bounds_hi[axis];
-                for (index, pair) in edges.windows(2).enumerate() {
-                    assert!(
-                        pair[0].is_finite() && pair[1].is_finite() && pair[0] < pair[1],
-                        "uniform edges must be finite and strictly increasing on axis {axis} at cell {index}: {pair:?}"
-                    );
-                }
+            edges[global_n[axis]] = cfg.bounds_hi[axis];
+            for (index, pair) in edges.windows(2).enumerate() {
+                assert!(
+                    pair[0].is_finite() && pair[1].is_finite() && pair[0] < pair[1],
+                    "uniform edges must be finite and strictly increasing on axis {axis} at cell {index}: {pair:?}"
+                );
             }
             edges
         });
@@ -200,6 +202,13 @@ mod tests {
             },
             [2, 1, 1],
         )
+    }
+
+    #[test]
+    #[should_panic(expected = "edge 1 on axis 0")]
+    fn mismatched_mesh_input_is_refused_before_partitioning() {
+        let cfg = UniformMeshConfig { x_edges: Some(vec![0.0, 2.0]), ..Default::default() };
+        PartitionDirectory::from_uniform_config(&cfg, [1; 3]);
     }
 
     #[test]
