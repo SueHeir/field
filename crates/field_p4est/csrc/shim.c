@@ -228,6 +228,7 @@ AmrForest *amr_forest_new(int trees_x, int trees_y, int trees_z,
                            /* data_size     */ 0,
                            /* init_fn       */ NULL,
                            /* user_pointer  */ NULL);
+  p8est_partition(f->p8est, /* allow_for_coarsening */ 1, NULL);
   rebuild_mesh(f);
   return f;
 }
@@ -320,7 +321,7 @@ void amr_forest_refine(AmrForest *f, int max_level, AmrRefineFn fn, void *ctx) {
 
   p8est_refine(f->p8est, /* recursive */ 1, refine_trampoline, NULL);
   p8est_balance(f->p8est, P8EST_CONNECT_FULL, NULL);
-  p8est_partition(f->p8est, /* allow_for_coarsening */ 0, NULL);
+  p8est_partition(f->p8est, /* allow_for_coarsening */ 1, NULL);
 
   f->p8est->user_pointer = prev_user;
   rebuild_mesh(f);
@@ -381,9 +382,20 @@ void amr_forest_coarsen(AmrForest *f, int min_level, AmrCoarsenFn fn, void *ctx)
   void *prev_user = f->p8est->user_pointer;
   f->p8est->user_pointer = &cctx;
 
-  p8est_coarsen(f->p8est, /* recursive */ 1, coarsen_trampoline, NULL);
+  if (f->p8est->mpisize == 1) {
+    p8est_coarsen(f->p8est, /* recursive */ 1, coarsen_trampoline, NULL);
+  } else {
+    /* Partitioning keeps siblings together for only one level. Use the
+     * global count so empty ranks participate until all merges finish. */
+    for (;;) {
+      p4est_gloidx_t before = f->p8est->global_num_quadrants;
+      p8est_coarsen(f->p8est, /* recursive */ 0, coarsen_trampoline, NULL);
+      if (f->p8est->global_num_quadrants == before) break;
+      p8est_partition(f->p8est, /* allow_for_coarsening */ 1, NULL);
+    }
+  }
   p8est_balance(f->p8est, P8EST_CONNECT_FULL, NULL);
-  p8est_partition(f->p8est, /* allow_for_coarsening */ 0, NULL);
+  p8est_partition(f->p8est, /* allow_for_coarsening */ 1, NULL);
 
   f->p8est->user_pointer = prev_user;
   rebuild_mesh(f);

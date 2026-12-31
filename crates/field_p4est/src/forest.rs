@@ -415,15 +415,7 @@ impl ForestGrid {
         self.rebuild_leaf_cache();
     }
 
-    /// Coarsen recursively, stopping at `min_level` (cells stay at least
-    /// that coarse). `criterion(cx, cy, cz, h)` returns `true` when the
-    /// 8 children of the parent at `(cx, cy, cz)` with edge length `h`
-    /// should be merged. The 2:1-balance + partition + leaf-cache rebuild
-    /// run automatically before returning.
-    ///
-    /// Used by Phase 6 dynamic regrid: cells outside the body's
-    /// refinement zone get coarsened back to the base level when the
-    /// body moves away.
+    /// Merge siblings down to `min_level` when `criterion(cx, cy, cz, h)` accepts their parent, repartitioning between distributed passes.
     pub fn coarsen<F>(&mut self, min_level: i32, mut criterion: F)
     where
         F: FnMut(f64, f64, f64, f64) -> bool,

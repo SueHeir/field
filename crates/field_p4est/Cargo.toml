@@ -43,3 +43,8 @@ harness = false
 name = "missing_source"
 path = "tests/missing_source.rs"
 harness = false
+
+[[test]]
+name = "partition_coarsening"
+path = "tests/partition_coarsening.rs"
+harness = false
