@@ -275,9 +275,9 @@ MAC_RUN_OWN_CODES = {
 def mac_run_hosts() -> tuple[list[str], list[str], str]:
     """`mac-run --status` -> `(ok_hosts, bad_lines, raw)`.
 
-    `--status` prints one line per Mac, `OK`/`BAD`/`DOWN` in the second field,
-    and exits 0 whatever it finds -- so the states have to be read out of the
-    text, not out of the exit code.
+    `--status` prints one line per Mac with its state, `OK`/`BAD`/`DOWN`, and
+    exits 0 whatever it finds -- so the states have to be read out of the text,
+    not out of the exit code. The hosts are labels such as `macos-arm64-a`.
     """
     try:
         p = subprocess.run([MAC_RUN, "--status"], cwd=REPO_ROOT,
@@ -285,15 +285,11 @@ def mac_run_hosts() -> tuple[list[str], list[str], str]:
     except (OSError, subprocess.TimeoutExpired) as exc:
         return [], [f"--status did not complete: {exc!r}"], ""
     ok, bad = [], []
-    for line in p.stdout.splitlines():
-        f = line.split()
-        if len(f) < 2:
-            continue
-        host, state = f[0], f[1]
+    for host, state, rest in sweeplib.mac_run_status(p.stdout):
         if state == "OK":
             ok.append(host)
-        elif state in ("BAD", "DOWN"):
-            bad.append(f"{host} {state}: {' '.join(f[2:]) or 'no reason given'}")
+        else:
+            bad.append(f"{host} {state}: {rest or 'no reason given'}")
     return ok, bad, p.stdout.strip()
 
 

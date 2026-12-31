@@ -244,6 +244,32 @@ def mac_run_hosts():
     return os.environ.get("MAC_RUN_HOSTS", "").split() or ["auto"]
 
 
+def mac_run_status(text):
+    """Read `mac-run --status`: a list of `(label, state, rest)`, one per Mac.
+
+    `state` is `OK`, `BAD` or `DOWN`. If the first line is a header with a
+    `STATE` column, the columns are found by their names. Otherwise the state is
+    the first word that is one of the three, wherever it stands, so a new column
+    does not move it. `label` is `macos-arm64-a` or the like, or `macos-arm64`
+    when none is shown. The name `mac-run` itself uses for the Mac, which is the
+    first column, is replaced in `rest`: both end up in committed records.
+    """
+    states = ("OK", "BAD", "DOWN")
+    lines = [line.split() for line in text.splitlines() if line.strip()]
+    header = [w.upper() for w in lines[0]] if lines else []
+    at = header.index("STATE") if "STATE" in header else None
+    out = []
+    for words in lines if at is None else lines[1:]:
+        i = at if at is not None else next(
+            (i for i, w in enumerate(words) if i and w in states), None)
+        if i is None or i >= len(words) or words[i] not in states:
+            continue
+        label = next((w for w in words if w.startswith("macos-arm64")), "macos-arm64")
+        rest = " ".join(words[i + 1:]).replace(words[0], label)
+        out.append((label, words[i], rest))
+    return out
+
+
 def kv(line):
     """Parse a `key=value key=value ...` result line into a dict of strings.
 
