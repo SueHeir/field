@@ -25,7 +25,7 @@ GH=https://github.com/SueHeir
 
 rm -rf "$STAGE" && mkdir -p "$STAGE" || exit 2
 STAGE=$(cd "$STAGE" && pwd -P)
-echo "=== downstream runtime gate: field=${SRC} host=${MAC_RUN_HOST:-$(hostname)} arch=$(uname -sm)"
+echo "=== downstream runtime gate: field=${SRC} host=${MAC_RUN_HOST:-$(uname -s | sed 's/Darwin/macos/;s/Linux/linux/')-$(uname -m)} arch=$(uname -sm)"
 echo "=== $(rustc -V) / $(cargo -V)"
 
 if [[ -d "$SRC" ]]; then

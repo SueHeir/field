@@ -838,11 +838,7 @@ fn render_json(
             format!("[{}, {}, {}]", d[0], d[1], d[2])
         })
         .collect();
-    let host = std::env::var("MAC_RUN_HOST").unwrap_or_else(|_| {
-        std::fs::read_to_string("/proc/sys/kernel/hostname")
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|_| "unknown".into())
-    });
+    let host = field_core::verify::host_label();
     let mut s = String::new();
     let _ = write!(
         s,

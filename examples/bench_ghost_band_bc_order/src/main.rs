@@ -87,29 +87,6 @@ fn q_for(family: &str, ratio: f64, n: usize) -> f64 {
     }
 }
 
-/// Short hostname, so any number in this bench can be traced to the box that
-/// produced it.
-fn host_label() -> String {
-    std::env::var("HOSTNAME")
-        .ok()
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            std::fs::read_to_string("/proc/sys/kernel/hostname")
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        })
-        .or_else(|| {
-            std::process::Command::new("hostname")
-                .output()
-                .ok()
-                .and_then(|o| String::from_utf8(o.stdout).ok())
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        })
-        .unwrap_or_else(|| "unknown".to_string())
-}
-
 /// Read the y-axis geometry out of a real `field_core::UniformMesh`, by raw
 /// index, through the public trait surface only.
 ///
@@ -191,7 +168,7 @@ fn main() {
 
     println!(
         "HOST host={} family={} ratio={} n={} ng={} q={:.17e} arch={}",
-        host_label(),
+        field_core::verify::host_label(),
         family,
         ratio,
         n,

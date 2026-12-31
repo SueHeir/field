@@ -698,24 +698,6 @@ fn run_case(family: &str, n: usize, max_secs: f64) -> bool {
     true
 }
 
-/// `MAC_RUN_HOST`, else `HOSTNAME`, else the kernel's own name.
-///
-/// Every number this bench reports has to say which host produced it: an f64
-/// result can differ in the last bits between aarch64/macOS and x86-64/Linux,
-/// and this track's first-choice compute is the Macs.
-fn host_label() -> String {
-    std::env::var("MAC_RUN_HOST")
-        .ok()
-        .or_else(|| std::env::var("HOSTNAME").ok())
-        .or_else(|| {
-            std::fs::read_to_string("/proc/sys/kernel/hostname")
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        })
-        .unwrap_or_else(|| "unknown".to_string())
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 3 {
@@ -739,7 +721,7 @@ fn main() {
 
     println!(
         "HOST host={} arch={} family={family} n={n} max_secs={max_secs:.1}",
-        host_label(),
+        field_core::verify::host_label(),
         std::env::consts::ARCH
     );
     let ok = run_case(&family, n, max_secs);

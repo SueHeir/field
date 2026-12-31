@@ -470,7 +470,7 @@ fn main() {
     // and a Mac number must never be read as a linux-x86_64 number.
     println!(
         "HOST host={} arch={} os={} slot={}",
-        std::env::var("MAC_RUN_HOST").unwrap_or_else(|_| hostname()),
+        field_core::verify::host_label(),
         std::env::consts::ARCH,
         std::env::consts::OS,
         std::env::var("MAC_RUN_SLOT").unwrap_or_else(|_| "-".into()),
@@ -537,14 +537,4 @@ fn main() {
     if !pass {
         std::process::exit(1);
     }
-}
-
-/// The machine's own name, for a run that did not come through `mac-run`.
-fn hostname() -> String {
-    std::fs::read_to_string("/proc/sys/kernel/hostname")
-        .ok()
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .or_else(|| std::env::var("HOSTNAME").ok())
-        .unwrap_or_else(|| "unknown".into())
 }

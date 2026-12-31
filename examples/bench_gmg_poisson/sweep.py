@@ -71,7 +71,7 @@ REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 sys.path.insert(0, os.path.join(REPO_ROOT, ".github", "scripts"))
 from sweeplib import (  # noqa: E402
     BLUE, GREEN, AMBER, RED, PURPLE, MUTED, INK, GRID,
-    build_release, kv, document, panel, footer, write_svg, txt,
+    build_release, host_label, kv, document, panel, footer, write_svg, txt,
 )
 
 CASES = ["symmetry", "linear", "darcy", "falsify", "mms2d", "mms", "varsym", "layered", "varmms"]
@@ -282,7 +282,7 @@ def main():
     for c in CASES:
         rows += run_case(exe, c)
     ladders = gate(rows)
-    host = f"{platform.node().split('.')[0]}-{platform.machine()}"
+    host = host_label()
     os.makedirs(os.path.join(SCRIPT_DIR, "results"), exist_ok=True)
     out = os.path.join(SCRIPT_DIR, "results", f"{platform.machine()}.json")
     with open(out, "w") as fh:

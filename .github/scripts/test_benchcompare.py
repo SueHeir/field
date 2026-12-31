@@ -28,6 +28,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -486,6 +487,34 @@ class TestCitation(unittest.TestCase):
         finally:
             if old is not None:
                 os.environ["FIELD_RUN_ID"] = old
+
+
+class TestRunHost(unittest.TestCase):
+    """The run id must not name the machine, and must still tell two apart."""
+
+    def host(self, seed, label=""):
+        with mock.patch.dict(os.environ, {"MAC_RUN_HOST": label}), \
+                mock.patch.object(bc, "_machine_seed", return_value=seed):
+            return bc.run_host()
+
+    def test_two_machines_of_one_platform_differ(self):
+        self.assertNotEqual(self.host("seed-1"), self.host("seed-2"))
+        self.assertEqual(self.host("seed-1"), self.host("seed-1"))
+
+    def test_the_seed_and_the_network_name_are_not_in_it(self):
+        with mock.patch("platform.node", return_value="private-name"):
+            host = self.host("seed-1")
+        self.assertRegex(host, r"^[a-z]+-\w+-[0-9a-f]{6}$")
+        self.assertNotIn("private-name", host)
+        self.assertNotIn("seed-1", host)
+
+    def test_a_given_label_is_used_as_it_is(self):
+        self.assertEqual(self.host("seed-1", "node-a"), "node-a")
+
+    def test_a_record_from_another_machine_is_refused(self):
+        rec = {"run_id": self.host("seed-1") + "/x86_64/abc", "summary": "s"}
+        with self.assertRaises(StaleRecord):
+            cite_comparison(rec, self.host("seed-2") + "/x86_64/abc")
 
 
 # ───────────────── loading records off disk ─────────────────

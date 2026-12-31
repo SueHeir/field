@@ -76,11 +76,15 @@ Using it from a sweep
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import platform
+import re
 import subprocess
+
+import sweeplib
 
 # The only keys a cross-architecture comparison is allowed to ignore. Everything
 # else in the record is compared, which is the point: a comparator that skips
@@ -549,8 +553,46 @@ def compare_baseline(current, baseline, target_keys=("target",),
 
 # ───────────────────── 3. citing a committed comparison ─────────────────────
 
+def _machine_seed():
+    """The operating system's random machine identifier, or "" if there is none."""
+    for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        try:
+            with open(path) as fh:
+                seed = fh.read().strip()
+        except OSError:
+            continue
+        if seed:
+            return seed
+    try:
+        out = subprocess.run(["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+                             capture_output=True, text=True).stdout
+    except OSError:
+        return ""
+    m = re.search(r'"IOPlatformUUID" = "([^"]+)"', out)
+    return m.group(1) if m else ""
+
+
+def run_host():
+    """The host part of a run id: neutral, but different on different machines.
+
+    `sweeplib.host_label()` alone is the same on every machine of one platform,
+    and then a comparison made on one of them could be cited by a run on
+    another at the same commit. So an unlabelled machine also gets six hex
+    digits of a hash of its random machine identifier. They tell machines apart
+    and say nothing about which machine it is.
+    """
+    label = sweeplib.host_label()
+    if os.environ.get("MAC_RUN_HOST", "").strip():
+        return label
+    seed = _machine_seed()
+    if not seed:
+        return label
+    tag = hashlib.sha256(f"field-run-id:{seed}".encode()).hexdigest()[:6]
+    return f"{label}-{tag}"
+
+
 def current_run_id(cwd=None):
-    """An identity for *this* run: host, arch and the commit it is running from.
+    """An identity for *this* run: `run_host()`, arch and the commit it is running from.
 
     `FIELD_RUN_ID` overrides it, which is what makes a sweep's citation check
     reproducible in a test and in CI.
@@ -564,7 +606,7 @@ def current_run_id(cwd=None):
             capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         commit = "nogit"
-    return f"{platform.node()}/{platform.machine()}/{commit}"
+    return f"{run_host()}/{platform.machine()}/{commit}"
 
 
 def cite_comparison(comparison, run_id, what="comparison"):

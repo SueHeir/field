@@ -10,7 +10,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-echo "### host=${MAC_RUN_HOST:-$(hostname)} arch=$(uname -m) pwd=$(pwd)"
+echo "### host=${MAC_RUN_HOST:-$(uname -s | sed 's/Darwin/macos/;s/Linux/linux/')-$(uname -m)} arch=$(uname -m) pwd=$(pwd)"
 echo "### $(cargo -V)  $(rustc -V)"
 
 echo

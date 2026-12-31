@@ -1920,11 +1920,7 @@ fn main() {
 /// Stamp the report with the host and wall time, write it, and print the one-line
 /// PASS/FAIL verdict the sweep parses.
 fn finish(report: J, out: Option<String>, budget: &Budget) {
-    let host = env::var("MAC_RUN_HOST").unwrap_or_else(|_| {
-        fs::read_to_string("/etc/hostname")
-            .map(|s| s.trim().to_string())
-            .unwrap_or_else(|_| "unknown".to_string())
-    });
+    let host = field_core::verify::host_label();
     let arch = format!("{}-{}", env::consts::ARCH, env::consts::OS);
     let (mode, pass) = match &report {
         J::O(kv) => {

@@ -576,7 +576,11 @@ fn spec_forest() -> ForestSpec {
 // ---------------------------------------------------------------------------
 
 fn run_serial() {
-    println!("HOST host={} arch={}", host_label(), std::env::consts::ARCH);
+    println!(
+        "HOST host={} arch={}",
+        field_core::verify::host_label(),
+        std::env::consts::ARCH
+    );
 
     for (family, structured) in [("uniform", true), ("stretched", true), ("forest", false)] {
         let mut base: Option<Built> = None;
@@ -838,7 +842,11 @@ fn run_mpi(forced: Option<[i32; 3]>) {
     let size = comm.size();
 
     if rank == 0 {
-        println!("HOST host={} arch={}", host_label(), std::env::consts::ARCH);
+        println!(
+            "HOST host={} arch={}",
+            field_core::verify::host_label(),
+            std::env::consts::ARCH
+        );
     }
 
     for family in ["uniform", "stretched"] {
@@ -911,23 +919,6 @@ fn run_mpi(forced: Option<[i32; 3]>) {
         println!("DONE mode=mpi ranks={size}");
     }
     finalize_mpi();
-}
-
-fn host_label() -> String {
-    // `MAC_RUN_HOST` is what `mac-run` sets on the Macs; the batch queue on
-    // linux-x86_64 exports neither it nor `HOSTNAME`, so fall back to the
-    // kernel's own name. Every reported residual has to say which host produced
-    // it: f64 results can differ in the last bits between aarch64 and x86-64.
-    std::env::var("MAC_RUN_HOST")
-        .ok()
-        .or_else(|| std::env::var("HOSTNAME").ok())
-        .or_else(|| {
-            std::fs::read_to_string("/proc/sys/kernel/hostname")
-                .ok()
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-        })
-        .unwrap_or_else(|| "unknown".to_string())
 }
 
 fn main() {

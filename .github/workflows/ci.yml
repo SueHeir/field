@@ -189,6 +189,11 @@ jobs:
       - name: Registry crosscheck citation unit tests (.github/scripts/test_registry.py)
         run: python3 .github/scripts/test_registry.py
 
+      - name: Host label and run identity unit tests
+        run: |
+          python3 .github/scripts/test_sweeplib.py
+          python3 .github/scripts/test_benchcompare.py
+
       # Registry invariants + generated-index freshness. Runs before the gates
       # because a stale `examples/INDEX.md` or a benchmark that forgot its
       # `bench.toml` is a one-second failure, not a ten-minute one. This is the

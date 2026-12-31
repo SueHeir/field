@@ -51,28 +51,21 @@ fn gen_points(mesh: &TriangleMesh, n: usize, seed: u64) -> Vec<Vec3> {
         .collect()
 }
 
-fn detect_host() -> String {
-    if let Ok(h) = std::env::var("MAC_RUN_HOST") {
-        if !h.trim().is_empty() {
-            return h;
-        }
+/// `MAC_RUN_HOST` if set, else `<os>-<arch>`; never the machine's own name.
+/// `field_core::verify::host_label` is the same rule, but this crate depends on
+/// nothing.
+fn host_label() -> String {
+    match std::env::var("MAC_RUN_HOST") {
+        Ok(h) if !h.trim().is_empty() => h.trim().to_string(),
+        _ => match (std::env::consts::OS, std::env::consts::ARCH) {
+            ("macos", "aarch64") => "macos-arm64".to_string(),
+            (os, arch) => format!("{os}-{arch}"),
+        },
     }
-    if let Ok(h) = std::env::var("HOSTNAME") {
-        if !h.trim().is_empty() {
-            return h;
-        }
-    }
-    if let Ok(h) = std::fs::read_to_string("/etc/hostname") {
-        let trimmed = h.trim();
-        if !trimmed.is_empty() {
-            return trimmed.to_string();
-        }
-    }
-    "unknown-host".to_string()
 }
 
 fn main() {
-    let host = detect_host();
+    let host = host_label();
     println!(
         "# field_geom benchmark (host={}, arch={}, os={})",
         host,

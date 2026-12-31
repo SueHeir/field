@@ -373,7 +373,7 @@ echo "==========================================================================
 echo "FIELD Downstream Consumer Build Gate Matrix"
 echo "================================================================================"
 echo "Date (UTC):   $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-echo "Host:         ${MAC_RUN_HOST:-$(hostname)}"
+echo "Host:         ${MAC_RUN_HOST:-$(uname -s | sed 's/Darwin/macos/;s/Linux/linux/')-$(uname -m)}"
 echo "Arch:         $(uname -s) $(uname -m)"
 echo "rustc:        $(rustc -V)"
 echo "cargo:        $(cargo -V)"
