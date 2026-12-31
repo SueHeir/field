@@ -125,6 +125,10 @@ jobs:
           P4EST_PREFIX: /usr
         run: cargo test --workspace
 
+      # Without `mpi_backend` this file is empty. The test starts mpirun itself.
+      - name: Mesh inputs are refused alike on 2 and 4 ranks
+        run: cargo test -p field_core --features mpi_backend --test mpi_mesh_inputs
+
       # Release, over the default members. Everything above this line compiles
       # the test targets in the dev profile only, and `cargo test --release` is
       # the exact command two independent workers measured red on `origin/main`
