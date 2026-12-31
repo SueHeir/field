@@ -495,7 +495,10 @@ def main():
             try:
                 rc, out, err = fut.result()
             except Exception as e:  # noqa: BLE001
-                failures.append(f"case {key} raised {e!r}")
+                # The record gets the kind of error; its text can hold paths
+                # and host names and goes to the screen only.
+                failures.append(f"case {key} raised {type(e).__name__}")
+                print(f"case {key}: {e!r}", file=sys.stderr)
                 continue
             if rc != 0:
                 failures.append(f"case {key} exited {rc}")

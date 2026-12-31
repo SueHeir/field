@@ -25,6 +25,10 @@ GH=https://github.com/SueHeir
 
 rm -rf "$STAGE" && mkdir -p "$STAGE" || exit 2
 STAGE=$(cd "$STAGE" && pwd -P)
+
+# The logs and this script's own output are committed (gates/): no home paths.
+hide() { sed -e "s#$STAGE#<stage>#g" -e "s#$(cd && pwd -P)#~#g" -e "s#$HOME#~#g"; }
+{
 echo "=== downstream runtime gate: field=${SRC} host=${MAC_RUN_HOST:-$(uname -s | sed 's/Darwin/macos/;s/Linux/linux/')-$(uname -m)} arch=$(uname -sm)"
 echo "=== $(rustc -V) / $(cargo -V)"
 
@@ -53,7 +57,7 @@ cat dev_field_efvm/.cargo/config.toml
 
 export CARGO_TARGET_DIR="$STAGE/target"
 t0=$SECONDS
-( cd field && cargo test --release 2>&1 | tail -n 800 ; exit "${PIPESTATUS[0]}" ) > field_test.log; RC_field_test=$?
+( cd field && cargo test --release 2>&1 | tail -n 800 | hide ; exit "${PIPESTATUS[0]}" ) > field_test.log; RC_field_test=$?
 echo "field cargo test --release (default-members): exit ${RC_field_test} ($((SECONDS-t0)) s)"
 grep -E '^test result:' field_test.log | awk '{p+=$4; f+=$6} END {print "  field test totals: passed="p" failed="f}'
 
@@ -61,7 +65,7 @@ grep -E '^test result:' field_test.log | awk '{p+=$4; f+=$6} END {print "  field
 ( cd dev_field_efvm && for d in ../field/crates/*/; do
     c=$(basename "$d")
     if cargo update -q -p "$c" 2>/dev/null; then echo "updated $c"; else echo "not in graph: $c"; fi
-  done ) > efvm_update.log 2>&1
+  done ) 2>&1 | hide > efvm_update.log
 echo "efvm cargo update (field_*): $(grep -c '^updated' efvm_update.log) FIELD crates in efvm's graph: $(grep '^updated' efvm_update.log | cut -d' ' -f2 | tr '\n' ' ')"
 RESOLVED=$(cd dev_field_efvm && cargo tree -i field_core --depth 0 2>/dev/null | head -n 1)
 echo "  efvm resolves field_core as: ${RESOLVED}"
@@ -71,10 +75,10 @@ fi
 echo "  grass_mpi copies in efvm graph: $(cd dev_field_efvm && cargo tree -p grass_mpi --depth 0 2>/dev/null | grep -c '^grass_mpi')"
 
 t0=$SECONDS
-( cd dev_field_efvm && cargo build --workspace --release 2>&1 | tail -n 200 ; exit "${PIPESTATUS[0]}" ) > efvm_build.log; RC_efvm_build=$?
+( cd dev_field_efvm && cargo build --workspace --release 2>&1 | tail -n 200 | hide ; exit "${PIPESTATUS[0]}" ) > efvm_build.log; RC_efvm_build=$?
 echo "efvm cargo build --workspace --release: exit ${RC_efvm_build} ($((SECONDS-t0)) s)"
 t0=$SECONDS
-( cd dev_field_efvm && cargo test --workspace --release 2>&1 | tail -n 800 ; exit "${PIPESTATUS[0]}" ) > efvm_test.log; RC_efvm_test=$?
+( cd dev_field_efvm && cargo test --workspace --release 2>&1 | tail -n 800 | hide ; exit "${PIPESTATUS[0]}" ) > efvm_test.log; RC_efvm_test=$?
 echo "efvm cargo test --workspace --release: exit ${RC_efvm_test} ($((SECONDS-t0)) s)"
 grep -E '^test result:' efvm_test.log | awk '{p+=$4; f+=$6} END {print "  efvm test totals: passed="p" failed="f}'
 
@@ -83,3 +87,5 @@ for f in field_test efvm_build efvm_test; do
 done
 echo "=== SUMMARY field=${SRC}: field_test=${RC_field_test} efvm_build=${RC_efvm_build} efvm_test=${RC_efvm_test}"
 [[ ${RC_field_test} -eq 0 && ${RC_efvm_build} -eq 0 && ${RC_efvm_test} -eq 0 ]]
+} 2>&1 | hide
+exit "${PIPESTATUS[0]}"

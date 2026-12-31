@@ -54,9 +54,9 @@ SSH_ERROR = ("ssh: connect to host 192.0.2.7 port 22: No route to host; "
              "/Users/someone/compute/env.sh; see also node-1 and node-2")
 
 
-def load_mesh_operators():
-    path = Path(__file__).resolve().parents[2] / "examples/bench_mesh_operators/sweep.py"
-    spec = importlib.util.spec_from_file_location("mesh_operators_sweep", path)
+def load_sweep(bench):
+    path = Path(__file__).resolve().parents[2] / "examples" / bench / "sweep.py"
+    spec = importlib.util.spec_from_file_location(bench + "_sweep", path)
     sweep = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(sweep)
     return sweep
@@ -133,7 +133,7 @@ class TestMeshOperatorsRecord(unittest.TestCase):
 
     def run_sweep(self, status, probe_rc=0, run=None):
         """Every case fails with the private text. Returns the record and the screen."""
-        sweep = load_mesh_operators()
+        sweep = load_sweep("bench_mesh_operators")
         with tempfile.TemporaryDirectory(prefix="someone-") as tmp:
             fake = Path(tmp) / "mac-run"
             fake.write_text("#!/bin/sh\n"
@@ -193,14 +193,14 @@ class TestMeshOperatorsRecord(unittest.TestCase):
         self.assertIn("/home/someone/mac-run", screen)
 
     def test_a_missing_mac_run_is_recorded_without_its_path(self):
-        sweep = load_mesh_operators()
+        sweep = load_sweep("bench_mesh_operators")
         with mock.patch.object(sweep, "MAC_RUN", "/home/someone/mac-run"):
             usable, why, _ = sweep.probe_mac_run()
         self.assertFalse(usable)
         self.assertEqual(why, "no executable mac-run")
 
     def test_a_status_or_probe_that_does_not_finish(self):
-        sweep = load_mesh_operators()
+        sweep = load_sweep("bench_mesh_operators")
         late = subprocess.TimeoutExpired(["/home/someone/mac-run"], 5)
         done = subprocess.CompletedProcess([], 0, stdout=self.OK, stderr="")
         for results in ([late], [done, late]):
@@ -211,6 +211,79 @@ class TestMeshOperatorsRecord(unittest.TestCase):
             self.assertFalse(usable)
             self.assertIn("TimeoutExpired", why)
             self.assertNotIn("someone", why)
+
+
+class TestGhostBandRecord(unittest.TestCase):
+    def test_a_case_that_raises_records_only_the_kind_of_error(self):
+        sweep = load_sweep("bench_ghost_band_bc_order")
+        def run_case(family, ratio, n, local):
+            if family == "map":  # without these the sweep stops before the record
+                dq = 0.0 if ratio == "1.0" else 1.0 / n
+                return 0, f"HOST host=label arch=x\nMESH grade_dq={dq} spread=1\n", ""
+            raise subprocess.TimeoutExpired(["/home/someone/mac-run", "node-1"], 5)
+
+        screen = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(sweep, "SCRIPT_DIR", tmp), \
+                mock.patch.object(sweep, "prebuild"), \
+                mock.patch.object(sweep, "run_case", run_case), \
+                mock.patch.object(sweep, "figure"), \
+                mock.patch.object(sys, "argv", ["sweep.py", "--local"]), \
+                contextlib.redirect_stdout(screen), contextlib.redirect_stderr(screen):
+            with self.assertRaises(SystemExit) as stop:
+                sweep.main()
+            record = Path(tmp, "results", "ghost_band_bc_order.json").read_text()
+        self.assertEqual(stop.exception.code, 1)
+        self.assertIn("raised TimeoutExpired", record)
+        for word in PRIVATE:
+            self.assertNotIn(word, record)
+        self.assertIn("/home/someone/mac-run", screen.getvalue())
+
+
+@unittest.skipUnless(os.name == "posix", "a shell script")
+class TestDownstreamGateLogs(unittest.TestCase):
+    """The logs of `downstream_gates.sh` are committed, so they name no home path."""
+
+    CARGO = """#!/bin/sh
+case "$1" in
+  tree) echo "field_core v0.1.0 ($(dirname "$PWD")/field/crates/field_core)" ;;
+  -V) echo "cargo 1" ;;
+  *) echo "   Compiling field_core ($PWD/field_core)"
+     echo "error: $HOME/.cargo/registry/x.rs" >&2
+     echo "test result: ok. 3 passed; 0 failed"
+     [ "$1" != build ] || exit 101 ;;
+esac
+"""
+    GIT = """#!/bin/sh
+for last; do :; done
+[ "$1" != clone ] || { mkdir -p "$last"; echo "cloning into $last" >&2; }
+"""
+
+    def test_paths_are_shortened_and_the_exit_code_is_kept(self):
+        script = Path(__file__).resolve().parents[2] / "examples/bench_gmg_poisson/downstream_gates.sh"
+        with tempfile.TemporaryDirectory(prefix="someone-") as tmp:
+            home = Path(tmp).resolve()
+            src, bin_dir, stage = home / "work" / "field", home / "bin", home / "stage"
+            (src / "crates" / "field_core").mkdir(parents=True)
+            (src / "crates" / "field_core" / "Cargo.toml").touch()
+            bin_dir.mkdir()
+            for name, body in (("cargo", self.CARGO), ("git", self.GIT), ("rustc", "#!/bin/sh\necho rustc 1\n")):
+                (bin_dir / name).write_text(body)
+                (bin_dir / name).chmod(0o755)
+            env = {**os.environ, "HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            done = subprocess.run(["bash", str(script), str(src), str(stage)], env=env, text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            texts = {p.name: p.read_text() for p in stage.glob("*.log")}
+        texts["gate.log"] = done.stdout
+        self.assertEqual(sorted(texts), ["efvm_build.log", "efvm_test.log", "efvm_update.log",
+                                         "field_test.log", "gate.log"])
+        for name, text in texts.items():
+            self.assertNotIn("someone", text, name)
+        self.assertIn("~/.cargo/registry/x.rs", texts["efvm_build.log"])
+        self.assertIn("(<stage>/dev_field_efvm/field_core)", texts["efvm_build.log"])
+        self.assertIn("=== SUMMARY field=~/work/field: field_test=0 efvm_build=101 efvm_test=0", done.stdout)
+        self.assertIn("field test totals: passed=3 failed=0", done.stdout)
+        self.assertEqual(done.returncode, 1)
 
 
 class TestNoMachineName(unittest.TestCase):
