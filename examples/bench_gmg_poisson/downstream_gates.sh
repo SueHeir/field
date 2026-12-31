@@ -17,10 +17,13 @@
 #
 # The screen shows everything. In <stage-dir>:
 #
-#   gate.log       this script's own summary and cargo's "test result:" lines.
-#                  This is the file to commit, under gates/<name>/.
+#   gate.log       this script's own summary, cargo's "test result:" lines and
+#                  the names of failed tests. This is the file to commit.
 #   *.full.log     everything cargo printed. It can hold home paths, addresses
 #                  and names, so git ignores it. Do not commit it, or the screen.
+#
+# git ignores everything in <stage-dir>, gate.log too: copy gate.log to
+# gates/<name>/ before adding it.
 #
 # Usage:  downstream_gates.sh <field-dir | field-git-ref> <stage-dir>
 # Exit 0 only if all three steps passed.
@@ -34,10 +37,21 @@ rm -rf "$STAGE" && mkdir -p "$STAGE" || exit 2
 STAGE=$(cd "$STAGE" && pwd -P)
 echo '*' > "$STAGE/.gitignore"
 say() { printf '%s\n' "$*" | tee -a "$STAGE/gate.log"; }
+# Failed tests by name, if the name is a plain Rust path; any other line, such as
+# a doc test with its file, is only counted.
+failed() {
+  local id='[A-Za-z_][A-Za-z0-9_]*'
+  grep -E '^test .* \.\.\. FAILED$' "$1" |
+    awk -v plain="^test $id(::$id)*( - should panic)? [.][.][.] FAILED\$" '
+      $0 ~ plain {print "  " $0; next} {n++}
+      END {if (n) print "  " n " more failed, named in the full log only"}' |
+    tee -a "$STAGE/gate.log"
+}
 totals() { # totals <name> <log>: the "test result:" lines and their sum, for gate.log
   grep -E '^test result: (ok|FAILED)\. [0-9]+ passed; [0-9]+ failed;[0-9a-z ;.]*$' "$2" |
     awk -v name="$1" '{print "  " $0; p+=$4; f+=$6} END {print "  " name " test totals: passed="p" failed="f}' |
     tee -a "$STAGE/gate.log"
+  failed "$2"
 }
 # what the log calls the FIELD tree: never the argument, which can be a private path
 SHOWN="git ref"; [[ -d "$SRC" ]] && SHOWN="local tree"

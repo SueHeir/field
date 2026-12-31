@@ -267,7 +267,13 @@ case "$1" in
   -V) echo "cargo 1" ;;
   *) echo "error: $PRIVATE_LINE in $PWD" >&2
      echo "test result: $PRIVATE_LINE"
-     if [ "$RC" = 0 ]; then echo "test result: ok. $GOOD"; else echo "test result: FAILED. $BAD"; fi
+     if [ "$RC" = 0 ]; then echo "test result: ok. $GOOD"; else
+       echo "test cfd::tests::r2_case ... FAILED"
+       echo "test top - should panic ... FAILED"
+       echo "test src/lib.rs - Mesh::new (line 12) ... FAILED"
+       echo "test $PRIVATE_LINE ... FAILED"
+       echo "test result: FAILED. $BAD"
+     fi
      exit "$RC" ;;
 esac
 """
@@ -325,6 +331,11 @@ exit "$RC"
                 self.assertEqual(log.count(f"test result: {verdict}. "), 2)
                 self.assertIn(f"field_test={rc} efvm_build={rc} efvm_test={rc}", log)
                 self.assertIn("field test totals: passed=3", log)
+                for line in ("  test cfd::tests::r2_case ... FAILED\n",
+                             "  test top - should panic ... FAILED\n",
+                             "  2 more failed, named in the full log only\n"):
+                    self.assertEqual(log.count(line), 2 if rc else 0, line)
+                self.assertNotIn("lib.rs", log)
                 self.assertEqual((stage / ".gitignore").read_text(), "*\n")
                 logs = sorted(p.name for p in stage.glob("*.log"))
                 self.assertEqual(logs, ["efvm_build.full.log", "efvm_test.full.log",
@@ -356,6 +367,8 @@ exit "$RC"
                 self.assertTrue(text.endswith(f"Exit code: {1 if rc else 0}\n"))
                 self.assertIn(self.PRIVATE_LINE, log.with_suffix(".full.log").read_text())
 
+    @unittest.skipUnless((ROOT / ".git").exists(), "asks git, and this copy has no .git "
+                                                   "(mac-run leaves it out)")
     def test_git_ignores_the_full_logs(self):
         for name in ("examples/bench_gmg_poisson/gates/new/field_test.full.log",
                      ".github/scripts/downstream_gate_baseline.full.log"):
