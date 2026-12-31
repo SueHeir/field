@@ -595,8 +595,7 @@ def fig_factors(rows, failed, path):
     # figure that would print a green PASS over a plot in which every single
     # case is outside its pre-registered band -- which is exactly the kind of
     # thing a reader would reasonably call concealment. So the badge is replaced
-    # with what the figure actually shows. `failed` still drives the other two
-    # figures, where the gate verdict and the plot say the same thing.
+    # with what the figure actually shows. `fig_omega` does the same.
     parts[3] = txt(
         W - 24, 34,
         f"{len(rows) - n_miss}/{len(rows)} IN BAND" if n_miss else "PASS",
@@ -818,6 +817,10 @@ def fig_omega(omega_rows, factor_rows, failed, path):
         "which Table 4.2's Jacobi rows used. Same band, unwidened, both weights.",
         failed,
     )
+    if n_met < len(omega_rows) and not failed:
+        # No case left its recorded pin, but some missed the band: not a PASS.
+        parts[3] = txt(W - 24, 34, f"{n_met}/{len(omega_rows)} IN BAND",
+                       size=19, color=AMBER, anchor="end", weight="bold")
     parts.append(txt(W - 28, 54,
                      f"{n_met} of {len(omega_rows)} met the band at 4/5",
                      size=17, color=GREEN if n_met else AMBER, anchor="end",

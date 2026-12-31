@@ -375,6 +375,29 @@ class TestAmrConservationNote(unittest.TestCase):
         self.assertIn(SSH_ERROR, screen.getvalue())
 
 
+class TestOmegaFigure(unittest.TestCase):
+    """The badge of the Jacobi-weight figure says how many cases met the band."""
+
+    def badge(self, *verdicts, failed=False):
+        sweep = load_sweep("bench_multigrid_vcycle")
+        rows = [{"geometry": "uniform", "levels": 3 + i, "schedule": "V(1,1)", "prolong": "bilinear",
+                 "smoother": "jacobi", "rho_asym": 0.5, "band_asym": 0.6, "verdict": v}
+                for i, v in enumerate(verdicts)]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "omega.svg")
+            with contextlib.redirect_stdout(io.StringIO()):
+                sweep.fig_omega(rows, rows, failed, path)
+            title, badge = re.findall(r'font-size="19"[^>]*>([^<]*)</text>', Path(path).read_text())
+            return badge
+
+    def test_missed_bands_are_not_a_pass(self):
+        self.assertEqual(self.badge("PASS", "FAIL", "FAIL"), "1/3 IN BAND")
+        self.assertEqual(self.badge("PASS", "PASS"), "PASS")
+
+    def test_a_broken_pin_is_a_fail(self):
+        self.assertEqual(self.badge("PASS", "FAIL", failed=True), "FAIL")
+
+
 class TestNoMachineName(unittest.TestCase):
     """Only `host_label` may say where a record was made. See its docstring."""
 

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1180" height="620" viewBox="0 0 1180 620">
 <rect width="1180" height="620" fill="#ffffff"/>
 <text x="24" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#334155" text-anchor="start" font-weight="bold">The Jacobi weight the text does not pin down: omega = 2/3 vs 4/5</text>
-<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#16a34a" text-anchor="end" font-weight="bold">PASS</text>
+<text x="1156" y="34" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="19" fill="#d97706" text-anchor="end" font-weight="bold">6/24 IN BAND</text>
 <text x="24" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="11" fill="#64748b" text-anchor="start" font-weight="normal">Briggs/Henson/McCormick p. 21 derives omega = 2/3 for the ONE-dimensional model problem; his Exercise 8(c) p. 70 gets omega = 4/5 in TWO dimensions, which is what problem (4.8) is. The text never says which Table 4.2's Jacobi rows used. Same band, unwidened, both weights.</text>
 <text x="1152" y="54" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="17" fill="#16a34a" text-anchor="end" font-weight="bold">6 of 24 met the band at 4/5</text>
 <text x="24" y="136" font-family="DejaVu Sans,Helvetica,Arial,sans-serif" font-size="13" fill="#334155" text-anchor="start" font-weight="bold">asymptotic convergence factor rho_asym (log); dashed red = the band ceiling for that schedule</text>
