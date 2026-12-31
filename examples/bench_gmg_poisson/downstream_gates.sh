@@ -37,18 +37,21 @@ rm -rf "$STAGE" && mkdir -p "$STAGE" || exit 2
 STAGE=$(cd "$STAGE" && pwd -P)
 echo '*' > "$STAGE/.gitignore"
 say() { printf '%s\n' "$*" | tee -a "$STAGE/gate.log"; }
+# grep -a below: one stray byte in cargo's output would make grep treat the log as
+# binary and print none of its lines.
+#
 # Failed tests by name, if the name is a plain Rust path; any other line, such as
 # a doc test with its file, is only counted.
 failed() {
   local id='[A-Za-z_][A-Za-z0-9_]*'
-  grep -E '^test .* \.\.\. FAILED$' "$1" |
+  grep -aE '^test .* \.\.\. FAILED$' "$1" |
     awk -v plain="^test $id(::$id)*( - should panic)? [.][.][.] FAILED\$" '
       $0 ~ plain {print "  " $0; next} {n++}
       END {if (n) print "  " n " more failed, named in the full log only"}' |
     tee -a "$STAGE/gate.log"
 }
 totals() { # totals <name> <log>: the "test result:" lines and their sum, for gate.log
-  grep -E '^test result: (ok|FAILED)\. [0-9]+ passed; [0-9]+ failed;[0-9a-z ;.]*$' "$2" |
+  grep -aE '^test result: (ok|FAILED)\. [0-9]+ passed; [0-9]+ failed;[0-9a-z ;.]*$' "$2" |
     awk -v name="$1" '{print "  " $0; p+=$4; f+=$6} END {print "  " name " test totals: passed="p" failed="f}' |
     tee -a "$STAGE/gate.log"
   failed "$2"
@@ -94,7 +97,7 @@ totals field field_test.full.log
     c=$(basename "$d")
     if cargo update -q -p "$c" 2>/dev/null; then echo "updated $c"; else echo "not in graph: $c"; fi
   done ) 2>&1 | tee efvm_update.full.log
-say "efvm cargo update (field_*): $(grep -c '^updated' efvm_update.full.log) FIELD crates in efvm's graph: $(grep '^updated' efvm_update.full.log | cut -d' ' -f2 | tr '\n' ' ')"
+say "efvm cargo update (field_*): $(grep -ac '^updated' efvm_update.full.log) FIELD crates in efvm's graph: $(grep -a '^updated' efvm_update.full.log | cut -d' ' -f2 | tr '\n' ' ')"
 RESOLVED=$(cd dev_field_efvm && cargo tree -i field_core --depth 0 2>/dev/null | head -n 1)
 echo "  efvm resolves field_core as: ${RESOLVED}"
 if [[ "$RESOLVED" != *"$STAGE/field/crates/field_core"* ]]; then
@@ -112,7 +115,7 @@ say "efvm cargo test --workspace --release: exit ${RC_efvm_test} ($((SECONDS-t0)
 totals efvm efvm_test.full.log
 
 for f in field_test efvm_build efvm_test; do
-  echo "--- $f failures (if any), on the screen only:"; grep -E '^test .* FAILED|panicked at|^error' "$f.full.log" | head -n 20
+  echo "--- $f failures (if any), on the screen only:"; grep -aE '^test .* FAILED|panicked at|^error' "$f.full.log" | head -n 20
 done
 say "=== SUMMARY field=${SHOWN}: field_test=${RC_field_test} efvm_build=${RC_efvm_build} efvm_test=${RC_efvm_test}"
 [[ ${RC_field_test} -eq 0 && ${RC_efvm_build} -eq 0 && ${RC_efvm_test} -eq 0 ]]

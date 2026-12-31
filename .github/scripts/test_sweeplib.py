@@ -265,7 +265,8 @@ class TestDownstreamLogs(unittest.TestCase):
 case "$1" in
   tree) echo "field_core v0.1.0 ($(dirname "$PWD")/field/crates/field_core)" ;;
   -V) echo "cargo 1" ;;
-  *) echo "error: $PRIVATE_LINE in $PWD" >&2
+  *) printf 'stray bytes: \\000 \\377\\n'
+     echo "error: $PRIVATE_LINE in $PWD" >&2
      echo "test result: $PRIVATE_LINE"
      if [ "$RC" = 0 ]; then echo "test result: ok. $GOOD"; else
        echo "test cfd::tests::r2_case ... FAILED"
@@ -311,7 +312,7 @@ exit "$RC"
         env = {**os.environ, "PATH": f"{self.home / 'bin'}:{os.environ['PATH']}", "RC": str(rc),
                "PRIVATE_LINE": self.PRIVATE_LINE, "GOOD": self.TOTALS.format(0),
                "BAD": self.TOTALS.format(1), "MAC_RUN_HOST": "label"}
-        return subprocess.run(["bash", str(script), *map(str, args)], env=env, text=True,
+        return subprocess.run(["bash", str(script), *map(str, args)], env=env, text=True, errors="replace",
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def assert_clean(self, text):
@@ -340,7 +341,12 @@ exit "$RC"
                 logs = sorted(p.name for p in stage.glob("*.log"))
                 self.assertEqual(logs, ["efvm_build.full.log", "efvm_test.full.log",
                                         "efvm_update.full.log", "field_test.full.log", "gate.log"])
-                self.assertIn(self.PRIVATE_LINE, (stage / "efvm_build.full.log").read_text())
+                self.assertIn(self.PRIVATE_LINE, (stage / "efvm_build.full.log").read_text(errors="replace"))
+                self.assertIn(b"\x00 \xff", (stage / "efvm_test.full.log").read_bytes())
+                shown = done.stdout.split("--- efvm_test failures")[1]
+                self.assertEqual("test cfd::tests::r2_case ... FAILED" in shown, bool(rc))
+                self.assertNotIn("binary file matches", done.stdout)
+                self.assertIn(f"{0 if rc else 1} FIELD crates in efvm's graph: ", log)
 
     def test_a_mistyped_path_is_not_in_the_log(self):
         script = self.ROOT / "examples/bench_gmg_poisson/downstream_gates.sh"
@@ -367,6 +373,7 @@ exit "$RC"
                 self.assertTrue(text.endswith(f"Exit code: {1 if rc else 0}\n"))
                 self.assertIn(self.PRIVATE_LINE, log.with_suffix(".full.log").read_text())
 
+    # Skipped in a copy made by mac-run, but never in CI: TestGitIsThere fails there.
     @unittest.skipUnless((ROOT / ".git").exists(), "asks git, and this copy has no .git "
                                                    "(mac-run leaves it out)")
     def test_git_ignores_the_full_logs(self):
@@ -374,6 +381,13 @@ exit "$RC"
                      ".github/scripts/downstream_gate_baseline.full.log"):
             done = subprocess.run(["git", "check-ignore", "-q", name], cwd=self.ROOT)
             self.assertEqual(done.returncode, 0, name)
+
+
+class TestGitIsThere(unittest.TestCase):
+    def test_ci_does_not_skip_the_test_that_asks_git(self):
+        if os.environ.get("CI"):
+            self.assertTrue((TestDownstreamLogs.ROOT / ".git").exists(),
+                            "CI has no .git, so the test that asks git would be skipped")
 
 
 class TestAmrConservationNote(unittest.TestCase):
