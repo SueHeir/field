@@ -610,7 +610,10 @@ Usability is three questions, and the answer to any one of them is final:
 
 Anything other than exit 0 from that probe is a *harness* fault and the ladder
 runs locally instead, with the reason printed, stored in
-`results/operators.json` under `dispatch`, and drawn on the committed SVG.
+`results/operators.json` under `dispatch`, and drawn on the committed SVG. The
+recorded reason is fixed text, neutral labels and exit codes: what `mac-run` or
+ssh printed can hold addresses, logins and paths, so it goes to the screen only,
+and so does the error text of a failed case.
 `mac-run`'s own codes are called out by name: **64** usage/environment — which
 is what it exits when the working directory is not inside a git worktree, the
 one it must ship; **75** no usable Mac or no free slot; **255** ssh failed.
@@ -742,15 +745,14 @@ and the commits the bands were pre-registered at.
     what a case failure should look like. It also costs one slot-wait and one
     rsync before the ladder starts, and `--local` is there precisely so a run
     that does not want to pay that does not have to.
-13. **Nothing gates the dispatch logic itself.** `BENCH_MAC_RUN` makes the five
+13. **The dispatch logic is only partly tested.** `BENCH_MAC_RUN` makes the five
     unusable shapes testable, and all five were exercised by hand on the branch
-    that added them (`RESULTS.md`, *The five ways `mac-run` can be unusable*),
-    but there is no automated test asserting that a stub exiting 64 produces a
-    local run. The gate's own 30 bands are indifferent to which host they ran
-    on, which is the property this fix restored and also the reason they cannot
-    catch a regression in it. A unit test for `probe_mac_run()` belongs wherever
-    the sweep harness is shared — `tools/sweeplib.py` — rather than here, and is
-    carried as a FOLLOWUP.
+    that added them (`RESULTS.md`, *The five ways `mac-run` can be unusable*).
+    `.github/scripts/test_sweeplib.py` runs the sweep against a stub and checks
+    the fallback on an unusable status and on a probe exiting 255, but not on 64
+    or 75. The gate's own 30 bands are indifferent to which host they ran on,
+    which is the property this fix restored and also the reason they cannot
+    catch a regression in it.
 
 ## What moved into the substrate
 

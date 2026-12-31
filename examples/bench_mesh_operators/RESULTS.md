@@ -355,7 +355,8 @@ the plumbing.
 ### The five ways `mac-run` can be unusable, each exercised
 
 `BENCH_MAC_RUN` points the gate at a stub, so the fallback is tested rather than
-asserted. All five shapes, run on this branch, with the reason the gate printed:
+asserted. All five shapes, run on this branch, with the reason the gate printed
+then (it no longer includes the path or the error text, which go to the screen):
 
 | stub behaviour | gate's dispatch reason | probe rc |
 |---|---|---|

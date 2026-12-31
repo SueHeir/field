@@ -4,11 +4,15 @@
     python3 .github/scripts/test_sweeplib.py
 """
 
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -43,57 +47,170 @@ class TestMacRunHosts(unittest.TestCase):
             self.assertEqual(sweeplib.mac_run_hosts(), ["auto"])
 
 
-class TestMacRunStatus(unittest.TestCase):
-    """What `bench_mesh_operators` makes of `mac-run --status`.
+# What real error text can carry: an address, a login, a home path, a Mac's own name.
+PRIVATE = ("192.0.2.", "someone", "/Users/", "/home/", "node-")
+SSH_ERROR = ("ssh: connect to host 192.0.2.7 port 22: No route to host; "
+             "someone@192.0.2.8: Permission denied (publickey); "
+             "/Users/someone/compute/env.sh; see also node-1 and node-2")
 
-    The samples were captured from `mac-run`, with the names it knows the Macs by
-    replaced by `node-1` and `node-2`. `reason` goes into a committed record, so
-    those names must not be in it.
+
+def load_mesh_operators():
+    path = Path(__file__).resolve().parents[2] / "examples/bench_mesh_operators/sweep.py"
+    spec = importlib.util.spec_from_file_location("mesh_operators_sweep", path)
+    sweep = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sweep)
+    return sweep
+
+
+class TestMacRunStatus(unittest.TestCase):
+    """What `mac_run_status` makes of `mac-run --status`.
+
+    The samples have the form `mac-run` prints, with the names it knows the Macs
+    by replaced by `node-1` and `node-2`.
     """
 
-    LABELS = """\
-node-1   macos-arm64-a  OK    active=0/3 load=1.00 free=99G
-node-2   macos-arm64-b  BAD   active=-/3 load=0 free=0G node-2: cargo -V failed/hung
-"""
-    NO_LABELS = """\
-node-1   OK    active=0/3 load=1.00 free=99G
-node-2   DOWN  active=-/3 load=0 free=0G ssh: connect to host node-2 port 22: No route to host
-"""
-    HEADER = """\
-HOST     SLOTS  LABEL          STATE  REASON
-node-1   0/3    macos-arm64-a  OK
-node-2   3/3    macos-arm64-b  BAD    not OK: cargo -V failed/hung
-"""
+    def read(self, text):
+        found = sweeplib.mac_run_status(text)
+        for word in PRIVATE:
+            self.assertNotIn(word, repr(found))
+        return found
 
-    def hosts(self, text):
-        path = Path(__file__).resolve().parents[2] / "examples/bench_mesh_operators/sweep.py"
-        spec = importlib.util.spec_from_file_location("mesh_operators_sweep", path)
-        sweep = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(sweep)
-        done = subprocess.CompletedProcess([], 0, stdout=text, stderr="")
-        with mock.patch.object(sweep.subprocess, "run", return_value=done):
-            ok, bad, _ = sweep.mac_run_hosts()
-        self.assertNotIn("node-", " ".join(ok + bad))
-        return ok, bad
+    def line(self, rest, state="DOWN", label="macos-arm64-b  "):
+        return f"node-2   {label}{state:5s} active=-/3 load=0 free=0G {rest}\n"
 
     def test_with_the_label_column(self):
-        ok, bad = self.hosts(self.LABELS)
-        self.assertEqual(ok, ["macos-arm64-a"])
-        self.assertEqual(len(bad), 1)
-        self.assertRegex(bad[0], r"^macos-arm64-b BAD: .*cargo -V failed/hung$")
+        text = ("node-1   macos-arm64-a  OK    active=0/3 load=1.00 free=99G\n"
+                + self.line("cargo -V failed/hung: timeout", "BAD"))
+        self.assertEqual(self.read(text), [("macos-arm64-a", "OK", ""),
+                                           ("macos-arm64-b", "BAD", "cargo check failed")])
 
-    def test_without_labels_no_name_is_reported(self):
-        ok, bad = self.hosts(self.NO_LABELS)
-        self.assertEqual(ok, ["macos-arm64"])
-        self.assertRegex(bad[0], r"^macos-arm64 DOWN: .*No route to host$")
+    def test_without_labels(self):
+        self.assertEqual(self.read(self.line("No route to host", label="")),
+                         [("macos-arm64", "DOWN", "not reachable")])
 
     def test_columns_are_found_by_the_header(self):
-        ok, bad = self.hosts(self.HEADER)
-        self.assertEqual(ok, ["macos-arm64-a"])
-        self.assertRegex(bad[0], r"^macos-arm64-b BAD: .*cargo -V failed/hung$")
+        text = ("HOST     SLOTS  LABEL          STATE  REASON\n"
+                "node-1   0/3    macos-arm64-a  OK\n"
+                "node-2   3/3    macos-arm64-b  BAD    not OK: cargo -V failed/hung\n")
+        self.assertEqual(self.read(text), [("macos-arm64-a", "OK", ""),
+                                           ("macos-arm64-b", "BAD", "cargo check failed")])
+
+    def test_the_reason_is_one_of_a_closed_list(self):
+        for text, reason in (
+                ("ssh: connect to host 192.0.2.7 port 22: No route to host", "not reachable"),
+                ("ssh: connect to host 192.0.2.7 port 22: Connection refused", "not reachable"),
+                ("ssh: Could not resolve hostname node-1: Name or service not known", "not reachable"),
+                ("no response (timeout)", "not reachable"),
+                ("someone@192.0.2.8: Permission denied (publickey).", "login refused"),
+                ("Host key verification failed.", "login refused"),
+                ("cargo -V failed/hung: /Users/someone/.cargo/bin/cargo: timeout", "cargo check failed"),
+                ("no /Users/someone/compute/env.sh, ask node-1", "not usable"),
+                ("", "not usable")):
+            self.assertEqual(self.read(self.line(text)), [("macos-arm64-b", "DOWN", reason)], text)
+
+    def test_only_words_before_active_give_label_and_state(self):
+        skip = "node-2   macos-arm64-b  SKIP  active=-/3 load=0 free=0G last probe OK\n"
+        self.assertEqual(self.read(skip), [])
+        self.assertEqual(self.read("node-2 macos-arm64-b SKIP last probe OK\n"), [])
+        self.assertEqual(self.read(self.line("macos-arm64-a is OK", label="")),
+                         [("macos-arm64", "DOWN", "not usable")])
+        self.assertEqual(self.read(self.line("", label="macos-arm64@192.0.2.7 ")),
+                         [("macos-arm64", "DOWN", "not usable")])
 
     def test_no_output_is_no_host(self):
-        self.assertEqual(self.hosts(""), ([], []))
+        self.assertEqual(self.read(""), [])
+
+
+@unittest.skipUnless(os.name == "posix", "the fake mac-run is a shell script")
+class TestMeshOperatorsRecord(unittest.TestCase):
+    """`bench_mesh_operators` run against a fake `mac-run` that prints private text.
+
+    The record and the figure are committed, so nothing of that text may reach them.
+    """
+
+    OK = "node-1   macos-arm64-a  OK    active=0/3 load=1.00 free=99G"
+    DOWN = f"node-2   macos-arm64-b  DOWN  active=-/3 load=0 free=0G {SSH_ERROR}"
+
+    def run_sweep(self, status, probe_rc=0, run=None):
+        """Every case fails with the private text. Returns the record and the screen."""
+        sweep = load_mesh_operators()
+        with tempfile.TemporaryDirectory(prefix="someone-") as tmp:
+            fake = Path(tmp) / "mac-run"
+            fake.write_text("#!/bin/sh\n"
+                            f"if [ \"$1\" = --status ]; then echo '{status}'; exit 0; fi\n"
+                            f"echo '{SSH_ERROR}' >&2\n"
+                            f"for a; do [ \"$a\" = true ] && exit {probe_rc}; done\n"
+                            "exit 255\n")
+            fake.chmod(0o755)
+            os.mkdir(os.path.join(tmp, "plots"))
+            screen = io.StringIO()
+            local_case = lambda f, n, local: (101, "", SSH_ERROR)  # noqa: E731
+            patches = [mock.patch.object(sweep, "MAC_RUN", str(fake)),
+                       mock.patch.object(sweep, "SCRIPT_DIR", tmp),
+                       mock.patch.object(sweep, "prebuild"),
+                       mock.patch.object(sys, "argv", ["sweep.py"])]
+            if run or probe_rc or " OK " not in status:
+                patches.append(mock.patch.object(sweep, "run_case", run or local_case))
+            with contextlib.ExitStack() as stack:
+                for patch in patches:
+                    stack.enter_context(patch)
+                stack.enter_context(contextlib.redirect_stdout(screen))
+                stack.enter_context(contextlib.redirect_stderr(screen))
+                self.assertEqual(sweep.main(), 1)
+            record = Path(tmp, "results", "operators.json").read_text()
+            plot = Path(tmp, "plots", "mesh_operators.svg").read_text()
+        for word in PRIVATE + (tmp, "Permission", "No route"):
+            self.assertNotIn(word, record)
+            self.assertNotIn(word, plot)
+        return json.loads(record), screen.getvalue()
+
+    def test_failed_remote_cases_record_only_the_exit_code(self):
+        record, screen = self.run_sweep(self.OK)
+        self.assertEqual(record["dispatch"]["path"], "mac-run")
+        self.assertIn("macos-arm64-a", record["dispatch"]["reason"])
+        self.assertIn("uniform n=8: exit 255", record["failures"])
+        self.assertIn(SSH_ERROR, screen)
+
+    def test_no_usable_mac_gives_label_state_and_fixed_reason(self):
+        record, screen = self.run_sweep(self.DOWN)
+        self.assertEqual(record["dispatch"]["path"], "local")
+        self.assertRegex(record["dispatch"]["reason"],
+                         r"^no Mac reports OK \(macos-arm64-b DOWN: (login refused|not reachable)\)$")
+        self.assertIn("uniform n=8: exit 101", record["failures"])
+        self.assertIn(SSH_ERROR, screen)
+
+    def test_a_failed_probe_job_records_only_the_exit_code(self):
+        record, screen = self.run_sweep(self.OK, probe_rc=255)
+        self.assertEqual(record["dispatch"]["probe_rc"], 255)
+        self.assertRegex(record["dispatch"]["reason"], r"^probe job exited 255: ")
+        self.assertIn(SSH_ERROR, screen)
+
+    def test_a_case_that_raises_records_only_the_kind_of_error(self):
+        def run(family, n, local):
+            raise subprocess.TimeoutExpired(["/home/someone/mac-run", "node-1"], 5)
+        record, screen = self.run_sweep(self.OK, run=run)
+        self.assertIn("uniform n=8: case raised TimeoutExpired", record["failures"])
+        self.assertIn("/home/someone/mac-run", screen)
+
+    def test_a_missing_mac_run_is_recorded_without_its_path(self):
+        sweep = load_mesh_operators()
+        with mock.patch.object(sweep, "MAC_RUN", "/home/someone/mac-run"):
+            usable, why, _ = sweep.probe_mac_run()
+        self.assertFalse(usable)
+        self.assertEqual(why, "no executable mac-run")
+
+    def test_a_status_or_probe_that_does_not_finish(self):
+        sweep = load_mesh_operators()
+        late = subprocess.TimeoutExpired(["/home/someone/mac-run"], 5)
+        done = subprocess.CompletedProcess([], 0, stdout=self.OK, stderr="")
+        for results in ([late], [done, late]):
+            with mock.patch.object(sweep.os, "access", return_value=True), \
+                    mock.patch.object(sweep.subprocess, "run", side_effect=results), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                usable, why, _ = sweep.probe_mac_run()
+            self.assertFalse(usable)
+            self.assertIn("TimeoutExpired", why)
+            self.assertNotIn("someone", why)
 
 
 class TestNoMachineName(unittest.TestCase):

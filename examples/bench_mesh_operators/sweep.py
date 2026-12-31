@@ -272,25 +272,29 @@ MAC_RUN_OWN_CODES = {
 }
 
 
-def mac_run_hosts() -> tuple[list[str], list[str], str]:
-    """`mac-run --status` -> `(ok_hosts, bad_lines, raw)`.
+def mac_run_hosts() -> tuple[list[str], list[str]]:
+    """`mac-run --status` -> `(ok_hosts, bad_lines)`.
 
     `--status` prints one line per Mac with its state, `OK`/`BAD`/`DOWN`, and
     exits 0 whatever it finds -- so the states have to be read out of the text,
     not out of the exit code. The hosts are labels such as `macos-arm64-a`.
+    Both lists end up in the record, so the full text goes to the screen only.
     """
     try:
         p = subprocess.run([MAC_RUN, "--status"], cwd=REPO_ROOT,
                            capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return [], [f"--status did not complete: {exc!r}"], ""
+        print(f"mac-run --status: {exc!r}", file=sys.stderr)
+        return [], [f"--status did not complete: {type(exc).__name__}"]
     ok, bad = [], []
-    for host, state, rest in sweeplib.mac_run_status(p.stdout):
+    for host, state, reason in sweeplib.mac_run_status(p.stdout):
         if state == "OK":
             ok.append(host)
         else:
-            bad.append(f"{host} {state}: {rest or 'no reason given'}")
-    return ok, bad, p.stdout.strip()
+            bad.append(f"{host} {state}: {reason}")
+    if not ok:
+        print(p.stdout + p.stderr, file=sys.stderr)
+    return ok, bad
 
 
 def probe_mac_run() -> tuple[bool, str, int | None]:
@@ -308,11 +312,14 @@ def probe_mac_run() -> tuple[bool, str, int | None]:
        rsync, the ssh, the remote shell -- and costs one `true`. Only exit 0
        counts as usable; `mac-run`'s own codes (64/75/255) are harness faults,
        and any other non-zero is one too, because `true` cannot fail.
+
+    `why` is recorded and drawn on the figure. It is fixed text, labels and exit
+    codes; what `mac-run` or ssh said goes to the screen only.
     """
     if not os.access(MAC_RUN, os.X_OK):
-        return False, f"no executable mac-run at {MAC_RUN}", None
+        return False, "no executable mac-run", None
 
-    ok, bad, _ = mac_run_hosts()
+    ok, bad = mac_run_hosts()
     if not ok:
         detail = "; ".join(bad) if bad else "mac-run --status reported no hosts"
         return False, f"no Mac reports OK ({detail})", None
@@ -324,16 +331,16 @@ def probe_mac_run() -> tuple[bool, str, int | None]:
         p = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True,
                            timeout=PROBE_WAIT_SECS + 600)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return False, f"probe job did not complete: {exc!r}", None
+        print(f"probe job: {exc!r}", file=sys.stderr)
+        return False, f"probe job did not complete: {type(exc).__name__}", None
 
     rc = p.returncode
     if rc == 0:
         return True, f"probe job ran (mac-run --status: OK on {', '.join(ok)})", 0
     why = MAC_RUN_OWN_CODES.get(
         rc, "the probe job `true` exited non-zero, so the remote path is broken")
-    tail = (p.stderr or p.stdout or "").strip().splitlines()
-    tail = tail[-1] if tail else "no output"
-    return False, f"probe job exited {rc}: {why} [{tail}]", rc
+    print(p.stdout + p.stderr, file=sys.stderr)
+    return False, f"probe job exited {rc}: {why}", rc
 
 
 def report_dispatch(local: bool, why: str, probe_rc: int | None) -> None:
@@ -627,15 +634,19 @@ def main() -> int:
             try:
                 rc, out, err = fut.result()
             except Exception as exc:  # noqa: BLE001 - a case crash is a result
-                failures.append(f"{f} n={n}: case raised {exc!r}")
+                # The record gets the kind of error; its text can hold paths
+                # and host names and goes to the screen only.
+                failures.append(f"{f} n={n}: case raised {type(exc).__name__}")
+                print(f"{f} n={n}: {exc!r}", file=sys.stderr)
                 continue
             rec = parse(out)
             rec["rc"] = rc
             results[(f, n)] = rec
             tag = f"{f:8s} n={n:<3d} rc={rc}"
             if rc != 0:
-                failures.append(f"{f} n={n}: exit {rc}\n{err[-1500:]}")
+                failures.append(f"{f} n={n}: exit {rc}")
                 print(tag + "  FAILED", flush=True)
+                print(err, file=sys.stderr)
                 continue
             if rec["withheld"]:
                 withheld.append(f"{f} n={n}: {rec['withheld']}")

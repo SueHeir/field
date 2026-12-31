@@ -63,6 +63,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -249,15 +250,27 @@ def mac_run_hosts():
     return os.environ.get("MAC_RUN_HOSTS", "").split() or ["auto"]
 
 
+# Why a Mac is not usable: the only reasons that go into a record. The text after
+# the columns of `mac-run --status` can hold addresses, logins, paths and names.
+_MAC_REASONS = (
+    ("login refused", r"permission denied|host key verification failed|authentication fail"),
+    ("cargo check failed", r"cargo -V failed"),
+    ("not reachable", r"no route to host|connection (refused|timed out|closed|reset)"
+                      r"|could not resolve|no response|unreachable"),
+)
+
+
 def mac_run_status(text):
-    """Read `mac-run --status`: a list of `(label, state, rest)`, one per Mac.
+    """Read `mac-run --status`: a list of `(label, state, reason)`, one per Mac.
 
     `state` is `OK`, `BAD` or `DOWN`. If the first line is a header with a
-    `STATE` column, the columns are found by their names. Otherwise the state is
-    the first word that is one of the three, wherever it stands, so a new column
-    does not move it. `label` is `macos-arm64-a` or the like, or `macos-arm64`
-    when none is shown. The name `mac-run` itself uses for the Mac, which is the
-    first column, is replaced in `rest`: both end up in committed records.
+    `STATE` column, the state is read there. Otherwise it is the first `OK`,
+    `BAD` or `DOWN` before `active=`, so a word in the message is not taken for
+    it, and a line that has none there is left out. `label` is `macos-arm64-a`
+    or the like, or `macos-arm64` when none is shown.
+
+    All three go into committed records, so none is free text from the output:
+    `reason` is empty for `OK` and otherwise one of `_MAC_REASONS` or "not usable".
     """
     states = ("OK", "BAD", "DOWN")
     lines = [line.split() for line in text.splitlines() if line.strip()]
@@ -265,13 +278,19 @@ def mac_run_status(text):
     at = header.index("STATE") if "STATE" in header else None
     out = []
     for words in lines if at is None else lines[1:]:
-        i = at if at is not None else next(
-            (i for i, w in enumerate(words) if i and w in states), None)
+        if at is None:
+            end = next((i for i, w in enumerate(words) if w.startswith("active=")), 0)
+            i = next((i for i in range(1, end) if words[i] in states), None)
+        else:
+            i = at
         if i is None or i >= len(words) or words[i] not in states:
             continue
-        label = next((w for w in words if w.startswith("macos-arm64")), "macos-arm64")
-        rest = " ".join(words[i + 1:]).replace(words[0], label)
-        out.append((label, words[i], rest))
+        label = next((w for w in words[1:i] if re.fullmatch(r"macos-arm64(-[a-z])?", w)),
+                     "macos-arm64")
+        rest = " ".join(words[i + 1:])
+        reason = "" if words[i] == "OK" else next(
+            (name for name, seen in _MAC_REASONS if re.search(seen, rest, re.I)), "not usable")
+        out.append((label, words[i], reason))
     return out
 
 
