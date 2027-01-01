@@ -125,9 +125,9 @@ repository = "https://github.com/SueHeir/field"
 [workspace.dependencies]
 field_geom = { path = "crates/field_geom", version = "0.1.0" }
 field_mesh_derive = { path = "crates/field_mesh_derive", version = "0.1.0" }
-grass_app = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
-grass_scheduler = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
-grass_derive = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
-grass_mpi = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
-grass_io = { git = "https://github.com/SueHeir/grass.git", rev = "3e00781a357a0793c17dcadc61d418b4c849785e", version = "0.1.2" }
+grass_app = { git = "https://github.com/SueHeir/grass.git", rev = "ecd8dac41dda228f98b0930ad24347c30cf6a7d5", version = "0.1.2" }
+grass_scheduler = { git = "https://github.com/SueHeir/grass.git", rev = "ecd8dac41dda228f98b0930ad24347c30cf6a7d5", version = "0.1.2" }
+grass_derive = { git = "https://github.com/SueHeir/grass.git", rev = "ecd8dac41dda228f98b0930ad24347c30cf6a7d5", version = "0.1.2" }
+grass_mpi = { git = "https://github.com/SueHeir/grass.git", rev = "ecd8dac41dda228f98b0930ad24347c30cf6a7d5", version = "0.1.2" }
+grass_io = { git = "https://github.com/SueHeir/grass.git", rev = "ecd8dac41dda228f98b0930ad24347c30cf6a7d5", version = "0.1.2" }
 serde = { version = "1", features = ["derive"] }
