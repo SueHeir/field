@@ -277,7 +277,7 @@ impl UniformMeshConfig {
     /// an explicit `x_edges` / `y_edges` / `z_edges` was its *length*. A
     /// decreasing array, a repeated edge, or a `NaN` therefore built a mesh with
     /// zero, negative or `NaN` cell widths and no error was raised anywhere:
-    /// every [`FvMesh::cell_volume`] and [`FvMesh::face_area`] derived from it
+    /// every [`FvMesh::cell_volume`] and [`Face::area_normal`] derived from it
     /// came out zero, negative or `NaN`, a divergence summed to garbage, and the
     /// run finished and wrote results. That is the worst failure mode a
     /// substrate has — a silent wrong answer — and it is *input* validation,

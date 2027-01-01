@@ -90,7 +90,7 @@ const DIGEST_MULTIPLIER: u64 = 0x1000_0000_01b3;
 /// legitimate exactness gate and not a tolerance in disguise. `-0.0` and `0.0`
 /// hash differently (they *are* different bit patterns), and any `NaN` payload
 /// difference shows up — both are deliberate: this is a byte comparison with a
-/// short name. See [`DIGEST_MULTIPLIER`] for why the multiplier is not the
+/// short name. See `DIGEST_MULTIPLIER` in the source for why the multiplier is not the
 /// canonical FNV prime.
 ///
 /// ```

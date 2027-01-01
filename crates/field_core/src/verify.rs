@@ -733,7 +733,7 @@ impl GhostComparison {
 /// Only ghosts that have an owner somewhere in the global domain are counted in
 /// the class totals; the ones that do not land in [`outside_writes`].
 ///
-/// [`outside_writes`]: GhostTally::outside_writes
+/// [`outside_writes`]: GhostTallyCounts::outside_writes
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GhostTallyCounts {
     /// Ghosts outside the interior on exactly one axis, with an owner.

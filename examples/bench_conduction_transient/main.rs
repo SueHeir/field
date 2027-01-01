@@ -80,7 +80,7 @@ struct Temperature {
 /// A single-rank [`CommBackend`] so every serial mode runs under a bare
 /// `cargo run` with no MPI launcher, while still going through the *same*
 /// `halo_exchange_forward_all` call the multi-rank path takes. A serial
-/// `UniformMesh` has an empty [`HaloPlan`], so no point-to-point method is ever
+/// `UniformMesh` has an empty [`HaloPlan`](field_core::HaloPlan), so no point-to-point method is ever
 /// reached; they are `unreachable!` on purpose, so a latent assumption that this
 /// backend can actually move data would abort rather than silently no-op.
 struct SerialComm;

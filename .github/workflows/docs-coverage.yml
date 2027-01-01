@@ -68,3 +68,9 @@ jobs:
         run: |
           cargo build -p field_core -p field_amr -p field_geom -p field_mesh_derive \
                       -p field_transfer -p field_gmg -p field_p4est -p field_vtk --lib
+
+      # Broken links and other rustdoc warnings, in the crates and the examples.
+      - name: cargo doc (workspace, warnings = deny)
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps --keep-going

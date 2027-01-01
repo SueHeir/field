@@ -36,8 +36,11 @@
 //! `sweep.py` records the host and architecture for every timing.
 //!
 //! Usage:
-//!   bench_geometry_revision --case <name> [--max-secs <s>]
-//!   bench_geometry_revision --list
+//!
+//! ```text
+//! bench_geometry_revision --case <name> [--max-secs <s>]
+//! bench_geometry_revision --list
+//! ```
 
 use std::time::{Duration, Instant};
 

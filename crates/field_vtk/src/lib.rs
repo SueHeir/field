@@ -13,7 +13,7 @@
 //!
 //! | Module | Purpose |
 //! |--------|---------|
-//! | [`array`] | Typed [`DataArray`] (`Float64`, `Float32`, `Int32`, `Int64`, `UInt8`, `UInt32`, `UInt64`), raw appended binary and inline Base64 encoding |
+//! | [`array`](mod@array) | Typed [`DataArray`] (`Float64`, `Float32`, `Int32`, `Int64`, `UInt8`, `UInt32`, `UInt64`), raw appended binary and inline Base64 encoding |
 //! | [`vti`] | `.vti` structured Cartesian grids (`ImageData`) and `.pvti` parallel master files |
 //! | [`vtp`] | `.vtp` particle clouds and bond/contact polylines (`PolyData`) and `.pvtp` parallel master files |
 //! | [`pvd`] | `.pvd` ParaView time-series collection manifests |

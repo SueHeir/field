@@ -314,7 +314,7 @@ unsafe impl Sync for FieldRegistry {}
 /// [`FieldRegistry`]. Returns [`FieldRegistryError::RegistryMissing`] if the
 /// registry resource is absent (its plugin was not added) or
 /// [`FieldRegistryError::AlreadyRegistered`] if the field type is already
-/// registered. This is the fallible path; [`register_field_data!`] is the
+/// registered. This is the fallible path; [`register_field_data!`](crate::register_field_data!) is the
 /// panicking convenience over it.
 ///
 /// ```rust,ignore

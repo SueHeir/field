@@ -1,7 +1,7 @@
 //! # `field_p4est` — p4est-backed AMR for the FIELD substrate
 //!
 //! Wraps the [p4est](https://www.p4est.org/) forest-of-octrees C library (via a
-//! small C shim, FFI in [`forest`]) and exposes [`ForestMesh`], which implements
+//! small C shim, FFI in `src/forest.rs`) and exposes [`ForestMesh`], which implements
 //! `field_core`'s `FvMesh + AdaptiveMesh`. Unlike the pure-Rust `field_amr`
 //! demonstration mesh, this is real, dynamically-refinable, 2:1-balanced
 //! arbitrary-depth AMR — the same machinery toy-cfd's `cfd_p4est_solver` uses.

@@ -90,7 +90,7 @@ const FWD_TOL: f64 = 1.0e-13;
 /// Band on the reverse accumulation error. Same reasoning as [`FWD_TOL`].
 const REV_TOL: f64 = 1.0e-13;
 
-/// 4×4×1 brick over [0,1]×[0,1]×[0,0.25]: tree extent 0.25 on every axis, so
+/// 4×4×1 brick over `[0,1]×[0,1]×[0,0.25]`: tree extent 0.25 on every axis, so
 /// cells stay isotropic at every level. `min_level = 1` gives 128 base leaves,
 /// refined to level 3 at the centre for 2256 leaves — enough that an 8-way
 /// partition still gives every rank a non-trivial seam.

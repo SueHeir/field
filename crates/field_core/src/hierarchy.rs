@@ -66,7 +66,7 @@
 //!
 //! # Scope
 //!
-//! Like [`crate::field_amr`]'s first cut, the hierarchy is built on each rank's
+//! Like `field_amr`'s first cut, the hierarchy is built on each rank's
 //! **local** structured subdomain (single-rank coarsening of the interior). Each
 //! level still carries its own [`crate::HaloPlan`] via its [`UniformMesh`], so a
 //! solver exchanges ghosts per level; genuinely cross-rank *coarsening* (agglomer-

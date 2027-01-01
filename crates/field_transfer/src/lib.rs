@@ -21,7 +21,7 @@
 //! has no dependency on SOIL or on any particle method. The **mesh side is a
 //! [`TransferMesh`]** — the minimal geometry the operators need (cell count, cell
 //! volume, and a shape-function stencil for a point). Every FIELD
-//! [`StructuredMesh`](field_core::StructuredMesh) satisfies it through a blanket
+//! [`StructuredMesh`] satisfies it through a blanket
 //! impl (uniform grids today, octree-AMR forests when they implement the trait
 //! family), and a non-FIELD grid can implement [`TransferMesh`] directly.
 //!
@@ -153,7 +153,7 @@ impl Default for Stencil {
 /// The mesh capability the transfer operators need — and nothing more.
 ///
 /// Implement this and both [`scatter`] and [`gather`] work against your mesh.
-/// FIELD's [`StructuredMesh`](field_core::StructuredMesh) already does, via the
+/// FIELD's [`StructuredMesh`] already does, via the
 /// blanket impl below, so uniform grids (and any future forest/AMR mesh that
 /// implements the FIELD trait family) are supported out of the box. A grid from
 /// outside the FIELD ecosystem can implement this directly — that is what

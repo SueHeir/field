@@ -1,6 +1,6 @@
 //! Proc-macro crate providing `#[derive(FieldData)]` for the FIELD substrate.
 //!
-//! The `FieldData` trait and the [`Component`] bound live in `field_core`; this
+//! The `FieldData` trait and the `Component` bound live in `field_core`; this
 //! crate only generates the `impl`. Every field of the deriving struct must be a
 //! `Vec<C>` where `C: field_core::Component` (`f64`, `[f64; N]`, `bool`, or a
 //! physics type that implements `Component`).

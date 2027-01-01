@@ -2,7 +2,7 @@
 //! substrate seams.
 //!
 //! Everything grid-shaped comes from `field_core`:
-//! [`MeshHierarchy`](field_core::MeshHierarchy) supplies the levels, the
+//! [`MeshHierarchy`] supplies the levels, the
 //! restriction and both prolongations (`prolong`, the piecewise-constant
 //! conservative transfer under test, and `prolong_multilinear`, the
 //! solver-grade one), each level's [`HaloPlan`](field_core::HaloPlan) supplies
@@ -384,7 +384,7 @@ impl<'h> VCycle<'h> {
     /// prolongation does read such a cell -- the fine corner cell's "far"
     /// neighbour is diagonal -- so leaving them unfilled is not an option, and
     /// leaving them to the *face-only* halo plan is not either, which is why this
-    /// ladder is built with [`HaloTopology::Full26`].
+    /// ladder is built with [`HaloTopology::Full26`](field_core::HaloTopology::Full26).
     fn fill_dirichlet_ghosts(&mut self, l: usize) {
         let mesh = self.hierarchy.level(l);
         let dims = mesh.dims();
